@@ -1,5 +1,6 @@
 // World renderer: floors, decals, depth-sorted walls/entities, effects, lighting, minimap.
 import { G } from '../state.js';
+import { flushBeasts } from '../gfx/beasts3d.js';
 import { camera, isoX, isoY, HW, HH, TW, TH, elevationAt } from '../core/view.js';
 import { makeCanvas, TAU, clamp, rgba, shade, hexToRgb, measureCtx } from '../core/util.js';
 import { drawDecals, drawEffects, drawParticles, drawTexts, lights, glowSprite, stampDecals, bakedDecals } from '../gfx/vfx.js';
@@ -1120,7 +1121,29 @@ export function propReach(world) {
   return (world._propReach = { arr: P, n: P.length, map: m, e: e + 8, lo, hi });
 }
 
+/** Draw effects tied to an owner immediately before that owner's sorted sprite. */
+export function drawBehindOwner(ctx, behind, owner) {
+  for (const effect of behind) if (effect.behind === owner) effect.draw(ctx);
+}
+
+/** Re-key height-map items while preserving owner-relative orbit-shield ordering. */
+export function rekeyHeightMapItem(item, getStandKey = standKey) {
+  const o = item.o;
+  if (item.f === 2 || !o) return false; // walls have their own stand key
+  if (item.f === 11) {
+    const src = o.src, pos = o.pos && o.pos[item.index];
+    if (!src || !pos || !Number.isFinite(src.x) || !Number.isFinite(src.y)) return false;
+    const [x, y, angle] = pos, own = getStandKey(x, y), owner = getStandKey(src.x, src.y) + (src.fly ? 0.2 : 0);
+    item.d = Math.cos(angle) + Math.sin(angle) >= 0 ? Math.max(own, owner + 1e-4) : Math.min(own, owner - 1e-4);
+    return true;
+  }
+  if (typeof o.x !== 'number' || typeof o.y !== 'number') return false;
+  item.d = getStandKey(o.x, o.y) + (item.d - o.x - o.y);
+  return true;
+}
+
 export function renderWorld(ctx, world) {
+  try { flushBeasts(); } catch (error) { console.warn('[3d-beasts] atlas render failed; using 2D fallbacks', error); }
   const profiling = developerRecordingActive();
   let profileMark = profiling ? performance.now() : 0;
   const markRenderPhase = profiling ? (key) => { const now = performance.now(); profileRecord(key, now - profileMark); profileMark = now; } : null;
@@ -1182,8 +1205,8 @@ export function renderWorld(ctx, world) {
   for (const f of world.fallen || []) drawPetCorpse(ctx, f, isoX(f.x, f.y), isoY(f.x, f.y));
   // ground layer hazards & effects
   // Reuse records by insertion index (sort rearranges the active array only).
-  const frame = world.renderFrame || (world.renderFrame = { pool: [], sorted: [], top: [], walls: [] });
-  const { pool, sorted, top, walls } = frame;
+  const frame = world.renderFrame || (world.renderFrame = { pool: [], sorted: [], top: [], walls: [], behind: [] });
+  const { pool, sorted, top, walls } = frame, behind = frame.behind || (frame.behind = []);
   const lastVisibleCreatures = frame.visibleCreatures || (frame.visibleCreatures = []);
   for (const c of lastVisibleCreatures) { c.sbox = null; c.targetBox = null; }
   lastVisibleCreatures.length = 0;
@@ -1197,7 +1220,7 @@ export function renderWorld(ctx, world) {
     if (viewportCandidatesContainPlayer(world, candidates)) visibleCreatures = candidates;
   }
   world._perfCreatureCandidates = visibleCreatures.length;
-  sorted.length = 0; top.length = 0; walls.length = 0;
+  sorted.length = 0; top.length = 0; walls.length = 0; behind.length = 0;
   let visibleCreaturesDrawn = 0, visibleEnemiesDrawn = 0;
   const enqueue = (d, f, o, index = 0) => {
     const i = sorted.length, item = pool[i] || (pool[i] = {});
@@ -1208,6 +1231,7 @@ export function renderWorld(ctx, world) {
   occEnqueue = { map, fn: enqueue };
   for (const h of world.hazards) {
     if (h.ground) h.draw(ctx);
+    else if (h.behind) behind.push(h);
     else if (h.shieldVariant && h.pos) {
       // Each rotating shield has its own world depth! The far-side shields
       // render BEFORE the Lancer; the near-side shields render AFTER him.
@@ -1364,11 +1388,7 @@ export function renderWorld(ctx, world) {
   if (map.hgt) {
     // a height map sorts by the tile stood on (gfx/terrain.js standKey), so a column rising in front of someone can
     // be drawn again over them; offsets in the keys (fliers, loot) are kept
-    for (const it of sorted) {
-      const o = it.o;
-      if (it.f === 2 || it.f === 11 || !o || typeof o.x !== 'number' || typeof o.y !== 'number') continue;
-      it.d = standKey(o.x, o.y) + (it.d - o.x - o.y);
-    }
+    for (const it of sorted) rekeyHeightMapItem(it);
     for (const v of views) v.d = standKey(v.ax, v.ay);
     const occ = frame.occ || (frame.occ = []);
     occ.length = 0;
@@ -1438,12 +1458,13 @@ export function renderWorld(ctx, world) {
         if(hz)o.z=oldZ+hz;
         const hc=world.cave?world.cave.horizon(o):null; // behind higher ground in the caves: hidden below its edge
         if(hc===-Infinity){ // drawn under an empty clip all the same: its rim and bar still show on the see-through layer
-          ctx.save();ctx.beginPath();ctx.rect(0,0,0,0);ctx.clip();o.draw(ctx);ctx.restore();
+          ctx.save();ctx.beginPath();ctx.rect(0,0,0,0);ctx.clip();drawBehindOwner(ctx, behind, o);o.draw(ctx);ctx.restore();
           if(hz)o.z=oldZ;o.sbox=null;o.targetBox=null;break;
         }
         if(hc!==null){ctx.save();ctx.beginPath();ctx.rect(vr.x0-200,vr.y0-900,vr.x1-vr.x0+400,hc-(vr.y0-900));ctx.clip();}
         const mk=world.cave&&world.cave.mask?world.cave.mask(o):null; // the Pirate Seas: masts and the funnel in front cut their shapes out of it
         if(mk){ctx.save();ctx.beginPath();ctx.rect(vr.x0-200,vr.y0-900,vr.x1-vr.x0+400,vr.y1-vr.y0+1800);mk(ctx);ctx.clip('evenodd');}
+        drawBehindOwner(ctx, behind, o);
         o.draw(ctx);
         if(mk)ctx.restore();
         if(hc!==null)ctx.restore();

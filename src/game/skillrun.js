@@ -11,6 +11,7 @@ import { applyStun } from './stun.mjs';
 import { Projectile, Delayed, Area, makeWall, Orbit, Whirl, Leap, Dash, cursorDashLength, NovaWave, BeamCh, Trap, Rain, Fissure, AuraFx, explode, coneTargets } from './hazards.js';
 import { buffAmount, curseAmount, skillDuration, skillStunDuration, skillDurationLimit, spearBarrageAreas, ricochetCount, RICOCHET_BLAST, whirlwindRageRate } from '../data/skills.js';
 import { createSummon } from './monster.js';
+import { GRUB_MAX, grubCount, rouseBrood } from './carriongrubs.js';
 import { lanceLeap, lanceSpearBarrage } from '../gfx/lancefx.js';
 import { shieldVariantForSkill, shieldOrbitRadius, preloadLancerShield } from '../gfx/lancershields.js';
 import { FallingHammer } from '../gfx/hammer3d.js';
@@ -667,7 +668,12 @@ function corpseFx(p, c, sk, dmg, el, fx, area, o) {
 
 function summonCast(p, sk, L, tx, ty, dmg) {
   const w = p.world, m = sk.m;
-  const n = (m.n || 1) + (m.grow ? Math.floor((L - 1) / 5) : 0); // grow: one more every 5 ranks (the Lancer's knights)
+  let n = (m.n || 1) + (m.grow ? Math.floor((L - 1) / 5) : 0); // grow: one more every 5 ranks (the Lancer's knights)
+  if (m.sum === 'grub') {
+    const active = grubCount(p);
+    if (active >= GRUB_MAX) { rouseBrood(p); return true; }
+    n = Math.min(n, GRUB_MAX - active);
+  }
   const [x, y] = clampTarget(w, p, tx, ty, 4);
   if (m.sum === 'revive') {
     const list = w.corpses.filter((c) => !c.used && dist(c.x, c.y, tx, ty) < 5).slice(0, n);

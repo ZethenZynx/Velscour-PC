@@ -11,6 +11,7 @@ import { drawLancerOrbitShield, drawLancerThrownShield, drawThrownShield } from 
 import { drawCosmicBeam } from '../gfx/cosmos.js';
 import { drawFlyingRang, drawRang3D, rangSkin, groundHeading } from '../gfx/boomerang3d.js';
 import { drawStarShadow } from '../gfx/blades3d.js';
+import { drawCoilWyrms } from '../gfx/dragons3d.js';
 import { screenAngle } from '../gfx/vfx.js';
 import { hit, aoe, chainHit, leechHeal } from './combat.js';
 import { bodyR } from '../world/map.js';
@@ -631,6 +632,7 @@ export class Orbit {
       return;
     }
     if (this.fx?.startsWith('n_')) bardOrbitDraw(ctx, this);
+    if (this.fx === 'dragon') { drawCoilWyrms(ctx, this); return; }
     if (this.fx === 'rang' || this.fx === 'chakram') { // 3D boomerangs skimming round him, near flat
       const sk = this.skinObj || (this.skinObj = rangSkin(this.skin, this.fx, this.el));
       for (const [x, y, a] of this.pos) drawRang3D(ctx, isoX(x, y), isoY(x, y) - 26, { skin: sk, size: this.size, spin: this.t * 15, head: groundHeading(-Math.sin(a), Math.cos(a)), bank: 0.3, lift: 26 });

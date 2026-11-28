@@ -356,7 +356,7 @@ export function renderTree(body) {
   for (const sk of skills) {
     const lv = c.skills[sk.id] || 0;
     const node = el('div', 'snode');
-    node.style.gridColumn = sk.col + 1; node.style.gridRow = sk.row + 1;
+    node.style.gridColumn = sk.col + 1; node.style.gridRow = (sk.gridRow ?? sk.row) + 1;
     const icon = skillIcon(sk, 64);
     const cv = document.createElement('canvas');
     cv.width = 64; cv.height = 64;
@@ -366,7 +366,7 @@ export function renderTree(body) {
     if (!lv && why && why !== 'No skill points') node.classList.add('locked');
     if (!why) node.classList.add('avail');
     if (lv) node.classList.add('has');
-    if (sk.row > 0) node.appendChild(el('div', 'link'));
+    if ((sk.gridRow ?? sk.row) > 0) node.appendChild(el('div', 'link'));
     node.appendChild(el('span', 'lvl', String(lv)));
     const M = lv && c.mastery && c.mastery[sk.id] ? c.mastery[sk.id][0] : 0;
     if (M > 1) node.appendChild(el('span', 'mlvl', String(M)));
@@ -374,13 +374,14 @@ export function renderTree(body) {
     UI.tip(node, () => skillTooltip(sk), { interactive: true, key: 'skill:' + sk.id });
     grid.appendChild(node);
   }
-  ROW_LEVELS.forEach((lv, r) => {
+  for (let r = 0; r < Math.ceil(skills.length / 3); r++) {
+    const lv = ROW_LEVELS[Math.min(2, r)];
     const lab = el('div', 'tree-row-lbl', `Lv ${lv}`);
     lab.style.gridColumn = 1; lab.style.gridRow = r + 1;
     lab.style.position = 'relative'; lab.style.left = '-40px'; lab.style.alignSelf = 'center'; lab.style.pointerEvents = 'none';
     lab.style.width = '0'; lab.style.whiteSpace = 'nowrap';
     grid.appendChild(lab);
-  });
+  }
   stage.appendChild(grid);
   stage.appendChild(el('div', 'dim tree-hint', G.touch ? 'Tap a skill to inspect, upgrade & assign' : 'Hover a skill to inspect & upgrade · double/right-click to learn · drag to bar'));
   body.appendChild(stage);

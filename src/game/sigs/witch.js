@@ -8,6 +8,7 @@ import { isoX, isoY, camera } from '../../core/view.js';
 import { sfx } from '../../core/audio.js';
 import { addEffect, Ring, floatText, spawn, burst } from '../../gfx/vfx.js';
 import { hit } from '../combat.js';
+import { drawDoll, dollPin, preloadDoll } from '../../gfx/voodoodoll3d.js';
 
 const PINS = 6, HEX = '#b070ff', ROT = '#9ac84a';
 const BEADS = ['#ff4040', '#ffd040', '#9ac84a', '#60c0ff', '#ff70d0', '#ffffff', '#ff9030'];
@@ -40,6 +41,7 @@ class Squeeze {
   update(dt) {
     const p = this.p, s = this.s;
     this.t += dt;
+    s.squeezeT = this.t;
     s.squeeze = Math.min(1, this.t / this.at) * (this.t < this.at ? 1 : Math.max(0, 1 - (this.t - this.at) / 0.3));
     if (!this.done && this.t >= this.at) {
       this.done = true;
@@ -72,16 +74,18 @@ class Squeeze {
 export default {
   id: 'carrion_witch', name: 'Hex Poppet', color: HEX,
   desc: 'Every foe she strikes gets a pin in her voodoo doll and a hex-thread to its head: a puppet on her string; the pins of the dead stay, black with rot. Six pins and she SQUEEZES: every living puppet is wrenched, stunned and rotted from inside.',
-  init: () => ({ pins: [], wob: 0, rot: 0, squeeze: 0, busy: 0 }),
-  enter(p, s) { s.pins.length = 0; },
+  init: () => ({ pins: [], wob: 0, rot: 0, squeeze: 0, squeezeT: 0, jab: null, busy: 0 }),
+  enter(p, s) { s.pins.length = 0; preloadDoll(); },
   hit(p, s, tgt) {
     if (s.busy > 0 || s.pins.length >= PINS || s.pins.includes(tgt) || tgt.team !== 'enemy') return;
     s.pins.push(tgt); s.wob = 1;
+    s.jab = { slot: s.pins.length - 1, t: 0 };
     s.rot = Math.min(s.rot, PINS - s.pins.length); // a full doll of rot makes room for a living puppet
     spawn({ type: 'glow', x: tgt.x, y: tgt.y, z: 50, vz: -30, life: 0.35, size: 6, size1: 0, color: HEX, add: true });
   },
   update(p, s, dt) {
     s.wob = Math.max(0, s.wob - dt * 3); s.busy = Math.max(0, s.busy - dt);
+    if (s.jab) { s.jab.t += dt; if (s.jab.t >= 0.6) s.jab = null; }
     for (let i = s.pins.length - 1; i >= 0; i--) {
       const c = s.pins[i];
       if (c.dead || c.world !== p.world || Math.hypot(c.x - p.x, c.y - p.y) > 14) { s.pins.splice(i, 1); if (c.dead) s.rot++; }
@@ -100,16 +104,22 @@ export default {
   },
   draw(ctx, p, s, t) {
     const [dx, dy] = dollAt(p, t);
+    const dollKey = 'hexpoppet-' + (p.id || 'player'), dollScale = G.touch ? 24 : 28;
+    const feetY = dy + dollScale * 0.5;
+    const dollDrawn = drawDoll(ctx, dx, feetY, { key: dollKey, k: dollScale, yaw: Math.PI / 4 + Math.sin(t * 0.55) * 0.55,
+      clip: s.squeeze > 0 ? 'squeeze' : 'idle', t: s.squeeze > 0 ? s.squeezeT : t, jab: s.squeeze > 0 ? null : s.jab,
+      pins: s.pins.length, rot: s.rot, ember: 1 + s.pins.length * 0.3 + s.squeeze * 2 });
     if (s.pins.length) { // hex-threads to every puppet, sagging and swaying
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 1;
       s.pins.forEach((c, i) => {
         const [hx, hy] = headOf(c), mx = (dx + hx) / 2 + Math.sin(t * 2 + i) * 6, my = Math.max(dy, hy) + 14 + Math.sin(t * 1.6 + i * 2) * 4;
-        ctx.globalAlpha = 0.55; ctx.strokeStyle = HEX; ctx.beginPath(); ctx.moveTo(dx, dy); ctx.quadraticCurveTo(mx, my, hx, hy); ctx.stroke();
+        const pin = dollDrawn ? dollPin(dollKey, i) : null, wx = pin ? dx + pin[0] : dx, wy = pin ? feetY + pin[1] : dy;
+        ctx.globalAlpha = 0.55; ctx.strokeStyle = HEX; ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(mx, my, hx, hy); ctx.stroke();
         ctx.globalAlpha = 0.9; ctx.fillStyle = BEADS[i]; ctx.fillRect(hx - 1, hy - 7, 2, 2); // a pin bead over the puppet
         ctx.strokeStyle = '#d0d8e0'; ctx.beginPath(); ctx.moveTo(hx, hy - 5); ctx.lineTo(hx, hy); ctx.stroke();
       });
       ctx.restore();
     }
-    doll(ctx, dx, dy, s.pins.length, s.rot, s.wob, s.squeeze, t);
+    if (!dollDrawn) doll(ctx, dx, dy, s.pins.length, s.rot, s.wob, s.squeeze, t);
   },
 };

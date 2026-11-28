@@ -13,11 +13,14 @@ import { Projectile, Delayed, NovaWave, Area, Fissure, explode, lineTargets, con
 import { ARCH, ARCH_MOVES, ELITE_AFFIXES, bossName, uniqueName } from '../data/enemies.js';
 import { SUMMONS } from '../data/summons.js';
 import { turretMuzzle } from '../gfx/gunner3d.js';
+import { dragonMuzzle, preloadDragons } from '../gfx/dragons3d.js';
+import { preloadBirds } from '../gfx/birds3d.js';
 import { bodyR, aloft } from '../world/map.js';
 import { profileRecord } from '../core/perfdiagnostics.js';
 import { toughness, danger, densityXp, riftHold, dmgScale, endgameScaling, endgameBaseLevel, FINAL_DEPTH } from '../data/depth.js';
 import { riftHpMul, riftDmgMul } from '../data/rifts.js';
 import { attachSlime, slimeUpdate, courtDef } from './slimecourt.js';
+import { grubUpdate, attachGrub, grubDef, rouseBrood } from './carriongrubs.js';
 import { ART_BY_ID, REVIVED, greaterSwap, rollLooks, uniqueSwap } from '../data/bestiary.js';
 import { isDesert } from '../data/sandkin.js';
 import { SAND_KITS, attachSandKit, sandMoveCalled, bossYell } from './sandkits.js';
@@ -389,6 +392,7 @@ export class Monster extends Creature {
     }
     if (this.state === 'windup' || this.state === 'act') { this.runAction(dt); return; }
     if (this.slime) return slimeUpdate(this, dt); // the Slime Lord's court (game/slimecourt.js)
+    if (this.grub) return grubUpdate(this, dt); // the Carrion Witch's brood (game/carriongrubs.js)
 
     if (this.ai === 'boss') return this.bossUpdate(dt);
     if (this.ai === 'raid') return this.raid.update(dt);
@@ -963,7 +967,7 @@ export class Monster extends Creature {
         if (!t) return;
         const n = A.n || 1;
         for (let i = 0; i < n; i++) {
-          const ang = angleTo(this.x, this.y, t.x, t.y) + (n > 1 ? (i - (n - 1) / 2) * 0.2 : 0), mz = turretMuzzle(this, ang); // 3D turrets fire from the barrel
+          const ang = angleTo(this.x, this.y, t.x, t.y) + (n > 1 ? (i - (n - 1) / 2) * 0.2 : 0), mz = turretMuzzle(this, ang) || dragonMuzzle(this); // 3D weapons fire from the visible muzzle
           w.addHazard(new Projectile({ world: w, src: this, x: mz ? mz.x : this.x, y: mz ? mz.y : this.y, z: mz ? mz.z : this.fly ? 40 : 26, ang, speed: A.spd || 9, range: (A.range || 7) + 2, fx: A.fx || PROJ_FX[el], el, dmg, home: A.home ? 1 : 0, exp: A.exp || 0, pierce: A.pierce ? 99 : 0, heal: A.heal, o: { slow: A.slow, poison: A.poison } }));
         }
         if (chance(0.4)) enemySound(this, A.fx === 'bullet' ? 'shoot' : A.fx === 'arrow' ? 'bow' : E.sfx, 0.35);
@@ -986,7 +990,7 @@ export class Monster extends Creature {
         break;
       case 'beam': {
         if (!t) return;
-        const ang = angleTo(this.x, this.y, t.x, t.y), mz = turretMuzzle(this, ang); // 3D turrets fire from the barrel
+        const ang = angleTo(this.x, this.y, t.x, t.y), mz = turretMuzzle(this, ang) || dragonMuzzle(this); // 3D turrets or dragons fire from their visible muzzle
         if (A.cone) {
           for (const c of coneTargets(w, this.team, this.x, this.y, ang, A.range || 4, 0.5)) hit(this, c, rand(dmg[0], dmg[1]), el, {});
           for (let i = 0; i < 14; i++) { const aa = ang + rand(-0.45, 0.45), sp = rand(5, 8); spawn({ type: 'glow', x: mz ? mz.x : this.x, y: mz ? mz.y : this.y, z: mz ? mz.z : this.fly ? 40 : 22, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp, drag: 1.5, life: 0.5, size: 4, size1: 8, color: chance(0.5) ? E.glow : E.core, add: true }); }
@@ -1791,6 +1795,7 @@ export function buildSummon(owner, def, key, x, y, dmg, hp, life) {
     m.hop = !!look.hop; m.idleArt = look.idle && look.idle[art];
   }
   if (def.slime) attachSlime(m, def);
+  if (def.grub) attachGrub(m, def);
   return m;
 }
 
@@ -1798,8 +1803,11 @@ export function createSummon(p, sk, L, x, y, dmgRange, corpse) {
   const w = p.world;
   let key = sk.m.sum, def;
   if (SUMMONS[key] && SUMMONS[key].court) [key, def] = courtDef(key, p); // the Slime Lord's rainbow broods
+  else if (SUMMONS[key] && SUMMONS[key].grubs) { [key, def] = grubDef(p); if (!def) { rouseBrood(p); return null; } } // Carrion Grubs hatch missing types first; a full brood is invigorated
   else { if (SUMMONS[key] && SUMMONS[key].pool) key = pick(SUMMONS[key].pool); def = SUMMONS[key]; } // Grave Warband, Conclave of Bones
   if (!def) return null;
+  // Begin optional 3D asset loads as the summon is created; its painted art remains the fallback until ready.
+  preloadDragons(key); preloadBirds(key);
   const morph = p && p.isPlayer ? skillMorphFor(p, sk) : null;
   const sp = 1 + ((p.st && p.st.summonPct) || 0) / 100;
   const avg = (dmgRange[0] + dmgRange[1]) / 2;

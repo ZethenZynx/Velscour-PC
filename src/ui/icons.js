@@ -15,6 +15,7 @@ import { NOTES } from '../data/notation.js';
 import { drawGlyph } from '../gfx/notation.js';
 import { drawSun, drawMoon, drawBlackHole, drawChartStar } from '../gfx/cosmos.js';
 import { slimeIconParts } from '../gfx/slimeart.js';
+import { GAME_BUILD_ID } from '../data/build-version.js';
 
 const cache = new Map();
 const urlCache = new Map();
@@ -34,6 +35,19 @@ const PAINTED_SKILL_SHEETS = new Set([
 ]);
 const skillSheets = new Map(); // `${classId}_${kind}` -> { status: 'loading'|'ready'|'missing', img, promise }
 let sheetLoadFn = null, sheetLoadTimer = 0;
+
+const beastIcons = new Map();
+function beastIcon(name) {
+  let e = beastIcons.get(name);
+  if (!e) {
+    e = { img: new Image(), ok: false, failed: false };
+    e.img.onload = () => { e.ok = true; };
+    e.img.onerror = () => { e.failed = true; };
+    e.img.src = 'assets/models/beasts/icons/' + name + '.webp?v=' + encodeURIComponent(GAME_BUILD_ID);
+    beastIcons.set(name, e);
+  }
+  return e.ok ? e.img : null;
+}
 
 /** Register a batched callback invoked whenever a skill or talent PNG sheet finishes loading. */
 export function onSkillSheetLoad(fn) { sheetLoadFn = fn; }
@@ -273,6 +287,11 @@ export function skillIcon(sk, size = 64) {
         break;
       }
       const look = def && def.look;
+      if (look && look.icon3d) {
+        const im = beastIcon(look.icon3d);
+        if (im) { x.drawImage(im, -26, -26, 52, 52); break; }
+        if (!beastIcons.get(look.icon3d)?.failed) keep = false;
+      }
       const art = look && (look.icon || (Array.isArray(look.art) ? look.art[0] : look.art));
       let img = art ? enemyImage(art) : null;
       if (art && !img) keep = false;

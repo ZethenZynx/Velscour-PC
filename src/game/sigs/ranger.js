@@ -6,7 +6,7 @@
 import { G, stat, power, sigO, toughest, foesNear, headAt, rand, TAU } from './common.js';
 import { isoX, isoY, HW, HH, camera } from '../../core/view.js';
 import { sfx } from '../../core/audio.js';
-import { addEffect, Ring, floatText, spawn, burst } from '../../gfx/vfx.js';
+import { addEffect, addDecal, Ring, floatText, spawn, burst } from '../../gfx/vfx.js';
 import { hit } from '../combat.js';
 import { drawPhoenix3D, phoenixPoints, PHOENIX_TILE } from '../../gfx/phoenix3d.js';
 
@@ -47,7 +47,7 @@ function feather(ctx, x, y, a, lit, s = 1) {
 const featherBurst = (x, y, z, n) => { for (let i = 0; i < n; i++) { const a = rand(TAU), v = rand(1, 3); spawn({ type: 'shard', x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand(10, 70), g: 40, drag: 2, life: rand(0.6, 1.2), size: rand(2, 3.5), size1: 1, color: i % 3 ? GOLD : FLAME, rot: a, vr: rand(-6, 6) }); } };
 
 class Stoop {
-  constructor(p, s, q) { Object.assign(this, { p, s, q, t: 0, dur: 0.5, hitDone: false, x0: s.hx, y0: s.hy, z0: s.hz }); }
+  constructor(p, s, q) { Object.assign(this, { p, s, q, t: 0, emit: 0, dur: 0.5, hitDone: false, x0: s.hx, y0: s.hy, z0: s.hz }); }
   update(dt) {
     const s = this.s, q = this.q, p = this.p;
     this.t += dt;
@@ -59,11 +59,20 @@ class Stoop {
       if (!q.dead) hit(p, q, P * 8, 'phys', sigO({ bleed: true, knock: 0.6 }));
       for (const c of foesNear(p, q.x, q.y, 2.2).filter((c) => c !== q).slice(0, 2)) { hit(p, c, P * 3, 'phys', sigO({ bleed: true })); featherBurst(c.x, c.y, 26, 5); }
       featherBurst(q.x, q.y, 30, G.touch ? 10 : 20);
-      addEffect(new Ring(q.x, q.y, 0.1, 1.8, 0.35, GOLD, 4));
+      addEffect(new Ring(q.x, q.y, 0.1, 1.9, 0.45, GOLD, 4));
+      addEffect(new Ring(q.x, q.y, 0.2, 2.6, 0.8, FLAME, 2.5));
+      addDecal(q.x, q.y, 'rgba(10,6,4,0.6)', 0.9, 'scorch', 0.7);
       burst(q.x, q.y, 26, 'blood', 12, 3); burst(q.x, q.y, 30, 'fire', G.touch ? 8 : 16, 3.5);
       camera.shake(5); sfx('crit', 0.9);
     }
     if (k >= 1) { s.hz += dt * 160; s.dive = null; return this.t < this.dur + 0.4 ? true : false; }
+    // A short flame tail enriches the dive at a fixed, bounded rate independent of frame rate.
+    this.emit += dt * 18;
+    if (this.emit >= 1) {
+      this.emit -= 1;
+      spawn({ type: 'flame', x: s.hx + rand(-0.12, 0.12), y: s.hy + rand(-0.12, 0.12), z: s.hz + rand(-4, 4),
+        vz: rand(0, 20), life: rand(0.25, 0.45), size: rand(2.4, 3.6), size1: 0.6, add: true });
+    }
     if (Math.random() < 0.7) spawn({ type: 'streak', x: s.hx, y: s.hy, z: s.hz, vx: (this.x0 - q.x) * 0.6, vy: (this.y0 - q.y) * 0.6, vz: (this.z0 - 24) * 0.6, life: 0.22, size: 2.5, color: Math.random() < 0.5 ? GOLD : FLAME, add: true });
     return true;
   }
@@ -127,7 +136,8 @@ export default {
     for (; s.emit >= 1; s.emit--) {
       const r = Math.random(), a = r < 0.62 ? P.tail[Math.floor(Math.random() * 5)] : r < 0.9 ? P.wings[r < 0.76 ? 0 : 1] : P.crest;
       const x = s.hx + a[0], y = s.hy + a[1], z = s.hz + a[2], c = EMBERS[Math.floor(Math.random() * EMBERS.length)];
-      if (Math.random() < 0.55) spawn({ type: 'glow', x, y, z, vx: rand(-0.25, 0.25), vy: rand(-0.25, 0.25), vz: rand(-4, 14), g: -14, drag: 1.5, life: rand(0.45, 0.95), size: rand(1.1, 2.1) * (1 + heat * 0.4), size1: 0.2, color: c, add: true });
+      if (Math.random() < 0.2) spawn({ type: 'flame', x, y, z, vx: rand(-0.2, 0.2), vy: rand(-0.2, 0.2), vz: rand(2, 16), g: -12, drag: 1.5, life: rand(0.3, 0.6), size: rand(1.5, 2.5) * (1 + heat * 0.5), size1: 0.4, add: true });
+      else if (Math.random() < 0.55) spawn({ type: 'glow', x, y, z, vx: rand(-0.25, 0.25), vy: rand(-0.25, 0.25), vz: rand(-4, 14), g: -14, drag: 1.5, life: rand(0.45, 0.95), size: rand(1.1, 2.1) * (1 + heat * 0.4), size1: 0.2, color: c, add: true });
       else if (Math.random() < 0.9) spawn({ type: 'dot', x, y, z, vx: rand(-0.4, 0.4), vy: rand(-0.4, 0.4), vz: rand(-12, 22), g: 28, drag: 1.2, life: rand(0.35, 0.8), size: rand(1, 1.8), size1: 0.4, color: c, add: true });
       else spawn({ type: 'shard', x, y, z, vx: rand(-0.3, 0.3), vy: rand(-0.3, 0.3), vz: rand(0, 15), g: 22, drag: 2, life: rand(0.8, 1.3), size: rand(1.4, 2.1), size1: 0.6, color: Math.random() < 0.5 ? GOLD : FLAME, rot: rand(TAU), vr: rand(-5, 5), add: true });
     }
@@ -159,7 +169,10 @@ export default {
     }
     // the phoenix itself, with its shadow on the floor
     const hx = isoX(s.hx, s.hy), hy = isoY(s.hx, s.hy);
-    ctx.globalAlpha = 0.25; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(hx, hy, 11, 4, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+    const near = 1 - 0.5 * Math.min(1, s.hz / HAWK_Z);
+    ctx.globalAlpha = 0.2 + 0.2 * near; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(hx, hy, 22 * (1.4 - near * 0.5), 8 * (1.4 - near * 0.5), 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+    glow(ctx, FLAME, hx, hy, 46, 0.16 + 0.14 * (s.feathers / FEATHERS));
+    glow(ctx, GOLD, hx, hy, 22, 0.1 + 0.1 * (s.feathers / FEATHERS));
     if (!drawPhoenix3D(ctx, hx, hy - s.hz, this.pose(s, t))) drawHawk(ctx, hx, hy - s.hz, s.head || 0, s.flap, s.fv, G.touch ? 1.6 : 2);
   },
   ground(ctx, p, s, t) {

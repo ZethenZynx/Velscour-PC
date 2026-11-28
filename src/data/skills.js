@@ -70,9 +70,9 @@ for (const [cls, trees] of Object.entries(SKILLDATA)) {
   trees.forEach((tree, t) => {
     tree.forEach((line, i) => {
       const [name, kind, el, fx, mods] = line.split('|');
-      const row = Math.floor(i / 3), col = i % 3;
+      const gridRow = Math.floor(i / 3), row = Math.min(2, gridRow), col = i % 3;
       const sk = {
-        id: `${cls}.${t}.${i}`, classId: cls, tree: t, idx: i, row, col, tierRow: row * 2, name, kind, el, fx, m: parseMods(mods || ''),
+        id: `${cls}.${t}.${i}`, classId: cls, tree: t, idx: i, row, gridRow, col, tierRow: row * 2, name, kind, el, fx, m: parseMods(mods || ''),
         reqLevel: ROW_LEVELS[row], prereq: i >= 3 ? `${cls}.${t}.${i - 3}` : null,
       };
       if (!sk.m.note && fx.startsWith('n_')) sk.m.note = fx.slice(2); // a Bard note projectile writes its own glyph

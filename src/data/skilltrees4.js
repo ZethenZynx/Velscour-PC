@@ -95,6 +95,7 @@ export const TREE4 = {
     'Grave Moon Rising|aoe|shadow|eruption|r=1.9 dmg=2 cd=4',
     'Eclipse of Wings|nova|shadow|crow|n=3 r=2.1 cd=6',
     'Moonfall Cataclysm|rain|shadow|meteor|n=16 r=2.2 dur=3 cd=9',
+    'Carrion Grubs|summon|poison|grub|sum=grub n=3 max=7 cd=1.5',
   ],
   bard: [
     'Bright Note|proj|light|n_q|free wc=0.95 pierce cresc',
