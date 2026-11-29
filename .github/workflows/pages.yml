@@ -38,6 +38,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PAGES_ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
+          stable_count=0
           for attempt in $(seq 1 30); do
             artifact_count=$(curl --fail --silent --show-error \
               -H "Accept: application/vnd.github+json" \
@@ -45,8 +46,16 @@ jobs:
               "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
               | jq --arg name "${PAGES_ARTIFACT_NAME}" '[.artifacts[] | select(.name == $name and .expired == false)] | length')
             if [ "${artifact_count}" = "1" ]; then
-              echo "Pages artifact ${PAGES_ARTIFACT_NAME} is available."
-              exit 0
+              stable_count=$((stable_count + 1))
+              if [ "${stable_count}" -ge 3 ]; then
+                echo "Pages artifact ${PAGES_ARTIFACT_NAME} is stably registered."
+                # The Actions artifact listing can lead the Pages deployment
+                # service's artifact index. Give that index time to catch up.
+                sleep 5
+                exit 0
+              fi
+            else
+              stable_count=0
             fi
             sleep 2
           done
