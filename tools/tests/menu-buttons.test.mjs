@@ -36,6 +36,7 @@ test('button presentation reuses an equal square action-slot frame at desktop an
   assert.match(css, /\.hbtn\s*\{[^}]*width:\s*52px;[^}]*height:\s*52px/s);
   assert.match(css, /body\.touch \.hbtn\s*\{[^}]*width:\s*38px;[^}]*height:\s*38px/s);
   assert.match(css, /body\.touch\.portrait \.hbtn\s*\{[^}]*width:\s*32px;[^}]*height:\s*32px/s);
+  assert.match(css, /\.hbtn img\s*\{[^}]*width:\s*90%;[^}]*height:\s*90%;[^}]*object-fit:\s*contain/s);
   assert.match(css, /menu-button-frame\.webp/);
 });
 

@@ -355,7 +355,7 @@ body.touch.portrait #hud-btncol { display: contents; }
 #hud-buttons { display: flex; gap: 2px; }
 .hbtn { position: relative; flex: 0 0 52px; width: 52px; height: 52px; box-sizing: border-box; border: 0; border-radius: 4px; background: none; cursor: pointer; padding: 0; display: grid; place-items: center; pointer-events: auto; }
 .hbtn::before { content: ""; position: absolute; inset: 0; background: url('../assets/ui/menu-button-frame.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 2px 3px #000); transition: filter .12s; pointer-events: none; }
-.hbtn img { position: relative; z-index: 1; display: block; width: 82%; height: 82%; margin: 0; object-fit: contain; filter: drop-shadow(0 1px 2px #000); transition: filter .12s, transform .12s; }
+.hbtn img { position: relative; z-index: 1; display: block; width: 90%; height: 90%; margin: 0; object-fit: contain; filter: drop-shadow(0 1px 2px #000); transition: filter .12s, transform .12s; }
 .hbtn:hover::before { filter: brightness(1.14) drop-shadow(0 0 4px rgba(255,190,90,.58)); }
 .hbtn:hover img { filter: drop-shadow(0 0 4px rgba(255,190,90,.7)) brightness(1.12); }
 .hbtn:active img { transform: translateY(1px) scale(.95); }
