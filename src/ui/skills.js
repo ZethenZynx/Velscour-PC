@@ -332,7 +332,7 @@ export function renderTree(body) {
   mb.title = 'Cast several skills with one key (ui/macros.js)';
   mb.onclick = () => G.ui.macros.open();
   const tbBtn = el('button', 'btn small', `Talents (T)${c.talentPoints > 0 ? ` [${c.talentPoints}]` : ''}`);
-  tbBtn.title = 'Open Passive Talent Tree (T)';
+  tbBtn.title = 'Open Talents (T)';
   tbBtn.onclick = () => {
     sfx('ui');
     UI.closePanel('tree');

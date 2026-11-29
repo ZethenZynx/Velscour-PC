@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090706">
-  <title>VELSCOUR WIKI — Interactive Talent Tree Calculator &amp; 456-Node Compendium</title>
-  <meta name="description" content="Plan and share Velscour PC character builds with the interactive 5-Tier Passive Talent Calculator across all 19 classes, or search all 456 passive talents, exclusive A/B skill morphs, and apex keystones.">
+  <title>VELSCOUR WIKI — Interactive Talents Calculator &amp; 456-Node Compendium</title>
+  <meta name="description" content="Plan and share Velscour PC character builds with the interactive 5-Tier Talents Calculator across all 19 classes, or search all 456 talents, exclusive A/B skill morphs, and apex keystones.">
   <link rel="icon" type="image/png" href="assets/ui/icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="css/wiki.css">
   <style>
     /* ======================================================================
-       PASSIVE TALENT CALCULATOR & 456-NODE COMPENDIUM — PAGE STYLES
+       TALENTS CALCULATOR & 456-NODE COMPENDIUM — PAGE STYLES
        ====================================================================== */
     .cls-dot {
       width: 8px;
@@ -648,7 +648,7 @@
   <section class="wiki-page-hero">
     <div class="wiki-page-hero-inner">
       <span class="wiki-eyebrow">5-Tier Branching Build Planner &amp; Morph Archive</span>
-      <h1 class="wiki-page-title">PASSIVE TALENT TREES <span>&amp; SKILL MORPHS</span></h1>
+      <h1 class="wiki-page-title">TALENTS <span>&amp; SKILL MORPHS</span></h1>
       <p class="wiki-page-desc">
         Every class commands three 5-tier passive branches (8 nodes per branch, 24 per class, 456 total). Heroes earn
         <b>+1 Talent Point every 5 levels</b> (20 points at Level 100). Tier 2 (Lv 10) and Tier 4 (Lv 30) present
@@ -1154,7 +1154,7 @@
       const why = getWhyCannotInvest(simChar, node);
       const branch = CLASS_TALENTS[node.classId]?.[node.branch];
       const affectedSkills = getAffectedSkillsForNode(node);
-      const tierLabel = TIER_META[node.row]?.sub || 'Passive Talent';
+      const tierLabel = TIER_META[node.row]?.sub || 'Talent';
 
       return `
         <div class="panel-kicker">
@@ -1549,7 +1549,7 @@
           <div class="wiki-toolbar-row">
             <div class="wiki-search-field">
               <input type="search" id="comp-search-input" value="${escapeHtml(state.q)}"
-                placeholder="Search all 456 passive talents, morphed skill names, keystones, stats, or mechanics...">
+                placeholder="Search all 456 talents, morphed skill names, keystones, stats, or mechanics...">
             </div>
             <select class="wiki-select" id="comp-class-select">
               <option value="all">All 19 Classes</option>
@@ -1606,7 +1606,7 @@
 
         const grid = document.getElementById('comp-results-grid');
         if (!matches.length) {
-          grid.innerHTML = `<div class="empty-state-box" style="grid-column:1/-1">No passive talents matched your search filters.</div>`;
+          grid.innerHTML = `<div class="empty-state-box" style="grid-column:1/-1">No talents matched your search filters.</div>`;
           return;
         }
 

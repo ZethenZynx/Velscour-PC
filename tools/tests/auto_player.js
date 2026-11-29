@@ -653,7 +653,7 @@ export const Auto = {
   hammersSince: 1,
   countFocus(sk) { if (sk.m.ricochet) this.hammersSince = 0; else if (isHammer(sk)) this.hammersSince++; },
 
-  /** Spend dedicated Talent Points (awarded 1 every 5 hero levels) on the Passive Talent Tree (T). */
+  /** Spend dedicated Talent Points (awarded 1 every 5 hero levels) in Talents (T). */
   spendTalents() {
     const p = G.player, c = G.char;
     const tBranches = CLASS_TALENTS[c.classId];

@@ -99,10 +99,10 @@ const fail = (msg) => { console.log('FAIL', msg); process.exitCode = 1; };
   const menuButtons = await page.evaluate(() => {
     const group = document.querySelector('#hud-buttons'), contact = document.querySelector('#velscour-skull'), achievements = document.querySelector('#achievements-btn');
     const rects = [...group.querySelectorAll('.hbtn')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
-    return { count: group.querySelectorAll('.hbtn').length, contactInGroup: group.contains(contact), contactOutsideMinimap: !document.querySelector('#minimap-wrap').contains(contact), achievementsInGroup: group.contains(achievements), rects, labels: [contact.title, achievements.title] };
+    return { count: group.querySelectorAll('.hbtn').length, contactInGroup: group.contains(contact), contactOutsideMinimap: !document.querySelector('#minimap-wrap').contains(contact), achievementsInGroup: group.contains(achievements), rects, labels: [contact.getAttribute('aria-label'), achievements.getAttribute('aria-label')] };
   });
   if (menuButtons.count !== 8 || !menuButtons.contactInGroup || !menuButtons.contactOutsideMinimap || !menuButtons.achievementsInGroup) fail('Contact/Achievements are not in the shared menu group: ' + JSON.stringify(menuButtons));
-  if (menuButtons.rects.some((r) => r[0] !== menuButtons.rects[0][0] || r[1] !== menuButtons.rects[0][1])) fail('HUD menu buttons do not share dimensions: ' + JSON.stringify(menuButtons.rects));
+  if (menuButtons.rects.some((r) => r[0] !== menuButtons.rects[0][0] || r[1] !== menuButtons.rects[0][1])) fail('Menu Buttons do not share dimensions: ' + JSON.stringify(menuButtons.rects));
   if (JSON.stringify(menuButtons.labels) !== JSON.stringify(['Contact Velscour', 'Achievements'])) fail('Contact/Achievements tooltips missing: ' + JSON.stringify(menuButtons.labels));
   await page.click('.hbtn[data-act="quest"]');
   await page.waitForTimeout(400);

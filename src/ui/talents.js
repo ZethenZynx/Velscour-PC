@@ -1,4 +1,4 @@
-// Passive Talent Tree UI (opened with T or from the HUD / Skill Tree header).
+// Talents UI (opened with T or from the HUD / Skill Tree header).
 import { G } from '../state.js';
 import { el, escapeHtml } from '../core/util.js';
 import { sfx } from '../core/audio.js';
@@ -86,13 +86,13 @@ function handleRespecTalents() {
     return;
   }
   UI.confirm(
-    'Respec Passive Talents',
-    `Refund all <b>${spent}</b> spent passive talent points and unlock all branch choices for <b class="gold-text">${cost.toLocaleString()} gold</b>?`,
+    'Respec Talents',
+    `Refund all <b>${spent}</b> spent talent points and unlock all branch choices for <b class="gold-text">${cost.toLocaleString()} gold</b>?`,
     () => {
       const refunded = respecTalents(c);
       c.gold -= cost;
       sfx('buff');
-      UI.log(`Passive Talents reset: <b>${refunded}</b> points refunded for ${cost.toLocaleString()} gold.`, '#ffd860');
+      UI.log(`Talents reset: <b>${refunded}</b> points refunded for ${cost.toLocaleString()} gold.`, '#ffd860');
       G.player.recompute();
       UI.refresh();
       G.game.autosave();
@@ -105,7 +105,7 @@ function renderTalentDetail(node) {
   const c = G.char;
   const box = el('div', 'skill-detail talent-detail');
   if (!node) {
-    box.innerHTML = `<div class="dim">Select a passive talent or skill morph to inspect its effects. Tier 2 (Lv 10), Tier 4 (Lv 30), and Tier 5 (Lv 45) nodes are <b>mutually exclusive A/B choices</b> that transform your active skills and define your build.</div>`;
+    box.innerHTML = `<div class="dim">Select a talent or skill morph to inspect its effects. Tier 2 (Lv 10), Tier 4 (Lv 30), and Tier 5 (Lv 45) nodes are <b>mutually exclusive A/B choices</b> that transform your active skills and define your build.</div>`;
     return box;
   }
   const cur = getTalents(c)[node.id] || 0;
@@ -292,5 +292,5 @@ export function renderTalents(body) {
 
 export function toggleTalents() {
   if (UI.isOpen('talents')) UI.closePanel('talents');
-  else UI.openPanel('talents', 'Passive Talents (T)', renderTalents, { width: 'min(920px, 96vw)' });
+  else UI.openPanel('talents', 'Talents (T)', renderTalents, { width: 'min(920px, 96vw)' });
 }

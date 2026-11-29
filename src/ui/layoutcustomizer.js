@@ -3,7 +3,7 @@ import { el, escapeHtml } from '../core/util.js';
 import { UI } from './ui.js';
 import {
   activeLayoutMap, characterLayoutId, clampUILayoutAnchor, cloneLayoutValue, createDefaultLayoutState, effectiveLayoutEntry, snapUILayoutPosition,
-  exportLayoutProfile, importLayoutProfile, layoutEditorRect, layoutParentScale, migrateEnvironmentInfoLayout, migrateGroupedHudLayout, normalizeLayoutEntry, normalizeLayoutState,
+  exportLayoutProfile, importLayoutProfile, layoutEditorRect, layoutParentScale, migrateEnvironmentInfoLayout, migrateGroupedHudLayout, migrateMinimapSquareBounds, normalizeLayoutEntry, normalizeLayoutState,
   writableLayoutEntry,
 } from './ui-layout.mjs';
 
@@ -14,11 +14,11 @@ const DEFINITIONS = [
   ['class-resource', 'Class resource', '#gauge-box', .5, .75],
   ['special-actions', 'Special ability buttons', '#special-actions', .5, .68],
   ['buff-icons', 'Buff Icons', '#buff-row', .02, .53], ['debuff-icons', 'Debuff Icons', '#debuff-row', .02, .59], ['statistics', 'Character stats and damage meter', '#hero-stats', .02, .19],
-  ['current-enemy', 'Current / previous enemy', '#target-box', .02, .36], ['minimap', 'Minimap and markers', '#minimap-row', .84, .03],
+  ['current-enemy', 'Current / previous enemy', '#target-box', .02, .36], ['minimap', 'Minimap and markers', '#minimap-wrap', .84, .03],
   ['boss-health', 'Boss health bar', '#boss-bar', .5, .03], ['quest-tracker', 'Objective and event tracker', '#sand-objective', .77, .28],
   ['rift-tracker', 'Endgame objectives', '#rift-bar', .76, .2],
   ['notifications', 'Notifications and event announcements', '#center-msg', .5, .42], ['adventurers-log', "Adventurer's Log", '#game-chat', .02, .58],
-  ['game-log', 'Combat and loot messages', '#log', .02, .69], ['hud-buttons', 'HUD menu buttons', '#hud-buttons', .96, .62],
+  ['game-log', 'Combat and loot messages', '#log', .02, .69], ['hud-buttons', 'Menu Buttons', '#hud-buttons', .96, .62],
   ['damage-numbers', 'Floating damage numbers', null, .5, .5, 'canvas'],
 ];
 const DEFAULTS = new Map(DEFINITIONS.map(([id, label, selector, x, y, mode]) => [id, { id, label, selector, x, y, mode }]));
@@ -70,8 +70,8 @@ function layoutState() {
   if (!G.settings.uiLayouts || typeof G.settings.uiLayouts !== 'object') G.settings.uiLayouts = createDefaultLayoutState();
   else G.settings.uiLayouts = normalizeLayoutState(G.settings.uiLayouts);
   const state = G.settings.uiLayouts;
-  const migratedEnvironment = migrateEnvironmentInfoLayout(state), migratedHud = migrateGroupedHudLayout(state);
-  if (migratedEnvironment || migratedHud) saveSettings();
+  const migratedEnvironment = migrateEnvironmentInfoLayout(state), migratedHud = migrateGroupedHudLayout(state), migratedMinimap = migrateMinimapSquareBounds(state);
+  if (migratedEnvironment || migratedHud || migratedMinimap) saveSettings();
   return state;
 }
 
@@ -197,6 +197,7 @@ export const UILayoutCustomizer = {
       else if (entry.height && !entry.width) w = h * ratio;
       else if (entry.width && entry.height) h = w / ratio;
     }
+    if (id === 'minimap') w = h = Math.max(w, h);
     const positioned = entry.x != null || entry.y != null;
     const anchor = clampUILayoutAnchor(entry.x == null ? rect.left : entry.x * innerWidth, entry.y == null ? rect.top : entry.y * innerHeight,
       w * parentScale.x, h * parentScale.y, k, { width: innerWidth, height: innerHeight });
@@ -215,7 +216,7 @@ export const UILayoutCustomizer = {
     setManagedStyle(node, 'box-sizing', 'border-box', positioned && !!(entry.width || entry.height));
     setManagedStyle(node, 'scale', String(k), entry.scale !== 100);
     setManagedStyle(node, 'opacity', String(entry.opacity / 100), entry.opacity !== 100);
-    const sized = id === 'main-action-bar' ? !!(entry.width || entry.height) : false;
+    const sized = id === 'main-action-bar' ? !!(entry.width || entry.height) : id === 'minimap';
     setManagedStyle(node, 'width', `${w}px`, !!entry.width || sized);
     setManagedStyle(node, 'height', `${h}px`, !!entry.height || sized);
     appliedStyleText.set(node, layoutStyleSnapshot(node));

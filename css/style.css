@@ -346,16 +346,22 @@ body.touch.portrait #hud-btncol { display: contents; }
 .buff::after { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 2px; background: #ffe19a; transform: scaleX(var(--buff-progress, 1)); transform-origin: left center; pointer-events: none; }
 .buff.no-duration-progress::after { display: none; }
 #hud-top-right { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-#minimap-row { display: flex; align-items: center; padding-right: 60px; }
-/* the minimap fills the open middle of the ring art, which overhangs it by about a fifth on every side */
-#minimap-wrap { position: relative; width: 150px; aspect-ratio: 303 / 285.5; margin: 30px 32px 32px; }
-#minimap { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; background: rgba(0,0,0,.6); cursor: pointer; }
-#minimap-ring { position: absolute; width: 140%; pointer-events: none; filter: drop-shadow(0 2px 6px #000); }
+#minimap-row { display: flex; align-items: center; padding: 0; }
+/* The editor boundary is square and contains the whole ring; the outer margin only
+   preserves the map's prior default screen position after removing its old reserve. */
+#minimap-wrap { position: relative; flex: 0 0 210px; width: 210px; height: 210px; aspect-ratio: 1; margin: 0 60px 0 0; }
+#minimap { position: absolute; width: auto; height: auto; border-radius: 50%; background: rgba(0,0,0,.6); cursor: pointer; }
+#minimap-ring { position: absolute; height: auto; pointer-events: none; filter: drop-shadow(0 2px 6px #000); }
 #hud-buttons { display: flex; gap: 2px; }
-.hbtn { position: relative; flex: 0 0 52px; width: 52px; height: 56px; border: 0; background: none; cursor: pointer; padding: 0; display: block; pointer-events: auto; }
+.hbtn { position: relative; flex: 0 0 52px; width: 52px; height: 56px; border: 0; border-radius: 7px; background: none; cursor: pointer; padding: 0; display: block; pointer-events: auto; }
 .hbtn img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 3px #000); transition: filter .12s, transform .12s; }
-.hbtn:hover img { filter: drop-shadow(0 0 5px rgba(255,190,90,.75)) brightness(1.15); }
-.hbtn:active img { transform: scale(.94); }
+.hbtn:hover img { filter: drop-shadow(0 0 5px rgba(255,190,90,.75)) brightness(1.12); }
+.hbtn:active img { transform: translateY(1px) scale(.95); }
+.hbtn.active img { filter: drop-shadow(0 0 5px rgba(125,187,226,.72)) brightness(1.08); }
+.hbtn:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+.menu-tip-title { display: block; margin-bottom: 3px; color: var(--gold-bright); font-family: var(--font-head); }
+#tooltip .menu-tip-title + div { color: var(--text); }
+#tooltip .menu-tip-title ~ small { display: block; margin-top: 5px; color: #cbb88f; }
 .hbtn.first-skill-highlight { z-index: 101; outline: 2px solid var(--gold-bright); outline-offset: 2px; border-radius: 6px; animation: first-skill-pulse 1s ease-in-out infinite; }
 @keyframes first-skill-pulse { 50% { filter: drop-shadow(0 0 10px rgba(255,190,70,.95)); transform: scale(1.06); } }
 .first-skill-tutorial-guide { position: fixed; z-index: 102; box-sizing: border-box; width: min(330px, calc(100vw - 16px)); padding: 10px 12px; border: 1px solid var(--gold-dim); border-radius: 4px; background: linear-gradient(#21160f, #0d0806); color: var(--text); font: 14px/1.35 var(--font-body); box-shadow: 0 5px 18px #000b, inset 0 1px rgba(255,225,165,.06); pointer-events: none; user-select: none; }
@@ -703,7 +709,7 @@ body.touch .reliquary-panel .codex-cell { width: 34px; height: 34px; }
 .skill-detail h3 { margin: 0 0 2px; font: 700 18px var(--font-head); color: var(--gold-bright); }
 .skill-detail .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 8px; background: #2a1a0e; border: 1px solid var(--line); margin-right: 4px; color: var(--text-dim); }
 
-/* Passive Talent Tree (T) */
+/* Talents (T) */
 .talent-branches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 10px 0; }
 @media (max-width: 720px) { .talent-branches { grid-template-columns: 1fr; } }
 .talent-branch { background: rgba(14,9,6,0.72); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px 10px; display: flex; flex-direction: column; gap: 8px; }
@@ -1151,7 +1157,7 @@ body.touch .credits-event { top: 67%; }
 body.touch { --hud-w: min(56vw, calc(100vh * 1.25)); }
 /* nudge the bar left, clear of the skill buttons and their page flip */
 body.touch #hud-bar { left: calc(50% - 4vw); }
-body.touch #minimap-wrap { width: 84px; margin: 17px 18px 18px; }
+body.touch #minimap-wrap { flex-basis: 118px; width: 118px; height: 118px; margin: 0 40px 0 0; }
 body.touch #hud-top-right { flex-direction: row-reverse; align-items: flex-start; }
 body.touch #hud-buttons { flex-wrap: wrap; justify-content: flex-end; max-width: 46vw; }
 body.touch { --cc-left: max(41%, calc(146px + min(200px, 24vw))); } /* the centre column (landscape), clear of the stats and the minimap */
@@ -1223,14 +1229,13 @@ body.touch.portrait #hud-top-right {
   display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto;
   grid-template-areas: "buttons minimap" ". .";
   align-items: center; justify-items: end; gap: 6px 8px;
-  right: max(6px, env(safe-area-inset-right)); top: max(6px, env(safe-area-inset-top));
-  max-width: 65vw; padding-right: 46px; pointer-events: none; justify-content: end;
+  right: calc(max(6px, env(safe-area-inset-right)) + 46px); top: max(6px, env(safe-area-inset-top));
+  max-width: 65vw; padding-right: 0; pointer-events: none; justify-content: end;
 }
 body.touch.portrait #minimap-row, body.touch.portrait #hud-btncol { display: contents; }
 body.touch.portrait #hud-buttons { grid-area: buttons; display: grid; grid-template-columns: repeat(2, 32px); grid-template-rows: repeat(4, 34px); gap: 4px; margin: 0; max-width: none; pointer-events: none; }
 body.touch.portrait .hbtn { flex-basis: 32px; width: 32px; height: 34px; pointer-events: auto; }
-body.touch.portrait #minimap-wrap { grid-area: minimap; width: 108px; aspect-ratio: 303 / 285.5; margin: 0; pointer-events: none; }
-body.touch #minimap-row { padding-right: 40px; }
+body.touch.portrait #minimap-wrap { grid-area: minimap; flex-basis: 152px; width: 152px; height: 152px; aspect-ratio: 1; margin: 0; pointer-events: none; }
 body.touch.portrait #boss-bar { top:calc(max(168px,calc(env(safe-area-inset-top) + 160px)) + var(--hb-target-offset,0px)); left:50%; width:min(calc(92vw * var(--hb-target-width,1)),420px); height:min(calc(var(--hb-target-base-height) * var(--hb-target-height,1)),18vh); }
 body.touch.portrait #madness { position: absolute; left: calc(100vw - max(5px, env(safe-area-inset-right)) - 21vw); top: calc(max(284px, env(safe-area-inset-top) + 276px) - 100vh + var(--hud-w) * var(--hud-k)); bottom: auto; width: 42vw; }
 body.touch.portrait #barbarian-rage { position: relative; left: auto; top: auto; bottom: auto; width: 100%; }

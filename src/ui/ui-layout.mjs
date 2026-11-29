@@ -56,6 +56,7 @@ export function normalizeLayoutState(value = {}) {
   state.activeProfile = state.profiles[value.activeProfile] ? value.activeProfile : 'default';
   state.characterSpecific = !!value.characterSpecific;
   state.grid = Math.round(Math.max(4, Math.min(128, Number(value.grid) || 16)));
+  state.minimapBoundsVersion = Math.max(0, Math.floor(Number(value.minimapBoundsVersion) || 0));
   for (const key of ['snapGrid', 'snapEdges', 'snapNeighbors', 'showHidden']) if (key in value) state[key] = !!value[key];
   return state;
 }
@@ -100,6 +101,21 @@ export function migrateGroupedHudLayout(state) {
     for (const [characterId, layouts] of Object.entries(profile.characterOverrides || {})) migrate(layouts, profile.characterOverrideFields?.[characterId]);
   }
   return changed;
+}
+
+/** Convert legacy minimap editor widths from the old hole-plus-reserved-padding row to the new outer ring square. */
+export function migrateMinimapSquareBounds(state) {
+  if (!state || state.minimapBoundsVersion >= 1) return false;
+  for (const profile of Object.values(state.profiles || {})) {
+    const migrate = (layouts) => {
+      const entry = layouts?.minimap;
+      if (entry && entry.width !== null && entry.width !== '' && Number.isFinite(Number(entry.width))) entry.width = Math.max(80, Number(entry.width) - 64);
+    };
+    migrate(profile.layouts);
+    for (const layouts of Object.values(profile.characterOverrides || {})) migrate(layouts);
+  }
+  state.minimapBoundsVersion = 1;
+  return true;
 }
 
 /** Convert a live element's viewport box directly to the editor's screen-pixel coordinates. */

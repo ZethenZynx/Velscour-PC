@@ -65,6 +65,37 @@ import { CharacterPortrait } from './characterportrait.js';
 import { effectRemainingSeconds, formatEffectDuration, potionRegenBuffs } from './buff-state.mjs';
 
 const POTIONS = ['hp', 'mp', 'rejuv', 'fury'];
+const MENU_BUTTONS = Object.freeze([
+  { act: 'character', label: 'Character & Stats', description: 'View your attributes, defenses, and character details.', shortcut: 'C', icon: 'menu_stats.svg', alt: 'Character and stats', badge: 'stat-badge' },
+  { act: 'inventory', label: 'Backpack', description: 'Manage equipment, items, and consumables.', shortcut: 'I', icon: 'menu_inventory.svg', alt: 'Inventory' },
+  { act: 'skills', label: 'Skill Tree', description: 'View and assign active abilities.', shortcut: 'K', icon: 'menu_skills.svg', alt: 'Skill Tree', badge: 'sp-badge' },
+  { act: 'talents', label: 'Talents', description: 'View and assign talents.', shortcut: 'T', icon: 'menu_talents.svg', alt: 'Talents', badge: 'talent-badge' },
+  { act: 'quest', label: 'Quest Log', description: 'Review current quests and objectives.', shortcut: 'Q', icon: 'menu_quest.svg', alt: 'Quest Log' },
+  { act: 'contact', label: 'Contact Velscour', description: 'Enter a password to travel to a hidden destination.', shortcut: '', icon: 'menu_contact.svg', alt: 'Contact Velscour', id: 'velscour-skull' },
+  { act: 'achievements', label: 'Achievements', description: 'Achievement tracking is coming soon.', shortcut: '', icon: 'menu_achievements.svg', alt: 'Achievements', id: 'achievements-btn' },
+  { act: 'menu', label: 'Menu', description: 'Open game options and return-to-title controls.', shortcut: 'Esc', icon: 'menu_menu.svg', alt: 'Menu' },
+]);
+const MENU_PANEL_BY_ACTION = Object.freeze({ character: 'character', inventory: 'inventory', skills: 'tree', talents: 'talents', quest: 'quest' });
+let menuTipTimer = 0;
+function menuTooltip(button, item) {
+  const shortcut = item.shortcut ? `<small>Key ${escapeHtml(item.shortcut)}</small>` : '';
+  return `<b class="menu-tip-title">${escapeHtml(item.label)}</b><div>${escapeHtml(item.description)}</div>${shortcut}`;
+}
+function bindMenuTooltip(button, item) {
+  if (button.dataset.menuTooltipBound === 'true') return;
+  button.dataset.menuTooltipBound = 'true';
+  button.addEventListener('pointerenter', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    clearTimeout(menuTipTimer);
+    menuTipTimer = setTimeout(() => {
+      if (button.matches(':hover')) UI.showTip(menuTooltip(button, item), event.clientX, event.clientY, false, button, { key: `menu-button-${item.act}` });
+    }, 900);
+  });
+  button.addEventListener('pointerleave', () => {
+    clearTimeout(menuTipTimer); menuTipTimer = 0;
+    if (UI.tipKey === `menu-button-${item.act}`) UI.hideTip();
+  });
+}
 // HUD art index -> bar index (skills) or potion kind: LMB, 1-9 0 - =, potions, RMB.
 const SLOT_MAP = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 'hp', 'mp', 'rejuv', 'fury', 13];
 
@@ -100,8 +131,61 @@ export const HUD = {
   enemyHistoryIndex: -1,
   enemyHistoryReviewing: false,
   enemyHistoryImages: new Map(),
+  ensureMenuButtons() {
+    const root = $('#hud-buttons');
+    if (!root) return;
+    const current = [...root.children];
+    const ordered = MENU_BUTTONS.map((item) => current.find((button) => button.dataset.act === item.act)).filter(Boolean);
+    const intact = current.length === MENU_BUTTONS.length && ordered.length === MENU_BUTTONS.length && current.every((button, index) => button === ordered[index])
+      && MENU_BUTTONS.every((item, index) => ordered[index].querySelector('img')?.getAttribute('src') === `assets/ui/${item.icon}`
+        && ordered[index].getAttribute('aria-label') === item.label && !ordered[index].hasAttribute('title'));
+    if (!intact) {
+      const buttons = MENU_BUTTONS.map((item) => {
+        const duplicates = current.filter((button) => button.dataset.act === item.act);
+        let button = duplicates.shift();
+        for (const duplicate of duplicates) duplicate.remove();
+        if (!button) button = document.createElement('button');
+        button.className = 'hbtn'; button.type = 'button'; button.dataset.act = item.act;
+        if (item.id) button.id = item.id; else button.removeAttribute('id');
+        button.setAttribute('aria-label', item.label); button.removeAttribute('title');
+        let icon = button.querySelector('img');
+        if (!icon) { icon = document.createElement('img'); button.replaceChildren(icon); }
+        icon.src = `assets/ui/${item.icon}`; icon.alt = item.alt; icon.draggable = false;
+        let badge = button.querySelector('.badge');
+        if (item.badge) {
+          if (!badge) { badge = document.createElement('b'); badge.className = 'badge hidden'; button.appendChild(badge); }
+          badge.id = item.badge;
+        } else badge?.remove();
+        root.appendChild(button);
+        return button;
+      });
+      root.replaceChildren(...buttons);
+    }
+    for (const item of MENU_BUTTONS) {
+      const button = root.querySelector(`.hbtn[data-act="${item.act}"]`);
+      if (button) bindMenuTooltip(button, item);
+    }
+    if (root.dataset.menuActionBound !== 'true') {
+      root.dataset.menuActionBound = 'true';
+      root.addEventListener('click', (event) => {
+        const button = event.target.closest('.hbtn[data-act]');
+        if (!button || !root.contains(button)) return;
+        sfx('ui'); G.game.hudAction(button.dataset.act);
+      });
+    }
+  },
+  syncMenuButtonStates() {
+    const root = $('#hud-buttons'); if (!root) return;
+    for (const [action, panel] of Object.entries(MENU_PANEL_BY_ACTION)) {
+      const button = root.querySelector(`.hbtn[data-act="${action}"]`), active = UI.isOpen(panel);
+      if (!button) continue;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+  },
   init() {
     UI.hud = this;
+    this.ensureMenuButtons();
     if (!this.enemyHistoryFlushBound) {
       this.enemyHistoryFlushBound = () => this.enemyHistorySaver?.flush();
       window.addEventListener('pagehide', this.enemyHistoryFlushBound);
@@ -190,9 +274,6 @@ export const HUD = {
     if (geo.barTop) $('#hud-rail').style.top = pct(geo.barTop, geo.h);
     const xt = $('#xp-track');
     xt.style.left = pct(xp.x, geo.w); xt.style.width = pct(xp.w, geo.w); xt.style.top = pct(xp.y, geo.h); xt.style.height = pct(xp.h, geo.h);
-    for (const b of document.querySelectorAll('.hbtn')) {
-      b.addEventListener('click', () => { sfx('ui'); G.game.hudAction(b.dataset.act); });
-    }
     window.addEventListener('resize', () => this.layoutMobile());
     this.layoutMobile();
     $('#minimap').addEventListener('click', () => { G.showAutomap = !G.showAutomap; });
@@ -206,16 +287,24 @@ export const HUD = {
     this.applyVisibilitySettings();
   },
 
-  /** The minimap sits in the ring's open middle (a little oval); the ring overhangs it on every side. */
+  /** Fit the complete ring inside a square editor boundary and center a circular map in its aperture. */
   initFrames(geo) {
-    const r = geo.ring;
-    if (!r) return;
+    const r = geo.ring, wrap = $('#minimap-wrap');
+    if (!r || !wrap) return;
     const h = r.hole, ring = $('#minimap-ring'), cvs = $('#minimap');
-    $('#minimap-wrap').style.aspectRatio = `${h.rx} / ${h.ry}`;
-    ring.style.width = (r.w / (2 * h.rx)) * 100 + '%';
-    ring.style.left = -((h.cx - h.rx) / (2 * h.rx)) * 100 + '%';
-    ring.style.top = -((h.cy - h.ry) / (2 * h.ry)) * 100 + '%';
-    cvs.width = 200; cvs.height = Math.round((200 * h.ry) / h.rx);
+    const width = wrap.clientWidth || 210, height = wrap.clientHeight || width;
+    const scale = Math.min(width / r.w, height / r.h), artW = r.w * scale, artH = r.h * scale;
+    const artX = (width - artW) / 2, artY = (height - artH) / 2;
+    ring.style.width = `${artW / width * 100}%`;
+    ring.style.left = `${artX / width * 100}%`;
+    ring.style.top = `${artY / height * 100}%`;
+    ring.style.transform = 'none';
+    const holeW = 2 * h.rx / r.w * artW, holeH = 2 * h.ry / r.h * artH;
+    const diameter = Math.min(holeW, holeH);
+    const left = artX + (h.cx - h.rx) / r.w * artW + (holeW - diameter) / 2;
+    const top = artY + (h.cy - h.ry) / r.h * artH + (holeH - diameter) / 2;
+    Object.assign(cvs.style, { left: `${left / width * 100}%`, top: `${top / height * 100}%`, width: `${diameter / width * 100}%`, height: `${diameter / height * 100}%` });
+    cvs.width = 200; cvs.height = 200;
   },
 
   /** Orb shading and numbers over the bar art's orbs, in % of the bar (portrait places its own in px, so redo this after a rotation). */
@@ -531,6 +620,8 @@ export const HUD = {
   },
 
   update(dt) {
+    this.ensureMenuButtons();
+    this.syncMenuButtonStates();
     const p = G.player, c = G.char, w = G.world;
     if (!p || !c) return;
     CharacterPortrait.update();

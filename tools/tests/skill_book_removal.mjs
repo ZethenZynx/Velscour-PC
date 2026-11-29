@@ -18,7 +18,7 @@ assert.match(skillSource, /Next level: \$\{nd\[0\]\}[\-–]\$\{nd\[1\]\} damage/
 assert.match(skillSource, /Cooldown:/, 'Skill Tree retains effective cooldown information');
 assert.doesNotMatch(hudSource, /Skill Book|\(B\)/, 'hotbar help points to current Skill Tree assignment');
 assert.doesNotMatch(css, /\.book-list|\.book-item/, 'book-only styles are removed');
-assert.match(css, /body\.touch\.portrait #hud-buttons[^\n]*grid-template-rows:\s*repeat\(3, 34px\)/, 'portrait HUD menu buttons no longer reserve an empty fourth row');
+assert.match(css, /body\.touch\.portrait #hud-buttons[^\n]*grid-template-rows:\s*repeat\(4, 34px\)/, 'portrait menu buttons reserve the four rows needed by the eight-action menu');
 assert.doesNotMatch(readme, /Skill Book|\bB\s*\/\s*Q\b/i, 'player documentation has no Skill Book references');
 assert.doesNotMatch(assetBuilder, /"book"|btn_book/, 'asset generation no longer emits the removed icon');
 assert.match(ringTest, /rings_skill_tree/, 'mastery regression now exercises the Skill Tree');

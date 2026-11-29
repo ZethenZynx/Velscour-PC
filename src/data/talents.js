@@ -1,4 +1,4 @@
-// Passive Talent Trees: 3 branches × 5 tiers (8 nodes per branch, 24 per class, 456 total) across all 19 classes.
+// Talent Trees: 3 branches × 5 tiers (8 nodes per branch, 24 per class, 456 total) across all 19 classes.
 // Heroes earn +1 Talent Point every 5 levels (Lv 5, 10, 15, ... -> 20 points at Lv 100).
 // Rows 1 & 3 are mutually exclusive Choice A vs Choice B Skill Morphs; Row 4 is Choice A vs Choice B Apex Keystones.
 

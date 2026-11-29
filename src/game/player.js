@@ -134,7 +134,7 @@ export class Player extends Creature {
     const rb = relicBonuses(c.equip);
     for (const [k, v] of rb.stats) { put(k, v); addEquipment(equipmentSets, k, v); addEquipment(equipmentStats, k, v); }
     Object.assign(legendary, rb.legs);
-    // Passive Talent Tree bonuses (data/talents.js)
+    // Talent bonuses (data/talents.js)
     const tb = computeTalentBonuses(c);
     for (const [k, v] of Object.entries(tb.stats)) {
       if (k === 'allStats') put('allAttr', v);
@@ -443,7 +443,7 @@ export class Player extends Creature {
     this.levelUpFx();
     if (G.ui) {
       if (G.ui.hud) G.ui.hud.levelUp(c.level, levelUpFanfare());
-      if (earnedTalent) G.ui.log('You earned a <b>Talent Point</b>! Open the Passive Talent Tree (T) to spend it.', '#ffd860');
+      if (earnedTalent) G.ui.log('You earned a <b>Talent Point</b>! Open Talents (T) to spend it.', '#ffd860');
       G.ui.refresh();
     }
     keepLevel(c);

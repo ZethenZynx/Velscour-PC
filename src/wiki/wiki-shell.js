@@ -124,7 +124,7 @@ export async function ensureOmniIndex() {
       });
     }
 
-    // 3. Passive talents and morphs
+    // 3. Talents and morphs
     for (const node of Object.values(talentsMod.TALENTS)) {
       const cls = classesMod.CLASSES[node.classId];
       const branch = talentsMod.CLASS_TALENTS[node.classId]?.[node.branch];

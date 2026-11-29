@@ -1,4 +1,4 @@
-// Passive talent trees of the Rogue and the Ninja (same shape as talentdata1/2.js: 3 branches x 8 nodes; rows 1 and 3
+// Talent trees of the Rogue and the Ninja (same shape as talentdata1/2.js: 3 branches x 8 nodes; rows 1 and 3
 // are A/B skill morphs, row 4 A/B keystones). Keys read by the game: deeper_stratagem (game/rogue.js: a sixth Combo
 // Point), living_shadows and kage_bunshin (game/ninja.js: one more Mirror Shadow, shadows that hit harder).
 export const TALENT_DATA_3 = {
