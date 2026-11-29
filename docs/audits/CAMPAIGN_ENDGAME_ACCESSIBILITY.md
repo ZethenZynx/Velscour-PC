@@ -187,7 +187,7 @@ The selectors use the same registry and bag. Town entry automatically draws one 
 
 ### Observed selection frequencies
 
-The deterministic regression ran 10,000 automatic town draws, 10,000 exit windows (30,000 candidate cards), then verified force-selection of all 96 concrete registered IDs through both selectors. These frequencies include existing repeat protection and overworld-visit rules; they are observed results, not a guarantee of identical proportions in every random run.
+The deterministic regression ran 10,000 automatic town draws, 10,000 exit windows (30,000 candidate cards), then verified forced selection and validated dungeon generation of all 96 concrete registered IDs through both selectors. These frequencies include existing repeat protection and overworld-visit rules; they are observed results, not a guarantee of identical proportions in every random run.
 
 ```text
 Family | Town draws (%) | Exit card appearances (%)

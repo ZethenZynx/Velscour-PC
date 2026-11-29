@@ -131,10 +131,14 @@ for (let index = 0; index < pool.length; index++) {
   try {
     const automatic = seededCharacter(token);
     assert.equal(drawBiome(automatic, depth), id, `${id}: automatic town selection`);
+    const townGen = generateDungeon(depth, BIOME_BY_ID[id], tileset, (index + 1) * 7919);
+    assert.ok(townGen?.map && townGen.accessibility?.validated, `${id}: town-selected destination generates with validated access`);
     const exit = seededCharacter(token);
     const cards = biomeChoices(exit, depth, 3);
     assert.ok(cards.includes(id), `${id}: exit candidate list`);
     takeBiome(exit, id, depth);
+    const exitGen = generateDungeon(depth, BIOME_BY_ID[id], tileset, (index + 101) * 7919);
+    assert.ok(exitGen?.map && exitGen.accessibility?.validated, `${id}: exit-selected destination generates with validated access`);
   } finally { Math.random = originalRandom; }
 }
 
@@ -174,4 +178,4 @@ console.log('Family | Town draws (%) | Exit card appearances (%)');
 for (const token of tokens) console.log(`${token} | ${townFamilies[token]} (${pct(townFamilies[token], total)}%) | ${exitFamilies[token]} (${pct(exitFamilies[token], exitCardTotal)}%)`);
 console.log('Concrete ID | Town draws (%) | Exit cards (%) | Exit selections (%)');
 for (const id of pool) console.log(`${BIOME_BY_ID[id].name} (${id}) | ${townCounts[id]} (${pct(townCounts[id], total)}%) | ${exitCardCounts[id]} (${pct(exitCardCounts[id], exitCardTotal)}%) | ${exitSelectedCounts[id]} (${pct(exitSelectedCounts[id], total)}%)`);
-console.log(`Force selection passed for all ${pool.length} concrete environments; Sheer cliff generation and reachability passed via both paths.`);
+console.log(`Force selection and generation passed for all ${pool.length} concrete environments via both paths; Sheer cliff generation and reachability passed via both paths.`);
