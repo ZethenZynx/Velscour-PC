@@ -91,7 +91,6 @@ export function castleVelscourTileset(base, extraFloors = phobosFloors()) {
 
 registerRegion({
   id: 'castle_velscour',
-  words: ['castle velscour', 'velscour castle'],
   portal: 'Castle Velscour: an optional Infinite Endgame wing beyond the campaign.',
   townLine: 'An endgame route to Castle Velscour has opened beyond the campaign depths.',
   castleArt: true,

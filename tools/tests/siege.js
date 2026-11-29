@@ -34,12 +34,12 @@ const MORTAL = !!process.env.SIEGE_MORTAL;            // auto-play without god m
     await page.waitForFunction(() => document.querySelector('#loading').classList.contains('hidden'), null, { timeout: 30000 });
   };
   try {
-    // ------------------------------------------------ reached through the skull: 'siege 2' is the frozen fort
+    // ------------------------------------------------ reached through its exact Endless Siege variant password: the frozen fort
     await page.evaluate(async (d) => { const { G, game } = window.VELSCOUR; await game.newChar('paladin', 'Warden'); G.char.depth = d; G.char.level = 40; G.player.recompute(); }, DEPTH);   // (no level-up banners over the shots)
     await page.waitForTimeout(300);
     await page.click('#velscour-skull');
-    await page.fill('#velscour-message', 'siege 2');
-    await page.click('.velscour-contact-dialog button:has-text("Send")');
+    await page.fill('#velscour-message', 'esnfbf');
+    await page.click('.velscour-contact-dialog button:has-text("Enter")');
     await page.waitForFunction(() => window.VELSCOUR.G.world?.biome?.id === 'endless_siege' && document.querySelector('#loading').classList.contains('hidden'), null, { timeout: 30000 });
     const first = await page.evaluate(async () => {
       const { G } = window.VELSCOUR;

@@ -1,6 +1,6 @@
-// "DEATH IS THE ONLY WAY OUT, MY KIND SIR." typed to Velscour (src/game/deathgift.js): sent from a dungeon, the hero
+// The abbreviated "gift" password (src/game/deathgift.js): sent from a dungeon, the hero
 // is level 350 with Mythic +10 gear in every slot, maxed skills and mastery, and back in town with Depth 500 next.
-// The hero is marked (c.cheated) and barred from the Honour Board. A near miss (wrong case) must do nothing. Usage: node tools/tests/deathgift.js [classes]
+// The hero is marked (c.cheated) and barred from the Honour Board. Usage: node tools/tests/deathgift.js [classes]
 const { openGame, report } = require('./harness');
 
 const send = async (page, text) => {
@@ -19,11 +19,7 @@ const send = async (page, text) => {
     await page.waitForTimeout(1000);
     await page.evaluate(async () => { const { G, game } = window.VELSCOUR; G.char.nextBiome = 'catacombs'; game.enterDungeon(); });
     await page.waitForTimeout(2500);
-    await send(page, 'death is the only way out, my kind sir.');
-    const miss = await page.evaluate(() => window.VELSCOUR.G.char.level), missMark = await page.evaluate(() => !!window.VELSCOUR.G.char.cheated);
-    await page.$eval('.velscour-contact-dialog .btn', (b) => b.click()); // Close: a miss keeps the dialog open
-    if (miss !== 1 || missMark) { console.log(`FAIL ${cls}: lowercase phrase levelled the hero to ${miss} (marked: ${missMark})`); fail++; }
-    await send(page, 'DEATH IS THE ONLY WAY OUT, MY KIND SIR.');
+    await send(page, 'gift');
     const r = await page.evaluate(async () => {
       const { G } = window.VELSCOUR, c = G.char;
       const { SLOTS } = await import('/src/data/items.js');

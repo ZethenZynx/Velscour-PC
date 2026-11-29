@@ -8,7 +8,6 @@ import { loadTrain3D, train3dReady } from '../../gfx/ghosttrain3d.js';
 
 registerRegion({
   id: 'ghost_train',
-  words: ['train', 'iron express', 'express', 'all aboard'],
   portal: 'Raiders have taken the night express. Board at the caboose and fight forward, car by car, past their lieutenant to the engine. She stops at five stations: step off to loot, but be aboard when she leaves.',
   townLine: 'The Iron Express runs beyond: sixteen cars held by raiders, five stations, a lieutenant halfway along and their chief on the tender.',
   load: () => loadTrain3D().catch((e) => console.warn(e)),

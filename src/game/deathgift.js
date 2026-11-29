@@ -1,4 +1,4 @@
-// "DEATH IS THE ONLY WAY OUT, MY KIND SIR." sent to Velscour: level 100, the best gear of the hero's class (Mythic,
+// The "gift" Contact Velscour command grants level 100, the best gear of the hero's class (Mythic,
 // +10, perfect rolls and an extra enchanted line, Eternal gems, max-power ring augments), every skill and mastery
 // maxed, a full potion belt, a fortune in gold, and the way down opened to Velscour's campaign finale. It is a cheat: the hero is marked
 // for good (c.cheated) for local rift result tracking.
@@ -13,7 +13,6 @@ import { MAX_MASTERY } from './augments.js';
 import { addToBag } from './player.js';
 import { setPotionCounts } from './potionpurchase.js';
 
-export const DEATH_PHRASE = 'DEATH IS THE ONLY WAY OUT, MY KIND SIR.';
 const GIFT_LEVEL = MAX_LEVEL, MYTHIC = 5;
 const SLOT_LETTER = { weapon: 'W', offhand: 'O', head: 'H', body: 'B', hands: 'G', legs: 'L', feet: 'F', ring: 'R' };
 const LEGEND = { weapon: 'crit', offhand: 'echo', head: 'nova', body: 'phoenix', hands: 'vamp', legs: 'giant', feet: 'wraith' };

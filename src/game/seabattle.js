@@ -66,7 +66,7 @@ function nameLook(name, base) {
 export function pickSeaVariant(id, last, won = {}, bells = G.char?.seaBells || 0) {
   if (id && SEA_VARIANT[id]) return SEA_VARIANT[id];
   // the finale (finale: true, #12) only after eight bells, and then it is the one offered until it is won; once it is,
-  // every battle is in the pool (the skull's "sea <id>" and HAIL VELSCOUR still reach it at any time, above)
+  // every battle is in the shared scenario registry and can be selected by its exact Contact Velscour password
   const fin = SEA_VARIANTS.find((v) => v.finale);
   if (fin && !won[fin.id] && bells >= 8) return fin;
   const all = fin && !won[fin.id] ? SEA_VARIANTS.filter((v) => !v.finale) : SEA_VARIANTS;

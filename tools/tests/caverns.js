@@ -33,8 +33,8 @@ const place = (page, x, y, clear = 10) => page.evaluate(({ x, y, clear }) => {
     // ------------------------------------------------ the skull and the draw
     await page.waitForTimeout(300);
     await page.click('#velscour-skull');
-    await page.fill('#velscour-message', 'caverns');
-    await page.click('.velscour-contact-dialog button:has-text("Send")');
+    await page.fill('#velscour-message', 'dsec');
+    await page.click('.velscour-contact-dialog button:has-text("Enter")');
     await page.waitForFunction(() => window.VELSCOUR.G.world?.biome?.id === 'depths_edge' && document.querySelector('#loading').classList.contains('hidden'), null, { timeout: 90000 });
     const draw = await page.evaluate(async () => {
       const { drawBiome, OVERWORLD_BIOME_IDS } = await import('/src/data/biomes.js');

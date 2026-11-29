@@ -34,8 +34,8 @@ const toCart = (page, sid) => page.evaluate((sid) => {
     // ------------------------------------------------ the skull
     await page.waitForTimeout(300);
     await page.click('#velscour-skull');
-    await page.fill('#velscour-message', 'mines');
-    await page.click('.velscour-contact-dialog button:has-text("Send")');
+    await page.fill('#velscour-message', 'drm');
+    await page.click('.velscour-contact-dialog button:has-text("Enter")');
     await waitMine(page);
     await page.waitForTimeout(300);
 

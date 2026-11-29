@@ -16,7 +16,6 @@ const eligibleDistrictsOf = (biome) => PHOBOS_DISTRICTS.filter((district) => env
 
 registerRegion({
   id: 'phobos_city_family',
-  words: ['phobos', 'city state phobos', 'the city state'],
   portal: 'Phobos: follow the outdoor approach through a compact castle of three connected wards.',
   townLine: 'The road leads to <b>Phobos</b>, where three wards wait beyond the outer gate.',
   load(biome) {

@@ -12,7 +12,6 @@ const R = registerRegion({
   id: 'endless_siege',
   // five keeps (world/siege.js SIEGE_VARIANTS): their walls, gates, ground, horde, lord and twist
   variants: SIEGE_VARIANTS.map((v) => ({ id: v.id, name: v.name })),
-  words: ['siege', 'endless siege', 'the endless siege', 'hold the walls'],
   portal: 'A keep under siege by the dead. Hold its gates through every wave; mend them and load the ballistae between. Holding the last opens the exit.',
   townLine: 'The portal opens on <b>The Endless Siege</b>: hold the keep against the dead, wave on wave.',
   // the Castle's wall masonry and the Castle Keep pack's ballistae, winches, standard and flagstones

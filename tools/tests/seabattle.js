@@ -106,11 +106,14 @@ const cls = ['wizard', 'paladin', 'gunner', 'ranger', 'necromancer', 'bard', 'de
       const { G, game } = window.VELSCOUR;
       const { BIOME_BY_ID } = await import('/src/data/biomes.js');
       G.char.depth = auto ? 1 : 12;   // auto-play fights it for real: a fresh hero at depth 1
-      if (skull) {   // through Velscour's skull, as a player would: "sea <variant>"
+      if (skull) {   // through the Contact Velscour registry's exact scenario password
         G.char.depth = auto ? 1 : 12;
         game.openVelscourContact();
-        document.getElementById('velscour-message').value = `sea ${id}`;
-        [...document.querySelectorAll('.velscour-contact-dialog button')].find((b) => b.textContent === 'Send').click();
+        const { CONTACT_VELSCOUR_REGISTRY } = await import('/src/game/velscourcheats.js');
+        const password = CONTACT_VELSCOUR_REGISTRY.entries.find((entry) => entry.params.seaVariantId === id)?.password;
+        if (!password) throw new Error(`No Contact Velscour password for Pirate Seas variant ${id}`);
+        document.getElementById('velscour-message').value = password;
+        [...document.querySelectorAll('.velscour-contact-dialog button')].find((b) => b.textContent === 'Enter').click();
         for (let t = 0; t < 200 && !(G.world && G.world.seaRun && G.world.seaRun.variant.id === id); t++) await new Promise((r) => setTimeout(r, 100));
       } else { G.char.seaVariant = id; await game.teleportToBiome(BIOME_BY_ID.pirate_seas); }
       if (auto) { const { Auto } = await import('/tools/tests/auto_player.js'); Auto.toggle(true); }   // the teleport turned it off

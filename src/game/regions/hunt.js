@@ -1,6 +1,6 @@
 // THE GREAT HUNT (docs/GREAT_HUNT.md): one colossal beast per hunt, tracked by its signs through its territory, worn
 // down over three fights, cornered in its lair. Five territories (data/huntlands.js), one rolled per level ('hunt 3',
-// 'hunt fen'). The territory is world/hunt.js, the hunt itself game/hunt.js.
+// The territory is world/hunt.js, the hunt itself game/hunt.js.
 import { registerRegion, regionVariant } from '../regions.js';
 import { BIOME_BY_ID, campaignActForBiome } from '../../data/biomes.js';
 import { loadBiomeArt, biomeTileSet } from '../../core/assets.js';
@@ -15,7 +15,6 @@ const WEATHER = { wood: { rain: 0.3, night: 0.25 }, tundra: { rain: 0, night: 0.
 
 const R = registerRegion({
   id: 'great_hunt',
-  words: ['hunt', 'great hunt', 'the great hunt', 'beast'],
   minLevel: 10, // the user's rule: no hunting before level 10
   variants: HUNT_LANDS.map(({ id, name }) => ({ id, name })),
   // Black Wood is an Act I campaign land. It must never be rolled by an

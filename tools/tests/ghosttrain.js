@@ -45,8 +45,8 @@ const DEEP_CLASSES = (process.argv[5] || 'paladin').split(',');
     await page.evaluate(async () => { await window.VELSCOUR.game.newChar('paladin', 'Rider'); window.VELSCOUR.G.char.depth = 6; });
     await page.waitForTimeout(300);
     await page.click('#velscour-skull');
-    await page.fill('#velscour-message', 'train');
-    await page.click('.velscour-contact-dialog button:has-text("Send")');
+    await page.fill('#velscour-message', 'ier');
+    await page.click('.velscour-contact-dialog button:has-text("Enter")');
     await page.waitForFunction(() => window.VELSCOUR.G.world?.biome?.id === 'ghost_train' && document.querySelector('#loading').classList.contains('hidden'), null, { timeout: 30000 });
     const first = await page.evaluate(async () => {
       const { G } = window.VELSCOUR;

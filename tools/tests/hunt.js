@@ -1,6 +1,5 @@
-// THE GREAT HUNT (docs/GREAT_HUNT.md): reached through Velscour's skull ("hunt", "hunt 3", "hunt fen") from level 10
-// (`minLevel`): a level-9 hero is refused by the skull word, the HAIL VELSCOUR! list (the region and its five lands
-// greyed out), teleportToBiome and a saved portal; a level-10 hero gets in.
+// THE GREAT HUNT (docs/GREAT_HUNT.md): Contact Velscour uses exact abbreviated passwords;
+// the chooser and ordinary progression portals continue to enforce the region's level gate.
 // The five lands (data/huntlands.js) over 20 seeds each: 96 x 96, every clue, the three hunting grounds, the lair, the
 // exit and the caches reachable from the camp, three clues a leg, A* to the lair; the Crags' slope never steps more
 // than 3 levels and peaks at the lair; the Fen's pools stay off the trail. Each land in play: a sign read, the beast
@@ -71,20 +70,23 @@ const enter = (page, land) => page.evaluate(async (land) => {
       await page.waitForTimeout(400);
       if (SHOTS && what === 'skull word') await shot('hunt_gate_refused');
       const r = await page.evaluate(() => {
-        const box = [...document.querySelectorAll('.dialog-box')].find((b) => /VELSCOUR SAYS NO/.test(b.textContent));
-        const text = box ? box.querySelector('.velscour-taunt')?.textContent : null;
-        if (box) box.querySelector('button').click();
+        const box = document.querySelector('.velscour-contact-dialog');
+        const text = box?.querySelector('#velscour-password-feedback')?.textContent
+          || box?.querySelector('.velscour-taunt')?.textContent || null;
+        if (box) [...box.querySelectorAll('button')].find((b) => b.textContent === 'Close')?.click();
         return { text, biome: window.VELSCOUR.G.world?.biome?.id || window.VELSCOUR.G.world?.kind };
       });
-      if (!r.text) errors.push(`[gate] ${what}: no refusal`);
+      if (what === 'teleportToBiome' ? !/LEVEL 9/i.test(r.text || '') : !/not recognized/i.test(r.text || '')) {
+        errors.push(`[legacy password/level gate] ${what}: not rejected as expected (${JSON.stringify(r)})`);
+      }
       if (r.biome === 'great_hunt') errors.push(`[gate] ${what}: a level-9 hero got in`);
       return r.text;
     };
-    // the region's own option and its five lands' in the HAIL VELSCOUR! list
+    // the region's own option and its five lands in the environment chooser
     const listOptions = async () => {
       await page.click('#velscour-skull');
-      await page.fill('#velscour-message', 'HAIL VELSCOUR!');
-      await page.click('.velscour-contact-dialog button:has-text("Send")');
+      await page.fill('#velscour-message', 'choose');
+      await page.click('.velscour-contact-dialog button:has-text("Enter")');
       return page.evaluate(() => {
         const r = [...document.querySelectorAll('#velscour-biome option')].filter((o) => /^great_hunt(:|$)/.test(o.value)).map((o) => ({ value: o.value, disabled: o.disabled, text: o.textContent }));
         document.querySelector('.velscour-teleport-dialog button')?.click(); // Cancel
@@ -94,11 +96,11 @@ const enter = (page, land) => page.evaluate(async (land) => {
     for (const word of ['hunt', 'hunt 3']) {
       await page.click('#velscour-skull');
       await page.fill('#velscour-message', word);
-      await page.click('.velscour-contact-dialog button:has-text("Send")');
+      await page.click('.velscour-contact-dialog button:has-text("Enter")');
       await refused(word === 'hunt' ? 'skull word' : `skull word '${word}'`);
     }
     const opts = await listOptions();
-    if (opts.length !== 6 || opts.some((o) => !o.disabled || !/Reach level 10/.test(o.text))) errors.push(`[gate] the HAIL VELSCOUR! list: ${JSON.stringify(opts)}`);
+    if (opts.length !== 6 || opts.some((o) => !o.disabled || !/Reach level 10/.test(o.text))) errors.push(`[gate] chooser options: ${JSON.stringify(opts)}`);
     await page.evaluate(async () => { const { BIOME_BY_ID } = await import('/src/data/biomes.js'); await window.VELSCOUR.game.teleportToBiome(BIOME_BY_ID.great_hunt); });
     await refused('teleportToBiome');
     // a saved portal (an old save's nextBiome): redrawn, both in the portal dialog and on entering
@@ -113,16 +115,16 @@ const enter = (page, land) => page.evaluate(async (land) => {
     await page.waitForTimeout(300);
     await page.waitForFunction(() => document.querySelector('#loading').classList.contains('hidden'), null, { timeout: 30000 });
     if (portal.shown === 'great_hunt' || portal.entered === 'great_hunt' || await page.evaluate(inHunt)) errors.push(`[gate] a saved portal let a level-9 hero in: ${JSON.stringify(portal)}`);
-    // level 10: the list's options open, and the skull word below takes him in
+    // level 10: chooser options open; exact passwords independently target variants
     await page.evaluate(async () => { const { G, game } = window.VELSCOUR; await game.enterTown(); G.char.level = 10; G.char.depth = 6; });
     const opts10 = await listOptions();
-    if (opts10.length !== 6 || opts10.some((o) => o.disabled || /Reach level/.test(o.text))) errors.push(`[gate] level 10: the list is still locked (${JSON.stringify(opts10)})`);
+    if (opts10.length !== 6 || opts10.some((o) => o.disabled || /Reach level/.test(o.text))) errors.push(`[gate] level 10: chooser is still locked (${JSON.stringify(opts10)})`);
     console.log('gate', JSON.stringify({ locked: opts.map((o) => o.text), open: opts10.length, portal }));
 
-    // ------------------------------------------------ reached through the skull (level 10): 'hunt fen' picks the Fen
+    // ------------------------------------------------ exact password picks the Drowned Fen
     await page.click('#velscour-skull');
-    await page.fill('#velscour-message', 'hunt fen');
-    await page.click('.velscour-contact-dialog button:has-text("Send")');
+    await page.fill('#velscour-message', 'ghrdfr');
+    await page.click('.velscour-contact-dialog button:has-text("Enter")');
     await page.waitForFunction(() => window.VELSCOUR.G.world?.biome?.id === 'great_hunt' && document.querySelector('#loading').classList.contains('hidden'), null, { timeout: 30000 });
     const first = await page.evaluate(async () => {
       const { G } = window.VELSCOUR;
@@ -133,7 +135,7 @@ const enter = (page, land) => page.evaluate(async (land) => {
       const bad = [], w = G.world, sc = w.overworldScenario, m = w.map;
       if (m.w !== 96 || m.h !== 96) bad.push(`map is ${m.w} x ${m.h}`);
       if (!sc || sc.id !== 'great_hunt') bad.push('no hunt run');
-      if (sc.land.id !== 'fen') bad.push(`'hunt fen' built ${sc.land.id}`);
+      if (sc.land.id !== 'fen') bad.push(`ghrdfr built ${sc.land.id}`);
       if (!sc.beast || w.boss !== sc.beast) bad.push('the beast is not the level boss');
       if (!sc.land.beasts.some((b) => b.id === sc.def.id)) bad.push(`${sc.def.name} is not a beast of ${sc.land.name}`);
       if (HUNT_LANDS.length !== 5) bad.push(`${HUNT_LANDS.length} lands`);

@@ -594,7 +594,7 @@ export function createDuneRun(world, gen, biome, onSuccess) {
   }
   function boss(arena, artId, tplId, title, hpK, scale, options = {}) {
     const tpl = RAID_BOSSES.find((b) => b.id === tplId) || pick(RAID_BOSSES.filter((b) => !b.sigs));
-    const name = artName(artId) || tpl.name;
+    const name = options.name || artName(artId) || tpl.name;
     const m = makeRaidBoss(world, arena, depth, lvl + 3, { tpl: { ...tpl, name, title, adds: DUNE_ROSTER.slice(0, 6) }, art: artId });
     m.scale = scale; m.maxHp *= hpK; m.hp = m.maxHp; m.swap = v.swap;
     m.raid.execT = Infinity;   // no execute timer in the tomb: the descent was the clock
@@ -627,7 +627,9 @@ export function createDuneRun(world, gen, biome, onSuccess) {
     if (!T.boss && T.t > 2.6) {
       const [artId, tplId, title] = v.bosses[0];
       const arena = { cx: chamber.cx, cy: chamber.cy, x: chamber.x0, y: chamber.y0, w: chamber.x1 - chamber.x0 + 1, h: chamber.y1 - chamber.y0 + 1, gate: { x: -40, y0: -40, y1: -39 } };
-      T.boss = boss(arena, artId, tplId, title, 1, 2.6);
+      const actFinale = world.contactTravel && world.contactBossDepth === 50;
+      T.boss = boss(arena, actFinale ? 'hv_templar_5' : artId, actFinale ? 'sekhmun' : tplId,
+        actFinale ? 'the Exchanged King' : title, 1, 2.6, actFinale ? { name: 'Pharaoh Sekhmun' } : {});
       [T.boss.x, T.boss.y] = map.randomNear(chamber.cx + 0.5, chamber.cy + 2.5, 1.5);
       for (let k = 0; k < 3 + Math.min(4, depth / 25 | 0); k++) { const [x, y] = spotNear(chamber.cx, chamber.cy, 4, 12); if (x != null) T.adds.push(foe(null, x, y, { how: 'burrow', delay: 1 + k * 0.3 })); }
       area();

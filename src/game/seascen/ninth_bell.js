@@ -1,5 +1,5 @@
 // #12 THE NINTH BELL, the finale (docs/PIRATE_SEAS.md): offered only after eight bells (game/seabattle.js
-// pickSeaVariant; the skull's "sea ninth" and HAIL VELSCOUR reach it at any time). Night off Gullwrack: The Lightless
+// pickSeaVariant; its exact Contact Velscour registry password selects the scenario. Night off Gullwrack: The Lightless
 // steams for Gullwrack to snuff its great light (the lightship off the starboard bow, its light dimming as she closes up
 // the port side). Brother Tolland says his one sentence and goes down in his diving bell from its davit on the port
 // quarter, and the Dawnwake holds over him: the bell meter fills only while there are foes on her deck (hurry() brings

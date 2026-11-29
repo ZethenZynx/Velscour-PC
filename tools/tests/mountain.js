@@ -17,8 +17,8 @@ const SEEDS = +(process.argv[4] || 30);
     await page.evaluate(async () => { await window.VELSCOUR.game.newChar('paladin', 'Climber'); window.VELSCOUR.G.char.depth = 6; });
     await page.waitForTimeout(300);
     await page.click('#velscour-skull');
-    await page.fill('#velscour-message', 'mountain');
-    await page.click('.velscour-contact-dialog button:has-text("Send")');
+    await page.fill('#velscour-message', 'mou');
+    await page.click('.velscour-contact-dialog button:has-text("Enter")');
     await page.waitForFunction(() => window.VELSCOUR.G.world?.biome?.id === 'mountainside' && document.querySelector('#loading').classList.contains('hidden'), null, { timeout: 60000 });
     const first = await page.evaluate(async () => {
       const { G } = window.VELSCOUR;

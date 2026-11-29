@@ -279,8 +279,8 @@ const { openGame, report } = require('./harness');
     await snap(shot, 'marks_quest');
     await page.evaluate(async () => { const { UI } = await import('/src/ui/ui.js'); UI.closeAll(); document.getElementById('velscour-skull').click(); });
     await page.waitForTimeout(400);
-    await page.fill('#velscour-message', 'marks');
-    await page.evaluate(() => [...document.querySelectorAll('.velscour-contact-dialog button')].find((b) => b.textContent === 'Send').click());
+    await page.fill('#velscour-message', 'imk');
+    await page.evaluate(() => [...document.querySelectorAll('.velscour-contact-dialog button')].find((b) => b.textContent === 'Enter').click());
     await page.waitForTimeout(300);
     check(await page.evaluate(() => !!document.querySelector('.marks-panel')), 'the skull\'s message box: "marks" opens the panel');
   } catch (e) { errs.push('[test] ' + (e.stack || e)); } finally { errs.push(...errors); await browser.close(); }

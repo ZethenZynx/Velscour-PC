@@ -9,7 +9,6 @@ import { createSummitRun, summitQuest } from '../summit.js';
 
 registerRegion({
   id: 'snowy_summit',
-  words: ['summit', 'snowy summit', 'the snowy summit', 'snow', 'peak', 'ridge'],
   portal: 'Walk the thin ridgelines up the range, fight the groups that hold its plateaus, and take the peak from what waits there.',
   townLine: 'The Snowy Summit lies beyond: ridgelines and plateaus up a mountain range to its peak.',
   load: (biome) => Promise.all([loadBiomeArt(biome), loadAlpine3D()]),

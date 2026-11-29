@@ -369,10 +369,13 @@ export function createSummitRun(world, gen, biome, depth, win) {
   // ---------------------------------------------------------------- the peak
   function startPeak() {
     run.phase = 'peak';
-    const def = gen.bosses[G.summitBoss ?? (gen.seed >>> 4) % gen.bosses.length];   // G.summitBoss: a test's pick
+    const actFinale = world.contactTravel && world.contactBossDepth === 75;
+    const def = actFinale
+      ? { art: 'frost_leviathan', tpl: 'hollowmere', title: 'the Necrolyte of Rime', swap: null }
+      : gen.bosses[G.summitBoss ?? (gen.seed >>> 4) % gen.bosses.length];   // G.summitBoss: a test's pick
     run.bossDef = def;
     const tpl0 = RAID_BOSSES.find((b) => b.id === def.tpl) || pick(RAID_BOSSES.filter((b) => !b.sigs));
-    const art = ART_BY_ID[def.art], name = art ? art.name : (tpl0 ? tpl0.name : 'The Peak Guardian');
+    const art = ART_BY_ID[def.art], name = actFinale ? 'Hollowmere' : art ? art.name : (tpl0 ? tpl0.name : 'The Peak Guardian');
     const tpl = { ...tpl0, name, title: def.title, adds: ['hound', 'gargoyle', 'wraith', 'golem', 'skeleton', 'imp'], ...(def.el ? { el: def.el, fx: def.fx } : null) };
     const arena = { cx: peak.x, cy: peak.y, x: peak.x - peak.r, y: peak.y - peak.r, w: peak.r * 2, h: peak.r * 2, gate: { x: -40, y0: -40, y1: -39 } };
     const m = makeRaidBoss(world, arena, depth, lvl + 3, { tpl, art: art ? def.art : undefined });

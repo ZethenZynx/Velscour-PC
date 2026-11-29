@@ -9,7 +9,6 @@ import { loadMinecart3D } from '../../gfx/mines.js';
 
 registerRegion({
   id: 'deep_mines',
-  words: ['mines', 'mine', 'deep mines', 'rail mines', 'deep rail mines', 'minecart', 'minecarts'],
   portal: 'A dwarven mine, overrun from below. Ride the minecarts down from shaft to shaft; a switch picks the line at each junction. Something waits at the Bottom.',
   townLine: 'The Deep Rail Mines lie beyond: minecarts from shaft to shaft, down to whatever waits at the Bottom.',
   // the mine's packs (rock, walls, crates and tools) and the cart's three.js bake; without three.js a flat cart stands in

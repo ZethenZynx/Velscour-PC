@@ -22,9 +22,9 @@ import { preloadBarFx } from '../gfx/artfx.js';
 import { SKILLS } from '../data/skills.js';
 import { setClassItems, setRingContext } from '../data/items.js';
 import { BREACH_BIOME, BREACH_WALLS } from '../data/biomes.js';
-import { BIOMES, BETA_BIOMES, BIOME_BY_ID, TOWN_BIOME, ACT2_TOWN_BIOME, ACT3_TOWN_BIOME, drawBiome, biomeChoices, biomesForDepth, takeBiome, mixPartner, recordBiomeVisit, campaignActForBiome, chooseCampaignVariant, eligibleCampaignVariants } from '../data/biomes.js';
+import { BIOMES, BETA_BIOMES, BIOME_BY_ID, TOWN_BIOME, ACT2_TOWN_BIOME, ACT3_TOWN_BIOME, drawBiome, biomeChoices, biomesForDepth, takeBiome, mixPartner, recordBiomeVisit, campaignActForBiome, campaignBiomeForDepth, chooseCampaignVariant, eligibleCampaignVariants } from '../data/biomes.js';
 import { ARCH } from '../data/enemies.js';
-import { resolveLevelCheatName } from './velscourcheats.js';
+import { resolveContactPassword } from './velscourcheats.js';
 import { CLASSES } from '../data/classes.js';
 import { generateDungeon, isRaidDepth } from '../world/dungeon.js';
 import { findReachableInteractableSpot } from '../core/interactable-hit.js';
@@ -176,7 +176,7 @@ import { initializeCharacterLootFilters } from './lootfilter.js';
 import { renderWorld, drawMinimap, preloadTownSheets, releaseTownSheets, propReach } from './render.js';
 import { controls } from './controls.js';
 import { writeSave, newCharData, migrate } from './save.js';
-import { grantDeathGift, DEATH_PHRASE } from './deathgift.js';
+import { grantDeathGift } from './deathgift.js';
 import { clearVfx, floatText, sparkle, addEffect, Ring, Bolt } from '../gfx/vfx.js';
 import { Meter } from './dpsmeter.js';
 import { UI } from '../ui/ui.js';
@@ -205,12 +205,27 @@ import { createEndgameRun, endgameRunResumeCandidate, tickEndgameRun, endgameRun
 import { Heresies } from '../ui/heresies.js';
 import { Marks } from '../ui/marks.js';
 import { MacrosUI } from '../ui/macros.js';
-import { REGIONS, regionOf, parseRegionWord, regionNeeds, rollRegionVariant } from './regions.js';
+import { REGIONS, regionOf, regionNeeds, rollRegionVariant } from './regions.js';
 import './regions/index.js';
 import { Macros } from './macros.js';
 
 
 const STEP_SURFACE = { sunken: 'water', plague: 'water', sewers: 'water', serpent: 'water', library: 'wood', gilded: 'wood', sea_of_sand:'sand', dark_forest:'wood', skyship:'wood', pirate_seas:'wood' };   // footstep sounds; default stone
+const CONTACT_TRAVEL_FIELDS = [
+  'depth', 'deepest', 'cleared', 'nextBiome', 'nextOmen', 'dungeonAffixes', 'nextAffixes',
+  'activeEndgameRun', 'endgameRunClaims', 'endgameAwardIds', 'endgameHighestUnlockedDepth',
+  'keys', 'unbound', 'unboundExploration', 'breach', 'rifts', 'visitedAct2Town', 'visitedAct3Town',
+  'visitedAct4Town', 'act2AutoTravelDone', 'act3AutoTravelDone', 'act4AutoTravelDone', 'lastTown',
+  'lastRegionVariant', 'lastCastle', 'lastSand', 'lastSeaVariant', 'lastSkyVariant', 'seaVariant',
+  'skyVariant', 'townVictoryFireworksDone', 'townVictoryFireworksPending', 'greedAffixPreview',
+  'seaOfSandRuns', 'darkForestRuns', 'mountainRuns', 'summitRuns', 'seaSeen', 'skySeen',
+  'biomeBag', 'biomeBagRegistryTokens', 'overworldMisses', 'overworldLastVisit',
+  'lastBiome', 'lastPhobosDistrict',
+];
+function copyContactValue(value) {
+  if (value === undefined) return undefined;
+  try { return structuredClone(value); } catch { return JSON.parse(JSON.stringify(value)); }
+}
 
 const VELSCOUR_TAUNT_STARTS = [
   'WHY ARE YOU TRYING TO CONTACT VELSCOUR', 'WHAT MADE YOU THINK VELSCOUR WANTS TO HEAR FROM YOU',
@@ -414,7 +429,7 @@ export const game = {
   },
 
   autosave() {
-    if (!G.char) return false;
+    if (!G.char || G.contactTravel || G.world?.contactTravel) return false;
     const saveStart = developerRecordingActive() ? profileStart() : 0;
     this.snapshotEndgameRun(G.char);
     const characterSaved = writeSave(G.char);
@@ -558,6 +573,7 @@ export const game = {
   },
 
   quitToTitle() {
+    this.restoreContactTravelState(G.world);
     if (!this.autosave()) return false;
     stopIronExpressWhistleSfx();
     G.critterTutorial = null;
@@ -581,7 +597,12 @@ export const game = {
   setWorld(world, start, oldWorld) {
     const transitionStarted = developerRecordingActive() ? profileStart() : 0;
     const p = G.player;
+    if (G.contactTravel && G.contactTravelSnapshot && !world.contactTravel) {
+      world.contactTravel = true;
+      world.contactTravelSnapshot = G.contactTravelSnapshot;
+    }
     if (oldWorld && oldWorld !== world) {
+      this.restoreContactTravelState(oldWorld);
       // The completion panel owns reveal timers, canvases, and short audio
       // voices. Tear it down at every area change so it cannot leak into a new
       // dungeon or town.
@@ -652,7 +673,45 @@ export const game = {
     });
   },
 
+  captureContactTravelState(character = G.char) {
+    if (!character) return null;
+    if (G.world?.endgameRun && G.char === character) this.snapshotEndgameRun(character);
+    const fields = {};
+    for (const key of CONTACT_TRAVEL_FIELDS) fields[key] = { present: Object.prototype.hasOwnProperty.call(character, key), value: copyContactValue(character[key]) };
+    const globals = {};
+    for (const key of ['castleVariant', 'castleKeepLayout', 'castleNext', 'sandVariant', 'sandNext', 'caveVariant', 'caveNext', 'seaNext', 'skyNext', 'towerVariant', 'regionWant', 'regionNext', 'contactBossDepth']) {
+      globals[key] = { present: Object.prototype.hasOwnProperty.call(G, key), value: copyContactValue(G[key]) };
+    }
+    return { character, fields, globals };
+  },
+
+  restoreContactTravelState(world = G.world) {
+    const snapshot = world?.contactTravelSnapshot || (world?.contactTravel ? G.contactTravelSnapshot : null);
+    if (!snapshot || snapshot.character !== G.char) return false;
+    for (const [key, saved] of Object.entries(snapshot.fields || {})) {
+      if (saved.present) G.char[key] = copyContactValue(saved.value); else delete G.char[key];
+    }
+    for (const [key, saved] of Object.entries(snapshot.globals || {})) {
+      if (saved.present) G[key] = copyContactValue(saved.value); else delete G[key];
+    }
+    if (world) { world.contactTravel = false; delete world.contactTravelSnapshot; }
+    delete G.contactTravelSnapshot;
+    G.contactTravel = false;
+    return true;
+  },
+
+  completeContactTravelEncounter(world, exit) {
+    if (!world?.contactTravel) return false;
+    if (exit) { exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - return to your town'; }
+    if (world.contactTravelCompleted) return true;
+    world.contactTravelCompleted = true;
+    UI.centerMsg('ENCOUNTER COMPLETE', 'Contact travel does not change campaign or Endgame progression.', 3);
+    sfx('gate'); UI.refresh();
+    return true;
+  },
+
   enterTown() {
+    this.restoreContactTravelState(G.world);
     // A temporary Heresy arena must never be interpreted as a newly cleared campaign floor.
     if (G.world?.heresyChallenge) this.restoreHeresyChallengeProgress(G.world);
     if (G.char?.lastTown === 'act4' && act4Unlocked(G.char)) {
@@ -757,6 +816,7 @@ export const game = {
   },
 
   async enterAct2Town(fromCheat = false) {
+    this.restoreContactTravelState(G.world);
     const old = G.world;
     const c = G.char;
     if (c) {
@@ -865,6 +925,7 @@ export const game = {
   },
 
   async enterAct3Town(fromCheat = false) {
+    this.restoreContactTravelState(G.world);
     const c = G.char;
     if (!c || !act3Unlocked(c)) return false;
     const old = G.world;
@@ -922,6 +983,7 @@ export const game = {
   },
 
   async enterTessarielKeep() {
+    this.restoreContactTravelState(G.world);
     const c = G.char;
     if (!c || !act4Unlocked(c) || this._enteringTessarielKeep) return false;
     this._enteringTessarielKeep = true;
@@ -1429,75 +1491,60 @@ export const game = {
     const dialog = UI.dialog({
       title: 'WHY ARE YOU TRYING TO CONTACT VELSCOUR',
       cls: 'velscour-contact-dialog',
-      html: `<p class="velscour-taunt">${escapeHtml(taunt)}</p><label class="velscour-message-label" for="velscour-message">Send a message or enter a level name</label><div class="velscour-message-row"><input id="velscour-message" class="name-input" type="text" maxlength="50" autocomplete="off" placeholder="50 characters, tops"><span id="velscour-message-count">0 / 50</span></div>`,
+      html: `<p class="velscour-taunt">${escapeHtml(taunt)}</p><label class="velscour-message-label" for="velscour-message">Enter a Contact Velscour password</label><div class="velscour-message-row"><input id="velscour-message" class="name-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Contact Velscour password" placeholder="Password"><span id="velscour-message-count" aria-live="polite"></span></div><p id="velscour-password-feedback" class="velscour-password-feedback" aria-live="polite"></p>`,
       buttons: [
         { label: 'Close' },
-        { label: 'Send', cls: 'red', keepOpen: true, fn: (close) => {
-          const message = document.getElementById('velscour-message')?.value || '';
-          const namedBiome = resolveLevelCheatName(message, BIOME_BY_ID, BREACH_BIOME);
-          if (namedBiome?.id === 'eternal_breach') {
-            close();
-            this.enterBreach(this.breachOpen());
-          } else if (namedBiome?.id === 'throne') {
-            close();
-            this.finalBoss(FINAL_DEPTH);
-          } else if (namedBiome) {
-            close();
-            this.teleportToBiome(namedBiome, { ignoreLevelGate: true });
-          } else if (['HAIL VELSCOUR!', '13', '65', '69', '666', '6669'].includes(message)) {
-            close();
-            this.openVelscourTeleport();
-          } else if (message === DEATH_PHRASE) { // exact, case sensitive
-            close();
-            grantDeathGift();
-            if (G.world?.kind !== 'town') this.enterTown(); // return to the town before continuing the campaign
-            else this.autosave();
-          } else if (parseRegionWord(message)) {
-            const { region, want } = parseRegionWord(message);
-            close();
-            if (want) (G.regionWant ||= {})[region.id] = want; // 'train 3': that variant
-            this.teleportToBiome(BIOME_BY_ID[region.id]); // a new region (game/regions.js; the mountains too)
-          } else if (/^(seas?|naval|dawnwake)(\s|$)/i.test(message.trim())) {
-            // the Pirate Seas; 'sea fog', 'sea redwater'... picks its battle
-            const want = message.trim().toLowerCase().split(/\s+/)[1];
-            G.char.seaVariant = SEA_VARIANTS.find((v) => v.id === want || v.weather === want || v.name.toLowerCase().includes(want || '#'))?.id;
-            close();
-            this.teleportToBiome(BIOME_BY_ID.pirate_seas);
-          } else if (/^(sky|airship|air|pirates?)(\s|$)/i.test(message.trim())) {
-            // the Sky Battle; 'sky storm', 'sky night'... picks its scenario
-            const want = message.trim().toLowerCase().split(/\s+/)[1];
-            G.char.skyVariant = SKY_ALL.find((v) => v.id === want || v.weather.toLowerCase().includes(want || '#') || v.name.toLowerCase().includes(want || '#'))?.id;
-            close();
-            this.teleportToBiome(BIOME_BY_ID.skyship);
-          } else if (['final boss', 'finalboss', 'velscour'].includes(message.trim().toLowerCase())) {
-            close();
-            this.finalBoss(); // straight into Velscour's arena, scaled to this depth
-          } else if (['unbound', 'velscour unbound'].includes(message.trim().toLowerCase())) {
-            close();
-            this.enterUnbound(); // the rematch, for three Abyssal Keys (docs/ENDGAME.md)
-          } else if (['heresy', 'heresies', 'altar'].includes(message.trim().toLowerCase())) { close(); Heresies.open(); }
-          else if (['marks', 'infernal marks'].includes(message.trim().toLowerCase())) { close(); Marks.open(); }
-          else if (['macro', 'macros'].includes(message.trim().toLowerCase())) { close(); MacrosUI.open(); }
-          else if (message.trim().toLowerCase() === 'tower') {
-            close();
-            this.teleportToBiome(BIOME_BY_ID.serpentine_tower);
-          } else if (['caverns', 'caves', 'cave', 'depths edge', "depth's edge"].includes(message.trim().toLowerCase())) {
-            close();
-            this.teleportToBiome(BIOME_BY_ID.depths_edge);
-          } else if (['pyramid', 'pyramids', 'dunes', 'tomb'].includes(message.trim().toLowerCase())) {
-            close();
-            G.sandVariant = 1 + Math.floor(Math.random() * DUNE_VARIANTS.length);   // one of the dune variants, not the flat maze
-            this.teleportToBiome(BIOME_BY_ID.sea_of_sand).finally(() => { G.sandVariant = undefined; });
-          } else if (['actiitown', 'act2town', 'act2_town', 'act 2 town', 'act ii town', 'deserttown', 'desert_town'].includes(message.trim().toLowerCase())) {
-            close();
-            this.enterAct2Town(true);
+        { label: 'Enter', cls: 'red velscour-password-submit', keepOpen: true, fn: (close) => {
+          if (inputEl.dataset.submitting === 'true') return;
+          const password = inputEl.value;
+          const entry = resolveContactPassword(password);
+          if (!entry) { feedback.textContent = 'That password is not recognized.'; inputEl.dataset.submitting = 'false'; inputEl.focus(); return; }
+          inputEl.dataset.submitting = 'true';
+          close();
+          const travelSnapshot = this.captureContactTravelState();
+          if (entry.category === 'function') {
+            switch (entry.functionId) {
+              case 'chooser': this.openVelscourTeleport(); break;
+              case 'act2town': G.contactTravel = true; G.contactTravelSnapshot = travelSnapshot; this.enterAct2Town(true); break;
+              case 'finalboss': this.finalBoss(); break;
+              case 'unbound': this.enterUnbound(); break;
+              case 'heresy': Heresies.open(); break;
+              case 'marks': Marks.open(); break;
+              case 'macros': MacrosUI.open(); break;
+              case 'gift': grantDeathGift(); if (G.world?.kind !== 'town') this.enterTown(); else this.autosave(); break;
+              default: break;
+            }
+            return;
           }
+          for (const key of ['castleVariant', 'castleKeepLayout', 'castleNext', 'sandVariant', 'sandNext', 'caveVariant', 'caveNext', 'seaNext', 'skyNext', 'towerVariant', 'contactBossDepth']) delete G[key];
+          G.regionWant = {}; G.regionNext = {};
+          if (G.char) { delete G.char.seaVariant; delete G.char.skyVariant; }
+          if (entry.functionId === 'actFinale') { this.enterActFinaleBoss(entry.params.depth, travelSnapshot); return; }
+          const params = entry.params || {};
+          if (params.regionId && params.regionVariantId) (G.regionWant ||= {})[params.regionId] = params.regionVariantId;
+          if (params.castleVariant) G.castleVariant = params.castleVariant;
+          if (params.castleKeepLayout) G.castleKeepLayout = params.castleKeepLayout;
+          if (params.duneVariantId) G.sandVariant = DUNE_VARIANTS.findIndex((v) => v.id === params.duneVariantId) + 1;
+          if (params.caveVariantId) G.caveVariant = CAVE_VARIANTS.findIndex((v) => v.id === params.caveVariantId);
+          if (params.seaVariantId) G.char.seaVariant = params.seaVariantId;
+          if (params.skyVariantId) G.char.skyVariant = params.skyVariantId;
+          if (params.towerVariantId) G.towerVariant = TOWER_VARIANTS.findIndex((v) => v.id === params.towerVariantId);
+          G.contactTravel = true; G.contactTravelSnapshot = travelSnapshot;
+          this.teleportToBiome(BIOME_BY_ID[entry.biomeId], { ignoreLevelGate: true, depthOverride: params.depthOverride, contactTravel: true, contactTravelSnapshot: travelSnapshot });
         } },
       ],
     });
     const inputEl = dialog.box.querySelector('#velscour-message');
+    const feedback = dialog.box.querySelector('#velscour-password-feedback');
     const countEl = dialog.box.querySelector('#velscour-message-count');
-    inputEl.addEventListener('input', () => { countEl.textContent = `${inputEl.value.length} / 50`; });
+    inputEl.dataset.submitting = 'false';
+    inputEl.addEventListener('input', () => { countEl.textContent = ''; feedback.textContent = ''; inputEl.dataset.submitting = 'false'; });
+    inputEl.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key === 'Enter') { event.preventDefault(); dialog.box.querySelector('.velscour-password-submit')?.click(); }
+      else if (event.key === 'Escape') { event.preventDefault(); dialog.close(); }
+    });
+    requestAnimationFrame(() => { if (inputEl.isConnected) { inputEl.focus(); inputEl.select(); } });
   },
 
   openVelscourTeleport() {
@@ -1539,9 +1586,26 @@ export const game = {
     UI.log(`<b style="color:#ff4020">Velscour answers.</b> ${w.practice ? `This is a practice fight at Depth ${w.depth}: no victory, no relic hoard, but every phase of the real one.` : 'This is the real thing.'}`, '#ffb0a0', { category: 'dungeon.boss', important: true });
   },
 
-  async teleportToBiome(biome, { ignoreLevelGate = false, depthOverride = null, practiceFinalBoss = false } = {}) {
+  enterActFinaleBoss(depth, contactTravelSnapshot = this.captureContactTravelState()) {
+    const finaleDepth = Number(depth);
+    if (![25, 50, 75, 100].includes(finaleDepth)) return false;
+    const biome = BIOME_BY_ID[campaignBiomeForDepth(finaleDepth)];
+    if (!biome) return false;
+    G.contactTravel = true;
+    G.contactTravelSnapshot = contactTravelSnapshot;
+    G.contactBossDepth = finaleDepth;
+    void this.teleportToBiome(biome, { ignoreLevelGate: true, depthOverride: finaleDepth, contactTravel: true, contactTravelSnapshot });
+    return true;
+  },
+
+  async teleportToBiome(biome, { ignoreLevelGate = false, depthOverride = null, practiceFinalBoss = false, contactTravel = false, contactTravelSnapshot = null } = {}) {
     const c = G.char;
     if (!c || !biome) return;
+    if (contactTravel) {
+      G.contactTravel = true;
+      G.contactTravelSnapshot ||= contactTravelSnapshot || this.captureContactTravelState(c);
+      contactTravelSnapshot ||= G.contactTravelSnapshot;
+    }
     const need = regionNeeds(biome, c.level); // a region's level gate (game/regions.js)
     if (need && !ignoreLevelGate) {
       UI.dialog({ title: 'VELSCOUR SAYS NO', cls: 'velscour-contact-dialog', html: `<p class="velscour-taunt">LEVEL ${c.level}? ADORABLE. Come back at level ${need}. ${escapeHtml(biome.name)} does not hunt snacks.</p>`, buttons: [{ label: 'Close' }] });
@@ -1568,9 +1632,9 @@ export const game = {
     try {
       const mix = mixPartner(biome);
       LoadingScreen.setProgress(30, `Summoning ${biome.name}…`);
-      await this.loadLevelArt(biome, mix, { campaignAct: campaignActForBiome(depth, biome.id) });
+      await this.loadLevelArt(biome, mix, { campaignAct: contactTravel ? null : campaignActForBiome(depth, biome.id) });
       LoadingScreen.setProgress(55, 'Forging realm…');
-      this.buildDungeon(depth, biome, mix, false, { practiceFinalBoss });
+      this.buildDungeon(depth, biome, mix, false, { practiceFinalBoss, contactTravel, contactTravelSnapshot });
       const w = G.world;
       LoadingScreen.setProgress(75, 'Awakening inhabitants…');
       await loadArtFor([...w.creatures.map((m) => m.art), ...(w.looks ? w.looks.ids() : [])], true).catch((e) => console.warn(e));
@@ -1581,9 +1645,10 @@ export const game = {
     } catch (e) {
       console.warn(e);
       UI.log('The abyss rejected that destination. Try the skull again.', '#ff8060');
+      if (contactTravel) this.restoreContactTravelState({ contactTravel: true, contactTravelSnapshot });
     } finally {
       await LoadingScreen.hide();
-      this.autosave();
+      if (!contactTravel) this.autosave();
     }
   },
 
@@ -1640,11 +1705,11 @@ export const game = {
       const c = G.char, kept = c?.seaOfSandRuns?.[c.depth], n = DUNE_VARIANTS.length + 1, last = c?.lastSand ?? -1;
       const k = Math.floor(Math.random() * (n - (last >= 0 ? 1 : 0)));
       G.sandNext = G.sandVariant ?? (kept ? kept.dunes || 0 : last >= 0 && k >= last ? k + 1 : k);
-      if (G.sandNext > 0) return loadDunes3D().catch((e) => { console.warn(e); G.sandNext = 0; return loadSeaOfSandPack(); });
+      if (G.sandNext > 0) return loadDunes3D().catch((e) => { if (G.contactTravel) throw e; console.warn(e); G.sandNext = 0; return loadSeaOfSandPack(); });
       return loadSeaOfSandPack();
     }
     if (biome.id === 'castle') { // choose and fall back only within this campaign Act's Castle pool
-      const eligible = eligibleCampaignVariants('castle', eligibleAct, CASTLE_VARIANTS);
+      const eligible = G.contactTravel ? CASTLE_VARIANTS : eligibleCampaignVariants('castle', eligibleAct, CASTLE_VARIANTS);
       if (!eligible.length) return Promise.reject(new Error(`No Castle variants are eligible for campaign Act ${eligibleAct}`));
       const forced = G.castleVariant == null ? null : typeof G.castleVariant === 'string'
         ? G.castleVariant
@@ -1654,11 +1719,11 @@ export const game = {
       G.castleNext = CASTLE_VARIANTS.findIndex((v) => v.id === selected.id);
       return Promise.all([loadCastlePack(), (async () => {
         let lastError;
-        for (const variant of order) {
+        for (const variant of G.contactTravel ? [selected] : order) {
           const index = CASTLE_VARIANTS.findIndex((v) => v.id === variant.id);
           G.castleNext = index; // even a later asset failure must leave a same-Act generation fallback
           try { await loadCastle3D(index); G.castleNext = index; return; }
-          catch (error) { lastError = error; console.warn(`Castle variant ${variant.id} failed to load; trying another eligible variant.`, error); }
+          catch (error) { lastError = error; if (!G.contactTravel) console.warn(`Castle variant ${variant.id} failed to load; trying another eligible variant.`, error); else throw error; }
         }
         throw lastError || new Error(`No loadable Castle variant for campaign Act ${eligibleAct}`);
       })()]);
@@ -1668,7 +1733,7 @@ export const game = {
     if (biome.id === 'skyship') return Promise.all([loadBaked('assets/tiles/skyship/'), preloadTownSheets(TOWNSFOLK_KNIGHTS)]); // the baked ironclad, boats and galleon; the sky-knights
     if (biome.tower) return loadTower3D(); // three.js and the tower's textures
     if (biome.sea) {   // the scenario is picked now, so its fleet's models and its own monsters' art load with the rest
-      const c = G.char, sc = pickSeaVariant(c?.seaVariant, c?.lastSeaVariant, c?.seaSeen || {});
+      const c = G.char, sc = pickSeaVariant(G.contactTravel ? c?.seaVariant : c?.seaVariant, c?.lastSeaVariant, c?.seaSeen || {});
       G.seaNext = sc.id;
       return Promise.all([loadFleet([...(sc.fleet || []), 'longboat', 'cutter', 'brig']), preloadTownSheets(['05_road_guard', '25_royal_heir', '41_friar']), sc.art ? loadArtFor(sc.art) : null]);
     }
@@ -1792,7 +1857,7 @@ export const game = {
     }, 40);
   },
 
-  buildDungeon(depth, biome, mix = null, isStarterDepth = false, { practiceFinalBoss = false } = {}) {
+  buildDungeon(depth, biome, mix = null, isStarterDepth = false, { practiceFinalBoss = false, contactTravel = false, contactTravelSnapshot = null } = {}) {
     const c = G.char;
     if (biome.tower && !tower3dReady()) throw new Error(`Cannot generate ${biome.name}: required 3D resources are unavailable.`);
     if (regionOf(biome)?.ready && !regionOf(biome).ready()) throw new Error(`Cannot generate ${biome.name}: its required resources are unavailable.`);
@@ -1819,7 +1884,11 @@ export const game = {
       : biome.cave ? generateCaverns(depth, biome, layoutSeed, G.caveVariant ?? G.caveNext)
       : biome.id === 'scorpion_king_pyramid' && dunes3dReady() ? generateDunes(depth, biome, layoutSeed, DUNE_VARIANTS.findIndex((v) => v.id === 'red'))
       : biome.id === 'sea_of_sand' && (G.sandVariant ?? G.sandNext) > 0 && dunes3dReady() ? generateDunes(depth, biome, layoutSeed, (G.sandVariant ?? G.sandNext) - 1)
-      : biome.overworld ? generateOverworld(depth, biome, layoutSeed, biome.id === 'castle' ? G.castleNext : null) : generateDungeon(depth, biome, tileset, layoutSeed, { practiceVelscour: practiceFinalBoss, unbound: !!G.unboundNext });
+      : biome.overworld ? generateOverworld(depth, biome, layoutSeed, biome.id === 'castle' ? G.castleNext : null) : generateDungeon(depth, biome, tileset, layoutSeed, {
+        practiceVelscour: practiceFinalBoss, unbound: contactTravel ? false : !!G.unboundNext,
+        raid: contactTravel && biome.id === 'castle_keep' && G.castleKeepLayout ? false : undefined,
+        castleKeepLayoutId: contactTravel ? G.castleKeepLayout : undefined,
+      });
     let gen, accessibilityError = null, generationSeed = seed;
     for (let attempt = 0; attempt <= 4; attempt++) {
       generationSeed = attempt === 0 ? seed : ((seed + Math.imul(attempt, 0x9e3779b9)) >>> 0);
@@ -1925,6 +1994,9 @@ export const game = {
     }
     if (biome.id === 'sea_of_sand') { c.lastSand = gen.dunes ? 1 + DUNE_VARIANTS.indexOf(gen.variant) : 0; if (gen.dunes) c.seaOfSandRuns[depth] = { seed: acceptedSeed, dunes: c.lastSand }; }
     const world = new World('dungeon', { map: gen.map, tileset, biome, depth, props: gen.props, torches: gen.torches, wallHangings: gen.wallHangings, looks: gen.looks, townTiles: gen.townTiles || null, buildings: gen.buildings || [], environmentTrapSeed: acceptedSeed, environmentVariant: gen.variant?.id || biome.id });
+    world.contactTravel = !!contactTravel;
+    world.contactBossDepth = contactTravel ? Number(G.contactBossDepth) || null : null;
+    if (contactTravel) world.contactTravelSnapshot = contactTravelSnapshot || G.contactTravelSnapshot || this.captureContactTravelState(c);
     world.startPos = gen.start;
     world.impAreaKey = `${biome.id}:${depth}${mix?.id ? `:${mix.id}` : ''}`;
     // Chest appearance uses the same generated environment context as the level.
@@ -2135,6 +2207,7 @@ export const game = {
       if (spot) { m.x = spot[0]; m.y = spot[1]; m.nav = null; m.aggro = null; }
     };
     world.onBossKilled = (m) => {
+      if (this.completeContactTravelEncounter(world, exit)) return;
       if (world.endgameRun) {
         if (m.raid && m.raid.court) return;
         const counted = recordEndgameBossDeath(world, m);
@@ -2196,6 +2269,7 @@ export const game = {
     };
     if (sky) {   // the Sky Battle (game/skybattle.js): one of eight weathers or thirty stories, never the last one twice
       world.overworldScenario = createSkyBattle(world, gen, biome, depth, { variant: c.skyVariant, last: c.lastSkyVariant, seen: c.skySeen || {} }, () => {
+        if (this.completeContactTravelEncounter(world, exit)) return;
         exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit — continue';
         const first = !c.cleared[depth];
         c.cleared[depth] = true;
@@ -2207,6 +2281,7 @@ export const game = {
       c.lastSkyVariant = world.sky.v.id; delete c.skyVariant;
     } else if (sea) {   // the Pirate Seas (game/seabattle.js): a battle the hero hasn't won, never the last one twice
       createSeaBattle(world, gen, biome, depth, { variant: G.seaNext || c.seaVariant, last: c.lastSeaVariant, seen: c.seaSeen || {} }, () => {
+        if (this.completeContactTravelEncounter(world, exit)) return;
         exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit — continue';
         const first = !c.cleared[depth];
         c.cleared[depth] = true;
@@ -2220,6 +2295,7 @@ export const game = {
       c.lastSeaVariant = world.seaRun.variant.id; delete c.seaVariant; G.seaNext = undefined;
     } else if (reg) {   // a new region (game/regions.js)
       world.overworldScenario = reg.createRun(world, gen, biome, depth, () => {
+        if (this.completeContactTravelEncounter(world, exit)) return;
         exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit — continue';
         const first = !c.cleared[depth];
         c.cleared[depth] = true;
@@ -2230,6 +2306,7 @@ export const game = {
         sfx('gate'); UI.refresh(); this.autosave();
       }) || world.overworldScenario;
     } else if (gen.dunes) createDuneRun(world, gen, biome, () => {
+      if (this.completeContactTravelEncounter(world, exit)) return;
       exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit — continue';
       const first = !c.cleared[depth];
       c.cleared[depth] = true;
@@ -2240,6 +2317,7 @@ export const game = {
       sfx('gate'); UI.refresh(); this.autosave();
     });
     else if (biome.id === 'sea_of_sand') world.overworldScenario = createSeaOfSandScenario(world, gen, biome, () => {
+      if (this.completeContactTravelEncounter(world, exit)) return;
       exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit — continue';
       const first = !c.cleared[depth];
       c.cleared[depth] = true;
@@ -2252,6 +2330,7 @@ export const game = {
     else if (forest) world.overworldScenario = createDarkForestRun(world, gen, biome);
     else if (castle) world.overworldScenario = createCastleRun(world, gen, biome);
     else if (biome.tower) createTowerRun(world, gen, biome, () => {
+      if (this.completeContactTravelEncounter(world, exit)) return;
       exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit — continue';
       const first = !c.cleared[depth];
       c.cleared[depth] = true;
@@ -2262,6 +2341,7 @@ export const game = {
       sfx('gate'); UI.refresh(); this.autosave();
     });
     else if (biome.cave) createCaveRun(world, gen, biome, () => {
+      if (this.completeContactTravelEncounter(world, exit)) return;
       exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit — continue';
       const first = !c.cleared[depth];
       c.cleared[depth] = true;
@@ -2272,6 +2352,7 @@ export const game = {
       sfx('gate'); UI.refresh(); this.autosave();
     });
     else if (biome.overworld && !forsakenWilds) world.overworldScenario = createOverworldScenario(world, gen, biome, () => {
+      if (this.completeContactTravelEncounter(world, exit)) return;
       exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit — continue';
       const first = !c.cleared[depth];
       c.cleared[depth] = true;
@@ -2291,7 +2372,7 @@ export const game = {
     spawnGuaranteedImp(world);
     // Beta-labelled environments that are in the shared Infinite Endgame pool
     // are selectable content, not an exemption from timed-run objectives.
-    const endgameEligible = depth > FINAL_DEPTH && endgameUnlocked(c) && !world.unbound && !world.unboundExploration && !world.breach && !world.practice;
+    const endgameEligible = !world.contactTravel && depth > FINAL_DEPTH && endgameUnlocked(c) && !world.unbound && !world.unboundExploration && !world.breach && !world.practice;
     if (endgameEligible && !world.boss && !world.creatures.some((m) => m.team === 'enemy' && (m.rank === 'boss' || m.rank === 'raid') && !m.dead)) {
       const bossArch = pick(world.roster) || pickMonsterArchetype(world) || 'demon';
       const requested = Array.isArray(gen.boss) ? gen.boss : gen.exit;
@@ -2323,7 +2404,7 @@ export const game = {
         if (exit) { this.placeEndgameExitAtBossDeath(world, world.endgameRun); exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - collect loot or return'; }
       }
       this.snapshotEndgameRun(c);
-    } else if (c.activeEndgameRun && (c.activeEndgameRun.depth !== depth || c.activeEndgameRun.biome !== biome.id)) {
+    } else if (!world.contactTravel && c.activeEndgameRun && (c.activeEndgameRun.depth !== depth || c.activeEndgameRun.biome !== biome.id)) {
       c.activeEndgameRun = null;
     }
     announceDungeonAffixes(world);
@@ -2636,6 +2717,11 @@ export const game = {
     }
     const canUseExit = !!exit?.active;
     if (!canUseExit) { floatText(exit?.x || 0, exit?.y || 0, 70, world.breach ? 'Sealed - the Breach Heart still beats!' : world.biome?.id === 'dark_forest' ? 'Sealed - defeat the Forest Guardian!' : world.biome?.id === 'castle' ? 'Sealed - defeat the Castle Guardian!' : world.biome?.id === 'overworld' ? 'Sealed - defeat the Forsaken Guardian!' : world.overworldScenario ? 'Sealed - complete the shrine trial!' : 'Sealed - slay the guardian!', '#ff6040', 13, { life: 1.6 }); sfx('error'); return; }
+    if (world.contactTravel) {
+      this.restoreContactTravelState(world);
+      this.enterTown();
+      return;
+    }
     const actFinale = actFinaleExit(world.depth);
     if (actFinale && world.depth < FINAL_DEPTH && !world.unbound && !world.practice) {
       sfx('portal');

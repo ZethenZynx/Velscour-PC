@@ -278,7 +278,8 @@ function generateDungeonRaw(depth, biome, tileset, seed, opts = {}) {
   if (!opts.rift && (depth === FINAL_DEPTH || biome.id === 'throne')) return generateThrone(biome, tileset, seed, depth, !!opts.practiceVelscour, !!opts.unbound);
   const raid = opts.raid ?? isRaidDepth(depth);
   if (biome.id === 'castle_keep' && !raid) {
-    const layout = CASTLE_KEEP_LAYOUTS[Math.abs((depth - 1) % CASTLE_KEEP_LAYOUTS.length)];
+    const forcedLayout = opts.castleKeepLayoutId && CASTLE_KEEP_LAYOUTS.find((candidate) => candidate.id === opts.castleKeepLayoutId);
+    const layout = forcedLayout || CASTLE_KEEP_LAYOUTS[Math.abs((depth - 1) % CASTLE_KEEP_LAYOUTS.length)];
     return generateCastleKeepLayout(depth, biome, tileset, seed, layout);
   }
   const rng = new RNG(seed);

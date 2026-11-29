@@ -519,7 +519,7 @@ export function mixPartner(biome, rnd = Math.random) {
 }
 
 // Additional regions: those named in an Act pool can be selected for campaign depths; other special regions are reached
-// through Velscour's skull button (a region's words or the HAIL VELSCOUR! list; game.js openVelscourContact).
+// through the Contact Velscour registry (game.js openVelscourContact).
 export const BETA_BIOMES = [
   {
     // THE SNOWY SUMMIT (docs/SNOWY_SUMMIT.md): a standalone Act 3 overworld depth. Thin

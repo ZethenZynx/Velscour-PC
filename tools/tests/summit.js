@@ -17,8 +17,8 @@ const MOBILE = process.argv.includes('mobile');
     await page.evaluate(async () => { await window.VELSCOUR.game.newChar('paladin', 'Peakbound'); window.VELSCOUR.G.char.depth = 8; });
     await page.waitForTimeout(300);
     await page.click('#velscour-skull');
-    await page.fill('#velscour-message', 'summit');
-    await page.click('.velscour-contact-dialog button:has-text("Send")');
+    await page.fill('#velscour-message', 'ssn');
+    await page.click('.velscour-contact-dialog button:has-text("Enter")');
     await page.waitForFunction(() => window.VELSCOUR.G.world?.biome?.id === 'snowy_summit' && document.querySelector('#loading').classList.contains('hidden'), null, { timeout: 60000 });
 
     // ------------------------------------------------ seeds

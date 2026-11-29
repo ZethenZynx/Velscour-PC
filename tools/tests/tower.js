@@ -24,8 +24,8 @@ const step = (page, secs) => page.evaluate(async (secs) => {   // run the game f
     // ------------------------------------------------ the skull and the draw
     await page.waitForTimeout(300);
     await page.click('#velscour-skull');
-    await page.fill('#velscour-message', 'tower');
-    await page.click('.velscour-contact-dialog button:has-text("Send")');
+    await page.fill('#velscour-message', 'ste');
+    await page.click('.velscour-contact-dialog button:has-text("Enter")');
     await page.waitForFunction(() => window.VELSCOUR.G.world?.biome?.id === 'serpentine_tower' && document.querySelector('#loading').classList.contains('hidden'), null, { timeout: 60000 });
     const draw = await page.evaluate(async () => {
       const { drawBiome, OVERWORLD_BIOME_IDS } = await import('/src/data/biomes.js');

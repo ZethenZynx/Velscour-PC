@@ -9,7 +9,6 @@ import { createMountainRun, mountainQuest } from '../mountain.js';
 
 registerRegion({
   id: 'mountainside',
-  words: ['mountain', 'mountainside', 'mountains', 'climb'],
   portal: 'Climb the switchback trail to the summit and defeat its Warden to open the exit. Ledges a hop high can be climbed; cliffs cannot.',
   townLine: 'The Mountainside lies beyond: climb the switchback trail and defeat its Warden to open the exit.',
   // the mountain floors (town + Dark Forest packs), its pines, the Snowy Summit pack for the top bands, three.js

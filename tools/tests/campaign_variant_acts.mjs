@@ -115,8 +115,8 @@ assert.match(gameSource, /const campaignAct = campaignActForBiome\(depth, biome\
   'only scheduled campaign entries pass an Act to variant selection');
 assert.match(gameSource, /const eligibleAct = campaignAct;/,
   'endgame and other non-campaign loadLevelArt calls remain unrestricted');
-assert.match(gameSource, /loadLevelArt\(biome, mix, \{ campaignAct: campaignActForBiome\(depth, biome\.id\) \}\)/,
-  'direct campaign entry passes its scheduled Act explicitly');
+assert.match(gameSource, /loadLevelArt\(biome, mix, \{ campaignAct: contactTravel \? null : campaignActForBiome\(depth, biome\.id\) \}\)/,
+  'direct campaign entry passes its scheduled Act while exact Contact variants bypass only campaign eligibility');
 assert.match(gameSource, /biome\.id === 'castle' \? G\.castleNext : null/,
   'Castle generation uses the validated selection and cannot bypass its Act filter');
 console.log(JSON.stringify({ message: 'Act-aware campaign selection passed', simulationsPerAct: 10_000, report }, null, 2));
