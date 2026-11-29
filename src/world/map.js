@@ -914,7 +914,7 @@ export class TileMap {
         if (!sl) continue;
         const [ox, oy] = OFF[d];
         // centre of the arm, plus a bias toward the side the floor is on (see above)
-        this.walls.push({ kind: 'wall', x: v.x, y: v.y, r: sl, front: a.front, depth: v.x + v.y + ox + oy + (a.front ? 0.45 : -0.45) });
+        this.walls.push({ kind: 'wall', x: v.x, y: v.y, r: sl, front: a.front, reducedHeight: !!this.phobosReducedWalls, depth: v.x + v.y + ox + oy + (a.front ? 0.45 : -0.45) });
       }
     }
     for (const o of openings) {

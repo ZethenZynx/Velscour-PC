@@ -7,6 +7,17 @@ export const MAP_TERRAIN_COLORS = Object.freeze({
   bridge: '#75664e', rail: '#4c4c51', crystal: '#638995', fungal: '#69724a',
 });
 
+const PHOBOS_PATH_COLORS = Object.freeze({
+  city: ['#8b704d', '#64704e'], sunscorched: ['#c2a061', '#92774a'],
+  frostbound: ['#c2bda9', '#858f98'], hellfallen: ['#97624c', '#5f493e'],
+});
+/** Path core and natural shoulder colors used by both the TAB map and minimap. */
+export function phobosPathMapColor(environment, pathClass) {
+  if (pathClass !== 1 && pathClass !== 2) return null;
+  const palette = PHOBOS_PATH_COLORS[environment] || ['#9b815a', '#6d684d'];
+  return palette[pathClass === 1 ? 0 : 1];
+}
+
 // The Eternal Breach has a fixed void-island palette shared by the TAB map and minimap.
 export const ETERNAL_BREACH_MAP_COLORS = Object.freeze({
   walkable: '#645476', boundary: '#929BA8', inaccessible: '#141217', pathway: '#847396',

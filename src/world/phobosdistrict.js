@@ -38,9 +38,9 @@ function cityFloorIndices(tileset, environment, rng) {
   return { bases: bases.length ? bases : tileset.bases, features: features.length ? features : tileset.features, rng };
 }
 
-export function generatePhobosDistrict(depth, biome, tileset, seed, districtData) {
+export function generatePhobosDistrict(depth, biome, tileset, seed, districtData, options = {}) {
   const rng = new RNG(seed >>> 0);
-  const W = 80 + rng.int(0, 32), H = 64 + rng.int(0, 32);
+  const W = options.width || 80 + rng.int(0, 32), H = options.height || 64 + rng.int(0, 32);
   const map = new TileMap(W, H);
   map.t.fill(1);
   for (let x = 0; x < W; x++) { map.t[x] = 0; map.t[(H - 1) * W + x] = 0; }
@@ -146,6 +146,7 @@ export function generatePhobosDistrict(depth, biome, tileset, seed, districtData
   return {
     map, rooms: [], props, buildings, torches: [], wallHangings: [],
     start, exit, boss, seed, district: district.id,
+    districtRoad: road,
     chests: chestSpot ? [{ x: chestSpot[0] + 0.5, y: chestSpot[1] + 0.5, rare: depth > 75 }] : [],
     spawns: spawnCells.map(([x, y], i) => ({ x: x + 0.5, y: y + 0.5, arch: null, n: 2 + (i % 2), rank: i === 2 ? 'champion' : 'normal', phobosDistrictPack: true })),
     spawnCells,

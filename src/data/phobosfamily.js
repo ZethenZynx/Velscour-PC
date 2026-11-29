@@ -24,12 +24,12 @@ export const PHOBOS_DISTRICTS = Object.freeze([
 export const PHOBOS_VARIANTS = Object.freeze(PHOBOS_ENVIRONMENTS.flatMap((environment) =>
   PHOBOS_DISTRICTS.filter((district) => environment.eligible.includes(district.id)).map((district) => ({
     id: `phobos_${environment.id}_${district.id}`,
-    name: `${environment.name} Phobos — ${district.name}`,
+    name: `${environment.name} Phobos - Three Connected Wards`,
     phobos: true,
     phobosAct: environment.act,
     phobosEnvironment: environment.id,
     phobosDistrict: district.id,
-    phobosDistrictName: district.name,
+    phobosDistrictName: 'Three Connected Wards',
     phobosDistrictStyle: district.style,
     pack: environment.pack,
   }))));

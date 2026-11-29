@@ -41,7 +41,8 @@ import { drawTerrain, drawColumn, occludersFor, occludersOfRect, occluderObj, cl
 import { hopArc } from './alpine.js';
 import { townStorageChestArtFor } from '../data/town-storage-chests.js';
 import { CURSED_CHEST_VARIANT, selectDungeonChestVariant } from '../data/chestappearances.js';
-import { MAP_TERRAIN_COLORS, eternalBreachMapColor, herringtonTownMapColor, seaOfSandMapColor, terrainColor, terrainKindFromName } from '../gfx/mapcolors.js';
+import { MAP_TERRAIN_COLORS, eternalBreachMapColor, herringtonTownMapColor, phobosPathMapColor, seaOfSandMapColor, terrainColor, terrainKindFromName } from '../gfx/mapcolors.js';
+import { phobosReducedWallGeometry } from '../gfx/phoboswall.js';
 import { profileRecord } from '../core/perfdiagnostics.js';
 import { healthBarClass, healthBarSettings } from '../ui/healthbars.mjs';
 
@@ -277,6 +278,11 @@ function floorMapColor(world, variant) {
 }
 
 function mapTerrainColor(world, map, i) {
+  const phobosPath = map.phobosPath?.[i];
+  if (phobosPath) {
+    const pathColor = phobosPathMapColor(world.biome?.phobosEnvironment, phobosPath);
+    if (pathColor) return pathColor;
+  }
   if (map.wet?.[i]) return map.wet[i] > 1 ? MAP_TERRAIN_COLORS.deepWater : MAP_TERRAIN_COLORS.water;
   const sandColor = seaOfSandMapColor(world, map, i);
   if (sandColor) return sandColor;
@@ -369,7 +375,9 @@ function wallSlice(o) {
 /** Its rect [x, y, w, h] in world px. */
 function wallRect(o, k) {
   const r = wallSlice(o);
-  return r && [isoX(o.x, o.y) + r.ox * k, isoY(o.x, o.y) + r.oy * k, r.w * k, r.h * k];
+  if (!r) return null;
+  const shortened = o.kind === 'wall' && o.reducedHeight ? phobosReducedWallGeometry(r, k) : null;
+  return [isoX(o.x, o.y) + r.ox * k, isoY(o.x, o.y) + r.oy * k + (shortened?.yOffset || 0), r.w * k, shortened?.height || r.h * k];
 }
 
 function drawWall(ctx, o, k, alpha) {
@@ -377,7 +385,19 @@ function drawWall(ctx, o, k, alpha) {
   if (!r) return;
   if (alpha < 1) ctx.globalAlpha = alpha;
   // 0.25px of overlap hides hairline seams between neighbouring slices
-  ctx.drawImage(r.img, r.sx, r.sy, r.w, r.h, isoX(o.x, o.y) + r.ox * k - 0.25, isoY(o.x, o.y) + r.oy * k - 0.25, r.w * k + 0.5, r.h * k + 0.5);
+  if (o.kind === 'wall' && o.reducedHeight) {
+    // Phobos keeps the artwork's original scale and ground anchor while removing
+    // the middle half of its tall wall sprite. The original top course and base
+    // course meet at the new height instead of vertically compressing masonry.
+    const geometry = phobosReducedWallGeometry(r, k), x = isoX(o.x, o.y) + r.ox * k - 0.25;
+    const y = isoY(o.x, o.y) + r.oy * k + geometry.yOffset - 0.25, w = r.w * k + 0.5;
+    for (let i = 0; i < geometry.sections.length; i++) {
+      const section = geometry.sections[i], overlap = i === 0 ? 0.25 : 0.5;
+      ctx.drawImage(r.img, r.sx, section.sy, r.w, section.h, x, y + section.dy - (i ? 0.25 : 0), w, section.h * k + overlap);
+    }
+  } else {
+    ctx.drawImage(r.img, r.sx, r.sy, r.w, r.h, isoX(o.x, o.y) + r.ox * k - 0.25, isoY(o.x, o.y) + r.oy * k - 0.25, r.w * k + 0.5, r.h * k + 0.5);
+  }
   if (alpha < 1) ctx.globalAlpha = 1;
 }
 
@@ -1308,9 +1328,9 @@ export function renderWorld(ctx, world) {
   for (const s of walls) {
     const r = wallSlice(s);
     if (!r) continue;
-    const x = isoX(s.x, s.y) + r.ox * wk, y = isoY(s.x, s.y) + r.oy * wk;
-    if (x - 1 > vr.x1 || x + r.w * wk + 1 < vr.x0 ||
-        y - 1 > vr.y1 || y + r.h * wk + 1 < vr.y0) continue;
+    const rect = wallRect(s, wk), [x, y, width, height] = rect;
+    if (x - 1 > vr.x1 || x + width + 1 < vr.x0 ||
+        y - 1 > vr.y1 || y + height + 1 < vr.y0) continue;
     enqueue(s.depth, 2, s);
   }
   // A wall-holder shares the same depth pass as its wall, so it fades with

@@ -1786,6 +1786,9 @@ export const game = {
     // Castle Velscour's floor atlas is environment-specific and starts above the
     // ordinary biome floor range. Keep it local to this world, never in the shared cache.
     if (Array.isArray(gen.castleFloorEntries)) tileset = { ...tileset, floors: gen.castleFloorEntries };
+    // Phobos uses the existing town grass/dirt artwork for its short outdoor
+    // approach. Keep those floor references local to this world as well.
+    if (Array.isArray(gen.phobosFloorEntries)) tileset = { ...tileset, floors: gen.phobosFloorEntries };
     const acceptedSeed = gen.seed ?? generationSeed;
     // Treasure Hunter is a deterministic extra procedural chest roll: rebuilding a kept
     // area with the same seed reproduces the same result rather than rerolling a free chest.
