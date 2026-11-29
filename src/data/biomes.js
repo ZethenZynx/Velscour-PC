@@ -708,9 +708,9 @@ export const DEPTH_BIOME_RANGES = Array.from({ length: FINAL_DEPTH }, (_, i) => 
 });
 
 const CAMPAIGN_ENVIRONMENTS = new Set(DEPTH_BIOME_RANGES.flatMap((range) => range.ids));
-// Shared non-town/non-final registry for every Infinite Endgame entry path. Campaign routes
-// remain eligible here; Phobos districts collapse to one family and Castle Velscour's 100
-// internal floor configurations remain one family entry.
+// Shared non-town/non-final registry for every Infinite Endgame entry path.
+// Campaign routes that were explicitly approved for the Endgame remain here;
+// individual campaign-only sub-variants are filtered by their region registry.
 export const ENDGAME_EXCLUDED_BIOME_IDS = Object.freeze(new Set(['throne', 'town', 'act2_town', 'act3_town', 'eternal_breach']));
 export const DEPTH_DUNGEON_RANGES = [{
   start: FINAL_DEPTH + 1,
@@ -723,7 +723,7 @@ export const DEPTH_DUNGEON_RANGES = [{
 const LEGACY_ENDGAME_IDS = [...new Set([...BIOMES, ...BETA_BIOMES]
   .filter((b) => !b.overworld && (!CAMPAIGN_ENVIRONMENTS.has(b.id) || b.phobos))
   .map((b) => phobosToken(b.id)))];
-export const ENDGAME_POOL_VERSION = 5;
+export const ENDGAME_POOL_VERSION = 6;
 
 /** Campaign depths use exactly one scheduled environment; endgame depths share the open dungeon pool. */
 export function biomesForDepth(depth) {

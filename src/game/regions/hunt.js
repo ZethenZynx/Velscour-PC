@@ -18,6 +18,9 @@ const R = registerRegion({
   words: ['hunt', 'great hunt', 'the great hunt', 'beast'],
   minLevel: 10, // the user's rule: no hunting before level 10
   variants: HUNT_LANDS.map(({ id, name }) => ({ id, name })),
+  // Black Wood is an Act I campaign land. It must never be rolled by an
+  // unassigned (Infinite Endgame) region selection.
+  endgameExcludedVariants: ['wood'],
   portal: 'Track the beast by its signs. Wound it, follow its blood, corner it in its lair.',
   townLine: 'The Great Hunt lies beyond: one great beast, tracked by its signs, worn down, cornered in its lair.',
   // the Dark Forest's floors, props and towering trees (and the town's) for every land; the Badlands add the Sea of Sand

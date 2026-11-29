@@ -7,17 +7,44 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { World } from '../../src/game/world.js';
 import { Clutter, breakClutter } from '../../src/game/clutter.js';
 import { hit } from '../../src/game/combat.js';
+import { G } from '../../src/state.js';
+import { CAMPAIGN_ENVIRONMENT_ROTATIONS, CAMPAIGN_VARIANT_ACTS, campaignActForBiome, chooseCampaignVariant } from '../../src/data/biomes.js';
+import { HUNT_LANDS } from '../../src/data/huntlands.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const seaPack = JSON.parse(fs.readFileSync(path.join(root, 'assets/tiles/sea_of_sand/pack.json'), 'utf8'));
+const darkForestPack = JSON.parse(fs.readFileSync(path.join(root, 'assets/tiles/dark_forest/pack.json'), 'utf8'));
 globalThis.fetch = async () => ({ ok: true, json: async () => seaPack });
 globalThis.Image = class { set src(_) { queueMicrotask(() => this.onload?.()); } };
 const { A } = await import('../../src/core/assets.js');
-A.biomeSets['dark_forest|catacombs|catacombs'] = { pack: 'dark_forest', scatter: [], floors: [] };
+A.biomeSets['dark_forest|catacombs|catacombs'] = darkForestPack;
+const townMeta = JSON.parse(fs.readFileSync(path.join(root, 'assets/tiles/town/town.json'), 'utf8'));
+A.town = { meta:townMeta, ground:{}, objects:{} };
+const ctx = new Proxy({ getImageData:()=>({data:new Uint8ClampedArray([0,0,0,255])}) }, { get:(obj,key)=>key in obj ? obj[key] : (()=>{}), set:(obj,key,value)=>(obj[key]=value,true) });
+globalThis.document = { createElement:()=>({width:1,height:1,getContext:()=>ctx}), querySelector:()=>null, dispatchEvent:()=>true, addEventListener:()=>{} };
 const { loadSeaOfSandPack } = await import('../../src/gfx/seaofsand.js');
 await loadSeaOfSandPack();
 const { generateHunt } = await import('../../src/world/hunt.js');
 const { BIOME_BY_ID } = await import('../../src/data/biomes.js');
+await import('../../src/game/regions/hunt.js');
+const { REGIONS } = await import('../../src/game/regions.js');
+
+assert.ok(CAMPAIGN_ENVIRONMENT_ROTATIONS[1].includes('great_hunt'), 'Act I rotation contains The Great Hunt');
+const huntDepth = Array.from({ length: 25 }, (_, i) => i + 1).find((depth) => campaignActForBiome(depth, 'great_hunt') === 1);
+assert.ok(huntDepth, 'Great Hunt is scheduled in the Act I campaign');
+assert.ok(CAMPAIGN_VARIANT_ACTS.great_hunt.wood === 1, 'Black Wood is assigned to Act I');
+assert.equal(chooseCampaignVariant('great_hunt', 1, HUNT_LANDS, { requestedId:'wood' })?.id, 'wood', 'Act I can select Black Wood');
+const originalChar = G.char, originalNext = G.regionNext, originalWant = G.regionWant, oldRandom = Math.random;
+try {
+  G.char = { depth:huntDepth, lastRegionVariant:{} }; G.regionNext = {}; G.regionWant = { great_hunt:'wood' };
+  const campaignHunt = REGIONS.great_hunt.generate(huntDepth, BIOME_BY_ID.great_hunt, 0x51a7);
+  assert.equal(campaignHunt.variant.id, 'wood', 'the actual Act I campaign region generator loads Black Wood');
+  assert.ok(campaignHunt.map && campaignHunt.start && campaignHunt.exit, 'Black Wood generates its playable map and exit');
+  G.char.depth = 101; G.regionNext = {}; G.regionWant = { great_hunt:'wood' }; Math.random = () => 0;
+  const endgameHunt = REGIONS.great_hunt.generate(101, BIOME_BY_ID.great_hunt, 0x51a8);
+  assert.notEqual(endgameHunt.variant.id, 'wood', 'saved Black Wood requests cannot leak into Infinite Endgame');
+  assert.ok(endgameHunt.map && endgameHunt.start && endgameHunt.exit, 'the remaining Great Hunt territory still generates in Endgame');
+} finally { G.char = originalChar; G.regionNext = originalNext; G.regionWant = originalWant; Math.random = oldRandom; }
 
 // Exercise the production generators (not just hand-authored prop markers) over
 // repeatable badlands seeds and confirm every generated structural wall is tagged.

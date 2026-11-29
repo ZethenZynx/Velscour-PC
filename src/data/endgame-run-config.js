@@ -2,40 +2,40 @@
 // named family; variant overrides are explicit and inherit the family defaults.
 import { BIOMES, BETA_BIOMES, SCORPION_KING_PYRAMID_BIOME } from './biomes.js';
 
-export const ENDGAME_RUN_CONFIG_VERSION = 1;
+export const ENDGAME_RUN_CONFIG_VERSION = 2;
 export const ENDGAME_TIMER_FAMILIES = Object.freeze({
-  forsaken_wilds: { minutes: 8, forces: 0.85 },
-  dark_forest: { minutes: 10, forces: 0.80 },
-  castle: { minutes: 10, forces: 0.85 },
-  castle_keep: { minutes: 8, forces: 0.90 },
-  sea_of_sand: { minutes: 12, forces: 0.80 },
-  scorpion_king_pyramid: { minutes: 12, forces: 0.85 },
-  great_hunt: { minutes: 10, forces: 0.80 },
-  serpentine_tower: { minutes: 12, forces: 0.80 },
-  mountainside: { minutes: 10, forces: 0.80 },
-  depths_edge: { minutes: 10, forces: 0.85 },
-  snowy_summit: { minutes: 12, forces: 0.85 },
-  endless_siege: { minutes: 12, forces: 0.90 },
-  pirate_seas: { minutes: 12, forces: 0.85 },
-  sky_lanes: { minutes: 12, forces: 0.85 },
-  iron_express: { minutes: 10, forces: 0.90 },
-  deep_rail_mines: { minutes: 10, forces: 0.85 },
-  phobos: { minutes: 15, forces: 0.85 },
-  castle_velscour: { minutes: 15, forces: 0.85 },
-  broken_spires: { minutes: 15, forces: 0.80 },
-  sheer_drops: { minutes: 12, forces: 0.80 },
-  ordinary_dungeon: { minutes: 8, forces: 0.85 },
+  forsaken_wilds: { minutes: 8, forces: 0.70 },
+  dark_forest: { minutes: 10, forces: 0.70 },
+  castle: { minutes: 10, forces: 0.75 },
+  castle_keep: { minutes: 8, forces: 0.75 },
+  sea_of_sand: { minutes: 12, forces: 0.70 },
+  scorpion_king_pyramid: { minutes: 12, forces: 0.75 },
+  great_hunt: { minutes: 10, forces: 0.70 },
+  serpentine_tower: { minutes: 12, forces: 0.70 },
+  mountainside: { minutes: 10, forces: 0.70 },
+  depths_edge: { minutes: 10, forces: 0.75 },
+  snowy_summit: { minutes: 12, forces: 0.75 },
+  endless_siege: { minutes: 12, forces: 0.80 },
+  pirate_seas: { minutes: 12, forces: 0.75 },
+  sky_lanes: { minutes: 12, forces: 0.75 },
+  iron_express: { minutes: 10, forces: 0.80 },
+  deep_rail_mines: { minutes: 10, forces: 0.75 },
+  phobos: { minutes: 15, forces: 0.75 },
+  castle_velscour: { minutes: 15, forces: 0.75 },
+  broken_spires: { minutes: 15, forces: 0.70 },
+  sheer_drops: { minutes: 12, forces: 0.70 },
+  ordinary_dungeon: { minutes: 8, forces: 0.75 },
 });
 
 // Known exceptionally large/vertical variants receive room-aware overrides.
 // Unknown future variants safely inherit a verified base-family configuration.
 export const ENDGAME_VARIANT_OVERRIDES = Object.freeze({
-  'dark_forest:large_labyrinth': { minutes: 12, forces: 0.80 },
-  'dark_forest:deep_wood': { minutes: 11, forces: 0.80 },
-  'serpentine_tower:spire': { minutes: 14, forces: 0.80 },
-  'snowy_summit:high_summit': { minutes: 14, forces: 0.85 },
-  'skyship:storm': { minutes: 14, forces: 0.85 },
-  'pirate_seas:shattered_coast': { minutes: 14, forces: 0.85 },
+  'dark_forest:large_labyrinth': { minutes: 12, forces: 0.70 },
+  'dark_forest:deep_wood': { minutes: 11, forces: 0.70 },
+  'serpentine_tower:spire': { minutes: 14, forces: 0.70 },
+  'snowy_summit:high_summit': { minutes: 14, forces: 0.75 },
+  'skyship:storm': { minutes: 14, forces: 0.75 },
+  'pirate_seas:shattered_coast': { minutes: 14, forces: 0.75 },
 });
 
 const FAMILY_RULES = [

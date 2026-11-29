@@ -11,9 +11,36 @@ export function endgameEnemyDamageMultiplier(stats, world) {
 export const endgameClockNow = () => typeof performance !== 'undefined' && Number.isFinite(performance.now()) ? performance.now() : Date.now();
 const idFor = (m) => String(m?.endgameForceId || `${m?.arch || m?.name || 'enemy'}:${Math.round(finite(m?.x)*100)}:${Math.round(finite(m?.y)*100)}`);
 export function isEndgameForce(m, includeDead = false) {
-  if (!m || (!includeDead && m.dead) || m.team !== 'enemy' || m.noLoot || m.summon || m.companion || m.friendly || m.chestMimic || m.mimic || m.impVariant || m.goblin) return false;
+  if (!m || (!includeDead && m.dead) || m.inactive || m.pendingSpawn || m.removed || m.team !== 'enemy' || m.noLoot || m.summon || m.companion || m.friendly || m.chestMimic || m.mimic || m.impVariant || m.goblin) return false;
   if (m.infiniteSpawn || m.infiniteRespawn || m.cosmetic || m.environmental || m.affixSummon || m.owner?.team === 'enemy') return false;
   return ['normal','champion','elite','unique','nemesis','boss','raid'].includes(m.rank || 'normal');
+}
+
+function reachabilityFor(world) {
+  const map = world?.map, start = world?.startPos || (world?.player ? [world.player.x, world.player.y] : null);
+  if (!map?.movementReachable || !map?.movementCanReach || !start) return null;
+  if (world._endgameForceReachability?.map === map && world._endgameForceReachability.start?.[0] === start[0]
+    && world._endgameForceReachability.start?.[1] === start[1]) return world._endgameForceReachability;
+  const value = { map, start: [...start], reachable: map.movementReachable(start, 0.24) };
+  world._endgameForceReachability = value;
+  return value;
+}
+function isForceReachable(world, monster) {
+  const route = reachabilityFor(world);
+  return !route || route.map.movementCanReach(route.start, [monster.x, monster.y], 0.24, route.reachable);
+}
+
+/** Snapshot only generated forces with a player-sized route from the dungeon entrance. */
+export function collectReachableEndgameForces(world) {
+  const candidates = (world?.creatures || []).filter((m) => isEndgameForce(m) && m.rank !== 'boss' && m.rank !== 'raid');
+  return candidates.filter((monster) => isForceReachable(world, monster));
+}
+
+export function requiredEndgameForceKills(total, requiredForces) {
+  const eligible = Math.max(0, Math.floor(finite(total)));
+  if (!eligible) return 0;
+  const fraction = clamp01(requiredForces);
+  return Math.min(eligible, Math.max(1, Math.ceil(eligible * fraction)));
 }
 
 const clamp01 = (n) => Math.max(0, Math.min(1, finite(n)));
@@ -56,8 +83,7 @@ export function createEndgameRun(world, { character = null, now = Date.now(), re
   if (!world || world.kind !== 'dungeon' || Number(world.depth) <= 100 || world.unbound || world.unboundExploration || world.practice || world.breach) return null;
   const cfg = endgameRunConfig(world.biome, world.environmentVariant);
   if (!cfg) throw new Error(`No Infinite Endgame rules are registered for ${world.biome?.id || 'unknown environment'}.`);
-  const forces = new Map();
-  for (const m of world.creatures || []) if (isEndgameForce(m) && m.rank!=='boss' && m.rank!=='raid') { const id=idFor(m); m.endgameForceId=id; forces.set(id, m); }
+  const forceCandidates = collectReachableEndgameForces(world);
   const bosses = [...new Set([world.boss, ...(world.creatures || []).filter((m)=>m.rank==='boss'||m.rank==='raid')].filter((m)=>m && m.team==='enemy' && !m.dead))];
   if (!bosses.length) throw new Error(`Infinite Endgame environment ${world.biome.id} has no required boss encounter.`);
   const bossIds = bosses.map(idFor);
@@ -66,19 +92,37 @@ export function createEndgameRun(world, { character = null, now = Date.now(), re
     Number(restored.layoutSeed) === Number(world.environmentTrapSeed);
   const state = sameLayout ? restored : null;
   const savedRun = state?.state || state;
-  const wallNow = Date.now();
+  const forces = new Map(), usedForceIds = new Set();
+  const savedForceIds = new Set(Array.isArray(savedRun?.forceIds) ? savedRun.forceIds.map(String) : []);
+  for (const monster of forceCandidates) {
+    const baseId = idFor(monster);
+    let id = baseId, suffix = 2;
+    // Preserve the old coordinate ID when it existed in a saved layout, then
+    // give true co-located actors independent deterministic IDs.
+    while (usedForceIds.has(id)) id = `${baseId}#${suffix++}`;
+    if (usedForceIds.has(baseId) && savedForceIds.has(baseId)) while (usedForceIds.has(id)) id = `${baseId}#${suffix++}`;
+    monster.endgameForceId = id; usedForceIds.add(id); forces.set(id, monster);
+  }
   const savedElapsed = Math.max(0, finite(savedRun?.elapsedMs));
-  const elapsedOffline = !savedRun || savedRun.complete || savedRun.savedAtWall == null ? 0 : wallNow < Number(savedRun.savedAtWall)
-    ? Infinity : Math.max(0, wallNow - Number(savedRun.savedAtWall));
-  const restoredElapsed = savedRun ? Math.min(Number.MAX_SAFE_INTEGER, savedElapsed + elapsedOffline) : 0;
+  // Loading and time spent with the game closed are not gameplay time. The
+  // explicit control-handoff in enterDungeon starts (or resumes) the clock.
+  const restoredElapsed = Math.min(Number.MAX_SAFE_INTEGER, savedElapsed);
+  const defeatedIds = [...new Set(Array.isArray(savedRun?.defeatedIds) ? savedRun.defeatedIds.map(String) : [])];
+  // Regenerated worlds can omit an actor that was saved as a pending force.
+  // Keep previously defeated actors (their kill was legitimate), retain live
+  // actors only when they exist in the generated reachable population, and
+  // discard stale IDs that would otherwise be impossible to kill.
+  const forceIds = [...new Set([...forces.keys(), ...defeatedIds])];
+  const forceDefeated = defeatedIds.filter((id) => forceIds.includes(id));
   const run = {
     version: 1, id: state?.id || `ie-${world.depth}-${world.environmentTrapSeed ?? now}-${world.id ?? ''}-${Math.floor(Math.random()*0x100000000).toString(36)}`,
     depth: Number(world.depth), biome: world.biome.id, variant: world.environmentVariant || null,
-    config: cfg, startedAt: 0, lastTickAt: 0, savedAtWall: wallNow, elapsedMs: restoredElapsed,
-    limitMs: cfg.limitMs, expired: !!savedRun?.expired || elapsedOffline === Infinity || restoredElapsed >= cfg.limitMs, complete: !!savedRun?.complete,
-    timed: !!savedRun?.timed, forcesTotal: Math.max(forces.size, finite(savedRun?.forcesTotal)),
-    forcesDefeated: Math.max(0, finite(savedRun?.forcesDefeated)), requiredForces: cfg.requiredForces,
-    forceIds: [...new Set([...forces.keys(), ...(Array.isArray(savedRun?.forceIds) ? savedRun.forceIds : [])])], defeatedIds: Array.isArray(savedRun?.defeatedIds) ? [...new Set(savedRun.defeatedIds)] : [],
+    config: cfg, startedAt: 0, lastTickAt: 0, savedAtWall: Date.now(), elapsedMs: restoredElapsed,
+    limitMs: cfg.limitMs, expired: !!savedRun?.expired || restoredElapsed >= cfg.limitMs, complete: !!savedRun?.complete,
+    timed: !!savedRun?.timed, forcesTotal: forceIds.length,
+    forcesDefeated: forceDefeated.length, requiredForces: cfg.requiredForces,
+    requiredForceKills: requiredEndgameForceKills(forceIds.length, cfg.requiredForces),
+    forceIds, defeatedIds: forceDefeated,
     bossIds, bossDefeated: Math.max(0, finite(savedRun?.bossDefeated)), bossTotal: Math.max(bosses.length, finite(savedRun?.bossTotal)),
     stats: savedRun?.stats && typeof savedRun.stats === 'object' ? { ...savedRun.stats } : {
       damageDealt:0, damageTaken:0, damagePrevented:0, aoeDamage:0, hits:0, criticalHits:0,
@@ -126,36 +170,36 @@ export function createEndgameRun(world, { character = null, now = Date.now(), re
 }
 
 export function endgameRunProgress(run) {
-  if (!run) return { forces:0, required:0, bossDone:false, elapsedMs:0, remainingMs:0, expired:false, complete:false };
+  if (!run) return { forces:0, required:0, forceFill:0, bossDone:false, elapsedMs:0, remainingMs:0, expired:false, complete:false };
   const elapsedMs = run.complete ? run.elapsedMs : run.startedAt
     ? run.elapsedMs + Math.max(0, endgameClockNow() - (Number(run.lastTickAt) || Number(run.startedAt)))
     : run.elapsedMs;
   const forces = run.forcesTotal ? Math.min(1,run.forcesDefeated/run.forcesTotal) : 0;
-  return { forces, required:run.requiredForces, bossDone:run.bossDefeated>=run.bossTotal,
+  const requiredForceKills = Math.min(run.forcesTotal, Math.max(0, Number(run.requiredForceKills) || requiredEndgameForceKills(run.forcesTotal, run.requiredForces)));
+  const forceFill = requiredForceKills ? Math.min(1, run.forcesDefeated / requiredForceKills) : 0;
+  return { forces, required:run.requiredForces, requiredForceKills, forceFill, bossDone:run.bossDefeated>=run.bossTotal,
     elapsedMs, remainingMs:Math.max(0,run.limitMs-elapsedMs), expired:run.expired||elapsedMs>=run.limitMs, complete:run.complete };
 }
 
 export function tickEndgameRun(run, now = Date.now()) {
-  if (!run || run.complete) return { expired:!!run?.expired, justExpired:false, ready:false };
-  if (!run.startedAt) { run.startedAt = Math.max(1,now); run.lastTickAt = run.startedAt; }
+  if (!run || run.complete || !run.startedAt) return { expired:!!run?.expired, justExpired:false, ready:false, notStarted:!!run && !run.startedAt };
   const previous = Number(run.lastTickAt) || Number(run.startedAt) || now;
   const delta = Math.max(0, Number(now) - previous);
   run.elapsedMs += delta;
   run.lastTickAt = Math.max(previous, Number(now));
   const justExpired = !run.expired && run.elapsedMs >= run.limitMs;
   if (justExpired) run.expired = true;
-  const ready = run.bossDefeated>=run.bossTotal && run.forcesTotal>0 && run.forcesDefeated/run.forcesTotal>=run.requiredForces;
+  const ready = run.bossDefeated>=run.bossTotal && run.requiredForceKills>0 && run.forcesDefeated>=run.requiredForceKills;
   if (ready) completeEndgameRun(run, now);
   return { expired:run.expired, justExpired, ready, complete:run.complete };
 }
 
 export function completeEndgameRun(run, now = Date.now()) {
-  if (!run || run.complete) return false;
-  if (!run.startedAt) { run.startedAt = Math.max(1, now); run.lastTickAt = run.startedAt; }
+  if (!run || run.complete || !run.startedAt) return false;
   if (now > run.lastTickAt) run.elapsedMs += now - run.lastTickAt;
   run.lastTickAt = Math.max(Number(run.lastTickAt) || 0, now);
   run.expired ||= run.elapsedMs >= run.limitMs;
-  if (run.bossDefeated < run.bossTotal || !run.forcesTotal || run.forcesDefeated/run.forcesTotal < run.requiredForces) return false;
+  if (run.bossDefeated < run.bossTotal || !run.requiredForceKills || run.forcesDefeated < run.requiredForceKills) return false;
   run.timed = !run.expired && run.elapsedMs < run.limitMs;
   run.complete = true;
   run.result = evaluateEndgameAwards(run);
@@ -204,10 +248,11 @@ export function recordEndgameBossDeath(world, boss) {
 /** Add only explicitly planned, finite later waves; summons and infinite spawns stay out. */
 export function registerEndgameForceSpawn(world, monster, { finiteEncounter=false, groupId=null } = {}) {
   const run=world?.endgameRun;
-  if(!run||run.complete||!finiteEncounter||!isEndgameForce(monster)||monster.rank==='boss'||monster.rank==='raid') return false;
+  if(!run||run.complete||!finiteEncounter||!isEndgameForce(monster)||monster.rank==='boss'||monster.rank==='raid'||!isForceReachable(world, monster)) return false;
   const id=idFor(monster);
   if(run.forceIds.includes(id)) return false;
   run.forceIds.push(id); run.forcesTotal++; monster.endgameForceId=id;
+  run.requiredForceKills = requiredEndgameForceKills(run.forcesTotal, run.requiredForces);
   if(groupId) monster.enemyPackId=groupId;
   const s=run.stats, kind=String(monster.arch||monster.name||'').toLowerCase();
   s.expectedDamage+=Math.max(0,finite(monster.maxHp));
@@ -306,7 +351,7 @@ export function serializeEndgameRun(run) {
   if(!run) return null;
   return { version:1,id:run.id,depth:run.depth,biome:run.biome,variant:run.variant,layoutSeed:run.layoutSeed,savedAtWall:Date.now(),
     elapsedMs:run.elapsedMs,limitMs:run.limitMs,expired:run.expired,complete:run.complete,timed:run.timed,
-    forcesTotal:run.forcesTotal,forcesDefeated:run.forcesDefeated,requiredForces:run.requiredForces,
+    forcesTotal:run.forcesTotal,forcesDefeated:run.forcesDefeated,requiredForces:run.requiredForces,requiredForceKills:run.requiredForceKills,
     forceIds:run.forceIds.slice(),defeatedIds:run.defeatedIds.slice(),bossIds:run.bossIds.slice(),
     bossDefeated:run.bossDefeated,bossTotal:run.bossTotal,stats:{...run.stats,skillsUsed:[...(run.stats.skillsUsed||[])],
       _enemyKinds:[...(run.stats._enemyKinds||[])],_enemyKindsDefeated:[...(run.stats._enemyKindsDefeated||[])],_deadPacks:[...(run.stats._deadPacks||[])],_knownPacks:[...(run.stats._knownPacks||[])]},

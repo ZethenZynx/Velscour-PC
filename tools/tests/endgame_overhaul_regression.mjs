@@ -3,7 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { AWARD_REGISTRY, AWARD_FAMILIES, SECRET_AWARDS, UNRANKED_AWARD } from '../../src/data/endgame-awards.js';
 import { BIOME_BY_ID, DEPTH_DUNGEON_RANGES, ENDGAME_POOL_VERSION, biomesForDepth, drawBiome, biomeChoices, takeBiome, syncSavedEndgamePool } from '../../src/data/biomes.js';
 import { ENDGAME_ENVIRONMENT_CONFIGS, endgameRunConfig } from '../../src/data/endgame-run-config.js';
-import { createEndgameRun, tickEndgameRun, recordEndgameForceDeath, recordEndgameBossDeath, serializeEndgameRun, restoreEndgameLootSnapshot, endgameEnemyDamageMultiplier, endgameRewardBonus, claimEndgameRun, advanceTimedEndgameProgression } from '../../src/game/endgame-run.js';
+import { createEndgameRun, tickEndgameRun, recordEndgameForceDeath, recordEndgameBossDeath, serializeEndgameRun, restoreEndgameLootSnapshot, endgameEnemyDamageMultiplier, endgameRewardBonus, claimEndgameRun, advanceTimedEndgameProgression, endgameRunProgress, requiredEndgameForceKills, collectReachableEndgameForces } from '../../src/game/endgame-run.js';
+import { TileMap } from '../../src/world/map.js';
 import { INFERNAL_UPGRADE_BY_ID, bonusFor, purchaseCost } from '../../src/data/infernalupgrades.js';
 import { fixEndgame } from '../../src/game/endgame.js';
 import { G } from '../../src/state.js';
@@ -59,7 +60,11 @@ syncSavedEndgamePool(migratedPool, pool);
 const once = JSON.stringify(migratedPool);
 syncSavedEndgamePool(migratedPool, pool);
 assert.equal(JSON.stringify(migratedPool), once, 'pool reconciliation is idempotent');
-assert.ok(migratedPool.biomeBagRegistryTokens.length > 1, 'pool reconciliation records new families');
+assert.ok(migratedPool.biomeBagRegistryTokens.length > 1, 'pool reconciliation records current families');
+assert.ok(pool.includes('great_hunt'), 'previously approved Great Hunt family remains in Endgame');
+assert.ok(!pool.includes('eternal_breach'), 'separate challenge mode remains outside the pool');
+assert.equal(requiredEndgameForceKills(120, 0.85), 102, 'force target derives from the actual population');
+assert.equal(requiredEndgameForceKills(3, 0.75), 3, 'rounding never requests more than the available population');
 
 assert.equal(AWARD_FAMILIES.length, 30);
 assert.ok(AWARD_FAMILIES.every((family) => family.ranks.length === 9));
@@ -155,7 +160,10 @@ function objectiveWorld(seed) {
   return { world, force, boss, run:world.endgameRun };
 }
 const onTime = objectiveWorld(101);
-tickEndgameRun(onTime.run, 1000);
+const beforeControl = tickEndgameRun(onTime.run, 1000 + 30_000);
+assert.equal(beforeControl.notStarted, true, 'boss/objective checks cannot lazily start the timer');
+assert.equal(onTime.run.startedAt, 0, 'timer remains stopped until the loading screen yields control');
+onTime.run.startedAt = 1000; onTime.run.lastTickAt = 1000; // same explicit hand-off performed after loading in game.js
 onTime.force.dead = true; onTime.force.hp = 0;
 assert.equal(recordEndgameForceDeath(onTime.world, onTime.force), true);
 assert.equal(recordEndgameForceDeath(onTime.world, onTime.force), false, 'duplicate force death event cannot increase completion');
@@ -181,7 +189,7 @@ assert.equal(claimEndgameRun(character, onTime.run), false, 'same saved run cann
 assert.equal(advanceTimedEndgameProgression(character, onTime.run), null, 'unclaimed repeat cannot advance a second time');
 
 const atBoundary = objectiveWorld(102);
-tickEndgameRun(atBoundary.run, 1000);
+atBoundary.run.startedAt = 1000; atBoundary.run.lastTickAt = 1000;
 const expiredAtBoundary = tickEndgameRun(atBoundary.run, 1000 + atBoundary.run.limitMs);
 assert.equal(expiredAtBoundary.expired, true);
 atBoundary.force.dead = true; atBoundary.boss.dead = true;
@@ -195,6 +203,35 @@ assert.equal(claimEndgameRun(expiredCharacter, atBoundary.run), true);
 assert.equal(advanceTimedEndgameProgression(expiredCharacter, atBoundary.run), null);
 assert.equal(expiredCharacter.keys, 3, 'expired completion awards no key');
 assert.equal(expiredCharacter.endgameHighestUnlockedDepth, 101, 'expired completion advances no depth');
+
+// Snapshot a real TileMap's movement-reachable force population. A disconnected
+// but otherwise valid monster must not inflate the required kill count.
+const forceMap = new TileMap(9, 7); forceMap.t.fill(1);
+for (let y=0;y<forceMap.h;y++) forceMap.block[y*forceMap.w+4]=1;
+const reachableForce = { team:'enemy', rank:'normal', arch:'reachable', x:2.5, y:2.5, maxHp:100, hp:100 };
+const inaccessibleForce = { team:'enemy', rank:'normal', arch:'unreachable', x:6.5, y:2.5, maxHp:100, hp:100 };
+const reachableBoss = { team:'enemy', rank:'boss', arch:'reachable-boss', x:2.5, y:4.5, maxHp:500, hp:500 };
+const reachableWorld = { kind:'dungeon', depth:101, biome:{ id:'catacombs' }, environmentTrapSeed:333,
+  map:forceMap, startPos:[1.5,2.5], creatures:[reachableForce,inaccessibleForce,reachableBoss], boss:reachableBoss };
+assert.deepEqual(collectReachableEndgameForces(reachableWorld), [reachableForce]);
+reachableWorld.endgameRun = createEndgameRun(reachableWorld, { now:1 });
+assert.equal(reachableWorld.endgameRun.forcesTotal, 1, 'only reachable generated actors enter the denominator');
+assert.equal(reachableWorld.endgameRun.requiredForceKills, 1, 'threshold is bounded by generated reachable actors');
+
+const barRun = { forcesTotal:100, forcesDefeated:69, requiredForces:0.7, requiredForceKills:70, bossDefeated:0, bossTotal:1, startedAt:1, lastTickAt:1, elapsedMs:0, limitMs:10000 };
+assert.equal(endgameRunProgress(barRun).forceFill, 0.9857142857142858);
+barRun.forcesDefeated++;
+assert.equal(endgameRunProgress(barRun).forceFill, 1, 'tracker fills completely when the required count is met');
+
+// A save's stale live force IDs cannot survive regeneration and create an
+// impossible denominator; past legitimate kills remain represented.
+const staleWorld = objectiveWorld(909);
+const staleId = staleWorld.run.forceIds[0];
+const sanitized = createEndgameRun(staleWorld.world, { restored:{ version:1, depth:101, biome:'catacombs', layoutSeed:909, state:{
+  version:1, forceIds:[staleId,'missing-live-force'], defeatedIds:[], forcesTotal:2, forcesDefeated:0,
+} } });
+assert.deepEqual(sanitized.forceIds, [staleId]);
+assert.equal(sanitized.forcesTotal, 1, 'missing non-defeated saved actors are removed from the objective');
 
 const lootWorld = {
   loot:[{ id:'deterministic-generated-drop' }],

@@ -63,7 +63,10 @@ export function rollRegionVariant(r, campaignAct = null) {
   if (!r?.variants?.length) return null;
   const c = G.char, want = G.regionWant?.[r.id];
   if (G.regionWant) delete G.regionWant[r.id];
-  const eligible = eligibleCampaignVariants(r.id, campaignAct, r.variants);
+  const regionVariants = campaignAct == null && Array.isArray(r.endgameExcludedVariants)
+    ? r.variants.filter((variant) => !r.endgameExcludedVariants.includes(variant.id))
+    : r.variants;
+  const eligible = eligibleCampaignVariants(r.id, campaignAct, regionVariants);
   if (!eligible.length) throw new Error(`No ${r.id} variants are eligible for campaign Act ${campaignAct}`);
   // Resolve explicit region requests inside the filtered pool too; a request from another Act
   // must never leak into campaign generation through a fallback path.
@@ -77,6 +80,9 @@ export function rollRegionVariant(r, campaignAct = null) {
 /** The variant this level of the region is built as (rolled by loadLevelArt; rolled here if a test skipped it). */
 export function regionVariant(r, campaignAct = null) {
   const current = G.regionNext?.[r.id];
-  if (current && (!campaignAct || eligibleCampaignVariants(r.id, campaignAct, r.variants).some((v) => v.id === current.id))) return current;
+  const regionVariants = campaignAct == null && Array.isArray(r?.endgameExcludedVariants)
+    ? r.variants.filter((variant) => !r.endgameExcludedVariants.includes(variant.id))
+    : r?.variants;
+  if (current && (!campaignAct || eligibleCampaignVariants(r.id, campaignAct, regionVariants).some((v) => v.id === current.id))) return current;
   return rollRegionVariant(r, campaignAct);
 }

@@ -126,7 +126,11 @@ export class World {
     // never start inside a wall or prop: a body that overlaps one can't take a step
     if (this.map && !c.ghost && !c.isPlayer && !c.clutter) [c.x, c.y] = this.map.nudge(c.x, c.y, bodyR(c));
     this.creatures.push(c);
-    if (this.endgameRun && isEndgameForce(c)) registerEndgameForceSpawn(this, c, { finiteEncounter: true, groupId: c.enemyPackId || null });
+    // Initial generated forces are snapshotted when the run is created. Later
+    // spawns count only when their encounter explicitly guarantees a finite
+    // force; optional events and repeatable waves cannot inflate the objective.
+    if (this.endgameRun && c.endgameForceGuaranteed === true && isEndgameForce(c))
+      registerEndgameForceSpawn(this, c, { finiteEncounter: true, groupId: c.enemyPackId || null });
     c._worldRenderOrder = ++this._creatureSerial;
     if (developerRecordingActive()) this.lifecycle.creaturesCreated++;
     if (Array.isArray(this.dungeonAffixes)) for (const id of this.dungeonAffixes) applyDungeonAffix(c, id);

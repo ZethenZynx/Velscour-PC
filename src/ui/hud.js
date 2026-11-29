@@ -773,7 +773,7 @@ export const HUD = {
     // reports Infinite Endgame's clock and combined objectives.
     const run = w?.endgameRun;
     const progress = run ? endgameRunProgress(run) : null;
-    set('rift', run ? `${run.depth}|${Math.ceil(progress.remainingMs/1000)}|${Math.floor(progress.forces*100)}|${run.bossDefeated}|${run.bossTotal}|${progress.expired}|${activeBoss ? 1 : 0}|${run.complete}` : '', () => {
+    set('rift', run ? `${run.depth}|${Math.ceil(progress.remainingMs/1000)}|${run.forcesDefeated}|${progress.requiredForceKills}|${run.bossDefeated}|${run.bossTotal}|${progress.expired}|${activeBoss ? 1 : 0}|${run.complete}` : '', () => {
       const bar = $('#rift-bar');
       bar.classList.toggle('hidden', !run);
       bar.classList.remove('urgent', 'boss', 'guard');
@@ -784,8 +784,8 @@ export const HUD = {
         ? `+${Math.floor(Math.max(0, progress.elapsedMs-run.limitMs)/60000)}:${String(Math.floor(Math.max(0, progress.elapsedMs-run.limitMs)/1000)%60).padStart(2,'0')}`
         : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
       const requiredPct = Math.max(1, Math.round(run.requiredForces * 100));
-      $('#rift-fill').style.width = `${Math.min(100, progress.forces * 100 / requiredPct)}%`;
-      const forceText = `${run.forcesDefeated}/${run.forcesTotal} forces (${Math.floor(progress.forces*100)}%/${requiredPct}%)`;
+      $('#rift-fill').style.width = `${Math.round(progress.forceFill * 10000) / 100}%`;
+      const forceText = `${run.forcesDefeated}/${progress.requiredForceKills} required kills (${Math.floor(progress.forces*100)}%/${requiredPct}%)`;
       const bossText = progress.bossDone ? 'Boss complete' : `Boss ${run.bossDefeated}/${run.bossTotal}`;
       $('#rift-pct').textContent = `${forceText} · ${bossText}${progress.expired ? ' · Overtime' : ''}`;
       bar.classList.toggle('urgent', !progress.expired && !run.complete && left <= 60);

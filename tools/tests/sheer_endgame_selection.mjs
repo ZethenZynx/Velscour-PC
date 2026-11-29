@@ -5,6 +5,7 @@ import { PHOBOS_VARIANTS, PHOBOS_SELECTION_TOKEN, phobosToken } from '../../src/
 import { SHEER } from '../../src/data/sheer.js';
 import { generateDungeon } from '../../src/world/dungeon.js';
 import { recordBiomeVisit } from '../../src/data/biomes.js';
+import { createEndgameRun, recordEndgameForceDeath, recordEndgameBossDeath, tickEndgameRun } from '../../src/game/endgame-run.js';
 
 const depth = 101;
 const sheerIds = SHEER.map(({ id }) => id);
@@ -128,6 +129,42 @@ for (const token of tokens) {
 // Force every registered destination through both production selectors. For Phobos, each
 // environment/district ID is chosen as the nested variant of its single weighted family.
 function seededCharacter(token) { return { biomeBag: [token], biomeBagRegistryTokens: currentSnapshot, endgamePoolVersion: ENDGAME_POOL_VERSION, sheerEndgamePoolVersion: ENDGAME_POOL_VERSION, lastBiome: tokens.find((candidate) => candidate !== token) || null, lastPhobosDistrict: null }; }
+function verifyGeneratedRun(gen, biome, seed, label) {
+  const creatures = [], bosses = [];
+  const old = Math.random; let randomState = (seed ^ 0x9e3779b9) >>> 0;
+  Math.random = () => { randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0; return randomState / 0x1_0000_0000; };
+  try {
+    for (const spawn of gen.spawns || []) {
+      const count = Math.max(1, Math.floor(spawn.n || 1));
+      if (spawn.rank === 'boss' || spawn.rank === 'raid') {
+        for (let i=0;i<count;i++) bosses.push({ team:'enemy', rank:spawn.rank, arch:spawn.arch || `${biome.id}-guardian-${i}`, x:spawn.x ?? gen.exit[0], y:spawn.y ?? gen.exit[1], hp:1000, maxHp:1000 });
+        continue;
+      }
+      for (let i=0;i<count;i++) {
+        const at = i === 0 ? [spawn.x,spawn.y] : gen.map.randomNear(spawn.x,spawn.y,1.6);
+        if (!at) continue;
+        const [x,y] = gen.map.nudge(at[0],at[1],0.24);
+        creatures.push({ team:'enemy', rank:spawn.rank === 'unique' && i > 0 ? 'normal' : spawn.rank || 'normal', arch:spawn.arch || `${biome.id}-force`, x,y,hp:100,maxHp:100 });
+      }
+    }
+  } finally { Math.random = old; }
+  if (!bosses.length) bosses.push({ team:'enemy',rank:'boss',arch:`${biome.id}-guardian`,x:gen.exit[0],y:gen.exit[1],hp:1000,maxHp:1000 });
+  const world = { kind:'dungeon',depth:101,biome,environmentVariant:gen.variant?.id || null,environmentTrapSeed:seed,
+    map:gen.map,startPos:gen.start,creatures:[...creatures,...bosses],boss:bosses[0] };
+  const run = world.endgameRun = createEndgameRun(world,{now:1000});
+  assert.ok(run.forcesTotal > 0, `${label}: generated reachable force population`);
+  assert.ok(run.requiredForceKills > 0 && run.requiredForceKills <= run.forcesTotal, `${label}: objective never exceeds generated population`);
+  run.startedAt=1000; run.lastTickAt=1000;
+  const requiredActors = creatures.filter((actor) => run.forceIds.includes(actor.endgameForceId || `${actor.arch}:${Math.round(actor.x*100)}:${Math.round(actor.y*100)}`)).slice(0,run.requiredForceKills);
+  assert.equal(requiredActors.length,run.requiredForceKills,`${label}: enough actual generated actors can satisfy the target`);
+  for (const actor of requiredActors) { actor.dead=true; actor.hp=0; assert.equal(recordEndgameForceDeath(world,actor),true,`${label}: generated actor advances forces`); }
+  for (const boss of bosses) { boss.dead=true; boss.hp=0; assert.equal(recordEndgameBossDeath(world,boss),true,`${label}: generated guardian advances boss objective`); }
+  const finished=tickEndgameRun(run,1100);
+  assert.equal(finished.complete,true,`${label}: generated dungeon reaches normal completion`);
+  assert.equal(run.timed,true,`${label}: objective completion remains inside the running timer`);
+  return run.forcesTotal;
+}
+let generatedCompletionRuns = 0, generatedEligibleActors = 0;
 for (let index = 0; index < pool.length; index++) {
   const id = pool[index], token = phobosToken(id);
   let phobosIndex = PHOBOS_VARIANTS.findIndex((variant) => variant.id === id);
@@ -138,12 +175,16 @@ for (let index = 0; index < pool.length; index++) {
     assert.equal(drawBiome(automatic, depth), id, `${id}: automatic town selection`);
     const townGen = generateDungeon(depth, BIOME_BY_ID[id], tileset, (index + 1) * 7919);
     assert.ok(townGen?.map && townGen.accessibility?.validated, `${id}: town-selected destination generates with validated access`);
+    generatedEligibleActors += verifyGeneratedRun(townGen,BIOME_BY_ID[id],(index + 1) * 7919,`${id}/town-entry`);
+    generatedCompletionRuns++;
     const exit = seededCharacter(token);
     const cards = biomeChoices(exit, depth, 3);
     assert.ok(cards.includes(id), `${id}: exit candidate list`);
     takeBiome(exit, id, depth);
     const exitGen = generateDungeon(depth, BIOME_BY_ID[id], tileset, (index + 101) * 7919);
     assert.ok(exitGen?.map && exitGen.accessibility?.validated, `${id}: exit-selected destination generates with validated access`);
+    generatedEligibleActors += verifyGeneratedRun(exitGen,BIOME_BY_ID[id],(index + 101) * 7919,`${id}/exit-choice`);
+    generatedCompletionRuns++;
   } finally { Math.random = originalRandom; }
 }
 
@@ -183,4 +224,4 @@ console.log('Family | Town draws (%) | Exit card appearances (%)');
 for (const token of tokens) console.log(`${token} | ${townFamilies[token]} (${pct(townFamilies[token], total)}%) | ${exitFamilies[token]} (${pct(exitFamilies[token], exitCardTotal)}%)`);
 console.log('Concrete ID | Town draws (%) | Exit cards (%) | Exit selections (%)');
 for (const id of pool) console.log(`${BIOME_BY_ID[id].name} (${id}) | ${townCounts[id]} (${pct(townCounts[id], total)}%) | ${exitCardCounts[id]} (${pct(exitCardCounts[id], exitCardTotal)}%) | ${exitSelectedCounts[id]} (${pct(exitSelectedCounts[id], total)}%)`);
-console.log(`Force selection and generation passed for all ${pool.length} concrete environments via both paths; Sheer cliff generation and reachability passed via both paths.`);
+console.log(`Force selection and generation passed for all ${pool.length} concrete environments via both paths; ${generatedCompletionRuns} generated-dungeon completion simulations covered ${generatedEligibleActors} reachable actors; Sheer cliff generation and reachability passed via both paths.`);
