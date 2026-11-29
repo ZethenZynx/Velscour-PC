@@ -41,7 +41,7 @@ import { drawTerrain, drawColumn, occludersFor, occludersOfRect, occluderObj, cl
 import { hopArc } from './alpine.js';
 import { townStorageChestArtFor } from '../data/town-storage-chests.js';
 import { CURSED_CHEST_VARIANT, selectDungeonChestVariant } from '../data/chestappearances.js';
-import { MAP_TERRAIN_COLORS, eternalBreachMapColor, herringtonTownMapColor, terrainColor, terrainKindFromName } from '../gfx/mapcolors.js';
+import { MAP_TERRAIN_COLORS, eternalBreachMapColor, herringtonTownMapColor, seaOfSandMapColor, terrainColor, terrainKindFromName } from '../gfx/mapcolors.js';
 import { profileRecord } from '../core/perfdiagnostics.js';
 import { healthBarClass, healthBarSettings } from '../ui/healthbars.mjs';
 
@@ -278,6 +278,8 @@ function floorMapColor(world, variant) {
 
 function mapTerrainColor(world, map, i) {
   if (map.wet?.[i]) return map.wet[i] > 1 ? MAP_TERRAIN_COLORS.deepWater : MAP_TERRAIN_COLORS.water;
+  const sandColor = seaOfSandMapColor(world, map, i);
+  if (sandColor) return sandColor;
   if (map.siegeIce?.[i]) return MAP_TERRAIN_COLORS.ice;
   if (map.rail?.[i]) return MAP_TERRAIN_COLORS.rail;
   if (map.castleMat) {
@@ -306,6 +308,7 @@ function mapCellColor(world, map, i) {
   if (map.wet?.[i]) return map.wet[i] > 1 ? MAP_TERRAIN_COLORS.deepWater : MAP_TERRAIN_COLORS.water;
   if (map.sea) return MAP_TERRAIN_COLORS.deepWater;
   if (map.sky || map.ghostTrain || map.voidFace) return MAP_TERRAIN_COLORS.void;
+  if (map.t[i] !== 1 && map.seaOfSandMapClass?.[i] === 2) return seaOfSandMapColor(world, map, i);
   return map.t[i] === 1 ? mapTerrainColor(world, map, i) : MAP_TERRAIN_COLORS.wall;
 }
 

@@ -296,6 +296,8 @@ function generateSeaOfSand(depth,biome,seed) {
   const rng=new RNG(seed),map=new TileMap(W,H),floors=seaOfSandFloorTiles(),props=[];
   const scenarioCount=SEA_OF_SAND_OBJECTIVE_COUNT,scenarioSites=SAND_SITES.slice(0,scenarioCount);
   map.t.fill(1);map.losBlocks=true;
+  map.seaOfSandVariant='flat';
+  map.seaOfSandMapClass=new Uint8Array(W*H); // 0 sand, 1 caravan trail, 2 impassable rock/cliff
   const I=(x,y)=>y*W+x,dist=(x,y,p)=>Math.hypot(x-p[0],y-p[1]);
   const links=[[ENTRY,SAND_SITES[0]],[SAND_SITES[0],SAND_SITES[4]],[SAND_SITES[4],SAND_SITES[1]],
     [SAND_SITES[4],SAND_SITES[2]],[SAND_SITES[4],SAND_SITES[3]],[SAND_SITES[1],EXIT]];
@@ -331,7 +333,8 @@ function generateSeaOfSand(depth,biome,seed) {
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     const i=I(x,y),cx=x+.5,cy=y+.5;
     map.v[i]=floorAt(cx,cy);
-    if(x===0||y===0||x===W-1||y===H-1){map.block[i]=1;continue;}
+    if(map.v[i]===15)map.seaOfSandMapClass[i]=1;
+    if(x===0||y===0||x===W-1||y===H-1){map.block[i]=1;map.seaOfSandMapClass[i]=2;continue;}
     const corridor=onRoute(cx,cy,2.7);
     // Eroded, wind-shaped outcrops replace the old rigid checkerboard wall
     // maze. The objective corridors remain clear and visually marked by tracks.
@@ -342,7 +345,7 @@ function generateSeaOfSand(depth,biome,seed) {
       return u*u+v*v<edge;
     });
     const dune=((Math.sin(x*.27+seed*.00003)+Math.cos(y*.31-x*.12))/2)>.82&&rng.chance(.12);
-    if(!reserved(cx,cy)&&!corridor&&(outcrop||dune))map.block[i]=1;
+    if(!reserved(cx,cy)&&!corridor&&(outcrop||dune)){map.block[i]=1;map.seaOfSandMapClass[i]=2;}
   }
   const cliffs=seaOfSandFrames('cliff');
   const sandstone=cliffs.find(f=>f.material==='sunbaked_sandstone')?.material;

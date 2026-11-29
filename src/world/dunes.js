@@ -271,6 +271,12 @@ export function generateDunes(depth, biome, seed, force = null) {
   const map = new TileMap(W, H);
   for (let i = 0; i < NT; i++) map.t[i] = walk[i];
   map.wet = wet;
+  map.seaOfSandVariant = v.id;
+  map.seaOfSandMapClass = new Uint8Array(NT); // 0 sand, 1 generated route, 2 impassable terrain
+  for (let y = 0; y < H; y++) for (let x = 0; x < E; x++) {
+    const i = I(x, y);
+    map.seaOfSandMapClass[i] = !walk[i] ? 2 : routeD[i] <= 2.4 ? 1 : 0;
+  }
 
   // ---------------------------------------------------------------- the height field (vertices)
   const VW = W * S + 1, VH = H * S + 1, NV = VW * VH;

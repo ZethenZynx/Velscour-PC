@@ -20,6 +20,32 @@ export const HERRINGTON_TOWN_MAP_COLORS = Object.freeze({
   stone: '#88785f', concrete: '#786e5e', boundary: '#484137',
 });
 
+// Sea of Sand map classes are generated alongside each terrain grid: 0 = sand,
+// 1 = caravan/path surface, 2 = rock or other impassable ground. The palettes
+// keep those classes distinct at both map scales while following each variant's
+// environment. The flat maze uses the original warm desert recommendation.
+export const SEA_OF_SAND_MAP_PALETTES = Object.freeze({
+  flat: Object.freeze({ path: '#D4BC83', terrain: '#94703C', rock: '#64472C' }),
+  golden: Object.freeze({ path: '#D4BC83', terrain: '#94703C', rock: '#64472C' }),
+  red: Object.freeze({ path: '#D7AD8A', terrain: '#955B45', rock: '#633F35' }),
+  gypsum: Object.freeze({ path: '#E8DDBE', terrain: '#A49A84', rock: '#625E58' }),
+  obsidian: Object.freeze({ path: '#BBA69C', terrain: '#625354', rock: '#38333A' }),
+  moonlit: Object.freeze({ path: '#C4C8D6', terrain: '#77758A', rock: '#48485D' }),
+  saltflats: Object.freeze({ path: '#E5D1C8', terrain: '#A98D88', rock: '#665B5C' }),
+  copper: Object.freeze({ path: '#DDB68A', terrain: '#9B6745', rock: '#62412F' }),
+  bone: Object.freeze({ path: '#D0C8B2', terrain: '#8A8375', rock: '#514B46' }),
+  emerald: Object.freeze({ path: '#D2C58C', terrain: '#85814B', rock: '#4B5036' }),
+  storm: Object.freeze({ path: '#C0B1C8', terrain: '#766457', rock: '#45394A' }),
+});
+
+/** Resolve generated Sea of Sand surface classes without changing layout or fog. */
+export function seaOfSandMapColor(world, map, i) {
+  if (world?.biome?.id !== 'sea_of_sand' || !map?.seaOfSandMapClass || i < 0 || i >= map.seaOfSandMapClass.length) return null;
+  const palette = SEA_OF_SAND_MAP_PALETTES[map.seaOfSandVariant] || SEA_OF_SAND_MAP_PALETTES.flat;
+  const kind = map.seaOfSandMapClass[i];
+  return kind === 1 ? palette.path : kind === 2 ? palette.rock : palette.terrain;
+}
+
 const TOWN_FLOOR_MATERIALS = ['grass', 'gravel', 'dirt', 'mud', 'stone', 'concrete'];
 const townTransitionColors = new Map();
 function blendTownFloorColors(a, b) {
