@@ -729,12 +729,8 @@ export const game = {
     const old = G.world;
     const c = G.char;
     if (c) {
-      const highest = Math.max(1, c.depth || 1, this.maxPortalFloor(c));
-      c.depth = Math.max(c.depth || 1, highest);
-      if (highest > 1) {
-        c.cleared[highest - 1] = true;
-        c.deepest = Math.max(c.deepest || 0, highest - 1);
-      }
+      // Town entry records location only. The portal's Endgame ceiling is not
+      // evidence that this character cleared the corresponding campaign floor.
       this.autosave();
     }
     const tileset = biomeTileSet(TOWN_BIOME);
@@ -823,12 +819,6 @@ export const game = {
       c.visitedAct2Town = true;
       c.act2AutoTravelDone = true;
       c.lastTown = 'act2';
-      const highest = Math.max(c.depth || 1, this.maxPortalFloor(c));
-      c.depth = Math.max(c.depth || 1, highest);
-      if (highest > 1) {
-        c.cleared[highest - 1] = true;
-        c.deepest = Math.max(c.deepest || 0, highest - 1);
-      }
       this.autosave();
     }
     await loadSeaOfSandPack();
@@ -930,9 +920,6 @@ export const game = {
     if (!c || !act3Unlocked(c)) return false;
     const old = G.world;
     c.visitedAct3Town = true; c.act3AutoTravelDone = true; c.lastTown = 'act3';
-    const highest = Math.max(c.depth || 1, this.maxPortalFloor(c));
-    c.depth = Math.max(c.depth || 1, highest);
-    if (highest > 1) { c.cleared[highest - 1] = true; c.deepest = Math.max(c.deepest || 0, highest - 1); }
     if (fromCheat || !c.act3TownSeed) c.act3TownSeed = fromCheat ? Math.floor(Math.random() * 1e9) + 1 : 2301114;
     this.autosave();
     await loadBiomeArt(ACT3_TOWN_BIOME);

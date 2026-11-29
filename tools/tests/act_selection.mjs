@@ -53,6 +53,21 @@ delete legacyAct4.act4AutoTravelDone;
 migrate(legacyAct4);
 assert.equal(legacyAct4.lastTown, 'act4', 'legacy endgame characters return to the new official home');
 assert.equal(legacyAct4.act4AutoTravelDone, true, 'legacy Act IV progress does not trigger a first-arrival teleport');
+const repairedAct2 = newCharData('ranger', 'Huntress');
+Object.assign(repairedAct2, {
+  level: 87, depth: 46, deepest: 45, cleared: { 25: true, 45: true },
+  lastTown: 'act2', visitedAct2Town: true, act2AutoTravelDone: true,
+  visitedAct3Town: false, act3AutoTravelDone: false,
+  visitedAct4Town: false, act4AutoTravelDone: false,
+  endgameHighestUnlockedDepth: 101,
+});
+migrate(repairedAct2);
+assert.equal(repairedAct2.depth, 46, 'separate Endgame access does not rewrite the Ranger campaign depth on load');
+assert.equal(repairedAct2.deepest, 45);
+assert.equal(repairedAct2.lastTown, 'act2', 'depth-46 campaign save resumes in Act II town');
+assert.equal(act3Unlocked(repairedAct2), false, 'Depth 46 does not unlock Act III');
+assert.equal(act4Unlocked(repairedAct2), false, 'Depth 46 does not unlock Act IV');
+assert.equal(repairedAct2.endgameHighestUnlockedDepth, 101, 'separate Endgame access is preserved');
 
 const [gameSource, townSource, act2TownSource, keepWorldSource, keepGameSource, rendererSource] = await Promise.all([
   readFile(new URL('../../src/game/game.js', import.meta.url), 'utf8'),
@@ -92,6 +107,14 @@ assert.match(rendererSource, /if \(n\.keepFlame\)[\s\S]*?drawSacredFlame/, 'the 
 assert.doesNotMatch(gameSource, /Travel to Current Town/, 'the misleading current-town action remains removed');
 const saveSource = await readFile(new URL('../../src/game/save.js', import.meta.url), 'utf8');
 assert.match(saveSource, /c\.act4AutoTravelDone = !!\(c\.visitedAct4Town \|\| c\.deepest >= 75 \|\| c\.cleared\[75\]\)/, 'legacy saves at the Act IV milestone do not auto-teleport');
+const act1TownEntry = gameSource.match(/enterTown\(\) \{([\s\S]*?)const tileset = biomeTileSet\(TOWN_BIOME\)/)?.[1] || '';
+const act2TownEntry = gameSource.match(/async enterAct2Town\(fromCheat = false\) \{([\s\S]*?)await loadSeaOfSandPack\(\)/)?.[1] || '';
+const act3TownEntry = gameSource.match(/async enterAct3Town\(fromCheat = false\) \{([\s\S]*?)await loadBiomeArt\(ACT3_TOWN_BIOME\)/)?.[1] || '';
+for (const [act, entry] of [[1, act1TownEntry], [2, act2TownEntry], [3, act3TownEntry]]) {
+  assert.ok(entry, `Act ${act} town entry path exists`);
+  assert.doesNotMatch(entry, /maxPortalFloor\(c\)|c\.depth\s*=|c\.cleared\[|c\.deepest\s*=/,
+    `entering Act ${act} town cannot convert an Endgame portal depth into campaign progress`);
+}
 
 const oldDialog = UI.dialog;
 const oldTown = game.enterTown;
