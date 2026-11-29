@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 128" role="img" aria-label="Achievements">
+  <defs>
+    <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#20140f"/><stop offset=".52" stop-color="#0d0908"/><stop offset="1" stop-color="#21150e"/></linearGradient>
+    <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#f6d98d"/><stop offset=".38" stop-color="#93652d"/><stop offset=".7" stop-color="#4c3017"/><stop offset="1" stop-color="#d6aa5b"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="2"/></filter>
+  </defs>
+  <path d="M15 8h90q8 0 8 9v94q0 9-8 9H15q-8 0-8-9V17q0-9 8-9Z" fill="#000" opacity=".8" filter="url(#shadow)"/>
+  <path d="M15 5h90q8 0 8 9v94q0 9-8 9H15q-8 0-8-9V14q0-9 8-9Z" fill="url(#stone)" stroke="url(#gold)" stroke-width="3"/>
+  <path d="M17 10h86q5 0 5 5v87q0 6-5 6H17q-5 0-5-6V15q0-5 5-5Z" fill="none" stroke="#4a331e" stroke-width="2"/>
+  <path d="m8 20 5-5 5 5-5 5Zm104 0 5-5 5 5-5 5ZM8 102l5-5 5 5-5 5Zm104 0 5-5 5 5-5 5Z" fill="url(#gold)" stroke="#2c1b10" stroke-width="1.4"/>
+  <path d="M31 18h58" stroke="#f6d98d" stroke-opacity=".4"/>
+  <g stroke="#36210e" stroke-width="4" stroke-linejoin="round" paint-order="stroke">
+    <path d="M40 27h11v17c0 8 5 14 9 14s9-6 9-14V27h11v18c0 13-7 22-16 25v8h13v9H43v-9h13v-8c-9-3-16-12-16-25Z" fill="url(#gold)"/>
+    <path d="M40 31H29v8c0 12 8 17 18 17M80 31h11v8c0 12-8 17-18 17" fill="none" stroke="#d8aa59" stroke-width="5"/>
+    <path d="m60 22 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="#fff0ae" stroke-width="2"/>
+  </g>
+  <path d="M27 78h66" stroke="#79552d" stroke-width="1"/>
+  <text x="60" y="98" text-anchor="middle" fill="#f0d28a" stroke="#160c07" stroke-width="2" paint-order="stroke" font-family="Georgia,serif" font-size="10" font-weight="bold" letter-spacing=".1">ACHIEVEMENTS</text>
+</svg>

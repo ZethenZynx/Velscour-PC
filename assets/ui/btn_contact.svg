@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 128" role="img" aria-label="Contact Velscour">
+  <defs>
+    <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#20140f"/><stop offset=".52" stop-color="#0d0908"/><stop offset="1" stop-color="#21150e"/></linearGradient>
+    <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#f6d98d"/><stop offset=".38" stop-color="#93652d"/><stop offset=".7" stop-color="#4c3017"/><stop offset="1" stop-color="#d6aa5b"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="2"/></filter>
+  </defs>
+  <path d="M15 8h90q8 0 8 9v94q0 9-8 9H15q-8 0-8-9V17q0-9 8-9Z" fill="#000" opacity=".8" filter="url(#shadow)"/>
+  <path d="M15 5h90q8 0 8 9v94q0 9-8 9H15q-8 0-8-9V14q0-9 8-9Z" fill="url(#stone)" stroke="url(#gold)" stroke-width="3"/>
+  <path d="M17 10h86q5 0 5 5v87q0 6-5 6H17q-5 0-5-6V15q0-5 5-5Z" fill="none" stroke="#4a331e" stroke-width="2"/>
+  <path d="m8 20 5-5 5 5-5 5Zm104 0 5-5 5 5-5 5ZM8 102l5-5 5 5-5 5Zm104 0 5-5 5 5-5 5Z" fill="url(#gold)" stroke="#2c1b10" stroke-width="1.4"/>
+  <path d="M31 18h58" stroke="#f6d98d" stroke-opacity=".4"/>
+  <image href="velscour_contact_skull.png" x="39" y="23" width="42" height="48" preserveAspectRatio="xMidYMid meet"/>
+  <path d="M27 78h66" stroke="#79552d" stroke-width="1"/>
+  <text x="60" y="101" text-anchor="middle" fill="#f0d28a" stroke="#160c07" stroke-width="2" paint-order="stroke" font-family="Georgia,serif" font-size="12" font-weight="bold" letter-spacing=".4">CONTACT</text>
+</svg>

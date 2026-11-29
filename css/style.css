@@ -347,16 +347,12 @@ body.touch.portrait #hud-btncol { display: contents; }
 .buff.no-duration-progress::after { display: none; }
 #hud-top-right { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 #minimap-row { display: flex; align-items: center; padding-right: 60px; }
-#velscour-skull { position: absolute; z-index: 3; top: -24px; right: -72px; pointer-events: auto; display: grid; place-items: center; width: 38px; height: 42px; padding: 3px; border: 1px solid #765b38; border-radius: 5px; background: linear-gradient(#29180f, #0c0705); box-shadow: 0 2px 6px #000; cursor: pointer; }
-#velscour-skull img { display: block; width: 30px; height: 30px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 0 2px #000); }
-#velscour-skull:hover { border-color: var(--gold-bright); box-shadow: 0 0 10px rgba(255,170,70,.55); }
-#velscour-skull:active { transform: scale(.94); }
 /* the minimap fills the open middle of the ring art, which overhangs it by about a fifth on every side */
 #minimap-wrap { position: relative; width: 150px; aspect-ratio: 303 / 285.5; margin: 30px 32px 32px; }
 #minimap { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; background: rgba(0,0,0,.6); cursor: pointer; }
 #minimap-ring { position: absolute; width: 140%; pointer-events: none; filter: drop-shadow(0 2px 6px #000); }
-#hud-buttons { display: flex; gap: 0; }
-.hbtn { position: relative; width: 52px; height: 56px; border: 0; background: none; cursor: pointer; padding: 0; display: block; pointer-events: auto; }
+#hud-buttons { display: flex; gap: 2px; }
+.hbtn { position: relative; flex: 0 0 52px; width: 52px; height: 56px; border: 0; background: none; cursor: pointer; padding: 0; display: block; pointer-events: auto; }
 .hbtn img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 3px #000); transition: filter .12s, transform .12s; }
 .hbtn:hover img { filter: drop-shadow(0 0 5px rgba(255,190,90,.75)) brightness(1.15); }
 .hbtn:active img { transform: scale(.94); }
@@ -1165,7 +1161,7 @@ body.touch #boss-bar:not(.hidden) ~ #sand-objective { top:var(--healthbar-object
 body.touch #boss-name { font-size: 13px; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.touch #boss-bar.healthbar-boss #boss-name { white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere; }
 body.touch #boss-sub { font-size: 10px; min-height: 11px; }
-body.touch .hbtn { width: 38px; height: 41px; }
+body.touch .hbtn { flex-basis: 38px; width: 38px; height: 41px; }
 body.touch #area-name { font-size: 15px; }
 body.touch #area-sub { font-size: 12px; }
 body.touch #hero-stats { width: max-content; min-width: 124px; padding: 3px 6px 4px; margin-top: 3px; }
@@ -1231,13 +1227,10 @@ body.touch.portrait #hud-top-right {
   max-width: 65vw; padding-right: 46px; pointer-events: none; justify-content: end;
 }
 body.touch.portrait #minimap-row, body.touch.portrait #hud-btncol { display: contents; }
-body.touch.portrait #hud-buttons { grid-area: buttons; display: grid; grid-template-columns: repeat(2, 32px); grid-template-rows: repeat(3, 34px); gap: 4px; margin: 0; max-width: none; pointer-events: none; }
-body.touch.portrait .hbtn { width: 32px; height: 34px; pointer-events: auto; }
+body.touch.portrait #hud-buttons { grid-area: buttons; display: grid; grid-template-columns: repeat(2, 32px); grid-template-rows: repeat(4, 34px); gap: 4px; margin: 0; max-width: none; pointer-events: none; }
+body.touch.portrait .hbtn { flex-basis: 32px; width: 32px; height: 34px; pointer-events: auto; }
 body.touch.portrait #minimap-wrap { grid-area: minimap; width: 108px; aspect-ratio: 303 / 285.5; margin: 0; pointer-events: none; }
 body.touch #minimap-row { padding-right: 40px; }
-body.touch #velscour-skull { top: -16px; right: -50px; width: 30px; height: 34px; padding: 2px; }
-body.touch #velscour-skull img { width: 24px; height: 24px; }
-body.touch.portrait #velscour-skull { position: absolute; top: -16px; right: -52px; margin: 0; pointer-events: auto; }
 body.touch.portrait #boss-bar { top:calc(max(168px,calc(env(safe-area-inset-top) + 160px)) + var(--hb-target-offset,0px)); left:50%; width:min(calc(92vw * var(--hb-target-width,1)),420px); height:min(calc(var(--hb-target-base-height) * var(--hb-target-height,1)),18vh); }
 body.touch.portrait #madness { position: absolute; left: calc(100vw - max(5px, env(safe-area-inset-right)) - 21vw); top: calc(max(284px, env(safe-area-inset-top) + 276px) - 100vh + var(--hud-w) * var(--hud-k)); bottom: auto; width: 42vw; }
 body.touch.portrait #barbarian-rage { position: relative; left: auto; top: auto; bottom: auto; width: 100%; }

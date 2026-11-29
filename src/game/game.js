@@ -3276,6 +3276,8 @@ export const game = {
       case 'skills': toggleTree(); break;
       case 'talents': toggleTalents(); break;
       case 'quest': toggleQuest(); break;
+      case 'contact': this.openVelscourContact(); break;
+      case 'achievements': UI.centerMsg('ACHIEVEMENTS', 'Coming Soon', 2.6); break;
       case 'menu': pauseMenu(); break;
     }
   },

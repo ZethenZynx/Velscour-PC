@@ -1,6 +1,6 @@
 // The HUD art and the 14-slot skill bar: old 10- and 15-slot saves migrate, all 12 keys (1-9 0 - =) and both mouse
-// buttons cast their slot, the removed backquote position is not interactive, the bar lines up with the art, the minimap ring and the six art buttons work
-// (Quest opens the Quest Log), and on touch the skill cluster flips to its second page.
+// buttons cast their slot, the removed backquote position is not interactive, the bar lines up with the art, the minimap ring and all eight menu buttons work
+// (all eight open their intended actions, including Contact Velscour and Achievements), and on touch the skill cluster flips to its second page.
 // The orbs' shading and numbers stay on the art through portrait/landscape rotations.
 // Screenshots: hud1_bar (desktop, full bar), hud2_quest, hud3_touch_p1, hud4_touch_p2, hud5_portrait.
 const { openGame, report } = require('./harness');
@@ -85,7 +85,7 @@ const fail = (msg) => { console.log('FAIL', msg); process.exitCode = 1; };
   console.log('cast per slot', cast.join(''));
   if (cast.some((x) => !x)) fail('some slots did not cast from their key');
   await shot('hud1_bar');
-  // minimap ring sits around the map, the six buttons are images
+  // minimap ring sits around the map; all menu controls use framed button artwork
   const geo = await page.evaluate(() => {
     const m = document.querySelector('#minimap').getBoundingClientRect(), r = document.querySelector('#minimap-ring').getBoundingClientRect();
     return { m: [m.x, m.y, m.width, m.height], r: [r.x, r.y, r.width, r.height], btns: [...document.querySelectorAll('.hbtn img')].map((i) => i.complete && i.naturalWidth > 0),
@@ -96,11 +96,30 @@ const fail = (msg) => { console.log('FAIL', msg); process.exitCode = 1; };
   if (!(geo.r[0] < geo.m[0] && geo.r[1] < geo.m[1] && geo.r[0] + geo.r[2] > geo.m[0] + geo.m[2] && geo.r[1] + geo.r[3] > geo.m[1] + geo.m[3])) fail('ring does not surround the minimap');
   if (geo.btns.length !== 8 || geo.btns.some((x) => !x)) fail('HUD button art missing');
   if (geo.hits.length) fail('HUD buttons not clickable: ' + geo.hits.join(','));
+  const menuButtons = await page.evaluate(() => {
+    const group = document.querySelector('#hud-buttons'), contact = document.querySelector('#velscour-skull'), achievements = document.querySelector('#achievements-btn');
+    const rects = [...group.querySelectorAll('.hbtn')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+    return { count: group.querySelectorAll('.hbtn').length, contactInGroup: group.contains(contact), contactOutsideMinimap: !document.querySelector('#minimap-wrap').contains(contact), achievementsInGroup: group.contains(achievements), rects, labels: [contact.title, achievements.title] };
+  });
+  if (menuButtons.count !== 8 || !menuButtons.contactInGroup || !menuButtons.contactOutsideMinimap || !menuButtons.achievementsInGroup) fail('Contact/Achievements are not in the shared menu group: ' + JSON.stringify(menuButtons));
+  if (menuButtons.rects.some((r) => r[0] !== menuButtons.rects[0][0] || r[1] !== menuButtons.rects[0][1])) fail('HUD menu buttons do not share dimensions: ' + JSON.stringify(menuButtons.rects));
+  if (JSON.stringify(menuButtons.labels) !== JSON.stringify(['Contact Velscour', 'Achievements'])) fail('Contact/Achievements tooltips missing: ' + JSON.stringify(menuButtons.labels));
   await page.click('.hbtn[data-act="quest"]');
   await page.waitForTimeout(400);
   const q = await page.evaluate(() => { const p = document.querySelector('.panel[data-panel="quest"]'); return p ? p.innerText : ''; });
   if (!/Current Quest/i.test(q) || !/Depth/.test(q)) fail('Quest Log did not open: ' + q.slice(0, 80));
   await shot('hud2_quest');
+  await page.keyboard.press('Escape');
+  await page.click('#velscour-skull');
+  await page.waitForFunction(() => document.activeElement?.id === 'velscour-message', null, { timeout: 3000 });
+  await page.locator('#velscour-message').fill('not-a-real-password');
+  await page.locator('#velscour-message').press('Enter');
+  const contactFeedback = await page.locator('#velscour-password-feedback').textContent();
+  if (!/not recognized/i.test(contactFeedback || '')) fail('Contact Velscour Enter submission did not validate input: ' + contactFeedback);
+  await page.keyboard.press('Escape');
+  await page.click('#achievements-btn');
+  const achievementsMessage = await page.locator('#center-msg').innerText();
+  if (!/ACHIEVEMENTS/i.test(achievementsMessage) || !/Coming Soon/i.test(achievementsMessage)) fail('Achievements coming-soon action missing: ' + achievementsMessage);
   report(errors);
   await browser.close();
 
