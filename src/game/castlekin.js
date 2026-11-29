@@ -1342,7 +1342,12 @@ export function attachKit(m, key) {
   if (K.death) { const prev = m.onDeath; m.onDeath = (src) => { if (prev) prev.call(m, src); if (m.kit === K) K.death(m, src, m.ks); }; }
 }
 /** Monster.update: true takes the frame. */
-export const kitTick = (m, dt, t, d) => !!(m.kit && m.kit.tick && m.kit.tick(m, dt, t, d, m.ks));
+/** Castlekin tick rules are target-driven. A missing, removed, dead, or untargetable target
+ * means the creature should idle this frame; never pass a stale reference into its bespoke AI. */
+export const kitTick = (m, dt, t, d) => {
+  if (!m?.kit?.tick || !t || t.dead || t.targetable === false || !m.world || t.world !== m.world) return false;
+  return !!m.kit.tick(m, dt, t, d, m.ks);
+};
 export const kitHit = (m, t, dmg) => { if (m.kit && m.kit.hit && t && !t.dead) m.kit.hit(m, t, dmg, m.ks); };
 export const kitHurt = (m, src, dmg) => { if (m.kit && m.kit.hurt) m.kit.hurt(m, src, dmg, m.ks); };
 /** combat.hit: the share of a blow this monster takes. */

@@ -28,7 +28,7 @@ import { skillMorphFor } from '../data/talents.js';
 import { configureEnemyVariety, updateEnemyVariety, executeEnemyAttack, enemyDamageReduction, enemyDamaged, enemyAllyKilled, enemyKilled } from './enemyvariety.js';
 import { UNIQUE_HEALTH_MULTIPLIER, rollUniqueAffixes, uniqueRegenPerSecond } from './uniqueBalance.js';
 import { adjustHulkingChampionHealth, applyToughHealthModifier } from './championBalance.mjs';
-import { attachKit as attachCastleKit } from './castlekin.js';
+import { attachKit as attachCastleKit, kitTick as tickCastleKit } from './castlekin.js';
 
 const LEASH = 10; // minions fight what's within this many tiles of the hero
 const CHASE = 1.3, CHASE_MAX = 4.6; // monsters' pursuit pace: x1.3, up to 4.6 tiles/s (the hero runs 4.2) unless faster already
@@ -211,23 +211,24 @@ export class Monster extends Creature {
   // ---------------------------------------------------------------- targeting
   pickTarget() {
     const w = this.world;
-    if (this.endgameBossActive && w.player && !w.player.dead && this.team === 'enemy') return w.player;
+    const validTarget = (c) => !!(c && c !== this && c.world === w && !c.dead && c.targetable !== false && !c.clutter);
+    if (this.endgameBossActive && this.team === 'enemy' && validTarget(w.player)) return w.player;
     if (this.curses.confuse && this.curses.confuse.t > 0) {
-      const others = w.query(this.x, this.y, 8, (c) => c !== this && c.team === this.team && !c.isPlayer);
+      const others = w.query(this.x, this.y, 8, (c) => c !== this && c.world === w && !c.dead && c.team === this.team && !c.isPlayer && c.targetable !== false && !c.clutter);
       if (others.length) return others[0];
     }
     if (this.summon) {
       if (!this.static && this.owner) return this.pickFoe();
       const range = (this.atk && this.atk.range) || 8;
-      if (this.aggro && !this.aggro.dead && this.aggro.team !== this.team && !this.aggro.clutter && dist(this.x, this.y, this.aggro.x, this.aggro.y) < range + 2) return this.aggro;
+      if (validTarget(this.aggro) && this.aggro.team !== this.team && dist(this.x, this.y, this.aggro.x, this.aggro.y) < range + 2) return this.aggro;
       return w.nearestHostile(this.team, this.x, this.y, range, true);
     }
     // monsters: taunting totems first, then whatever hits them, then the closest of player/minions
-    const taunt = w.taunters && w.query(this.x, this.y, 6, (c) => c.taunt && c.team !== this.team)[0]; // most levels have none
+    const taunt = w.taunters && w.query(this.x, this.y, 6, (c) => c.world === w && !c.dead && c.taunt && c.team !== this.team && c.targetable !== false && !c.clutter)[0]; // most levels have none
     if (taunt) return taunt;
-    if (this.aggro && !this.aggro.dead && this.aggro.team !== this.team && dist(this.x, this.y, this.aggro.x, this.aggro.y) < 14) return this.aggro;
+    if (validTarget(this.aggro) && this.aggro.team !== this.team && dist(this.x, this.y, this.aggro.x, this.aggro.y) < 14) return this.aggro;
     const near = w.nearestHostile(this.team, this.x, this.y, this.awake ? 30 : this.aggroRange, !this.awake);
-    if (!near && (this.hunter || (this.gaze && this.awake)) && w.player && !w.player.dead && this.team === 'enemy') return w.player; // hunters (and, once awake, Velscour's Gaze: game/heresies.js) track the hero anywhere
+    if (!near && (this.hunter || (this.gaze && this.awake)) && this.team === 'enemy' && validTarget(w.player)) return w.player; // hunters (and, once awake, Velscour's Gaze: game/heresies.js) track the hero anywhere
     return near;
   }
 
@@ -405,12 +406,14 @@ export class Monster extends Creature {
     const target = this.pickTarget();
     this.target = target;
     if (!target) {
-      this.kit?.tick?.(this, dt, null, Infinity, this.ks);
+      // Castlekin kits are target-driven. Let idle() handle target loss; passing null
+      // into per-creature AI caused every target-dependent kit (including Keyring Imp)
+      // to throw before the rest of the world update could run.
       return this.idle(dt);
     }
     if (!this.summon && !this.awake) { this.awake = true; this.alertPack(); }
     const d = dist(this.x, this.y, target.x, target.y);
-    this.kit?.tick?.(this, dt, target, d, this.ks);
+    tickCastleKit(this, dt, target, d);
     this.trackTarget(target, dt);
     if (updateEnemyVariety(this, target, d, dt)) return;
     if (dungeonAffixes.includes('cowardly') && this.hp < this.maxHp * 0.35 && !this.static) {
@@ -482,7 +485,8 @@ export class Monster extends Creature {
    */
   pickFoe() {
     const w = this.world, o = this.owner, map = w.map;
-    const f = this.foe, live = (e) => e && !e.dead && e.team !== this.team && e.targetable !== false && !e.clutter;
+    if (!o || o.world !== w || o.dead) return (this.foe = null);
+    const f = this.foe, live = (e) => e && e.world === w && !e.dead && e.team !== this.team && e.targetable !== false && !e.clutter;
     if (dist(this.x, this.y, o.x, o.y) > LEASH + 6) return (this.foe = null); // strayed too far: go back first
     if (live(f) && w.time < this.foeT && dist(o.x, o.y, f.x, f.y) < LEASH + 4) return f;
     this.foeT = w.time + rand(0.35, 0.55);
@@ -1424,9 +1428,10 @@ export class Monster extends Creature {
     if (this.vel && this.vel.holdBoss()) return; // Velscour hovering, hidden or bound (game/velscour.js)
     const w = this.world, p = w.player;
     if (!p || p.dead) return this.idle(dt);
-    const t = this.pickTarget() || p;
+    const t = this.pickTarget();
+    if (!t) return this.idle(dt);
     const d = dist(this.x, this.y, t.x, t.y);
-    this.kit?.tick?.(this, dt, t, d, this.ks);
+    tickCastleKit(this, dt, t, d);
     if (!this.awake) {
       if (d > 9 || !w.map.los(this.x, this.y, t.x, t.y)) return this.idle(dt);
       this.awake = true;
