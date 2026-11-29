@@ -750,8 +750,9 @@ export function syncSavedEndgamePool(c, all) {
     ? [...new Set(c.biomeBagRegistryTokens.map(phobosToken))]
     : (savedVersion < ENDGAME_POOL_VERSION ? LEGACY_ENDGAME_IDS : current);
   let bag = Array.isArray(c.biomeBag) ? [...new Set(c.biomeBag.map(phobosToken).filter((id) => tokens.includes(id)))] : null;
-  if (!bag || (!hasRegistrySnapshot && savedVersion === 0 && bag.length === 0)) bag = tokens.slice();
-  else if (previous.join('|') !== current.join('|')) {
+  const registryChanged = previous.join('|') !== current.join('|');
+  if (!bag || (bag.length === 0 && registryChanged)) bag = tokens.slice();
+  else if (registryChanged) {
     bag.push(...tokens.filter((id) => !previous.includes(id) && !bag.includes(id)));
   }
   c.biomeBag = bag;

@@ -67,6 +67,11 @@ assert.deepEqual(futureRegistry.biomeBag, reconciledFutureBag, 'future registry 
 const partialBag = { biomeBag: ['catacombs', 'castle'], endgamePoolVersion: ENDGAME_POOL_VERSION, biomeBagRegistryTokens: currentSnapshot };
 takeBiome(partialBag, 'frozen', depth);
 assert.deepEqual(partialBag.biomeBag, ['catacombs', 'castle'], 'choosing a valid exit card absent from the current partial bag does not reset spent-history');
+const exhaustedLegacy = { biomeBag: [], sheerEndgamePoolVersion: 2, depth: 187, deepest: 186, lastBiome: 'catacombs' };
+biomeChoices(exhaustedLegacy, depth, 3);
+assert.equal(exhaustedLegacy.biomeBag.length, tokens.length, 'an exhausted legacy bag migrates into one complete current cycle');
+assert.ok(exhaustedLegacy.biomeBag.every((id) => tokens.includes(id)), 'the migrated exhausted bag contains only current families');
+assert.equal(exhaustedLegacy.depth, 187); assert.equal(exhaustedLegacy.deepest, 186, 'exhausted bag migration preserves progression');
 const exhaustedBag = { biomeBag: [], endgamePoolVersion: ENDGAME_POOL_VERSION, biomeBagRegistryTokens: currentSnapshot };
 takeBiome(exhaustedBag, 'frozen', depth);
 assert.equal(exhaustedBag.biomeBag.length, tokens.length - 1, 'choosing from an exhausted bag opens the next cycle and spends the selected family');
