@@ -54,7 +54,7 @@ export const Reliquary = {
     this.lastScrollTop = 0;
     sfx('ui');
     UI.openPanel('reliquary', 'The Reliquary', (b) => this.render(b), { onClose: () => { this.active = false; UI.closePanel('inventory'); }, cls: 'reliquary-panel' });
-    UI.openPanel('inventory', 'Backpack', renderInventory, { cls: 'inventory-panel' });
+    UI.openPanel('inventory', 'Inventory', renderInventory, { cls: 'inventory-panel' });
   },
   refresh() {
     if (!this.active) return;

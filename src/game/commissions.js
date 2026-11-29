@@ -80,7 +80,7 @@ export function offerCommissions(c = G.char) {
     if (s.open.length >= MAX_OPEN) break;
     if (deep < L.min || s.done.includes(L.id) || s.open.some((e) => e.id === L.id)) continue;
     s.open.push({ id: L.id, ch: 0, n: 0 });
-    G.ui.log(`<b style="color:#8fe0ff">${escapeHtml(L.giver)}</b> has a commission for you: <b style="color:#8fe0ff">${escapeHtml(L.name)}</b>. <span class="dim">"${escapeHtml(L.pitch)}"</span> (Quest Log, Q)`, '#c8e8ff');
+    G.ui.log(`<b style="color:#8fe0ff">${escapeHtml(L.giver)}</b> has a commission for you: <b style="color:#8fe0ff">${escapeHtml(L.name)}</b>. <span class="dim">"${escapeHtml(L.pitch)}"</span> (Journal, Q)`, '#c8e8ff');
   }
 }
 

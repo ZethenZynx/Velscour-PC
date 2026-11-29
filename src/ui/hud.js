@@ -63,23 +63,29 @@ import { defianceText } from '../game/defiance.js';
 import { capXp } from '../game/marks.js';
 import { CharacterPortrait } from './characterportrait.js';
 import { effectRemainingSeconds, formatEffectDuration, potionRegenBuffs } from './buff-state.mjs';
+import { getKeyBinding, keyBindingLabel, keyBindingConflict } from '../core/input.js';
+import { GAME_BUILD_ID } from '../data/build-version.js';
 
 const POTIONS = ['hp', 'mp', 'rejuv', 'fury'];
 const MENU_BUTTONS = Object.freeze([
-  { act: 'character', label: 'Character & Stats', description: 'View your attributes, defenses, and character details.', shortcut: 'C', icon: 'menu_stats.svg', alt: 'Character and stats', badge: 'stat-badge' },
-  { act: 'inventory', label: 'Backpack', description: 'Manage equipment, items, and consumables.', shortcut: 'I', icon: 'menu_inventory.svg', alt: 'Inventory' },
-  { act: 'skills', label: 'Skill Tree', description: 'View and assign active abilities.', shortcut: 'K', icon: 'menu_skills.svg', alt: 'Skill Tree', badge: 'sp-badge' },
-  { act: 'talents', label: 'Talents', description: 'View and assign talents.', shortcut: 'T', icon: 'menu_talents.svg', alt: 'Talents', badge: 'talent-badge' },
-  { act: 'quest', label: 'Quest Log', description: 'Review current quests and objectives.', shortcut: 'Q', icon: 'menu_quest.svg', alt: 'Quest Log' },
-  { act: 'contact', label: 'Contact Velscour', description: 'Enter a password to travel to a hidden destination.', shortcut: '', icon: 'menu_contact.svg', alt: 'Contact Velscour', id: 'velscour-skull' },
-  { act: 'achievements', label: 'Achievements', description: 'Achievement tracking is coming soon.', shortcut: '', icon: 'menu_achievements.svg', alt: 'Achievements', id: 'achievements-btn' },
-  { act: 'menu', label: 'Menu', description: 'Open game options and return-to-title controls.', shortcut: 'Esc', icon: 'menu_menu.svg', alt: 'Menu' },
+  { act: 'character', label: 'Character', description: 'View your attributes, defenses, and character details.', shortcutAction: 'character', icon: 'menu_character.webp', alt: 'Armored character portrait', badge: 'stat-badge' },
+  { act: 'inventory', label: 'Inventory', description: 'Manage equipment, items, and consumables.', shortcutAction: 'inventory', icon: 'menu_inventory.webp', alt: 'Leather inventory satchel' },
+  { act: 'skills', label: 'Mastery', description: 'Learn and assign active abilities.', shortcutAction: 'skillTree', icon: 'menu_mastery.webp', alt: 'Enchanted mastery blade', badge: 'sp-badge' },
+  { act: 'talents', label: 'Aptitude', description: 'Develop passive talents and choose your path.', shortcutAction: 'talents', icon: 'menu_aptitude.webp', alt: 'Mystical green growth', badge: 'talent-badge' },
+  { act: 'quest', label: 'Journal', description: 'Review quests, objectives, and discoveries.', shortcutAction: 'questLog', icon: 'menu_journal.webp', alt: 'Sealed quest journal' },
+  { act: 'achievements', label: 'Legacy', description: 'Your legacy and achievements are coming soon.', shortcutAction: 'legacy', icon: 'menu_legacy.webp', alt: 'Antique achievement trophy', id: 'achievements-btn' },
+  { act: 'contact', label: 'Velscour', description: 'Enter a password to travel to a hidden destination.', shortcutAction: 'velscourContact', icon: 'menu_velscour.webp', alt: 'Velscour skull', id: 'velscour-skull' },
+  { act: 'menu', label: 'Menu', description: 'Open options, controls, and return-to-title actions.', shortcut: 'Esc', icon: 'menu_menu.webp', alt: 'Settings cogwheel' },
 ]);
 const MENU_PANEL_BY_ACTION = Object.freeze({ character: 'character', inventory: 'inventory', skills: 'tree', talents: 'talents', quest: 'quest' });
 let menuTipTimer = 0;
 function menuTooltip(button, item) {
-  const shortcut = item.shortcut ? `<small>Key ${escapeHtml(item.shortcut)}</small>` : '';
-  return `<b class="menu-tip-title">${escapeHtml(item.label)}</b><div>${escapeHtml(item.description)}</div>${shortcut}`;
+  const code = item.shortcutAction ? getKeyBinding(item.shortcutAction) : null;
+  const key = code ? keyBindingLabel(code) : item.shortcut;
+  const shortcut = key ? `<small>Key ${escapeHtml(key)}</small>` : '';
+  const conflict = item.shortcutAction && keyBindingConflict(item.shortcutAction);
+  const conflictNote = conflict ? `<small class="menu-tip-conflict">${escapeHtml(key ? `Also assigned to ${conflict.label}` : `${keyBindingLabel(conflict.code)} is assigned to ${conflict.label}`)}</small>` : '';
+  return `<b class="menu-tip-title">${escapeHtml(item.label)}</b><div>${escapeHtml(item.description)}</div>${shortcut}${conflictNote}`;
 }
 function bindMenuTooltip(button, item) {
   if (button.dataset.menuTooltipBound === 'true') return;
@@ -137,7 +143,7 @@ export const HUD = {
     const current = [...root.children];
     const ordered = MENU_BUTTONS.map((item) => current.find((button) => button.dataset.act === item.act)).filter(Boolean);
     const intact = current.length === MENU_BUTTONS.length && ordered.length === MENU_BUTTONS.length && current.every((button, index) => button === ordered[index])
-      && MENU_BUTTONS.every((item, index) => ordered[index].querySelector('img')?.getAttribute('src') === `assets/ui/${item.icon}`
+      && MENU_BUTTONS.every((item, index) => ordered[index].querySelector('img')?.getAttribute('src')?.split(/[?#]/, 1)[0] === `assets/ui/${item.icon}`
         && ordered[index].getAttribute('aria-label') === item.label && !ordered[index].hasAttribute('title'));
     if (!intact) {
       const buttons = MENU_BUTTONS.map((item) => {
@@ -150,7 +156,7 @@ export const HUD = {
         button.setAttribute('aria-label', item.label); button.removeAttribute('title');
         let icon = button.querySelector('img');
         if (!icon) { icon = document.createElement('img'); button.replaceChildren(icon); }
-        icon.src = `assets/ui/${item.icon}`; icon.alt = item.alt; icon.draggable = false;
+        icon.src = `assets/ui/${item.icon}?v=${encodeURIComponent(GAME_BUILD_ID)}`; icon.alt = item.alt; icon.draggable = false;
         let badge = button.querySelector('.badge');
         if (item.badge) {
           if (!badge) { badge = document.createElement('b'); badge.className = 'badge hidden'; button.appendChild(badge); }
@@ -174,6 +180,7 @@ export const HUD = {
       });
     }
   },
+  menuButtonOrder() { return MENU_BUTTONS.map((item) => item.act); },
   syncMenuButtonStates() {
     const root = $('#hud-buttons'); if (!root) return;
     for (const [action, panel] of Object.entries(MENU_PANEL_BY_ACTION)) {
@@ -1171,7 +1178,7 @@ export const HUD = {
   levelUp(level, sound) {
     const box = $('#levelup'), num = $('#lu-num'), sub = $('#levelup .lu-sub');
     num.textContent = level;
-    if (sub) sub.innerHTML = level % 5 === 0 ? '+5 attribute points &middot; +1 skill point &middot; +1 talent point' : '+5 attribute points &middot; +1 skill point';
+    if (sub) sub.innerHTML = level % 5 === 0 ? '+5 attribute points &middot; +1 skill point &middot; +1 aptitude point' : '+5 attribute points &middot; +1 skill point';
     const now = performance.now();
     if (this.lu && now < this.lu.end) { // more levels while it's up: punch the number again
       num.classList.remove('punch'); void num.offsetWidth; num.classList.add('punch');
@@ -1243,7 +1250,7 @@ export const HUD = {
 function slotTip(map) {
   if (typeof map === 'string') return `<b>${{ hp: 'Healing Potion', mp: 'Mana Potion', rejuv: 'Rejuvenation Potion', fury: 'Elixir of Fury' }[map]}</b><div class="dim">Key ${{ hp: 'Z', mp: 'X', rejuv: 'R', fury: 'V' }[map]} · Buy more from the Alchemist</div>${map === 'fury' ? `<div class="dim">${POTION_INFO.fury}</div>` : ''}`;
   const id = G.char.bar[map];
-  if (!id) return `<b>Empty slot [${SLOT_LABELS[map]}]</b><div class="dim">Click to choose a skill, or drag one here from the Skill Tree (K).</div>`;
+  if (!id) return `<b>Empty slot [${SLOT_LABELS[map]}]</b><div class="dim">Click to choose a skill, or drag one here from Mastery (K).</div>`;
   const sk = SKILLS[id];
   return `<b style="color:#ffe2a0">${escapeHtml(sk.name)}</b> <span class="dim">[${SLOT_LABELS[map]}]</span><div class="dim">Click to change</div>`;
 }
@@ -1254,7 +1261,7 @@ export function chooser(slotIdx) {
   const learned = CLASS_SKILLS[c.classId].filter((s) => (c.skills[s.id] || 0) > 0);
   const html = learned.length
     ? `<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-height:55vh;overflow:auto">${learned.map((s) => `<button class="btn small" data-id="${s.id}" style="display:flex;align-items:center;gap:6px;padding:4px 8px"><img src="${skillIconURL(s)}" style="width:32px;height:32px">${escapeHtml(s.name)}</button>`).join('')}</div>`
-    : '<p>You have not learned any skills yet. Open the Skill Tree (K).</p>';
+    : '<p>You have not learned any skills yet. Open Mastery (K).</p>';
   const d = UI.dialog({ title: `Assign slot ${SLOT_LABELS[slotIdx]}`, html, buttons: [{ label: 'Clear slot', fn: () => { c.bar[slotIdx] = null; UI.refresh(); } }, { label: 'Close' }] });
   d.box.querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => { d.close(); assign(slotIdx, b.dataset.id); }; });
 }

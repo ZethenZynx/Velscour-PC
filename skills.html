@@ -1784,7 +1784,7 @@
 
               <div style="display:flex;gap:10px;padding-top:8px;border-top:1px solid rgba(90,58,36,0.35);font-size:13px">
                 <a href="skills.html?view=trees&class=${encodeURIComponent(cid)}" data-ult-to-trees="${cid}">🌳 ${escapeHtml(cls.name)} Skill Trees →</a>
-                <a href="talents.html#${encodeURIComponent(cid)}" style="margin-left:auto">🌟 ${escapeHtml(cls.name)} Talents →</a>
+                <a href="talents.html#${encodeURIComponent(cid)}" style="margin-left:auto">🌟 ${escapeHtml(cls.name)} Aptitude →</a>
               </div>
             </article>
           `;
@@ -2165,7 +2165,7 @@
         ${matchingTalents.length ? `
           <div class="morph-links-box">
             <div style="font-family:var(--font-title);font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--gold)">
-              Synergistic Talents &amp; Skill Morphs (${matchingTalents.length})
+              Synergistic Aptitudes &amp; Skill Morphs (${matchingTalents.length})
             </div>
             ${matchingTalents.map(({ node, branchName }) => {
               const kindBadge = node.row === 4 ? 'Apex Keystone' : node.choice ? `Skill Morph (${node.choice})` : 'Synergy Passive';

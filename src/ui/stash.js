@@ -52,7 +52,7 @@ export const Stash = {
     this.lastScrollTop = 0;
     sfx('ui');
     UI.openPanel('stash', 'Storage Chest', (b) => this.render(b), { onClose: () => { this.active = false; UI.closePanel('inventory'); }, cls: 'stash-panel' });
-    UI.openPanel('inventory', 'Backpack', renderInventory, { cls: 'inventory-panel' });
+    UI.openPanel('inventory', 'Inventory', renderInventory, { cls: 'inventory-panel' });
   },
   /** Bag/GemBag/JewelBox slot -> chest. */
   store(idx, where = 'bag') {

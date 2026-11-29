@@ -16,10 +16,12 @@ export const KEY_BINDING_ACTIONS = [
     ['Digit7', '7'], ['Digit8', '8'], ['Digit9', '9'], ['Digit0', '0'], ['Minus', '-'], ['Equal', '='],
   ].map(([defaultKey, label], i) => ({ id: `skill${i + 1}`, label: `Skill bar slot ${label}`, section: 'Skills', defaultKey, aliases: [defaultKey] })),
   { id: 'inventory', label: 'Inventory', section: 'Interface', defaultKey: 'KeyI', aliases: ['KeyI'] },
-  { id: 'character', label: 'Character sheet', section: 'Interface', defaultKey: 'KeyC', aliases: ['KeyC'] },
-  { id: 'skillTree', label: 'Skill tree', section: 'Interface', defaultKey: 'KeyK', aliases: ['KeyK'] },
-  { id: 'talents', label: 'Talents', section: 'Interface', defaultKey: 'KeyT', aliases: ['KeyT'] },
-  { id: 'questLog', label: 'Quest log', section: 'Interface', defaultKey: 'KeyQ', aliases: ['KeyQ'] },
+  { id: 'character', label: 'Character', section: 'Interface', defaultKey: 'KeyC', aliases: ['KeyC'] },
+  { id: 'skillTree', label: 'Mastery', section: 'Interface', defaultKey: 'KeyK', aliases: ['KeyK'] },
+  { id: 'talents', label: 'Aptitude', section: 'Interface', defaultKey: 'KeyT', aliases: ['KeyT'] },
+  { id: 'questLog', label: 'Journal', section: 'Interface', defaultKey: 'KeyQ', aliases: ['KeyQ'] },
+  { id: 'legacy', label: 'Legacy', section: 'Interface', defaultKey: 'KeyY', aliases: ['KeyY'] },
+  { id: 'velscourContact', label: 'Velscour', section: 'Interface', defaultKey: 'KeyB', aliases: ['KeyB'] },
   { id: 'hearth', label: 'Hearthstone', section: 'Interface', defaultKey: 'KeyH', aliases: ['KeyH'] },
   { id: 'automap', label: 'Toggle map', section: 'Interface', defaultKey: 'Tab', aliases: ['Tab', 'KeyM'] },
   { id: 'madness', label: 'Unleash madness', section: 'Interface', defaultKey: 'KeyG', aliases: ['KeyG'] },
@@ -40,7 +42,8 @@ function pointerTile(x, y) {
 const currentBinding = (action) => {
   const item = ACTION_BY_ID.get(action);
   const saved = G.settings.keybinds && G.settings.keybinds[action];
-  return typeof saved === 'string' && saved ? saved : item ? item.defaultKey : null;
+  if (G.settings.keybinds && Object.prototype.hasOwnProperty.call(G.settings.keybinds, action)) return typeof saved === 'string' && saved ? saved : null;
+  return item ? item.defaultKey : null;
 };
 const resolveCode = (code) => {
   const action = ACTION_BY_ALIAS.get(code);
@@ -57,10 +60,20 @@ export const keyBindingLabel = (code) => {
   return code.replace(/([A-Z])/g, ' $1').trim();
 };
 export const getKeyBinding = (action) => currentBinding(action);
+export function keyBindingConflict(action) {
+  const item = ACTION_BY_ID.get(action), code = currentBinding(action);
+  if (!item) return null;
+  if (code) {
+    const other = KEY_BINDING_ACTIONS.find((entry) => entry.id !== action && currentBinding(entry.id) === code);
+    if (other) return { code, label: other.label };
+    if (G.char?.macros?.some((macro) => macro.key === code)) return { code, label: 'a character macro' };
+  }
+  return null;
+}
 export function setKeyBinding(action, code) {
-  if (!ACTION_BY_ID.has(action) || typeof code !== 'string' || !code) return false;
+  if (!ACTION_BY_ID.has(action) || (code !== null && (typeof code !== 'string' || !code))) return false;
   const previous = currentBinding(action);
-  const other = KEY_BINDING_ACTIONS.find((item) => item.id !== action && currentBinding(item.id) === code);
+  const other = code ? KEY_BINDING_ACTIONS.find((item) => item.id !== action && currentBinding(item.id) === code) : null;
   const next = { ...(G.settings.keybinds || {}), [action]: code };
   if (other) next[other.id] = previous;
   G.settings.keybinds = next;
@@ -89,6 +102,14 @@ export const input = {
     if (this.pressed.has(code)) { this.pressed.delete(code); return true; }
     return false;
   },
+  consumeAction(action) {
+    const code = currentBinding(action);
+    if (!code) return false;
+    // Preserve existing per-character macro assignments if a new default collides.
+    if (G.char?.macros?.some((macro) => macro.key === code)) return false;
+    if (KEY_BINDING_ACTIONS.some((item) => item.id !== action && currentBinding(item.id) === code)) return false;
+    return this.consumeRaw(code);
+  },
   endFrame() {
     this.pressed.clear();
     this.mouse.leftPressed = false;
@@ -102,7 +123,7 @@ export const input = {
 
 function isTyping(e) {
   const t = e.target;
-  return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+  return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 }
 
 export function initInput(canvas) {

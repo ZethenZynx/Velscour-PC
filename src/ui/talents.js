@@ -1,4 +1,4 @@
-// Talents UI (opened with T or from the HUD / Skill Tree header).
+// Aptitude window (opened with T or from the HUD / Mastery header).
 import { G } from '../state.js';
 import { el, escapeHtml } from '../core/util.js';
 import { sfx } from '../core/audio.js';
@@ -39,7 +39,7 @@ function talentWhyNot(c, node) {
     if (node.row === 4) return 'Requires 2 points in a Tier 4 Morph of this branch';
     return 'Prerequisite not met';
   }
-  if ((c.talentPoints || 0) <= 0) return 'No talent points available';
+  if ((c.talentPoints || 0) <= 0) return 'No aptitude points available';
   return null;
 }
 
@@ -62,7 +62,7 @@ function handleLearnTalent(node, max = false) {
     const cur = getTalents(c)[node.id] || 0;
     const sib = getSiblingChoice(node);
     UI.log(
-      `Talent learned: <b>${escapeHtml(node.name)}</b> (${cur}/${node.maxRank})${sib && cur === count ? ` · <i>${escapeHtml(sib.name)} locked</i>` : ''}.`,
+      `Aptitude learned: <b>${escapeHtml(node.name)}</b> (${cur}/${node.maxRank})${sib && cur === count ? ` · <i>${escapeHtml(sib.name)} locked</i>` : ''}.`,
       '#ffd860'
     );
     G.player.recompute();
@@ -75,29 +75,29 @@ function handleRespecTalents() {
   const c = G.char;
   const spent = talentPointsSpent(c);
   if (!spent) {
-    UI.log('No talent points to refund.', '#ff8080');
+    UI.log('No aptitude points to refund.', '#ff8080');
     sfx('error');
     return;
   }
   const cost = talentRespecCost(c.level);
   if (c.gold < cost) {
-    UI.log(`Respec Talents costs ${cost.toLocaleString()} gold.`, '#ff8080');
+    UI.log(`Resetting Aptitude costs ${cost.toLocaleString()} gold.`, '#ff8080');
     sfx('error');
     return;
   }
   UI.confirm(
-    'Respec Talents',
-    `Refund all <b>${spent}</b> spent talent points and unlock all branch choices for <b class="gold-text">${cost.toLocaleString()} gold</b>?`,
+    'Reset Aptitude',
+    `Refund all <b>${spent}</b> spent aptitude points and unlock all branch choices for <b class="gold-text">${cost.toLocaleString()} gold</b>?`,
     () => {
       const refunded = respecTalents(c);
       c.gold -= cost;
       sfx('buff');
-      UI.log(`Talents reset: <b>${refunded}</b> points refunded for ${cost.toLocaleString()} gold.`, '#ffd860');
+      UI.log(`Aptitude reset: <b>${refunded}</b> points refunded for ${cost.toLocaleString()} gold.`, '#ffd860');
       G.player.recompute();
       UI.refresh();
       G.game.autosave();
     },
-    'Respec Talents'
+    'Reset Aptitude'
   );
 }
 
@@ -105,7 +105,7 @@ function renderTalentDetail(node) {
   const c = G.char;
   const box = el('div', 'skill-detail talent-detail');
   if (!node) {
-    box.innerHTML = `<div class="dim">Select a talent or skill morph to inspect its effects. Tier 2 (Lv 10), Tier 4 (Lv 30), and Tier 5 (Lv 45) nodes are <b>mutually exclusive A/B choices</b> that transform your active skills and define your build.</div>`;
+    box.innerHTML = `<div class="dim">Select an aptitude or skill morph to inspect its effects. Tier 2 (Lv 10), Tier 4 (Lv 30), and Tier 5 (Lv 45) nodes are <b>mutually exclusive A/B choices</b> that transform your active skills and define your build.</div>`;
     return box;
   }
   const cur = getTalents(c)[node.id] || 0;
@@ -139,7 +139,7 @@ function renderTalentDetail(node) {
   const row = el('div', 'row');
   row.style.marginTop = '8px';
   const why = talentWhyNot(c, node);
-  const btn = el('button', 'btn small', cur ? 'Upgrade (+1)' : 'Learn Talent');
+  const btn = el('button', 'btn small', cur ? 'Upgrade (+1)' : 'Learn Aptitude');
   btn.disabled = !!why;
   btn.onclick = (e) => handleLearnTalent(node, e && (e.shiftKey || e.ctrlKey || e.metaKey));
   row.appendChild(btn);
@@ -150,7 +150,7 @@ function renderTalentDetail(node) {
     maxBtn.onclick = () => handleLearnTalent(node, true);
     row.appendChild(maxBtn);
   }
-  if (why && why !== 'No talent points available') {
+  if (why && why !== 'No aptitude points available') {
     const msg = el('span', 'dim', why);
     if (lockedByChoice) msg.style.color = '#ff7070';
     row.appendChild(msg);
@@ -175,12 +175,12 @@ export function renderTalents(body) {
   head.style.justifyContent = 'space-between';
   head.style.flexWrap = 'wrap';
   head.style.gap = '8px';
-  head.innerHTML = `<span>Talent Points: <b class="gold-text" style="font-size:18px">${c.talentPoints || 0}</b> <span class="dim" style="font-size:12px">(${spent} spent · +1 every 5 levels)</span></span>
+  head.innerHTML = `<span>Aptitude Points: <b class="gold-text" style="font-size:18px">${c.talentPoints || 0}</b> <span class="dim" style="font-size:12px">(${spent} spent · +1 every 5 levels)</span></span>
     <span class="dim" style="font-size:12px">Click to inspect · double/right-click to spend · Choosing branch A locks B</span>`;
 
   const btns = el('span', 'row');
-  const toSkillsBtn = el('button', 'btn small', `Active Skills (K)${c.skillPoints > 0 ? ` [${c.skillPoints}]` : ''}`);
-  toSkillsBtn.title = 'Switch to Active Skill Tree (K)';
+  const toSkillsBtn = el('button', 'btn small', `Mastery (K)${c.skillPoints > 0 ? ` [${c.skillPoints}]` : ''}`);
+  toSkillsBtn.title = 'Switch to Mastery (K)';
   toSkillsBtn.onclick = () => {
     sfx('ui');
     UI.closePanel('talents');
@@ -188,8 +188,8 @@ export function renderTalents(body) {
   };
 
   const cost = talentRespecCost(c.level);
-  const rb = el('button', 'btn small respec-btn', `Respec Talents (${cost.toLocaleString()}g)`);
-  rb.title = 'Refund all spent talent points and unlock branch choices';
+  const rb = el('button', 'btn small respec-btn', `Reset Aptitude (${cost.toLocaleString()}g)`);
+  rb.title = 'Refund all spent aptitude points and unlock branch choices';
   if (c.gold < cost || spent === 0) rb.style.opacity = '.45';
   rb.onclick = () => { sfx('ui'); handleRespecTalents(); };
 
@@ -229,7 +229,7 @@ export function renderTalents(body) {
         if (node.row === 4) card.classList.add('talent-keystone');
         if (rank > 0) card.classList.add('has');
         else if (!why) card.classList.add('avail');
-        else if (why !== 'No talent points available') card.classList.add('locked');
+        else if (why !== 'No aptitude points available') card.classList.add('locked');
         if (lockedChoice) card.classList.add('choice-locked');
         if (selectedTalentId === node.id) card.classList.add('sel');
 
@@ -292,5 +292,5 @@ export function renderTalents(body) {
 
 export function toggleTalents() {
   if (UI.isOpen('talents')) UI.closePanel('talents');
-  else UI.openPanel('talents', 'Talents (T)', renderTalents, { width: 'min(920px, 96vw)' });
+  else UI.openPanel('talents', 'Aptitude', renderTalents, { width: 'min(920px, 96vw)' });
 }

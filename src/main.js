@@ -200,7 +200,7 @@ function adaptCosmeticQuality(raw) {
   if (result.recommend) {
     G.settings.performanceRecommendationShown = true;
     saveSettings();
-    UI.log?.('<span style="color:#ffc66b">Sustained low frame rate detected. Try the <b>Extreme Performance</b> preset in Settings &gt; Graphics.</span>');
+    UI.log?.('<span style="color:#ffc66b">Sustained low frame rate detected. Try the <b>Extreme Performance</b> preset in Menu &gt; Graphics.</span>');
   }
 }
 

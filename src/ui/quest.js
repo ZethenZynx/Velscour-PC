@@ -1,4 +1,4 @@
-// Quest Log (HUD button "Quest", key Q): this depth's objectives, the road to Velscour, boss rooms conquered.
+// Journal (HUD button, key Q): this depth's objectives, the road to Velscour, boss rooms conquered.
 import { G } from '../state.js';
 import { el, escapeHtml, fmtInt } from '../core/util.js';
 import { UI } from './ui.js';
@@ -187,5 +187,5 @@ export function renderQuest(body) {
 
 export function toggleQuest() {
   if (UI.isOpen('quest')) UI.closePanel('quest');
-  else UI.openPanel('quest', 'Quest Log', renderQuest, { width: 'min(400px, 92vw)' });
+  else UI.openPanel('quest', 'Journal', renderQuest, { width: 'min(400px, 92vw)' });
 }

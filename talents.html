@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090706">
-  <title>VELSCOUR WIKI — Interactive Talents Calculator &amp; 456-Node Compendium</title>
-  <meta name="description" content="Plan and share Velscour PC character builds with the interactive 5-Tier Talents Calculator across all 19 classes, or search all 456 talents, exclusive A/B skill morphs, and apex keystones.">
+  <title>VELSCOUR WIKI — Interactive Aptitude Planner &amp; 456-Node Compendium</title>
+  <meta name="description" content="Plan and share Velscour PC character builds with the interactive 5-Tier Aptitude Planner across all 19 classes, or search all 456 aptitude nodes, exclusive A/B skill morphs, and apex keystones.">
   <link rel="icon" type="image/png" href="assets/ui/icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -671,7 +671,7 @@
         🧮 Interactive Build Calculator <span class="wiki-nav-count">19 Classes</span>
       </button>
       <button type="button" class="wiki-tab-btn" data-tab="compendium">
-        📜 All Talents Compendium <span class="wiki-nav-count" id="tab-count-talents">456</span>
+        📜 All Aptitude Compendium <span class="wiki-nav-count" id="tab-count-talents">456</span>
       </button>
     </div>
 
@@ -918,7 +918,7 @@
         return 'Branch prerequisite not met';
       }
       if ((simChar.talentPoints || 0) <= 0) {
-        return '20 / 20 Talent Points spent (enable Sandbox Mode for uncapped points)';
+        return '20 / 20 Aptitude Points spent (enable Sandbox Mode for uncapped points)';
       }
       return null;
     }

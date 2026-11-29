@@ -1006,7 +1006,7 @@ function equipmentColumn(c) {
   titleRow.appendChild(el('div', 'inv-title-label', 'Equipment'));
   const actions = el('div', 'inv-title-actions');
   const bagBtn = el('button', 'btn small', 'Bag');
-  bagBtn.title = 'Open Backpack (I) to view your items';
+  bagBtn.title = 'Open Inventory (I) to view your items';
   bagBtn.onclick = () => {
     sfx('ui');
     if (!UI.isOpen('inventory')) toggleInventory();
@@ -1049,7 +1049,7 @@ export function renderCharacter(body, panel) {
 
 export function toggleCharacter() {
   if (UI.isOpen('character')) UI.closePanel('character');
-  else UI.openPanel('character', 'Character & Stats', renderCharacter, { cls: 'character-panel', order: 'first' });
+  else UI.openPanel('character', 'Character', renderCharacter, { cls: 'character-panel', order: 'first' });
 }
 
 export function renderInventory(body, panel) {
@@ -1063,7 +1063,7 @@ export function renderInventory(body, panel) {
   const titleRow = el('div', 'inv-section-title');
   const label = el('div', 'inv-title-label');
   const bagUsed = c.bag.filter(Boolean).length;
-  label.innerHTML = `Backpack <span>${bagUsed} / ${c.bag.length}</span>`;
+  label.innerHTML = `Inventory <span>${bagUsed} / ${c.bag.length}</span>`;
   titleRow.appendChild(label);
   const actions = el('div', 'inv-title-actions');
 
@@ -1096,7 +1096,7 @@ export function renderInventory(body, panel) {
   }
 
   const statsBtn = el('button', 'btn small', `Stats${c.statPoints > 0 ? ` [${c.statPoints}]` : ''}`);
-  statsBtn.title = 'Open Character & Stats (C) to view equipment and attributes';
+  statsBtn.title = 'Open Character (C) to view equipment and attributes';
   statsBtn.onclick = () => {
     sfx('ui');
     if (!UI.isOpen('character')) toggleCharacter();
@@ -1260,7 +1260,7 @@ export function sortGemBag() {
 
 export function toggleInventory() {
   if (UI.isOpen('inventory')) UI.closePanel('inventory');
-  else UI.openPanel('inventory', 'Backpack', renderInventory, { cls: 'inventory-panel', order: 'last' });
+  else UI.openPanel('inventory', 'Inventory', renderInventory, { cls: 'inventory-panel', order: 'last' });
 }
 
 export { addToBag, GEMS };

@@ -60,8 +60,8 @@ export const Vendor = {
     const v = VBY[vid];
     sfx('ui');
     UI.openPanel('vendor', `${v.name} - ${v.title}`, (b) => this.render(b), { onClose: () => { this.active = null; this.body = null; UI.closePanel('character'); UI.closePanel('inventory'); }, cls: vid === 'gems' ? 'vendor-panel gem-vendor-panel' : vid === 'alchemist' ? 'vendor-panel alchemist-vendor-panel' : 'vendor-panel' });
-    UI.openPanel('character', 'Character & Stats', renderCharacter, { cls: 'character-panel', order: 'first' });
-    UI.openPanel('inventory', 'Backpack', renderInventory, { cls: 'inventory-panel' });
+    UI.openPanel('character', 'Character', renderCharacter, { cls: 'character-panel', order: 'first' });
+    UI.openPanel('inventory', 'Inventory', renderInventory, { cls: 'inventory-panel' });
     return true;
   },
 

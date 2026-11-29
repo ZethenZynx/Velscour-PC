@@ -7,7 +7,7 @@
     ['hub', 'Wiki Hub', '📖', 'wiki.html'],
     ['classes', 'Classes', '🛡️', 'classes.html'],
     ['skills', 'Skills', '⚡', 'skills.html'],
-    ['talents', 'Talents', '🌟', 'talents.html'],
+    ['talents', 'Aptitude', '🌟', 'talents.html'],
     ['gear', 'Gear', '💎', 'gear.html'],
     ['world', 'World', '🗺️', 'world.html'],
     ['bestiary', 'Bestiary', '🐉', 'bestiary.html'],

@@ -4,7 +4,7 @@ import { setupEnvironmentalTraps } from './environmenttraps.js';
 import { DUNGEON_AFFIX_BY_ID, DUNGEON_AFFIX_CONFIG, normalizeDungeonAffixIds, applyDungeonAffix } from '../data/dungeonaffixes.js';
 import { rollTreasureChest } from '../data/treasurechests.js';
 import { addMarkBonusChest } from './markchests.js';
-import { input } from '../core/input.js';
+import { input, getKeyBinding, keyBindingLabel } from '../core/input.js';
 import { camera } from '../core/view.js';
 import { performanceProfilerEnabled, profileEnd, profileExternalTiming, profileRecord, profileStart } from '../core/perfdiagnostics.js';
 import { sfx, playMusic, stopMusic, setAmbience, stopAmbience, footsteps, stopIronExpressWhistleSfx, audioDiagnosticsEnabled, isAudioCombatActive, recordAudioDiagnosticMarker } from '../core/audio.js';
@@ -420,8 +420,9 @@ export const game = {
       if (fresh) {
         UI.centerMsg('HERRINGTON HOLLOW', 'The last town above the abyss', 3.5);
         UI.log(`Welcome, ${escapeHtml(c.name)}. Visit the vendors, then step into the <b style="color:#ff8050">portal</b> at the edge of town.`, '#ffe2a0');
-        UI.log('You have <b>1 skill point</b> — open the Skill Tree (K) to learn your first ability.', '#ffd860');
-        UI.log('Left-click to move/attack, right-click, 1–9 0 - = for skills, Z X R V for potions, C for character, I for backpack, Q for the quest log.');
+        const key = (action) => escapeHtml(keyBindingLabel(getKeyBinding(action)));
+        UI.log(`You have <b>1 skill point</b> — open Mastery (${key('skillTree')}) to learn your first ability.`, '#ffd860');
+        UI.log(`Left-click to move/attack, right-click, 1–9 0 - = for skills, Z X R V for potions, ${key('character')} Character, ${key('inventory')} Inventory, ${key('skillTree')} Mastery, ${key('talents')} Aptitude, ${key('questLog')} Journal, ${key('legacy')} Legacy, ${key('velscourContact')} Velscour.`);
       }
       showFirstSkillTutorial();
     }, 400);
@@ -1478,7 +1479,7 @@ export const game = {
     const dialog = UI.dialog({
       title: 'WHY ARE YOU TRYING TO CONTACT VELSCOUR',
       cls: 'velscour-contact-dialog',
-      html: `<p class="velscour-taunt">${escapeHtml(taunt)}</p><label class="velscour-message-label" for="velscour-message">Enter a Contact Velscour password</label><div class="velscour-message-row"><input id="velscour-message" class="name-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Contact Velscour password" placeholder="Password"><span id="velscour-message-count" aria-live="polite"></span></div><p id="velscour-password-feedback" class="velscour-password-feedback" aria-live="polite"></p>`,
+      html: `<p class="velscour-taunt">${escapeHtml(taunt)}</p><label class="velscour-message-label" for="velscour-message">Enter a Velscour password</label><div class="velscour-message-row"><input id="velscour-message" class="name-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Velscour password" placeholder="Password"><span id="velscour-message-count" aria-live="polite"></span></div><p id="velscour-password-feedback" class="velscour-password-feedback" aria-live="polite"></p>`,
       buttons: [
         { label: 'Close' },
         { label: 'Enter', cls: 'red velscour-password-submit', keepOpen: true, fn: (close) => {
@@ -3277,7 +3278,7 @@ export const game = {
       case 'talents': toggleTalents(); break;
       case 'quest': toggleQuest(); break;
       case 'contact': this.openVelscourContact(); break;
-      case 'achievements': UI.centerMsg('ACHIEVEMENTS', 'Coming Soon', 2.6); break;
+      case 'achievements': UI.centerMsg('LEGACY', 'Coming Soon', 2.6); break;
       case 'menu': pauseMenu(); break;
     }
   },
@@ -3653,6 +3654,8 @@ export const game = {
       if (input.consume('KeyK')) toggleTree();
       if (input.consume('KeyT')) toggleTalents();
       if (input.consume('KeyQ')) toggleQuest();
+      if (input.consumeAction('legacy')) this.hudAction('achievements');
+      if (input.consumeAction('velscourContact')) this.hudAction('contact');
       if (input.consume('KeyH')) useHearth();
       if (input.consume('F1')) helpDialog();
       if (input.consume('KeyG')) unleashMadness();

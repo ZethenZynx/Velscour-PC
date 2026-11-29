@@ -40,7 +40,7 @@ export const WIKI_SECTIONS = [
   { id: 'hub', label: 'Wiki Hub', icon: '📖', href: 'wiki.html' },
   { id: 'classes', label: 'Classes', icon: '🛡️', href: 'classes.html' },
   { id: 'skills', label: 'Skills', icon: '⚡', href: 'skills.html' },
-  { id: 'talents', label: 'Talents', icon: '🌟', href: 'talents.html' },
+  { id: 'talents', label: 'Aptitude', icon: '🌟', href: 'talents.html' },
   { id: 'bestiary', label: 'Bestiary', icon: '💀', href: 'bestiary.html', count: '1,090+' },
   { id: 'gear', label: 'Gear & Relics', icon: '🗡️', href: 'gear.html', count: '180+' },
   { id: 'world', label: 'World & Acts', icon: '🗺️', href: 'world.html' },
@@ -445,7 +445,7 @@ export function mountWikiShell({ active = 'hub' } = {}) {
         <li><a href="wiki.html">Wiki Hub</a></li>
         <li><a href="classes.html">Classes</a></li>
         <li><a href="skills.html">Skills</a></li>
-        <li><a href="talents.html">Talents</a></li>
+        <li><a href="talents.html">Aptitude</a></li>
         <li><a href="bestiary.html">Bestiary</a></li>
         <li><a href="gear.html">Gear &amp; Relics</a></li>
         <li><a href="world.html">World &amp; Acts</a></li>

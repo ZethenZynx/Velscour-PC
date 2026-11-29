@@ -443,7 +443,7 @@ export class Player extends Creature {
     this.levelUpFx();
     if (G.ui) {
       if (G.ui.hud) G.ui.hud.levelUp(c.level, levelUpFanfare());
-      if (earnedTalent) G.ui.log('You earned a <b>Talent Point</b>! Open Talents (T) to spend it.', '#ffd860');
+      if (earnedTalent) G.ui.log('You earned an <b>Aptitude Point</b>! Open Aptitude (T) to spend it.', '#ffd860');
       G.ui.refresh();
     }
     keepLevel(c);

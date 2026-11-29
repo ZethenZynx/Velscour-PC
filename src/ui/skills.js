@@ -83,7 +83,7 @@ export function showFirstSkillTutorial() {
   button.classList.add('first-skill-highlight');
   firstSkillTutorialGuide = document.createElement('div');
   firstSkillTutorialGuide.className = 'first-skill-tutorial-guide';
-  firstSkillTutorialGuide.innerHTML = '<strong>Choose your first skill</strong><div>Open the Skill Tree by clicking the glowing Skills button or pressing <b>K</b>. Starting skills are not equally suited to early combat, so it is strongly recommended that you pick an attack skill first—a strike, ranged shot, or damaging spell. Any available starting skill is still your choice. Spend your point to learn it; it will be assigned to LMB.</div>';
+  firstSkillTutorialGuide.innerHTML = '<strong>Choose your first ability</strong><div>Open Mastery with the button or press <b>K</b>. Starting abilities are not equally suited to early combat, so it is strongly recommended that you pick an attack first—a strike, ranged shot, or damaging spell. Any available starting ability is still your choice. Spend your point to learn it; it will be assigned to LMB.</div>';
   document.body.appendChild(firstSkillTutorialGuide);
   firstSkillTutorialResizeHandler = positionFirstSkillTutorial;
   window.addEventListener('resize', firstSkillTutorialResizeHandler);
@@ -192,7 +192,7 @@ export function skillDetail(sk) {
   const currentEffCd = effectiveSkillCooldown(p, sk, morph);
   h += `<p style="margin:6px 0">${describe(effSk, showL, dmg, { baseSkill: sk, effectiveCooldown: currentEffCd > 0 ? currentEffCd : 2, internalCooldown: currentEffCd > 0 ? 0 : 2, comboPoints: p.rogue?.cp || 0 })}</p>`;
   if (morph && morph.labels && morph.labels.length) {
-    h += `<div style="margin:4px 0;font-size:12px;color:#ffb86c">Talent Morphs: <b>${morph.labels.map(escapeHtml).join(', ')}</b></div>`;
+    h += `<div style="margin:4px 0;font-size:12px;color:#ffb86c">Aptitude Morphs: <b>${morph.labels.map(escapeHtml).join(', ')}</b></div>`;
   }
   const rc = rageCost(sk, showL), effCd = effectiveSkillCooldown(p, sk, morph);
   h += `<div class="dim">${rc || (sk.classId === 'barbarian' && sk.kind === 'whirl') ? 'Rage' : 'Mana'}: <b style="color:${rc || (sk.classId === 'barbarian' && sk.kind === 'whirl') ? '#ff9933' : '#8fb4ff'}">${resourceCostLabel(sk, showL)}</b>${effCd ? ` · Cooldown: <b>${effCd.toFixed(1)}s</b>` : ''}</div>`;
@@ -254,7 +254,7 @@ export function skillTooltip(sk) {
   const currentEffCd = effectiveSkillCooldown(p, sk, morph);
   h += `<div style="margin:6px 0;line-height:1.4">${describe(effSk, showL, dmg, { baseSkill: sk, effectiveCooldown: currentEffCd > 0 ? currentEffCd : 2, internalCooldown: currentEffCd > 0 ? 0 : 2, comboPoints: p.rogue?.cp || 0 })}</div>`;
   if (morph && morph.labels && morph.labels.length) {
-    h += `<div style="margin:4px 0;font-size:12px;color:#ffb86c">Talent Morphs: <b>${morph.labels.map(escapeHtml).join(', ')}</b></div>`;
+    h += `<div style="margin:4px 0;font-size:12px;color:#ffb86c">Aptitude Morphs: <b>${morph.labels.map(escapeHtml).join(', ')}</b></div>`;
   }
   const rc = rageCost(sk, showL), effCd = effectiveSkillCooldown(p, sk, morph);
   h += `<div class="dim" style="font-size:13px">${rc || (sk.classId === 'barbarian' && sk.kind === 'whirl') ? 'Rage' : 'Mana'}: <b style="color:${rc || (sk.classId === 'barbarian' && sk.kind === 'whirl') ? '#ff9933' : '#8fb4ff'}">${resourceCostLabel(sk, showL)}</b>${effCd ? ` · Cooldown: <b>${effCd.toFixed(1)}s</b>` : ''}</div>`;
@@ -331,8 +331,8 @@ export function renderTree(body) {
   const mb = el('button', 'btn small', 'Macros');
   mb.title = 'Cast several skills with one key (ui/macros.js)';
   mb.onclick = () => G.ui.macros.open();
-  const tbBtn = el('button', 'btn small', `Talents (T)${c.talentPoints > 0 ? ` [${c.talentPoints}]` : ''}`);
-  tbBtn.title = 'Open Talents (T)';
+  const tbBtn = el('button', 'btn small', `Aptitude (T)${c.talentPoints > 0 ? ` [${c.talentPoints}]` : ''}`);
+  tbBtn.title = 'Open Aptitude (T)';
   tbBtn.onclick = () => {
     sfx('ui');
     UI.closePanel('tree');
@@ -389,5 +389,5 @@ export function renderTree(body) {
 
 export function toggleTree() {
   if (UI.isOpen('tree')) UI.closePanel('tree');
-  else UI.openPanel('tree', 'Skill Tree', renderTree);
+  else UI.openPanel('tree', 'Mastery', renderTree);
 }
