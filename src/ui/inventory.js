@@ -1,5 +1,5 @@
 // Split Inventory (Backpack) + Character & Stats sheet.
-import { G } from '../state.js';
+import { G, saveSettings } from '../state.js';
 import { el, fmtInt, fmtDmg, escapeHtml } from '../core/util.js';
 import { shownWeapon, heroDmgLevel, MAX_LEVEL } from '../data/depth.js';
 import { sfx } from '../core/audio.js';
@@ -31,7 +31,7 @@ import { bagRows, nextRowCost, buyBagRow, BAG_MAX_ROWS, gemBagRows, nextGemBagRo
 import { Stash } from './stash.js';
 import { Reliquary } from './reliquary.js';
 import { keepSocket, keepUpgrade } from '../game/keep.js';
-import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations } from '../game/equipment-recommendations.js';
+import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_CATEGORIES, inventoryEquipmentRecommendations, invalidateEquipmentRecommendations } from '../game/equipment-recommendations.js';
 
 export const DOLL = { head: [2, 1], weapon: [1, 2], body: [2, 2], offhand: [3, 2], hands: [1, 3], legs: [2, 3], feet: [2, 4], ring1: [4, 1], ring2: [4, 2], ring3: [4, 3], ring4: [4, 4] };
 let activeEquipmentRecommendations = new Map();
@@ -1091,7 +1091,7 @@ export function toggleCharacter() {
 export function renderInventory(body, panel) {
   const previousRecommendationGlows = captureRecommendationFades(body);
   const c = G.char;
-  activeEquipmentRecommendations = inventoryEquipmentRecommendations(c, G.settings.inventoryEquipmentRecommendationGlows !== false);
+  activeEquipmentRecommendations = inventoryEquipmentRecommendations(c, G.settings.inventoryEquipmentRecommendationGlows !== false, G.settings.inventoryEquipmentRecommendationCategories);
   if (!Array.isArray(c.gemBag)) c.gemBag = Array(30).fill(null);
   if (panel && panel.root) panel.root.classList.add('inventory-panel');
   body.innerHTML = '';
@@ -1148,7 +1148,23 @@ export function renderInventory(body, panel) {
   if (G.settings.inventoryEquipmentRecommendationGlows !== false) {
     const legend = el('div', 'equipment-recommendation-legend');
     legend.setAttribute('aria-label', 'Equipment recommendation glow legend');
-    legend.innerHTML = '<span class="equipment-rec-key green">Direct upgrade</span><span class="equipment-rec-key yellow">Stat upgrade</span><span class="equipment-rec-key orange">Item level</span><span class="equipment-rec-key blue">Skill synergy</span><span class="equipment-rec-key purple">Class set</span><span class="equipment-rec-key red">Worst downgrade</span>';
+    const labels = { green: 'Direct Upgrade', yellow: 'Stat Upgrade', orange: 'Progression Upgrade', blue: 'Skill Synergy', purple: 'Class Set', red: 'Worst Downgrade' };
+    const preferences = G.settings.inventoryEquipmentRecommendationCategories || DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES;
+    for (const color of EQUIPMENT_RECOMMENDATION_CATEGORIES) {
+      const label = el('label', `equipment-rec-key ${color}`);
+      const checkbox = el('input');
+      checkbox.type = 'checkbox'; checkbox.checked = preferences[color] !== false;
+      checkbox.setAttribute('aria-label', `Show ${labels[color]} recommendation glow`);
+      label.append(checkbox, document.createTextNode(labels[color]));
+      checkbox.addEventListener('change', () => {
+        const current = G.settings.inventoryEquipmentRecommendationCategories || DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES;
+        G.settings.inventoryEquipmentRecommendationCategories = { ...DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, ...current, [color]: checkbox.checked };
+        invalidateEquipmentRecommendations();
+        saveSettings();
+        UI.refresh();
+      });
+      legend.appendChild(label);
+    }
     mid.appendChild(legend);
   }
 

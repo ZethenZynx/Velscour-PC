@@ -1,12 +1,14 @@
 import { CLASSES } from '../data/classes.js';
-import { SLOTS, WEAPONS, canEquipItem, fitsSlot, itemArmor, itemDmg, itemStats } from '../data/items.js';
+import { RING_SLOTS, SLOTS, WEAPONS, canEquipItem, fitsSlot, itemArmor, itemDmg, itemStats } from '../data/items.js';
 import { COVENANT_BY_ID, PIECE_BY_ID } from '../data/relics.js';
 import { SKILLS } from '../data/skills.js';
 
 export const EQUIPMENT_RECOMMENDATION_TYPES = Object.freeze({
-  purple: 'Class Set', blue: 'Skill Synergy', green: 'Direct Upgrade', yellow: 'Stat Upgrade', orange: 'Item Level Upgrade', red: 'Worst Downgrade',
+  purple: 'Class Set', blue: 'Skill Synergy', green: 'Direct Upgrade', yellow: 'Stat Upgrade', orange: 'Progression Upgrade', red: 'Worst Downgrade',
 });
 const PRIORITY = ['purple', 'blue', 'green', 'yellow', 'orange', 'red'];
+export const EQUIPMENT_RECOMMENDATION_CATEGORIES = Object.freeze(['green', 'yellow', 'orange', 'blue', 'purple', 'red']);
+export const DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES = Object.freeze(Object.fromEntries(EQUIPMENT_RECOMMENDATION_CATEGORIES.map((id) => [id, true])));
 let cachedCharacter = null;
 let cachedSignature = '';
 let cachedRecommendations = new Map();
@@ -16,16 +18,16 @@ export function invalidateEquipmentRecommendations() { dirty = true; }
 
 function itemSnapshot(item) {
   if (!item) return null;
-  return [item.type, item.slot, item.base, item.ilvl, item.req, item.rarity, item.upg, item.armor, item.dmg,
+  return [item.type, item.slot, item.base, item.ilvl, item.tier, item.req, item.rarity, item.upg, item.armor, item.dmg,
     item.unid, item.cset, item.relic, item.rid, item.affixes, item.gems, item.aug, item.legendary];
 }
 
-function stateSignature(character) {
+function stateSignature(character, categories) {
   return JSON.stringify({
     classId: character?.classId, level: character?.level, attrs: character?.attrs,
     skills: character?.skills, bar: character?.bar,
     equip: SLOTS.map((slot) => [slot, itemSnapshot(character?.equip?.[slot])]),
-    bag: (character?.bag || []).map(itemSnapshot),
+    bag: (character?.bag || []).map(itemSnapshot), categories,
   });
 }
 
@@ -36,6 +38,95 @@ function weaponDps(item) {
   let attackSpeed = 0;
   try { attackSpeed = itemStats(item).filter(([stat]) => stat === 'atkSpeed').reduce((sum, [, value]) => sum + (Number(value) || 0), 0); } catch { /* older item records may omit optional arrays */ }
   return ((damage[0] + damage[1]) / 2) * speed * (1 + attackSpeed / 100);
+}
+
+function isRing(item) { return item?.slot === 'ring'; }
+
+function equipmentGroup(slot) { return RING_SLOTS.includes(slot) ? 'rings' : slot; }
+function equipmentTier(item) { const tier = Number(item?.tier); return Number.isFinite(tier) ? Math.max(0, tier) : 0; }
+
+// Accessory value is a marginal utility over the character's actual equipped
+// stat pool. Formula caps and class/skill relevance mirror Player.stat setup;
+// each stat family is normalized separately so unrelated raw values are never
+// simply added together.
+function accessoryUtility(character, replacementSlot, replacementItem) {
+  const values = Object.create(null);
+  let equippedArmor = 0;
+  for (const slot of SLOTS) {
+    const item = slot === replacementSlot ? replacementItem : character.equip?.[slot];
+    if (!item) continue;
+    equippedArmor += itemArmor(item);
+    let pairs = [];
+    try { pairs = itemStats(item); } catch { /* tolerate older partial item records */ }
+    for (const [key, value] of pairs) values[key] = (values[key] || 0) + (Number(value) || 0);
+  }
+  const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
+  const primary = CLASSES[character.classId]?.primary;
+  const classInfo = CLASSES[character.classId] || {};
+  const level = Math.max(1, Number(character.level) || 1);
+  const learned = Object.entries(character.skills || {}).filter(([, rank]) => Number(rank) > 0).map(([id]) => id);
+  const stats = character.attrs || {};
+  const primaryAttr = (Number(stats[primary]) || 0) + (values[primary] || 0) + (values.allAttr || 0);
+  const str = (Number(stats.str) || 0) + (values.str || 0) + (values.allAttr || 0);
+  const dex = (Number(stats.dex) || 0) + (values.dex || 0) + (values.allAttr || 0);
+  const int = (Number(stats.int) || 0) + (values.int || 0) + (values.allAttr || 0);
+  const vit = (Number(stats.vit) || 0) + (values.vit || 0) + (values.allAttr || 0);
+  const rawCrit = 5 + dex * 0.1 + (values.critChance || 0);
+  const crit = Math.min(75, rawCrit);
+  const critOverflow = Math.max(0, rawCrit - 75) * 2; // game's overflow becomes +2% crit damage per point
+  const cdr = clamp(values.cdr || 0, 0, 60);
+  const attackSpeed = clamp(dex * 0.3 + (values.atkSpeed || 0), 0, 150);
+  const castSpeed = clamp(int * 0.1 + (values.castSpeed || 0), 0, 150);
+  const moveSpeed = clamp(values.moveSpeed || 0, 0, 80);
+  const block = clamp(values.block || 0, 0, 60);
+  const reduce = clamp(values.reduce || 0, 0, 60);
+  const resistance = (key) => key === 'resMagic'
+    ? clamp(Math.round(((values.resAll || 0) + Math.round((level - 1) * 0.2)) * 0.75), -100, 75)
+    : clamp((values[key] || 0) + (key === 'resAll' ? 0 : (values.resAll || 0)) + Math.round((level - 1) * 0.2), -100, 75);
+  const classElement = CLASSES[character.classId]?.element;
+  const elementKey = classElement === 'phys' ? 'physPct' : classElement ? `${classElement}Pct` : null;
+  const learnedSkills = learned.map((id) => SKILLS[id]).filter(Boolean);
+  const learnedTreeCount = (treeIndex) => learnedSkills.filter((skill) => skill.tree === treeIndex).length;
+  const projectileSkills = learnedSkills.filter((skill) => ['proj', 'rain', 'beam', 'strike'].includes(skill.kind)).length;
+  const areaSkills = learnedSkills.filter((skill) => ['zone', 'nova', 'rain', 'whirl', 'orbit', 'fissure'].includes(skill.kind)).length;
+  let score = 0;
+  const add = (key, value, weight, scale = 100, cap = Infinity) => { score += weight * clamp(value, 0, cap) / scale; };
+  add('primary', primaryAttr, 1, 100); // +1% class damage per primary point
+  const baseHp = Math.max(1, Number(classInfo.life || 0) + (level - 1) * (Number(classInfo.lifeLvl) || 0) + Math.round((level - 1) ** 2 * 0.45) + vit * 6 + (values.life || 0));
+  const referenceHp = Math.max(1, Number(classInfo.life || 0) + (level - 1) * (Number(classInfo.lifeLvl) || 0) + Math.round((level - 1) ** 2 * 0.45) + (Number(stats.vit) || 0) * 6);
+  score += 0.9 * (baseHp * (1 + (values.lifePct || 0) / 100)) / referenceHp;
+  const baseMana = Math.max(1, Number(classInfo.mana || 0) + (level - 1) * (Number(classInfo.manaLvl) || 0) + (Number(stats.int) || 0) * 2);
+  const effectiveMana = Number(classInfo.mana || 0) + (level - 1) * (Number(classInfo.manaLvl) || 0) + int * 2 + (values.mana || 0);
+  score += 0.3 * effectiveMana / baseMana;
+  const baseManaRegen = Math.max(0.1, 1 + level * 0.04 + (Number(stats.int) || 0) * 0.04);
+  const manaRegen = (1 + level * 0.04 + int * 0.04 + (values.manaRegen || 0)) * (1 + (values.manaRegenPct || 0) / 100);
+  score += 0.25 * manaRegen / baseManaRegen;
+  const weapon = replacementSlot === 'weapon' ? replacementItem : character.equip?.weapon;
+  const weaponFlatPct = weapon ? ((values.flatDmg || 0) * (Number(WEAPONS[weapon.base]?.spd) || 1) / Math.max(1, weaponDps(weapon))) * 100 : 0;
+  add('damage', (values.dmgPct || 0) * 0.35 + (elementKey ? (values[elementKey] || 0) * 0.25 : (values.physPct || 0) * 0.25) + weaponFlatPct, 1.15, 100);
+  add('critical', crit + ((values.critDmg || 0) + critOverflow) * 0.35, 0.8, 100);
+  add('attackSpeed', attackSpeed, 0.85, 100);
+  add('castSpeed', castSpeed, learned.length ? 0.9 : 0.25, 100);
+  add('cooldown', cdr, 0.8, 100);
+  const armorValue = (equippedArmor + (values.armor || 0) + str + (level - 1) * 1.5) * (1 + (values.armorPct || 0) / 100);
+  add('armor', armorValue, 0.75, Math.max(100, level * 12));
+  add('reduction', reduce, 1.1, 60);
+  for (const key of ['resFire', 'resCold', 'resLight', 'resPoison']) add(key, resistance(key) + 100, 0.45, 175);
+  add('resMagic', resistance('resMagic') + 100, 0.35, 175);
+  add('block', block, 0.45, 60);
+  add('moveSpeed', moveSpeed, 0.3, 80);
+  add('lifeRegen', values.lifeRegen || 0, 0.45, Math.max(10, Number(character.level) * 2));
+  add('lifeSteal', values.lifeSteal || 0, 0.4, 20);
+  add('manaSteal', values.manaSteal || 0, 0.3, 20);
+  add('loot', (values.magicFind || 0) + (values.goldFind || 0) * 0.7, 0.25, 250);
+  add('experience', values.xpPct || 0, 0.2, 100);
+  add('bossDamage', values.bossDmg || 0, 0.45, 100);
+  add('summons', values.summonPct || 0, learnedSkills.some((skill) => skill.kind === 'summon') ? 0.75 : 0.2, 100);
+  add('area', (values.areaPct || 0) * (areaSkills ? 1 : 0.25), 0.55, 100);
+  add('projectile', ((values.extraProj || 0) * 12 + (values.pierce || 0) * 8 + (values.chainPlus || 0) * 8 + (values.splitChance || 0) * 0.12 + (values.echoChance || 0) * 0.12 + (values.projSpeed || 0) * 0.25) * (projectileSkills ? 1 : 0.3), 0.5, 100);
+  add('thorns', values.thorns || 0, 0.25, Math.max(10, Number(character.level) * 0.2));
+  add('skillRanks', (values.skillsAll || 0) * Math.min(3, learned.length) + [0, 1, 2, 3].reduce((sum, i) => sum + (values[`skillTree${i}`] || 0) * learnedTreeCount(i), 0), 0.55, Math.max(1, learned.length * 3));
+  return score;
 }
 
 function primaryValue(item) {
@@ -52,20 +143,34 @@ function bestOpportunity(character, item, slots) {
   let best = null;
   for (const slot of slots) {
     const equipped = character.equip?.[slot] || null;
-    const current = equipped ? primaryValue(equipped) : null;
-    const candidate = primaryValue(item);
     const ilvl = Math.max(0, Number(item.ilvl) || 0);
     const oldIlvl = Math.max(0, Number(equipped?.ilvl) || 0);
+    const tier = equipmentTier(item);
+    const oldTier = equipmentTier(equipped);
+    const accessory = isRing(item);
+    const current = accessory ? { kind: 'effectiveness', value: accessoryUtility(character, slot, equipped || null) } : (equipped ? primaryValue(equipped) : null);
+    const candidate = accessory ? { kind: 'effectiveness', value: accessoryUtility(character, slot, item) } : primaryValue(item);
     let type = null, score = 0;
-    if (!equipped && candidate?.value > 0) { type = 'green'; score = candidate.value; }
+    if (!equipped && accessory && candidate && current) {
+      const delta = candidate.value - current.value;
+      if (delta > 0) { type = 'green'; score = delta / Math.max(0.01, Math.abs(current.value)); }
+    }
+    else if (!equipped && candidate?.value > 0) { type = 'green'; score = candidate.value; }
     else if (equipped && candidate && current && candidate.kind === current.kind) {
       const delta = candidate.value - current.value;
-      if (delta > 0 && ilvl >= oldIlvl) { type = 'green'; score = delta / Math.max(1, current.value); }
-      else if (delta > 0 && ilvl < oldIlvl) { type = 'yellow'; score = delta / Math.max(1, current.value) - Math.max(0, oldIlvl - ilvl) / Math.max(1, oldIlvl) * 0.001; }
-      else if (ilvl > oldIlvl && delta <= 0) { type = 'orange'; score = (ilvl - oldIlvl) / Math.max(1, oldIlvl) - Math.max(0, -delta / Math.max(1, current.value)) * 0.001; }
+      const relativeDelta = delta / Math.max(0.01, Math.abs(current.value));
+      const levelDelta = ilvl - oldIlvl, tierDelta = tier - oldTier;
+      if (delta > 0 && levelDelta >= 0 && tierDelta >= 0) { type = 'green'; score = relativeDelta; }
+      else if (delta > 0) { type = 'yellow'; score = relativeDelta - Math.max(0, -levelDelta) / Math.max(1, oldIlvl) * 0.001 - Math.max(0, -tierDelta) * 0.002; }
+      else if ((levelDelta > 0 || tierDelta > 0) && delta <= 0) {
+        type = 'orange';
+        const progressionGain = Math.max(0, levelDelta) / Math.max(1, oldIlvl) + Math.max(0, tierDelta) / Math.max(1, oldTier + 1) * 0.15;
+        score = progressionGain - Math.max(0, -relativeDelta) * 0.001;
+      }
     }
     if (type && (!best || score > best.score || (score === best.score && slot.localeCompare(best.slot) < 0))) {
-      best = { type, score, slot, equipped, current, candidate, ilvl, oldIlvl };
+      const secondaryDelta = equipped ? accessoryUtility(character, slot, item) - accessoryUtility(character, slot, equipped) : 0;
+      best = { type, score, slot, equipped, current, candidate, ilvl, oldIlvl, tier, oldTier, secondaryDelta };
     }
   }
   return best;
@@ -110,13 +215,15 @@ function formatNumber(value) {
 function upgradeReason(type, opportunity, character) {
   const name = opportunity.equipped?.uname || opportunity.equipped?.rname || opportunity.equipped?.baseName || opportunity.equipped?.base || 'empty slot';
   const delta = opportunity.candidate && opportunity.current ? opportunity.candidate.value - opportunity.current.value : opportunity.candidate?.value || 0;
-  const statLabel = opportunity.candidate?.kind === 'damage' ? 'weapon DPS' : 'armor';
+  const statLabel = opportunity.candidate?.kind === 'damage' ? 'weapon DPS' : opportunity.candidate?.kind === 'effectiveness' ? 'overall accessory effectiveness' : 'armor';
   const levelDelta = opportunity.ilvl - opportunity.oldIlvl;
+  const tierDelta = opportunity.tier - opportunity.oldTier;
+  const progression = `${levelDelta >= 0 ? '+' : ''}${levelDelta} item level, ${tierDelta >= 0 ? '+' : ''}${tierDelta} equipment tier`;
   if (type === 'green') return opportunity.equipped
-    ? `Direct Upgrade — +${formatNumber(delta)} ${statLabel} and ${levelDelta >= 0 ? '+' : ''}${levelDelta} item level vs. ${name}.`
-    : `Direct Upgrade — fills your empty ${opportunity.slot} slot with ${formatNumber(opportunity.candidate?.value)} ${statLabel}.`;
-  if (type === 'yellow') return `Stat Upgrade — +${formatNumber(delta)} ${statLabel}, ${Math.abs(levelDelta)} lower item level vs. ${name}.`;
-  if (type === 'orange') return `Item Level Upgrade — +${levelDelta} item level, ${formatNumber(Math.abs(delta))} lower ${statLabel} vs. ${name}.`;
+    ? `Direct Upgrade - +${formatNumber(delta)} ${statLabel}; ${progression} vs. ${name}.`
+    : `Direct Upgrade - fills your empty ${opportunity.slot} slot with +${formatNumber(delta)} ${statLabel} (${progression}).`;
+  if (type === 'yellow') return `Stat Upgrade - +${formatNumber(delta)} ${statLabel}; ${progression} vs. ${name}.`;
+  if (type === 'orange') return `Progression Upgrade - ${progression}; ${formatNumber(Math.abs(delta))} lower ${statLabel} vs. ${name}.`;
   return `${EQUIPMENT_RECOMMENDATION_TYPES[type]} for ${CLASSES[character.classId]?.name || character.classId}.`;
 }
 
@@ -125,24 +232,35 @@ function skillReason(synergy) {
   return `Skill Synergy — directly improves ${names.join(', ')}.`;
 }
 
+function progressionContext(character, item, opportunity, slots) {
+  let slot = opportunity?.slot || null;
+  if (!slot && isRing(item)) {
+    const occupied = slots.filter((candidate) => character.equip?.[candidate]);
+    if (occupied.length) slot = occupied.sort((a, b) => accessoryUtility(character, a, character.equip[a]) - accessoryUtility(character, b, character.equip[b]))[0];
+  }
+  if (!slot) slot = slots.find((candidate) => character.equip?.[candidate]) || slots[0];
+  const equipped = slot ? character.equip?.[slot] : null;
+  if (!equipped) return `Item level ${Number(item.ilvl) || 0}, equipment tier ${equipmentTier(item)}.`;
+  const levelDelta = (Number(item.ilvl) || 0) - (Number(equipped.ilvl) || 0);
+  const tierDelta = equipmentTier(item) - equipmentTier(equipped);
+  return `${levelDelta >= 0 ? '+' : ''}${levelDelta} item level, ${tierDelta >= 0 ? '+' : ''}${tierDelta} equipment tier vs. ${equipped.uname || equipped.rname || equipped.baseName || equipped.base || slot}.`;
+}
+
 function downgradeCandidate(item, opportunity, synergy, setMatch) {
   if (!opportunity?.equipped || !opportunity.current || !opportunity.candidate || opportunity.current.kind !== opportunity.candidate.kind || synergy || setMatch) return null;
   const statRatio = opportunity.candidate.value / Math.max(1, opportunity.current.value);
-  const levelRatio = opportunity.ilvl / Math.max(1, opportunity.oldIlvl);
+  const levelDelta = opportunity.ilvl - opportunity.oldIlvl;
+  const tierDelta = opportunity.tier - opportunity.oldTier;
   // Red means the item loses on both of its comparable primary measures. Keep
   // the threshold at an actual downgrade; a large arbitrary ratio hid ordinary
   // but still genuine worse gear from the player.
-  if (statRatio >= 1 || levelRatio >= 1) return null;
-  let propertyValue = (gear) => {
-    try { return itemStats(gear).reduce((sum, [, value]) => sum + Math.max(0, Number(value) || 0), 0); }
-    catch { return 0; }
-  };
-  if (propertyValue(item) > propertyValue(opportunity.equipped) + 0.001) return null;
+  if (statRatio >= 1 || levelDelta > 0 || tierDelta > 0 || (levelDelta === 0 && tierDelta === 0)) return null;
+  if ((opportunity.secondaryDelta || 0) > 0.001) return null;
   return {
-    type: 'red', score: (1 - statRatio) + (1 - levelRatio), slot: opportunity.slot,
+    type: 'red', score: (1 - statRatio) + Math.max(0, opportunity.oldIlvl - opportunity.ilvl) / Math.max(1, opportunity.oldIlvl) + Math.max(0, -tierDelta) / Math.max(1, opportunity.oldTier + 1), slot: opportunity.slot,
     equipped: opportunity.equipped, current: opportunity.current, candidate: opportunity.candidate,
     ilvl: opportunity.ilvl, oldIlvl: opportunity.oldIlvl,
-    reason: `Worst Downgrade — ${formatNumber(opportunity.current.value - opportunity.candidate.value)} lower ${opportunity.current.kind === 'damage' ? 'weapon DPS' : 'armor'} and ${opportunity.oldIlvl - opportunity.ilvl} lower item level vs. ${opportunity.equipped.uname || opportunity.equipped.baseName || opportunity.equipped.base || 'equipped item'}.`,
+    reason: `Worst Downgrade - ${formatNumber(opportunity.current.value - opportunity.candidate.value)} lower ${opportunity.current.kind === 'damage' ? 'weapon DPS' : opportunity.current.kind === 'effectiveness' ? 'overall accessory effectiveness' : 'armor'}; ${opportunity.oldIlvl - opportunity.ilvl} lower item level and ${opportunity.oldTier - opportunity.tier} lower equipment tier vs. ${opportunity.equipped.uname || opportunity.equipped.baseName || opportunity.equipped.base || 'equipped item'}.`,
   };
 }
 
@@ -150,10 +268,12 @@ function worstDowngradeComparison(character, item, slots, synergy, setMatch) {
   if (synergy || setMatch) return null;
   const choices = slots.map((slot) => {
     const equipped = character.equip?.[slot] || null;
-    const current = equipped ? primaryValue(equipped) : null;
-    const candidate = primaryValue(item);
+    const accessory = isRing(item);
+    const current = accessory ? (equipped ? { kind: 'effectiveness', value: accessoryUtility(character, slot, equipped) } : null) : (equipped ? primaryValue(equipped) : null);
+    const candidate = accessory ? { kind: 'effectiveness', value: accessoryUtility(character, slot, item) } : primaryValue(item);
     if (!equipped || !current || !candidate || current.kind !== candidate.kind) return null;
-    return { type: 'red', slot, equipped, current, candidate, ilvl: Number(item.ilvl) || 0, oldIlvl: Number(equipped.ilvl) || 0 };
+    return { type: 'red', slot, equipped, current, candidate, ilvl: Number(item.ilvl) || 0, oldIlvl: Number(equipped.ilvl) || 0,
+      tier: equipmentTier(item), oldTier: equipmentTier(equipped), secondaryDelta: accessoryUtility(character, slot, item) - accessoryUtility(character, slot, equipped) };
   }).filter(Boolean).sort((a, b) => a.current.value - b.current.value || a.slot.localeCompare(b.slot));
   for (const choice of choices) {
     const downgrade = downgradeCandidate(item, choice, synergy, setMatch);
@@ -166,7 +286,7 @@ function compareCandidates(a, b) {
   return b.score - a.score || a.index - b.index || String(a.slot || '').localeCompare(String(b.slot || ''));
 }
 
-function calculate(character) {
+function calculate(character, categories = DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES) {
   const byColor = Object.fromEntries(PRIORITY.map((type) => [type, []]));
   const bag = Array.isArray(character?.bag) ? character.bag : [];
   for (let index = 0; index < bag.length; index++) {
@@ -175,33 +295,40 @@ function calculate(character) {
     const slots = slotsForItem(character, item);
     if (!slots.length) continue;
     const opportunity = bestOpportunity(character, item, slots);
+    const group = equipmentGroup(opportunity?.slot || slots[0]);
     const setMatch = classSetFor(character, item);
     const synergy = skillSynergy(character, item);
-    if (setMatch) byColor.purple.push({ type: 'purple', index, slot: opportunity?.slot || slots[0], score: setMatch.score, reason: `Class Set — ${COVENANT_BY_ID[item.cset].name} is designed for ${CLASSES[character.classId]?.name || character.classId}${setMatch.nextBonus ? `; advances toward its ${setMatch.nextBonus}-piece bonus` : ''}.` });
-    if (synergy) byColor.blue.push({ type: 'blue', index, slot: opportunity?.slot || slots[0], score: synergy.score, reason: skillReason(synergy) });
-    if (opportunity) {
-      byColor[opportunity.type].push({ ...opportunity, index, reason: upgradeReason(opportunity.type, opportunity, character) });
+    const progression = progressionContext(character, item, opportunity, slots);
+    if (setMatch && categories.purple) byColor.purple.push({ type: 'purple', index, group, slot: opportunity?.slot || slots[0], score: setMatch.score, reason: `Class Set - ${COVENANT_BY_ID[item.cset].name} is designed for ${CLASSES[character.classId]?.name || character.classId}${setMatch.nextBonus ? `; advances toward its ${setMatch.nextBonus}-piece bonus` : ''}. ${progression}` });
+    if (synergy && categories.blue) byColor.blue.push({ type: 'blue', index, group, slot: opportunity?.slot || slots[0], score: synergy.score, reason: `${skillReason(synergy)} ${progression}` });
+    if (opportunity && categories[opportunity.type]) {
+      byColor[opportunity.type].push({ ...opportunity, index, group, reason: upgradeReason(opportunity.type, opportunity, character) });
     }
     const downgrade = worstDowngradeComparison(character, item, slots, synergy, setMatch);
-    if (downgrade) byColor.red.push({ ...downgrade, index });
+    if (downgrade && categories.red) byColor.red.push({ ...downgrade, index, group: equipmentGroup(downgrade.slot) });
   }
   const selected = new Map();
   for (const type of PRIORITY) {
     byColor[type].sort(compareCandidates);
-    const candidate = byColor[type].find((entry) => !selected.has(entry.index));
-    if (candidate) selected.set(candidate.index, { type, reason: candidate.reason, slot: candidate.slot, compared: candidate.equipped || null });
+    const usedGroups = new Set();
+    for (const candidate of byColor[type]) {
+      if (selected.has(candidate.index) || usedGroups.has(candidate.group)) continue;
+      selected.set(candidate.index, { type, reason: candidate.reason, slot: candidate.slot, group: candidate.group, compared: candidate.equipped || null });
+      usedGroups.add(candidate.group);
+    }
   }
   return selected;
 }
 
 /** Cached until bag, equipment, level, skills, or active skill assignments change. Called only while rendering the inventory UI. */
-export function inventoryEquipmentRecommendations(character, enabled = true) {
+export function inventoryEquipmentRecommendations(character, enabled = true, categories = DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES) {
   if (!enabled || !character || !Array.isArray(character.bag)) return new Map();
-  const signature = stateSignature(character);
+  const normalizedCategories = Object.fromEntries(EQUIPMENT_RECOMMENDATION_CATEGORIES.map((id) => [id, categories?.[id] !== false]));
+  const signature = stateSignature(character, normalizedCategories);
   if (dirty || cachedCharacter !== character || signature !== cachedSignature) {
     cachedCharacter = character;
     cachedSignature = signature;
-    cachedRecommendations = calculate(character);
+    cachedRecommendations = calculate(character, normalizedCategories);
     dirty = false;
   }
   return cachedRecommendations;

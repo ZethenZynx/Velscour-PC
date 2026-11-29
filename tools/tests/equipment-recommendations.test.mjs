@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations } from '../../src/game/equipment-recommendations.js';
 import { COVENANT_BY_ID } from '../../src/data/relics.js';
 import { SKILLS } from '../../src/data/skills.js';
+import { G, loadSettings, saveSettings, SETTINGS_KEY } from '../../src/state.js';
 
 const gear = (slot, ilvl, armor, extra = {}) => ({
   type: 'gear', slot, base: slot, ilvl, req: 1, tier: 0, rarity: 0, upg: 0, armor,
@@ -50,7 +51,7 @@ test('selects at most one item per category, prevents multi-color items, and obs
     assert.match(result.get(1).reason, /Holy Bolt/);
     assert.match(result.get(2).reason, /Direct Upgrade/);
     assert.match(result.get(3).reason, /Stat Upgrade/);
-    assert.match(result.get(4).reason, /Item Level Upgrade/);
+    assert.match(result.get(4).reason, /Progression Upgrade/);
     assert.match(result.get(5).reason, /Worst Downgrade/);
   } finally {
     if (oldClass === undefined) delete templar.classId;
@@ -109,6 +110,51 @@ test('weapon comparisons use damage ranges and the catalog attack-speed factor',
   assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'green');
 });
 
+test('direct and stat upgrades compare stored equipment tier separately from item level and rarity', () => {
+  const c = character();
+  c.equip.head = gear('head', 100, 100, { tier: 9, rarity: 4 });
+  c.bag = [gear('head', 100, 250, { tier: 8, rarity: 4 })];
+  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'yellow', 'higher armor cannot be green when tier is lower');
+  assert.match(inventoryEquipmentRecommendations(c).get(0).reason, /\+0 item level, -1 equipment tier/);
+
+  c.bag = [gear('head', 99, 250, { tier: 9, rarity: 4 })];
+  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'yellow', 'higher armor with a lower item level is a stat trade-off');
+
+  c.bag = [gear('head', 100, 250, { tier: 9, rarity: 3 })];
+  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'green', 'rarity does not substitute for equal or higher equipment tier');
+});
+
+test('progression glows account for either higher item level or higher stored equipment tier', () => {
+  const c = character();
+  c.equip.head = gear('head', 100, 100, { tier: 8 });
+  c.bag = [gear('head', 100, 90, { tier: 9 })];
+  let result = inventoryEquipmentRecommendations(c);
+  assert.equal(result.get(0)?.type, 'orange', 'higher equipment tier qualifies despite equal item level');
+  assert.match(result.get(0).reason, /Progression Upgrade/);
+  assert.match(result.get(0).reason, /\+0 item level, \+1 equipment tier/);
+
+  c.bag = [gear('head', 101, 90, { tier: 8 })];
+  result = inventoryEquipmentRecommendations(c);
+  assert.equal(result.get(0)?.type, 'orange', 'higher item level qualifies with equal equipment tier');
+  assert.match(result.get(0).reason, /\+1 item level, \+0 equipment tier/);
+});
+
+test('tier alone is not a red downgrade, and a lower-tier ring with stronger effectiveness is yellow', () => {
+  const c = character();
+  c.equip.head = gear('head', 100, 100, { tier: 9 });
+  c.bag = [gear('head', 100, 100, { tier: 8 })];
+  assert.equal(inventoryEquipmentRecommendations(c).size, 0, 'a tier difference alone is not a downgrade');
+
+  c.equip.ring1 = gear('ring', 100, 0, { tier: 9, affixes: [{ s: 'dmgPct', v: 4 }] });
+  c.equip.ring2 = gear('ring', 100, 0, { tier: 9, affixes: [{ s: 'dmgPct', v: 4 }] });
+  c.equip.ring3 = gear('ring', 100, 0, { tier: 9, affixes: [{ s: 'dmgPct', v: 4 }] });
+  c.equip.ring4 = gear('ring', 100, 0, { tier: 9, affixes: [{ s: 'dmgPct', v: 4 }] });
+  c.bag = [gear('ring', 100, 0, { tier: 8, affixes: [{ s: 'dmgPct', v: 12 }] })];
+  const ring = inventoryEquipmentRecommendations(c).get(0);
+  assert.equal(ring?.type, 'yellow');
+  assert.match(ring.reason, /-1 equipment tier/);
+});
+
 test('red selects the worst real downgrade without an arbitrary severity cutoff', () => {
   const c = character();
   c.equip.head = gear('head', 100, 100);
@@ -127,12 +173,71 @@ test('beneficial skill affixes keep an item out of the red downgrade category', 
   assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'blue');
 });
 
+test('the same glow can appear once in each equipment group, but not twice in a group', () => {
+  const c = character();
+  c.equip.head = gear('head', 10, 100); c.equip.body = gear('body', 10, 100);
+  c.bag = [gear('head', 11, 180), gear('head', 11, 170), gear('body', 11, 180)];
+  const result = inventoryEquipmentRecommendations(c);
+  const greens = [...result.entries()].filter(([, entry]) => entry.type === 'green');
+  assert.equal(greens.length, 2);
+  assert.deepEqual(new Set(greens.map(([, entry]) => entry.group)), new Set(['head', 'body']));
+});
+
+test('disabled recommendation colors do not reserve candidates from enabled colors', () => {
+  const c = character(), set = COVENANT_BY_ID.templar, oldClass = set.classId;
+  set.classId = 'paladin';
+  try {
+    c.equip.head = gear('head', 10, 100);
+    c.bag = [gear('head', 11, 200, { cset: 'templar', rid: 'templar_head' }), gear('head', 12, 190)];
+    const result = inventoryEquipmentRecommendations(c, true, { purple: false });
+    assert.equal(result.get(0)?.type, 'green', 'the set item can receive the next enabled category');
+    assert.equal([...result.values()].some((entry) => entry.type === 'purple'), false);
+    const allDisabled = inventoryEquipmentRecommendations(c, true, { green: false, yellow: false, orange: false, blue: false, purple: false, red: false });
+    assert.equal(allDisabled.size, 0);
+  } finally {
+    if (oldClass === undefined) delete set.classId; else set.classId = oldClass;
+    invalidateEquipmentRecommendations();
+  }
+});
+
+test('ring recommendations use all four ring slots and choose the strongest genuine replacement', () => {
+  const c = character();
+  c.equip.ring1 = gear('ring', 30, 0, { affixes: [{ s: 'dmgPct', v: 10 }] });
+  c.equip.ring2 = gear('ring', 30, 0, { affixes: [{ s: 'dmgPct', v: 8 }] });
+  c.equip.ring3 = gear('ring', 30, 0, { affixes: [{ s: 'dmgPct', v: 6 }] });
+  c.equip.ring4 = gear('ring', 30, 0, { affixes: [{ s: 'dmgPct', v: 4 }] });
+  c.bag = [gear('ring', 30, 0, { affixes: [{ s: 'dmgPct', v: 9 }] })];
+  const result = inventoryEquipmentRecommendations(c);
+  assert.equal(result.get(0)?.type, 'green');
+  assert.equal(result.get(0)?.group, 'rings');
+  assert.equal(result.get(0)?.slot, 'ring4', 'ring4 is the best effectiveness gain without harming the other slots');
+
+  c.bag = [gear('ring', 31, 0, { affixes: [{ s: 'dmgPct', v: 1 }] })];
+  invalidateEquipmentRecommendations();
+  const weaker = inventoryEquipmentRecommendations(c);
+  assert.notEqual(weaker.get(0)?.type, 'green', 'a higher item level alone cannot claim a direct/stat upgrade');
+});
+
+test('accessory effectiveness accounts for character-relevant capped stats and skill bonuses', () => {
+  const c = character();
+  c.skills = { 'paladin.0.0': 1 };
+  c.equip.ring1 = gear('ring', 30, 0, { affixes: [{ s: 'resFire', v: 74 }, { s: 'critChance', v: 75 }] });
+  c.equip.ring2 = gear('ring', 30, 0, { affixes: [{ s: 'resFire', v: 74 }, { s: 'critChance', v: 75 }] });
+  c.equip.ring3 = gear('ring', 30, 0, { affixes: [{ s: 'resFire', v: 74 }, { s: 'critChance', v: 75 }] });
+  c.equip.ring4 = gear('ring', 30, 0, { affixes: [{ s: 'resFire', v: 74 }, { s: 'critChance', v: 75 }] });
+  c.bag = [gear('ring', 35, 0, { affixes: [{ s: 'skillTree0', v: 2 }] })];
+  const result = inventoryEquipmentRecommendations(c);
+  assert.ok(result.has(0), 'learned skill-tree bonuses remain relevant even where capped defenses add little value');
+});
+
 test('recommendation presentation uses animated starbursts and a removable fade-out layer', async () => {
   const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
   const css = await readFile(resolve(root, 'css/style.css'), 'utf8');
   const inventory = await readFile(resolve(root, 'src/ui/inventory.js'), 'utf8');
-  assert.match(css, /background:\s*conic-gradient[\s\S]*?mask:/);
+  assert.match(css, /background:\s*repeating-conic-gradient[\s\S]*?mask:/);
   assert.match(css, /equipment-rec-ray-pulse 1\.8s/);
+  assert.match(css, /13\.85deg/);
+  assert.match(inventory, /orange: 'Progression Upgrade'/);
   assert.match(css, /@keyframes equipment-rec-fade-out/);
   assert.match(inventory, /appendRecommendationFades\(body, previousRecommendationGlows\)/);
   assert.match(inventory, /fade\.addEventListener\('animationend', \(\) => fade\.remove\(\)/);
@@ -144,7 +249,28 @@ test('the recommendation setting is enabled by default, persistent, and immediat
   const screens = await readFile(resolve(root, 'src/ui/screens.js'), 'utf8');
   const inventory = await readFile(resolve(root, 'src/ui/inventory.js'), 'utf8');
   assert.match(state, /inventoryEquipmentRecommendationGlows:\s*true/);
+  assert.match(state, /inventoryEquipmentRecommendationCategories:\s*\{\s*green:\s*true,\s*yellow:\s*true,\s*orange:\s*true,\s*blue:\s*true,\s*purple:\s*true,\s*red:\s*true/);
   assert.match(screens, /Inventory Equipment Recommendation Glows[\s\S]*?data-k="inventoryEquipmentRecommendationGlows"[\s\S]*?st\.inventoryEquipmentRecommendationGlows !== false/);
   assert.match(screens, /if \(k === 'inventoryEquipmentRecommendationGlows'\) UI\.refresh\(\)/);
-  assert.match(inventory, /inventoryEquipmentRecommendations\(c, G\.settings\.inventoryEquipmentRecommendationGlows !== false\)/);
+  assert.match(inventory, /inventoryEquipmentRecommendations\(c, G\.settings\.inventoryEquipmentRecommendationGlows !== false, G\.settings\.inventoryEquipmentRecommendationCategories\)/);
+  assert.match(inventory, /checkbox\.addEventListener\('change'/);
+  assert.match(inventory, /G\.settings\.inventoryEquipmentRecommendationCategories = \{/);
+  assert.match(inventory, /saveSettings\(\)/);
+});
+
+test('individual recommendation categories persist through settings save and reload', () => {
+  const previousStorage = globalThis.localStorage;
+  const values = new Map();
+  globalThis.localStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  try {
+    G.settings.inventoryEquipmentRecommendationCategories = { green: true, yellow: false, orange: true, blue: false, purple: true, red: true };
+    saveSettings();
+    assert.ok(values.has(SETTINGS_KEY));
+    G.settings.inventoryEquipmentRecommendationCategories = {};
+    loadSettings();
+    assert.deepEqual(G.settings.inventoryEquipmentRecommendationCategories, { green: true, yellow: false, orange: true, blue: false, purple: true, red: true });
+  } finally {
+    if (previousStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previousStorage;
+  }
 });

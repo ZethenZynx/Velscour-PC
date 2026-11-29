@@ -752,7 +752,7 @@ export function settingsDialog() {
       <label>Hero stats plaque (Battle Ledger)</label><input type="checkbox" data-k="showHeroStats" ${st.showHeroStats !== false ? 'checked' : ''}>
       <label>Target info box</label><input type="checkbox" data-k="showTargetBox" ${st.showTargetBox !== false ? 'checked' : ''}>
       <label>Target portrait sprite</label><input type="checkbox" data-k="showTargetSprite" ${st.showTargetSprite !== false ? 'checked' : ''}>
-      <label title="Show one restrained color-coded recommendation per category in your backpack; this never equips or changes items">Inventory Equipment Recommendation Glows</label><input type="checkbox" data-k="inventoryEquipmentRecommendationGlows" ${st.inventoryEquipmentRecommendationGlows !== false ? 'checked' : ''}>
+      <label title="Show one color-coded recommendation per enabled glow in each equipment group; this never equips or changes items">Inventory Equipment Recommendation Glows</label><input type="checkbox" data-k="inventoryEquipmentRecommendationGlows" ${st.inventoryEquipmentRecommendationGlows !== false ? 'checked' : ''}>
       <label title="An icon per summoning skill next to the buffs, with how many of its minions are out">Minion counts with the buffs</label><input type="checkbox" data-k="minionCounts" ${st.minionCounts !== false ? 'checked' : ''}>
       <label>Show gold labels</label><input type="checkbox" data-k="showGoldLabels" ${st.showGoldLabels ? 'checked' : ''}>
       <label>Ground loot label filter</label><button class="btn small" data-label-filter>${lootLabelFilter().on ? 'On' : 'Off'} · Set up</button>

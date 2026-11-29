@@ -572,26 +572,15 @@ body.at-sea #levelup { top: 31%; } /* the Pirate Seas: the top band is the scena
 .bslot { position: relative; border: 1px solid #3a2a18; background: rgba(0,0,0,.5); border-radius: 2px; cursor: pointer; }
 .bslot.equipment-recommendation { z-index: 3; isolation: isolate; overflow: visible; }
 .bslot.equipment-recommendation::before,
-.equipment-recommendation-fade::before { content: ""; position: absolute; z-index: 6; inset: -7px; border-radius: 8px; pointer-events: none; background: conic-gradient(from 3deg,
-  transparent 0deg 8deg, color-mix(in srgb, var(--equipment-rec) 48%, white) 10deg 12deg, transparent 15deg 27deg,
-  color-mix(in srgb, var(--equipment-rec) 78%, white) 29deg 31deg, transparent 34deg 57deg,
-  color-mix(in srgb, var(--equipment-rec) 56%, white) 59deg 61deg, transparent 64deg 88deg,
-  color-mix(in srgb, var(--equipment-rec) 82%, white) 90deg 92deg, transparent 95deg 117deg,
-  color-mix(in srgb, var(--equipment-rec) 50%, white) 119deg 121deg, transparent 124deg 147deg,
-  color-mix(in srgb, var(--equipment-rec) 76%, white) 149deg 151deg, transparent 154deg 177deg,
-  color-mix(in srgb, var(--equipment-rec) 52%, white) 179deg 181deg, transparent 184deg 207deg,
-  color-mix(in srgb, var(--equipment-rec) 84%, white) 209deg 211deg, transparent 214deg 237deg,
-  color-mix(in srgb, var(--equipment-rec) 50%, white) 239deg 241deg, transparent 244deg 267deg,
-  color-mix(in srgb, var(--equipment-rec) 78%, white) 269deg 271deg, transparent 274deg 297deg,
-  color-mix(in srgb, var(--equipment-rec) 55%, white) 299deg 301deg, transparent 304deg 327deg,
-  color-mix(in srgb, var(--equipment-rec) 82%, white) 329deg 331deg, transparent 334deg 357deg, color-mix(in srgb, var(--equipment-rec) 48%, white) 359deg 360deg);
+.equipment-recommendation-fade::before { content: ""; position: absolute; z-index: 6; inset: -7px; border-radius: 8px; pointer-events: none; background: repeating-conic-gradient(from 3deg,
+  transparent 0deg 10deg, color-mix(in srgb, var(--equipment-rec) 88%, white) 10deg 12deg, transparent 12deg 13.85deg);
   -webkit-mask: radial-gradient(ellipse at center, transparent 43%, #000 54%, #000 68%, transparent 82%);
   mask: radial-gradient(ellipse at center, transparent 43%, #000 54%, #000 68%, transparent 82%);
-  filter: blur(.8px) drop-shadow(0 0 3px var(--equipment-rec));
+  filter: blur(.45px) drop-shadow(0 0 5px var(--equipment-rec));
   animation: equipment-rec-arrive .42s cubic-bezier(.18,.85,.24,1) both, equipment-rec-ray-pulse 1.8s .42s ease-in-out infinite alternate;
 }
 .bslot.equipment-recommendation::after,
-.equipment-recommendation-fade::after { content: ""; position: absolute; z-index: 4; inset: -9px; border-radius: 10px; pointer-events: none; background: radial-gradient(ellipse, color-mix(in srgb, var(--equipment-rec) 34%, transparent) 0%, color-mix(in srgb, var(--equipment-rec) 24%, transparent) 48%, transparent 76%); filter: blur(5px); animation: equipment-rec-aura 1.8s ease-in-out infinite alternate; }
+.equipment-recommendation-fade::after { content: ""; position: absolute; z-index: 4; inset: -9px; border-radius: 10px; pointer-events: none; background: radial-gradient(ellipse, color-mix(in srgb, var(--equipment-rec) 46%, transparent) 0%, color-mix(in srgb, var(--equipment-rec) 31%, transparent) 48%, transparent 76%); filter: blur(5px); animation: equipment-rec-aura 1.8s ease-in-out infinite alternate; }
 .equipment-recommendation-fade { position: absolute; z-index: 5; isolation: isolate; pointer-events: none; --equipment-rec: #fff; }
 .equipment-recommendation-fade::before { animation: equipment-rec-fade-out .28s ease-out forwards; }
 .equipment-recommendation-fade::after { animation: equipment-rec-fade-out .28s ease-out forwards; }
@@ -606,7 +595,8 @@ body.at-sea #levelup { top: 31%; } /* the Pirate Seas: the top band is the scena
 .bslot.equipment-recommendation-purple, .equipment-recommendation-fade.equipment-recommendation-purple { --equipment-rec: #bd82f1; }
 .bslot.equipment-recommendation-red, .equipment-recommendation-fade.equipment-recommendation-red { --equipment-rec: #eb6262; }
 .equipment-recommendation-legend { display: flex; flex-wrap: wrap; gap: 3px 7px; padding: 2px 1px 5px; color: #c8b797; font: 10px/1.2 var(--font-body); }
-.equipment-rec-key::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 3px 0 1px; border: 1px solid currentColor; border-radius: 1px; vertical-align: 0; }
+.equipment-rec-key { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; user-select: none; white-space: nowrap; }
+.equipment-rec-key input { width: 10px; height: 10px; margin: 0; accent-color: currentColor; cursor: pointer; }
 .equipment-rec-key.green { color: #62dc74; }
 .equipment-rec-key.yellow { color: #f0d15d; }
 .equipment-rec-key.orange { color: #ef9344; }

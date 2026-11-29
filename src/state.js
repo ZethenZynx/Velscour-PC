@@ -46,6 +46,7 @@ export const G = {
     autoSummon: true, // re-raise pets, totems and turrets on the skill bar the moment one is missing (Player.autoSummon)
     autoEquip: true, // equip received gear when a matching equipment slot is empty
     inventoryEquipmentRecommendationGlows: true, // color-coded, read-only gear recommendations in the backpack
+    inventoryEquipmentRecommendationCategories: { green: true, yellow: true, orange: true, blue: true, purple: true, red: true },
     dkBlade: 'sprite', // the Death Knight's flying sword: 'sprite' (his sword as a 2D object), 'model' (live three.js), 'runeblade'
     noSkipCine: false, // Keep previously seen cutscenes at normal speed
     skipCutscenes: false, // Skip cutscene playback and scripted camera transitions
@@ -82,6 +83,11 @@ export function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
     Object.assign(G.settings, s);
+    const recommendationCategories = s.inventoryEquipmentRecommendationCategories && typeof s.inventoryEquipmentRecommendationCategories === 'object'
+      ? s.inventoryEquipmentRecommendationCategories : G.settings.inventoryEquipmentRecommendationCategories;
+    G.settings.inventoryEquipmentRecommendationCategories = Object.fromEntries(
+      ['green', 'yellow', 'orange', 'blue', 'purple', 'red'].map((id) => [id, recommendationCategories?.[id] !== false]),
+    );
     // Migrate the old profiler-only setting once; new installations default to Developer Mode off.
     G.settings.developerMode = typeof s.developerMode === 'boolean' ? s.developerMode : s.performanceProfiler === true;
     delete G.settings.performanceProfiler;
