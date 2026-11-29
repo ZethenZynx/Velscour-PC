@@ -472,7 +472,17 @@ export class Creature {
     if (this.alpha === 0) return;
     if (this.summonKey === 'runeweapon' && drawRuneWeapon(ctx, this)) return; // the Death Knight's 3D Runeblade
     if (TURRET3D.has(this.summonKey) && drawTurret3D(ctx, this)) return; // the Gunner's 3D turrets
-    if ((this.summonKey || this.beastKey) && drawBeastLook(ctx, this)) return; // shared live 3D beasts; each family falls back to its painted art
+    if ((this.summonKey || this.beastKey) && drawBeastLook(ctx, this)) {
+      // Keep overlays and targeting metadata in the common Creature path.
+      // Family renderers only report their projected anchor and width; an
+      // early return here used to make these otherwise-visible creatures skip
+      // the same overhead bar/name setup performed by the 2D renderers.
+      const px = isoX(this.x, this.y);
+      const top = Number.isFinite(this.screenTop) ? this.screenTop : isoY(this.x, this.y) - 32 * (this.scale || 1);
+      const barWidth = Number.isFinite(this.screenBarWidth) ? this.screenBarWidth : 32 * (this.scale || 1);
+      this.drawOverhead(ctx, px, top - 4, barWidth);
+      return;
+    }
     const art = this.artFrame && this.artFrame();
     if (art) return this.drawArt(ctx, art);
     if (this.slime && drawSlime(ctx, this)) return;

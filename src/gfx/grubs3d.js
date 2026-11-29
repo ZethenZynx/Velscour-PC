@@ -64,12 +64,11 @@ function drawGrub(ctx, m) {
     tint: S.wardT > 0 ? [0.82, 0.86, 0.8] : undefined,
   });
   m.screenTop = py - k * (clip === 'pulse' || clip === 'ward' || clip === 'slam' ? 2.0 : 1.05);
+  m.screenBarWidth = k * 1.8;
   const failed = beast('grub').failed;
-  if ((ok || !failed) && m.drawOverhead) m.drawOverhead(ctx, px, m.screenTop - 4, k * 1.8);
   if (ok) return true;
   if (failed) { // permanent WebGL/model failure: retain a grub-shaped 2D fallback, never the slime placeholder
     fallbackGrub(ctx, px, py, k, S.kind, S.yaw, (m.alpha ?? 1) * (S.fade ?? 1));
-    if (m.drawOverhead) m.drawOverhead(ctx, px, m.screenTop - 4, k * 1.8);
     return true;
   }
   mound(ctx, px, py, k, born); return true; // its first frame, or the model still loading: a grub still under the earth, never a slime

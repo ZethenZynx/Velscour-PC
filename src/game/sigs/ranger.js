@@ -6,7 +6,7 @@
 import { G, stat, power, sigO, toughest, foesNear, headAt, rand, TAU } from './common.js';
 import { isoX, isoY, HW, HH, camera } from '../../core/view.js';
 import { sfx } from '../../core/audio.js';
-import { addEffect, addDecal, Ring, floatText, spawn, burst } from '../../gfx/vfx.js';
+import { addEffect, addDecal, Ring, floatText, spawn, burst, glowSprite } from '../../gfx/vfx.js';
 import { hit } from '../combat.js';
 import { drawPhoenix3D, phoenixPoints, PHOENIX_TILE } from '../../gfx/phoenix3d.js';
 
@@ -14,6 +14,18 @@ const FEATHERS = 6, HAWK_Z = 96, GREEN = '#7ccf5a', CREAM = '#f0e6c8', GOLD = '#
 const EMBERS = ['#fff0a0', '#ffd050', '#ffa028', '#ff6414'];
 const phoenixK = () => (G.touch ? 1.05 : 1.3);   // px per model unit: a wingspan of ~58 px on phones, ~72 on desktop
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** The Phoenix's floor glow is isolated so it cannot alter the scene's draw state. */
+function glow(ctx, color, x, y, radius, alpha) {
+  const sprite = glowSprite(color);
+  if (!sprite) return;
+  ctx.save();
+  try {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha *= alpha;
+    ctx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
+  } finally { ctx.restore(); }
+}
 
 /** The flat bird for when WebGL is missing, in screen space: wings spread (k = flap) or folded (fold = 1) into a stoop. */
 function drawHawk(ctx, x, y, head, flap, fold = 0, s = 1) {

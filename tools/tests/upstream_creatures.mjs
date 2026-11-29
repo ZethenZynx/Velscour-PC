@@ -103,7 +103,9 @@ const beastRendererSrc = await readFile(new URL('../../src/gfx/beasts3d.js', imp
 assert.match(monsterSrc, /if \(this\.grub\) return grubUpdate\(this, dt\)/);
 assert.match(monsterSrc, /if \(SUMMONS\[key\] && SUMMONS\[key\]\.grubs\) \{ \[key, def\] = grubDef\(p\)/);
 assert.match(creatureSrc, /drawBeastLook\(ctx, this\)/);
-assert.match(grubDrawSrc, /m\.drawOverhead\(ctx, px, m\.screenTop - 4/);
+assert.match(creatureSrc, /this\.drawOverhead\(ctx, px, top - 4, barWidth\)/, 'the common Creature path draws overlays after shared 3D looks return');
+assert.match(grubDrawSrc, /m\.screenBarWidth = k \* 1\.8/, 'grubs provide their projected health-bar width to Creature.draw');
+assert.doesNotMatch(grubDrawSrc, /m\.drawOverhead\(/, 'grub overlays are not duplicated inside the family callback');
 assert.match(grubDrawSrc, /fallbackGrub\(ctx, px, py/);
 assert.match(renderSrc, /flushBeasts\(\)/);
 assert.match(renderSrc, /drawBehindOwner\(ctx, behind, o\);\s*o\.draw\(ctx\)/);

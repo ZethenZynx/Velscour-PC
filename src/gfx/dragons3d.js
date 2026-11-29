@@ -71,7 +71,7 @@ function drawDragon(ctx, m) {
     if (p) { const g = glowSprite(D.glow), r = k * 0.16 * Math.min(1, S.atk / 0.2); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; ctx.drawImage(g, S.px + p[0] - r, S.py + p[1] - r, r * 2, r * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   }
   m.screenTop = S.py - k * D.top;
-  if (m.drawOverhead) m.drawOverhead(ctx, px, m.screenTop - 4, k * 0.5);
+  m.screenBarWidth = k * 0.5;
   return true;
 }
 registerBeastLook(Object.keys(DRAGONS), drawDragon);

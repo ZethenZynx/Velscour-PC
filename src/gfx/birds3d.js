@@ -82,7 +82,7 @@ function drawBird(ctx, m) {
     if (hp) { const eg = glowSprite('#ff2a20'), er = k * (0.3 + (S.atk > 0 ? 0.2 : 0)); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85 * a; ctx.drawImage(eg, x + hp[0] - er, y + hp[1] - er, er * 2, er * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }   // red eyes burning
   }
   S.ok = true; m.screenTop = y - k * D.top;
-  if (m.drawOverhead) m.drawOverhead(ctx, px, m.screenTop - 4, k * 1.2);
+  m.screenBarWidth = k * 1.2;
   return true;
 }
 registerBeastLook(['phoenix', 'raven'], drawBird);

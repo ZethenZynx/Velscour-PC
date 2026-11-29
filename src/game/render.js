@@ -1123,7 +1123,13 @@ export function propReach(world) {
 
 /** Draw effects tied to an owner immediately before that owner's sorted sprite. */
 export function drawBehindOwner(ctx, behind, owner) {
-  for (const effect of behind) if (effect.behind === owner) effect.draw(ctx);
+  for (const effect of behind) if (effect.behind === owner) {
+    // Owner-relative effects are extension points: isolate every one so a
+    // transform, clip, alpha or composite mode cannot leak into the creature
+    // pass or the later screen-space overlays.
+    ctx.save();
+    try { effect.draw(ctx); } finally { ctx.restore(); }
+  }
 }
 
 /** Re-key height-map items while preserving owner-relative orbit-shield ordering. */
@@ -1557,6 +1563,11 @@ export function renderWorld(ctx, world) {
 
   // ---------------------------------------------------------- screen space
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // World and effect passes use their own local canvas state. Explicitly hand
+  // overlays a known compositing state so labels and bars remain visible even
+  // when an effect changes alpha or blend mode.
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
   drawLighting(ctx, world);
   if (profiling) markRenderPhase('lighting');
   const screenOverlayStarted = profiling ? performance.now() : 0;
