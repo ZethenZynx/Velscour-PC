@@ -29,6 +29,8 @@ import { drawKeepGate } from '../gfx/keepgate.js';
 import { drawLightShafts, drawSacredFlame, drawBrazierFront } from '../gfx/keepart.js';
 import { renownRank } from '../data/keep.js';
 import { isPlayerHostile, isPlayerTargetable, setCreatureTargetBounds } from './targeting.js';
+import { advanceTreeOcclusionAlpha, drawTreeParts, drawWholeTree, TREE_CANOPY_OCCLUSION_ALPHA, TREE_WHOLE_OCCLUSION_ALPHA, treeOccludesPlayer } from './treeocclusion.mjs';
+import { isTreeProp } from './clutter.js';
 import { drawNebula } from '../gfx/breach.js';
 import { drawAbyss, drawSheerTiles, drawPlunge, FACE_H } from '../gfx/sheer.js';
 import { drawWyrm } from '../gfx/breachdragon.js';
@@ -50,6 +52,8 @@ let lightCanvas = null, glowCanvas = null, vignette = null, vigKey = '';
 const viewTileBounds = {}, actorTileBounds = {};
 const transitionSprites = new Map();
 const trapGroundAnchorCache = new WeakMap();
+const classifiedTreeProps = new WeakMap();
+const treeOcclusionStates = new WeakMap();
 let trapAnchorCanvas = null, trapAnchorContext = null;
 
 function trapGroundAnchor(img, row, frame, sx, sy, sw, sh) {
@@ -479,49 +483,52 @@ function drawProp(ctx, pr, alpha) {
   if (alpha < 1 || pr.light) ctx.globalAlpha = 1;
 }
 
-/** A Dark Forest tree (gfx/darkforest.js): trunk and canopy drawn apart at the pack's split row, so the canopy
- * (and, right over the hero, the trunk) can fade where the tree stands in front of the hero. */
-function treeFade(o, hx, hy) {
-  const s = o.spr, k = o.k, w = s.w * k, x = isoX(o.x, o.y), y = isoY(o.x, o.y);
-  const top = y + s.oy * k, cut = top + s.split * k, py = hy - 30;
-  // a see-through window round the hero: every canopy in front of him fades, nearest most
-  const dx = Math.abs(hx - x), reach = w * 0.65 + 110;
-  if (py > y + 30 || py < top - 50 || dx > reach) return null;
-  const t = clamp((dx - w * 0.05) / (reach - w * 0.05), 0, 1);
-  const canopy = 0.18 + 0.82 * (t * t * t);
-  const trunk = py > cut - 20 && dx < w * 0.35 ? 0.4 + 0.6 * t : 1;
-  return canopy < 0.98 || trunk < 1 ? [canopy, trunk] : null;
+function treeOpacity(pr, target) {
+  let state = treeOcclusionStates.get(pr);
+  if (!state && target >= 1) return 1;
+  const now = performance.now();
+  state ||= { alpha: 1, at: now };
+  state.alpha = advanceTreeOcclusionAlpha(state.alpha, target, now - state.at);
+  state.at = now;
+  if (target >= 1 && state.alpha >= 0.999) { treeOcclusionStates.delete(pr); return 1; }
+  treeOcclusionStates.set(pr, state);
+  return state.alpha;
 }
-/** The tree's fade for everyone behind it: the hero's wide window, and a tight one right round anyone else. */
-function treeHides(o, d, views) {
-  let f = null;
-  for (const v of views) {
-    if (d <= v.d + 0.3) continue;
-    let g;
-    if (v.hero) g = treeFade(o, v.x, v.y1 + 4);
-    else {
-      const s = o.spr, k = o.k, w = s.w * k, x = isoX(o.x, o.y), y = isoY(o.x, o.y), top = y + s.oy * k;
-      const cy = (v.y0 + v.y1) / 2;
-      if (Math.abs(v.x - x) > w * 0.3 || cy < top || cy > y + 10) continue;
-      g = [0.5, cy > top + s.split * k - 20 ? 0.6 : 1];
-    }
-    if (g) f = f ? [Math.min(f[0], g[0]), Math.min(f[1], g[1])] : g;
+
+function isRenderTreeProp(pr) {
+  if (pr.tree) return true;
+  let classified = classifiedTreeProps.get(pr);
+  if (classified === undefined) {
+    classified = isTreeProp(pr);
+    classifiedTreeProps.set(pr, classified);
   }
-  return f;
+  return classified;
 }
-function drawTree(ctx, pr, fade) {
+
+/** Split environmental art at its authored trunk/canopy boundary; never fade the trunk or roots. */
+function drawTree(ctx, pr, canopyAlpha = 1) {
   const s = pr.spr, k = pr.k, x = isoX(pr.x, pr.y), y = isoY(pr.x, pr.y), sp = s.split;
   ctx.save();
   if (pr.flip) { ctx.translate(x, 0); ctx.scale(-1, 1); }
   const bx = pr.flip ? 0 : x;
-  if (!fade) ctx.drawImage(s.img, s.sx, s.sy, s.w, s.h, bx + s.ox * k, y + s.oy * k, s.w * k, s.h * k);
-  else {
-    ctx.globalAlpha = fade[0];
-    ctx.drawImage(s.img, s.sx, s.sy, s.w, sp, bx + s.ox * k, y + s.oy * k, s.w * k, sp * k);
-    ctx.globalAlpha = fade[1];
-    ctx.drawImage(s.img, s.sx, s.sy + sp, s.w, s.h - sp, bx + s.ox * k, y + (s.oy + sp) * k, s.w * k, (s.h - sp) * k);
+  const draw = (sy, sh, dy, dh) => ctx.drawImage(s.img, s.sx, s.sy + sy, s.w, sh, bx + s.ox * k, y + (s.oy + dy) * k, s.w * k, dh * k);
+  if (!Number.isFinite(sp) || sp <= 0 || sp >= s.h || canopyAlpha >= 0.999) {
+    drawWholeTree(ctx, 1, () => draw(0, s.h, 0, s.h));
+  } else {
+    drawTreeParts(ctx, canopyAlpha, () => draw(0, sp, 0, sp), () => draw(sp, s.h - sp, sp, s.h - sp));
   }
   ctx.restore();
+}
+
+function treeObstructionTarget(pr, depth, playerView) {
+  if (!playerView || depth <= playerView.d + 0.3 || !pr.spr || !pr.k) return 1;
+  const s = pr.spr, k = pr.k, x = isoX(pr.x, pr.y), y = isoY(pr.x, pr.y);
+  const left = x + (pr.flip ? -s.ox - s.w : s.ox) * k, top = y + s.oy * k;
+  const rect = [left, top, left + s.w * k, top + s.h * k];
+  const body = [playerView.x - playerView.hw, playerView.y0, playerView.x + playerView.hw, playerView.y1];
+  const split = Number.isFinite(s.split) && s.split > 0 && s.split < s.h;
+  if (!treeOccludesPlayer(rect, body, split ? top + s.split * k : null)) return 1;
+  return split ? TREE_CANOPY_OCCLUSION_ALPHA : TREE_WHOLE_OCCLUSION_ALPHA;
 }
 
 /** A town building's rect [x, y, w, h] in world px (town-pack art drawn from the building's centre). */
@@ -1308,6 +1315,7 @@ export function renderWorld(ctx, world) {
     look(isoX(n.x, n.y), isoY(n.x, n.y), n.x + n.y, n.viewH || 56, false, n.x, n.y);
   }
   views.length = nv;
+  const playerView = p ? views.find((view) => view.hero) : null;
   // does rect r [x, y, w, h] at depth d hide someone?
   const hides = (r, d) => {
     for (const v of views) if (d > v.d && r[0] < v.x + v.hw && r[0] + r[2] > v.x - v.hw && r[1] < v.y1 && r[1] + r[3] > v.y0) return true;
@@ -1369,6 +1377,7 @@ export function renderWorld(ctx, world) {
       const y1 = py - (pr.z || 0) + 12;
       if (px < vr.x0 - 100 || px > vr.x1 + 100 || y1 < vr.y0 || y1 - 340 > vr.y1) continue;
     } else if (px < vr.x0 - 100 || px > vr.x1 + 100 || py < vr.y0 - 40 || py > vr.y1 + 220) continue;
+    isRenderTreeProp(pr);
     enqueue(Number.isFinite(pr.renderDepth) ? pr.renderDepth : pr.x + pr.y, 4, pr);
     // Airborne Keep décor marked noHide is drawn as an overlay and does not need
     // a ground-occlusion query; retain the normal path for all other props.
@@ -1456,7 +1465,14 @@ export function renderWorld(ctx, world) {
       case 2: drawWall(ctx, o, wk, cutaway(wallRect(o, wk), o.depth)); break;
       case 4: {
         if (o.caveProp) { if (world.cave) world.cave.drawProp(ctx, o, it.d, views); break; }
-        if (o.tree) { drawTree(ctx, o, treeHides(o, it.d, views)); break; }
+        if (isRenderTreeProp(o)) {
+          const split = Number.isFinite(o.spr?.split) && o.spr.split > 0 && o.spr.split < o.spr.h;
+          const target = treeObstructionTarget(o, it.d, playerView);
+          const opacity = treeOpacity(o, target);
+          if (split) drawTree(ctx, o, opacity);
+          else { ctx.save(); drawProp(ctx, o, opacity); ctx.restore(); }
+          break;
+        }
         let a = 1;
         if (o.roofOf) {   // a Castle building's roof (gfx/castle3dart.js): fades off while the hero is inside, faded over anyone behind
           const ra = roofA[o.roofOf] ?? 1;
@@ -1464,13 +1480,6 @@ export function renderWorld(ctx, world) {
           const s = o.spr, rx = isoX(o.x, o.y) + s.ox * o.k, ry = isoY(o.x, o.y) + (o.z ? -o.z : 0) + s.oy * o.k;
           drawProp(ctx, o, Math.min(ra, hides([rx, ry, s.w * o.k, s.h * o.k], it.d) ? 0.32 : 1));
           break;
-        }
-        if (!o.c3move && (o.spr || (o.sprite === 'tree' || o.sprite === 'pine'))) {
-          const px = isoX(o.x, o.y), py = isoY(o.x, o.y);
-          for (const v of views) {
-            const fy = v.y1 + 4;
-            if (it.d > v.d + 0.5 && Math.abs(px - v.x) < (v.hero ? 40 : 24) && py > fy - 8 && py - 90 < fy) { a = 0.35; break; }
-          }
         }
         drawProp(ctx, o, a);
         break;

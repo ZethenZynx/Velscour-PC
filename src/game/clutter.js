@@ -18,6 +18,7 @@ const EXCLUDE_REGEX = /pew|door|board|crate|barrel|urn|brazier|coffin|chest|stum
 
 export function isTreeProp(pr) {
   if (!pr) return false;
+  if (pr.sprite === 'tree' || pr.sprite === 'pine' || pr.kind === 'tree') return true;
   if (pr.tree || pr.spr?.tree) return true;
   const cat = pr.category || pr.spr?.category;
   if (cat === 'tree' || cat === 'trees') return true;
