@@ -250,12 +250,21 @@ function build(depth, biome, seed, savedSeed, land) {
   // ---- props
   const pack = biomeTileSet(BIOME_BY_ID.dark_forest), scat = new Map(pack.scatter.map((s) => [s.name, s]));
   const props = [], taken = new Uint8Array(N);
+  const BADLANDS_ROCK_PROP = /(?:cliff|boulder|rock|stone|spires|bedrock|outcrop)/i;
+  const BREAKABLE_PROP = /(?:crate|barrel|urn|chest|coffin|pot|container)/i;
   const put = (spr, k, x, y, o = {}) => {
     if (!spr) return null;
     const p = { kind: 'scatter', x, y, spr, k, flip: o.flip ?? (spr.isometric ? false : rng.chance(0.5)), light: o.light || 0 };
+    const tx = clamp(Math.floor(x), 0, W - 1), ty = clamp(Math.floor(y), 0, H - 1);
+    const spriteName = spr.name || spr.id || '';
+    // Red Badlands' cliffs and rock barriers are structural terrain. Tag only
+    // rock art placed on a blocked tile; ordinary containers remain breakable.
+    if (land.id === 'badlands' && map.block[id(tx, ty)]
+      && !BREAKABLE_PROP.test(spriteName)
+      && (spr.cliff || BADLANDS_ROCK_PROP.test(spriteName))) p.indestructible = true;
     if (spr.tree) p.tree = true;
     props.push(p);
-    taken[id(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(y), 0, H - 1))] = 1;
+    taken[id(tx, ty)] = 1;
     return p;
   };
   // a prop ref (data/huntlands.js): 'f:' forest scatter, 't:' town/overworld, 's:'/'S:' Sea of Sand scatter/tree, 'T:' towering tree, '~' frosted

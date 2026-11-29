@@ -66,6 +66,9 @@ function bloodOf(c) {
 export function hit(src, tgt, amount, el = 'phys', o = {}) {
   // Reject NaN as well as non-positive hits. NaN HP never reaches the death check.
   if (!tgt || tgt.dead || tgt.invuln > 0 || !(amount > 0)) return 0;
+  // Structural Great Hunt terrain may have a defensive Clutter wrapper in
+  // legacy/runtime paths; neither forced nor environmental damage can break it.
+  if (tgt.clutter && (tgt.indestructible || tgt.prop?.indestructible)) return 0;
   if (tgt.targetable === false && !o.force) return 0;
   if (tgt.clutter) {
     tgt.hp = 0;

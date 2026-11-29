@@ -51,8 +51,9 @@ export class Clutter extends Creature {
     this.prop = prop;
     this.name = prop.spr?.name || 'Clutter';
     this.clutter = true;
+    this.indestructible = !!prop.indestructible;
     this.noLifeBar = true;
-    this.targetable = true;
+    this.targetable = !this.indestructible;
     this.static = true;
     this.ghost = true; // prevent world.add nudge
     this.xp = 0;
@@ -89,7 +90,7 @@ export class Clutter extends Creature {
   }
 
   die(src) {
-    if (isTreeProp(this.prop)) return;
+    if (this.indestructible || this.prop?.indestructible || isTreeProp(this.prop)) return;
     this.dead = true;
     breakClutter(this);
   }
@@ -97,7 +98,7 @@ export class Clutter extends Creature {
 
 export function breakClutter(c) {
   const w = c?.world;
-  if (!w || !c || c.clutterBroken || isTreeProp(c.prop)) return;
+  if (!w || !c || c.indestructible || c.prop?.indestructible || c.clutterBroken || isTreeProp(c.prop)) return;
   c.clutterBroken = true;
 
   // 1. Remove prop from world.props

@@ -194,7 +194,14 @@ const enter = (page, land) => page.evaluate(async (land) => {
             if ((h.pools || []).length < 6) bad.push(`fen seed ${seed}: ${(h.pools || []).length} pools`);
             for (const pl of h.pools || []) if (h.paths.some((pp) => pp.some((t) => Math.hypot(t[0] - pl.x, t[1] - pl.y) < pl.r + 1.5))) bad.push(`fen seed ${seed}: a pool on the trail`);
           }
-          if (land === 'badlands' && !g.props.some((p) => p.spr?.cliff)) bad.push(`badlands seed ${seed}: no cliffs`);
+          if (land === 'badlands') {
+            const cliffs = g.props.filter((p) => p.spr?.cliff);
+            if (!cliffs.length) bad.push(`badlands seed ${seed}: no cliffs`);
+            if (cliffs.some((p) => !p.indestructible)) bad.push(`badlands seed ${seed}: a structural cliff lacks the indestructible marker`);
+            const rockBarriers = g.props.filter((p) => m.block[I(p.x, p.y)] && /(?:boulder|rock|stone|spires|bedrock|outcrop)/i.test(p.spr?.name || ''));
+            if (rockBarriers.some((p) => !p.indestructible)) bad.push(`badlands seed ${seed}: a blocked rock barrier lacks the indestructible marker`);
+            if (g.props.some((p) => p.indestructible && /(?:crate|barrel|urn|chest|coffin|pot|container)/i.test(p.spr?.name || ''))) bad.push(`badlands seed ${seed}: a breakable container was marked indestructible`);
+          }
           stats.push({ open: seen.reduce((a, v) => a + v, 0), props: g.props.length, spawns: g.spawns.length, trail: h.paths.reduce((a, p) => a + p.length, 0) });
         }
         const avg = (k) => Math.round(stats.reduce((a, s) => a + s[k], 0) / Math.max(1, stats.length));

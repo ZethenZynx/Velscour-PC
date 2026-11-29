@@ -94,6 +94,9 @@ export class World {
     if (!this.map.clutter) this.map.clutter = new Uint8Array(W * H);
     for (const pr of this.props) {
       if ((pr.kind === 'scatter' || pr.kind === 'decor') && !pr.throne) {
+        // Red Badlands structural props retain the map's blocking terrain,
+        // but must never become attackable Clutter entities.
+        if (this.biome?.id === 'great_hunt' && this.environmentVariant === 'badlands' && pr.indestructible) continue;
         if (isTreeProp(pr)) {
           pr.destructible = false;
           pr.tree = true;
