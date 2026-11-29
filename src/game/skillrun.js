@@ -25,6 +25,7 @@ import { skillMorphFor, applySkillMorph } from '../data/talents.js';
 import { bodyR } from '../world/map.js';
 import { rogueCast } from './rogue.js';
 import { ninjaCast } from './ninja.js';
+import { projectileAngleOffsets } from './projectile-pattern.mjs';
 
 const roll = (d) => rand(d[0], d[1]);
 const PALADIN_SKILL_SFX = {
@@ -156,8 +157,20 @@ export function castSkill(p, sk, L, tx, ty, opts = {}) {
       break;
     }
     case 'proj': {
-      const n = Math.max(1, (m.n || 1) + Math.floor(st.extraProj || 0));
-      const spread = (m.spread ?? (n > 1 ? Math.min(80, 10 + n * 5) : 0)) * DEG;
+      const baseCount = Math.max(1, Math.floor(sk.projectilePattern?.baseCount ?? (m.n || 1)));
+      const bonusCount = Math.max(0, (sk.projectilePattern?.bonusCount || 0) + Math.floor(st.extraProj || 0));
+      const n = baseCount + bonusCount;
+      const spreadCount = m.rand || m.ring || baseCount > 1 || !bonusCount ? baseCount : n;
+      const spread = (m.spread ?? (spreadCount > 1 ? Math.min(80, 10 + spreadCount * 5) : 0)) * DEG;
+      let unmatchedSide = 1;
+      if (bonusCount % 2 && !m.ring && !m.rand) {
+        const sideBySkill = p.projectileUnmatchedSide || (p.projectileUnmatchedSide = Object.create(null));
+        const sideKey = baseSk.id || baseSk.name || 'projectile';
+        unmatchedSide = sideBySkill[sideKey] || 1;
+        sideBySkill[sideKey] = -unmatchedSide;
+      }
+      const shotAngles = projectileAngleOffsets({ baseCount, bonusCount, spread, ring: !!m.ring, random: !!m.rand, unmatchedSide,
+        randomValue: () => rand(0, 1) }).map((offset) => ang + offset);
       const speed = 9 * (m.spd ?? 1) * (1 + (st.projSpeed || 0) / 100) * (fx === 'bullet' ? 1.4 : fx === 'arrow' ? 1.25 : 1);
       const range = 10 * (m.range ?? 1);
       if (fx === 'pshield') preloadLancerShield('round'); // Shield Throw flies the Lancer's round 3D shield
@@ -168,7 +181,7 @@ export function castSkill(p, sk, L, tx, ty, opts = {}) {
         preloadLancerShield(thrownShieldVariant);
       }
       for (let i = 0; i < n; i++) {
-        const a = m.ring ? ang + (i / n) * TAU : m.rand ? ang + rand(-spread / 2 - 0.1, spread / 2 + 0.1) : ang + (n > 1 ? (i / (n - 1) - 0.5) * spread : 0);
+        const a = shotAngles[i];
         const delay = m.rand ? i * 0.035 : 0;
         later(w, delay, () => {
           if (p.dead) return;
@@ -176,7 +189,7 @@ export function castSkill(p, sk, L, tx, ty, opts = {}) {
             world: w, src: p, x: p.x + Math.cos(a) * 0.3, y: p.y + Math.sin(a) * 0.3, ang: a, speed, range, fx, el, dmg, o,
             pierce: (m.pierce ? 99 : 0) + Math.floor(st.pierce || 0), bounce: (m.bounce || 0) + (m.ret || m.ricochet ? 0 : Math.floor(st.chainPlus || 0)), wander: m.wander === true ? 1 : m.wander || 0,
             home: m.home || st.homing ? 1 : 0, split: m.split || chance((st.splitChance || 0) / 100), ret: m.ret, lob: m.lob,
-            tx: tx + (m.lob && n > 1 ? rand(-1, 1) : 0), ty: ty + (m.lob && n > 1 ? rand(-1, 1) : 0),
+            tx: tx + (m.lob && i > 0 ? rand(-1, 1) : 0), ty: ty + (m.lob && i > 0 ? rand(-1, 1) : 0),
             exp: m.exp ? 1.1 * (m.r ?? 1) * area : 0, chain: m.chain ? m.chain + Math.floor(st.chainPlus || 0) : 0,
             spray: m.spray, pull: m.pull, size: (m.r ?? 1) * vis, r: 0.3 * (m.r ?? 1) * Math.sqrt(vis), dur: m.dur, light: el !== 'phys', skin: sk.name,
             ...(thrownShieldVariant ? { shieldVariant: thrownShieldVariant } : null),
@@ -540,7 +553,12 @@ function withMore(sk, extra) {
   else if (sk.kind === 'orbit') m.n = (m.n || 3) + extra;
   else if (['proj', 'strike', 'nova', 'cyclone', 'fissure', 'trap', 'summon', 'melee', 'corpse', 'dash'].includes(sk.kind) || m.n) m.n = (m.n || 1) + extra;
   if (m.max) m.max += extra;
-  return { ...sk, m };
+  const updated = { ...sk, m };
+  if (sk.kind === 'proj') {
+    const previous = sk.projectilePattern || { baseCount: Math.max(1, Math.floor(sk.m.n || 1)), bonusCount: 0 };
+    updated.projectilePattern = { baseCount: previous.baseCount, bonusCount: previous.bonusCount + extra };
+  }
+  return updated;
 }
 
 export function applyCurse(src, t, c, amt, dur, dmg, area = 1, stunDuration = dur, stunCooldown = 0, stunKey = null) {
