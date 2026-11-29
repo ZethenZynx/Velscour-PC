@@ -108,8 +108,15 @@ export function refundStorageMarks({ heroId, heroMarks = 0, reliquaryMarks = 0 }
 export function resetEndgameCache() { E = null; }
 if (typeof addEventListener === 'function') addEventListener('velscour-overhaul-reset-complete', resetEndgameCache);
 
-/** Has the Endgame opened: a hero on this browser defeated Velscour at the campaign finale. */
-export function endgameUnlocked(c = G.char) { return !!(endgame().unlocked || (c && c.cleared && c.cleared[FINAL_DEPTH])); }
+/** Infinite Endgame access is per character; the account flag remains for account-wide features such as the Altar. */
+export function endgameUnlocked(c = G.char) {
+  return !!(c && (
+    c.cleared?.[FINAL_DEPTH]
+    || Number(c.endgameHighestUnlockedDepth) > FINAL_DEPTH
+    || Number(c.depth) > FINAL_DEPTH
+    || Number(c.deepest) > FINAL_DEPTH
+  ));
+}
 /** Authoritative campaign victory record; unlike cleared[FINAL_DEPTH], this is only written by Velscour's real defeat. */
 export function campaignVictoryRecorded() { return Number(endgame().unlocked) > 0; }
 /** Account default for new heroes' Breach runs; each established hero keeps their own saved selection. */

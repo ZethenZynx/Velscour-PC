@@ -524,15 +524,16 @@ export function migrate(c) {
   else c.sigilDropLevels = c.sigilDropLevels.filter((key) => typeof key === 'string');
   const savedDeepest = Number(c.deepest);
   c.deepest = Number.isFinite(savedDeepest) ? Math.max(0, Math.min(MAX_DEPTH, Math.floor(savedDeepest))) : 0;
-  // Preserve pre-timer Endgame access exactly once. Older builds advanced the
-  // regular depth fields on exit, so migrate that already-earned boundary into
-  // the dedicated key before the new timed-completion rules take over.
+  // Preserve this character's pre-timer Endgame access exactly once. Older
+  // builds advanced the regular depth fields on exit, so migrate that
+  // character's already-earned boundary into the dedicated key before the new
+  // timed-completion rules take over. The account-wide Velscour victory record
+  // unlocks account features, but must never grant campaign depth to a hero.
   const savedEndgameUnlock = Number(c.endgameHighestUnlockedDepth);
   const legacyEndgameProgress = Math.max(c.depth > FINAL_DEPTH ? c.depth : 0, c.deepest > FINAL_DEPTH ? c.deepest + 1 : 0);
   const endgameUnlock = Math.min(MAX_DEPTH, Math.max(
     Number.isFinite(savedEndgameUnlock) ? Math.floor(savedEndgameUnlock) : 0,
     legacyEndgameProgress,
-    campaignVictoryRecorded() ? FINAL_DEPTH + 1 : 0,
   ));
   if (endgameUnlock > FINAL_DEPTH) c.endgameHighestUnlockedDepth = endgameUnlock;
   else delete c.endgameHighestUnlockedDepth;

@@ -2260,7 +2260,7 @@ export const game = {
       }
       if (m.isVelscour && !world.practice && depth === FINAL_DEPTH) {
         // Defeating Velscour is the sole campaign clear and opens all existing endgame activities.
-        if (unlockEndgame()) UI.log('<b style="color:#20e0ff">The Endgame opens.</b> The Altar of Heresy and Infinite Endgame answer to every hero now.', '#a0f0ff');
+        if (unlockEndgame()) UI.log('<b style="color:#20e0ff">Infinite Endgame opens for this hero.</b> The Altar of Heresy is now available account-wide.', '#a0f0ff');
       }
       this.autosave();
     };
