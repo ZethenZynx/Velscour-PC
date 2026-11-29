@@ -23,9 +23,17 @@
 //             generate() read the level's variant with regionVariant(region).
 import { G } from '../state.js';
 import { chooseCampaignVariant, eligibleCampaignVariants } from '../data/biomes.js';
+import { assertScenarioRuntime } from './scenario-runtime.js';
 
 export const REGIONS = {};
-export function registerRegion(r) { REGIONS[r.id] = r; return r; }
+export function registerRegion(r) {
+  if (typeof r?.createRun === 'function') {
+    const createRun = r.createRun;
+    r.createRun = (...args) => assertScenarioRuntime(createRun.apply(r, args), `Region '${r.id}'`);
+  }
+  REGIONS[r.id] = r;
+  return r;
+}
 export const regionOf = (biome) => (biome && REGIONS[biome.id]) || (biome?.phobos ? REGIONS.phobos_city_family : null) || null;
 /** The level a hero of this level still needs for this biome's region (its minLevel), or 0 when he may go. */
 export function regionNeeds(biome, level) {

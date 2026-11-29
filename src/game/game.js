@@ -52,6 +52,7 @@ import { keepClear, keepDeath, keepBreach } from './keep.js';
 import { isCurrentWorldForArtRelease, shouldReleaseCastle3D, shouldReleaseTownSheets } from './levelart.mjs';
 import { generateOverworld } from '../world/overworld.js';
 import { createOverworldScenario } from './overworld.js';
+import { tickScenarioRuntime } from './scenario-runtime.js';
 import { addWanderers } from './wanderers.js';
 import { createSeaOfSandScenario } from './seaofsand.js';
 import { loadSeaOfSandPack, releaseSeaOfSandPack } from '../gfx/seaofsand.js';
@@ -340,7 +341,7 @@ function cineTick(w, dt) {
   lights.length = 0;
   for (const c of w.creatures) if (c.entering && !c.dead) c.update(dt);
   for (const n of w.npcs) n.update && n.update(dt);
-  if (w.overworldScenario) w.overworldScenario.update(dt);
+  tickScenarioRuntime(w, dt);
   updateVfx(dt, w);
 }
 
@@ -3529,7 +3530,7 @@ export const game = {
         const eventsStart = profiling ? profileStart() : 0;
         this.tickDungeonAffixWorld(w, dt);
         worldObjectsTick(w, dt);
-        if (w.overworldScenario) w.overworldScenario.update(dt);
+        tickScenarioRuntime(w, dt);
         if (w.map.c3struct && !w.map.sky) castle3dTick(w, dt);
         ambushTick(w, dt);
         if (w.kind === 'town') townTick(w, dt);

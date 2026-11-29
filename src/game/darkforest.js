@@ -9,6 +9,7 @@ export function createDarkForestRun(world, gen, biome, onSuccess = () => {}) {
   const runs = G.char?.darkForestRuns || (G.char && (G.char.darkForestRuns = {}));
   if (runs) { const record = runs[String(world.depth)] || (runs[String(world.depth)] = { seed: gen.seed }); record.seed ??= gen.seed; }
   const run = {
+    runtimeMode: 'static',
     id: 'dark_forest',
     title: 'The Forest Guardian',
     description: 'Follow the forest path to its guardian. Optional labyrinths north and south hide deep treasure and may shelter an altar or shrine; defeat the guardian to open the exit.',
@@ -26,7 +27,6 @@ export function createDarkForestRun(world, gen, biome, onSuccess = () => {}) {
     get routeIndex() { return 0; },
     get objective() { return guardian.dead ? undefined : guardian; },
     get hud() { return { title: 'Forest Guardian', beat: guardian.dead ? 1 : 0, total: 1, timer: '', progress: guardian.dead ? 'The exit is open' : 'Defeat the guardian to open the exit' }; },
-    update() {},
     bossDefeated() {
       if (run.completed || !guardian.dead || world.creatures?.some((enemy) => enemy.team === 'enemy' && enemy.rank === 'boss' && !enemy.dead)) return;
       run.completed = true;

@@ -78,7 +78,9 @@ registerRegion({
     // ambush scheduler too, so a cleared block cannot become a repeat farm.
     world.noAmbushRespawn = true;
     world.ambushT = Infinity;
-    const run = { district: biome.phobosDistrict, environment: biome.phobosEnvironment, depth, completed: false, win,
+    // Ward Lord defeat is the only state transition; this run has no timed or
+    // per-frame simulation and is explicitly event-driven.
+    const run = { runtimeMode: 'static', district: biome.phobosDistrict, environment: biome.phobosEnvironment, depth, completed: false, win,
       bossDefeated() {
         if (run.completed) return;
         run.completed = true;
