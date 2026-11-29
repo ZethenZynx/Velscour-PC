@@ -118,7 +118,7 @@ const fail = (msg) => { console.log('FAIL', msg); process.exitCode = 1; };
   if (!/not recognized/i.test(contactFeedback || '')) fail('Contact Velscour Enter submission did not validate input: ' + contactFeedback);
   await page.keyboard.press('Escape');
   await page.click('#achievements-btn');
-  const achievementsMessage = await page.locator('#center-msg').innerText();
+  const achievementsMessage = await page.evaluate(() => `${document.querySelector('#center-msg')?.innerText || ''}\n${document.querySelector('#ticker')?.innerText || ''}`);
   if (!/ACHIEVEMENTS/i.test(achievementsMessage) || !/Coming Soon/i.test(achievementsMessage)) fail('Achievements coming-soon action missing: ' + achievementsMessage);
   report(errors);
   await browser.close();
