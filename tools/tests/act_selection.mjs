@@ -74,6 +74,8 @@ assert.ok(bossHandler, 'campaign boss completion handler exists');
 assert.doesNotMatch(bossHandler[1], /void this\.enterAct2Town\(|void this\.enterAct3Town\(|void this\.enterTessarielKeep\(|setTimeout\(\(\) => victoryScreen/,
   'defeating an Act finale never forces a town transition or victory-screen transition');
 assert.match(bossHandler[1], /recordActFinaleProgress\(c, depth\)/, 'finale progression is recorded while the dungeon stays loaded');
+assert.match(bossHandler[1], /if \(world\.practice\) \{[\s\S]*?exit\.active = true;[\s\S]*?return;\s*\}\s*if \(biome\.overworld[\s\S]*?this\.awardHeresyBounty\(world, m\)/,
+  'practice boss defeats open an exit and return before any campaign rewards or clears are recorded');
 assert.match(bossHandler[1], /if \(m\.isVelscour && !world\.practice && depth === FINAL_DEPTH\)/, 'only the true Depth 100 Velscour encounter unlocks endgame');
 assert.match(gameSource, /world\.practice = biome\.id === 'throne' && practiceFinalBoss && !world\.unbound/,
   'an explicitly requested practice fight remains practice even when entered at Depth 100');

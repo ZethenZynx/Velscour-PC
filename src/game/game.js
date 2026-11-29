@@ -2219,6 +2219,15 @@ export const game = {
         this.checkEndgameCompletion(world);
         return;
       }
+      if (world.practice) {
+        // The skull's Velscour encounter is a sandboxed practice fight. Open
+        // its exit without recording a campaign clear, rewards, or unlocks.
+        exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - practice encounter complete';
+        UI.centerMsg('PRACTICE COMPLETE', 'No campaign progression or rewards were recorded.', 3.5);
+        addEffect(new Ring(exit.x, exit.y, 0.2, 3, 1, '#40a0ff', 5));
+        sfx('gate'); UI.refresh();
+        return;
+      }
       if (biome.overworld && !forest && !castle && !forsakenWilds) return;
       if (world.dungeonAffixes.includes('twin_guardians') && world.creatures.some((enemy) => enemy.team === 'enemy' && enemy.rank === 'boss' && !enemy.dead)) return;
       if (m.raid && m.raid.court) return; // one of Velscour Unbound's court: not the fight's end
