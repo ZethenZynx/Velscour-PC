@@ -171,7 +171,7 @@ import { hit, kill } from './combat.js';
 import { makeRaidBoss, RAID_BOSSES } from './raid.js';
 import { ART_BY_ID } from '../data/bestiary.js';
 import { applyBossMechanics } from './phobosbosses.js';
-import { dropChest, GroundItem, dropEndgameCompletionRewards } from './loot.js';
+import { dropChest, GroundItem, dropEndgameCompletionRewards, ensureEndgameCompletionChest } from './loot.js';
 import { initializeCharacterLootFilters } from './lootfilter.js';
 import { renderWorld, drawMinimap, preloadTownSheets, releaseTownSheets, propReach } from './render.js';
 import { controls } from './controls.js';
@@ -201,7 +201,7 @@ import { endgameUnlocked, campaignVictoryRecorded, unlockEndgame, endgame, canEa
 import { heresySpawns, heresyWorld, heresyBegin, heresyTick, heresyMonster, heresiesOf, heresyRank, HERESY_MAX_RANK, worldRank, MARKS_RANK, spawnHeresyEncounters } from './heresies.js';
 import { unboundReady, spendKeys, keysOf, canEnterUnbound, spendUnboundKey, unboundWaypoints, MAX_UNBOUND_DEPTH, isUnboundCheckpointFloor, unboundDepth } from './unbound.js';
 import { grantMarksWithBonus, saveMarkXp, prepareCharacterMarkProgress } from './marks.js';
-import { createEndgameRun, endgameRunResumeCandidate, tickEndgameRun, endgameRunProgress, serializeEndgameRun, restoreEndgameLootSnapshot, recordEndgameBossDeath, endgameBossRuntimeId, endgameExitPosition, recordEndgameEvent, completeEndgameRun, endgameRewardBonus, evaluateEndgameAwards, isEndgameForce, endgameClockNow, claimEndgameRun, advanceTimedEndgameProgression } from './endgame-run.js';
+import { createEndgameRun, endgameRunResumeCandidate, tickEndgameRun, endgameRunProgress, serializeEndgameRun, restoreEndgameLootSnapshot, recordEndgameBossDeath, endgameBossRuntimeId, endgameExitPosition, recordEndgameEvent, completeEndgameRun, endgameRewardBonus, evaluateEndgameAwards, isEndgameForce, endgameClockNow, claimEndgameRun, advanceTimedEndgameProgression, finalizeEndgameWorld } from './endgame-run.js';
 import { Heresies } from '../ui/heresies.js';
 import { Marks } from '../ui/marks.js';
 import { MacrosUI } from '../ui/macros.js';
@@ -487,7 +487,9 @@ export const game = {
       state: serializeEndgameRun(run),
     };
     run.lootSnapshot = (world.loot || []).filter((loot) => loot && !loot._lootRemoved && ['item','gold','key','potion','orb_hp','orb_mp','orb_rejuv','orb_fury'].includes(loot.kind))
-      .map((loot) => ({ x:loot.x, y:loot.y, kind:loot.kind, amount:loot.amount, item:loot.item, fades:loot.fades, t:loot.t, completionReward:!!loot.endgameCompletionReward }))
+      .map((loot) => ({ x:loot.x, y:loot.y, kind:loot.kind, amount:loot.amount, item:loot.item, fades:loot.fades, t:loot.t,
+        completionReward:!!loot.endgameCompletionReward, completionChestItem:!!loot.endgameCompletionChestItem,
+        suppressAutoPickup:!!loot.suppressAutoPickup, completionMagnet:!!loot.endgameDungeonMagnet }))
       .filter((loot) => Number.isFinite(loot.x) && Number.isFinite(loot.y));
     run.lootSnapshotCaptured = true;
     char.activeEndgameRun.state = serializeEndgameRun(run);
@@ -548,8 +550,12 @@ export const game = {
         run.rewardPayout = payout;
       }
     }
+    // Freeze the ranked result and grant receipts before removing hostiles. The
+    // cleanup itself has no death callbacks, so it cannot award kill loot/XP.
+    finalizeEndgameWorld(world);
+    ensureEndgameCompletionChest(world);
     const exit = world.portals?.find((portal) => portal.type === 'exit');
-    if (exit) { this.placeEndgameExitAtBossDeath(world, run); exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - collect loot or return'; }
+    if (exit) { this.placeEndgameExitAtBossDeath(world, run); exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - return when ready'; }
     addEffect(new Ring(exit?.x || G.player?.x || 0, exit?.y || G.player?.y || 0, 0.2, 3, 1, '#40a0ff', 5));
     sfx('gate');
     UI.showEndgameCompletion?.(this.endgameCompletionData(world));
@@ -567,7 +573,8 @@ export const game = {
       limitMs: run.limitMs, remainingMs: Math.max(0, run.limitMs-run.elapsedMs),
       forcesDefeated: run.forcesDefeated, forcesTotal: run.forcesTotal, forcePct: Math.floor(progress.forces*100), requiredForces: Math.round(run.requiredForces*100),
       bossDefeated: run.bossDefeated, bossTotal: run.bossTotal, deaths: run.stats?.deaths||0,
-      awards: result?.awards || [], rewardBonus: result?.timed ? endgameRewardBonus(result.awards, { upgradePct:G.player?.st?.markEndgameRewards || 0 }) : { goldPct:0,xpPct:0,lootRolls:0 },
+      awards: result?.awards || [], rewardBonus: result?.timed ? endgameRewardBonus(result.awards, { upgradePct:G.player?.st?.markEndgameRewards || 0 }) : { goldPct:0,xpPct:0,bonusChestItems:0 },
+      bonusChestItems:run.timed ? Math.max(0, Number((world?.endgameRewardPayout || run.rewardPayout)?.bonusChestItems ?? run.completionChest?.count) || 0) : 0,
       keys: run.timed ? 1 : 0, nextDepth: world.endgameNextDepthUnlocked || null,
       goldReward: (world.endgameRewardPayout || run.rewardPayout)?.gold || 0, xpReward: (world.endgameRewardPayout || run.rewardPayout)?.xp || 0,
     };
@@ -2392,13 +2399,17 @@ export const game = {
       // Deterministic generation recreates its initial drops on reload. Replace
       // those drops with the captured live set so neither ordinary nor timed
       // completion loot duplicates while the player is collecting after a clear.
-      restoreEndgameLootSnapshot(world, (saved) => new GroundItem(saved.x, saved.y, saved.kind, { item:saved.item, amount:saved.amount, fades:saved.fades, endgameCompletionReward:!!saved.completionReward }));
+      restoreEndgameLootSnapshot(world, (saved) => new GroundItem(saved.x, saved.y, saved.kind, { item:saved.item, amount:saved.amount, fades:saved.fades,
+        endgameCompletionReward:!!saved.completionReward, endgameCompletionChestItem:!!saved.completionChestItem,
+        suppressAutoPickup:!!saved.suppressAutoPickup, endgameDungeonMagnet:!!saved.completionMagnet }));
       world.endgameRun.expired ||= world.endgameRun.elapsedMs >= world.endgameRun.limitMs;
       if (world.endgameRun.complete && c.endgameRunClaims?.[world.endgameRun.id]) {
         world.endgameCompletionApplied = true;
         world.endgameCompletionResult = world.endgameRun.result;
+        finalizeEndgameWorld(world);
+        ensureEndgameCompletionChest(world);
         const exit = world.portals?.find((portal) => portal.type === 'exit');
-        if (exit) { this.placeEndgameExitAtBossDeath(world, world.endgameRun); exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - collect loot or return'; }
+        if (exit) { this.placeEndgameExitAtBossDeath(world, world.endgameRun); exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - return when ready'; }
       }
       this.snapshotEndgameRun(c);
     } else if (!world.contactTravel && c.activeEndgameRun && (c.activeEndgameRun.depth !== depth || c.activeEndgameRun.biome !== biome.id)) {

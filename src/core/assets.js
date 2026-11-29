@@ -29,6 +29,7 @@ export const A = {
   town: null, // the town pack (assets/tiles/town/, tools/townpack.py): { ground, objects, meta }
   chestImg: null, chestMeta: null, // assets/props/chests.*
   chestVariants: [], // 20 paired closed/open treasure chest sprites
+  completionChest: null, // dedicated, non-Mimic Infinite Endgame reward chest
   townStorageChests: {}, // Supplied reference designs for the three town storage containers
   gibImg: null, gibMeta: null, // assets/sprites/gibs.* (tools/gibpack.py): { set: [[x, y, w, h], ...] }
   boneImg: null, boneMeta: null, // assets/sprites/bones.* (tools/bones3d_bake.js): bone gibs' data sheet (gfx/bonegibs.js)
@@ -71,6 +72,18 @@ export async function loadAssets(progress) {
   jobs.push(track(Promise.all([loadImage('assets/tiles/town/ground.webp'), loadImage('assets/tiles/town/objects.webp'), loadJSON('assets/tiles/town/town.json')])
     .then(([ground, objects, meta]) => { A.town = { ground, objects, meta }; })));
   jobs.push(track(loadImage('assets/props/chests.webp').then((i) => { A.chestImg = i; })));
+  jobs.push(track(Promise.all([
+    loadImage('assets/props/completion-chest.png'),
+    loadImage('assets/props/completion-chest-open.png'),
+  ]).then(([closedImg, openImg]) => {
+    // Artwork has state-specific transparent padding. Shared floor/center
+    // anchors keep the chest grounded and visually centered as it opens.
+    const frame = (img, floorAnchor, centerAnchor) => ({ img, sx:0, sy:0, w:img.naturalWidth, h:img.naturalHeight, floorAnchor, centerAnchor });
+    A.completionChest = {
+      closed:frame(closedImg, 424/512, 257.5/512),
+      open:frame(openImg, 481/512, 245/512),
+    };
+  })));
   jobs.push(track(Promise.all(Array.from({ length: 20 }, async (_, i) => {
     const id = String(i + 1).padStart(2, '0');
     const [closed, open] = await Promise.all([

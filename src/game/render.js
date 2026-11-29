@@ -603,6 +603,28 @@ function drawHeresyChestSeal(ctx, x, y, floorY, chestH) {
 
 function drawChest(ctx, c) {
   const x = isoX(c.x, c.y), y = isoY(c.x, c.y);
+  if (c.chestType === 'completion' && A.completionChest) {
+    const frame = c.opened ? A.completionChest.open : A.completionChest.closed;
+    if (frame) {
+      const size = 68, floorY = y + 12;
+      ctx.save();
+      if (!c.opened) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.18 + Math.sin(G.time * 2.4) * 0.05;
+        ctx.drawImage(glowSprite('#42d5c5'), x - 37, floorY - 55, 74, 62);
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(frame.img, frame.sx, frame.sy, frame.w, frame.h,
+        x - size*(frame.centerAnchor ?? 0.5), floorY - size*(frame.floorAnchor ?? 0.9), size, size);
+      if (!c.opened && c.label && G.player && Math.hypot(c.x - G.player.x, c.y - G.player.y) < 5) {
+        ctx.font = '10px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(12,8,5,.92)'; ctx.strokeText(c.label.toUpperCase(), x, floorY - size - 3);
+        ctx.fillStyle = c.labelColor || '#b8fff0'; ctx.fillText(c.label.toUpperCase(), x, floorY - size - 3);
+      }
+      ctx.restore();
+      return;
+    }
+  }
   if (c.draw) return c.draw(ctx, x, y); // bespoke shrine/remains art (game/happenings.js)
   // Overworld and special-map tilesets may not include a biome chest atlas. Reuse the
   // game's shared painted chest sheet there instead of drawing the pink-edged box fallback.

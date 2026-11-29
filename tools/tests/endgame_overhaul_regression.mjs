@@ -3,12 +3,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { AWARD_REGISTRY, AWARD_FAMILIES, SECRET_AWARDS, UNRANKED_AWARD } from '../../src/data/endgame-awards.js';
 import { BIOME_BY_ID, DEPTH_DUNGEON_RANGES, ENDGAME_POOL_VERSION, biomesForDepth, drawBiome, biomeChoices, takeBiome, syncSavedEndgamePool } from '../../src/data/biomes.js';
 import { ENDGAME_ENVIRONMENT_CONFIGS, endgameRunConfig } from '../../src/data/endgame-run-config.js';
-import { createEndgameRun, tickEndgameRun, recordEndgameForceDeath, recordEndgameBossDeath, serializeEndgameRun, restoreEndgameLootSnapshot, endgameEnemyDamageMultiplier, endgameRewardBonus, claimEndgameRun, advanceTimedEndgameProgression, endgameRunProgress, requiredEndgameForceKills, collectReachableEndgameForces } from '../../src/game/endgame-run.js';
+import { createEndgameRun, tickEndgameRun, recordEndgameForceDeath, recordEndgameBossDeath, serializeEndgameRun, restoreEndgameLootSnapshot, endgameEnemyDamageMultiplier, endgameRewardBonus, claimEndgameRun, advanceTimedEndgameProgression, endgameRunProgress, requiredEndgameForceKills, collectReachableEndgameForces, finalizeEndgameWorld } from '../../src/game/endgame-run.js';
 import { TileMap } from '../../src/world/map.js';
 import { INFERNAL_UPGRADE_BY_ID, bonusFor, purchaseCost } from '../../src/data/infernalupgrades.js';
 import { fixEndgame } from '../../src/game/endgame.js';
 import { G } from '../../src/state.js';
-import { dropEndgameCompletionRewards } from '../../src/game/loot.js';
+import { dropEndgameCompletionRewards, GroundItem, ensureEndgameCompletionChest } from '../../src/game/loot.js';
+import { World } from '../../src/game/world.js';
 import { hit } from '../../src/game/combat.js';
 
 const pool = biomesForDepth(101);
@@ -123,7 +124,7 @@ const maxAward = endgameRewardBonus([], { upgradePct: 25 });
 assert.equal(noAward.goldPct, 0);
 assert.equal(midAward.goldPct, 6);
 assert.equal(maxAward.goldPct, 13, 'completion reward bonus is rounded and stays under the system cap');
-assert.equal(maxAward.lootRolls, 2, 'Bounty grants no more than two additional loot rolls');
+assert.equal(maxAward.bonusChestItems, 2, 'Bounty grants two guaranteed Bonus Chest Items');
 
 // Exercise the actual completion payout path at zero, intermediate, and max
 // saved ranks, including the reward object counts rather than only its formula.
@@ -136,21 +137,95 @@ function payoutAtBountyRank(rank) {
   try {
     const bonus = endgameRewardBonus([], { upgradePct:bonusFor('riftHunter', rank) });
     const payout = dropEndgameCompletionRewards(world, bonus);
-    return { payout, loot, xp:xp[0] };
+    return { payout, loot, xp:xp[0], world };
   } finally { G.player = previousPlayer; }
 }
 const bountyZero = payoutAtBountyRank(0);
 const bountyMiddle = payoutAtBountyRank(12);
 const bountyMax = payoutAtBountyRank(25);
-assert.equal(bountyZero.payout.lootRolls, 0);
-assert.equal(bountyMiddle.payout.lootRolls, 1);
-assert.equal(bountyMax.payout.lootRolls, 2);
+assert.equal(bountyZero.payout.bonusChestItems, 0);
+assert.equal(bountyMiddle.payout.bonusChestItems, 1);
+assert.equal(bountyMax.payout.bonusChestItems, 2);
 assert.equal(bountyMiddle.xp, Math.round(bountyZero.xp * 1.06), 'intermediate Bounty rank changes the real timed completion XP payout');
 assert.equal(bountyMax.xp, Math.round(bountyZero.xp * 1.125), 'maximum Bounty rank changes the real timed completion XP payout');
 assert.ok(bountyMiddle.payout.gold > bountyZero.payout.gold, 'intermediate Bounty rank changes the real timed completion gold payout');
 assert.ok(bountyMax.payout.gold > bountyMiddle.payout.gold, 'maximum Bounty rank increases the real timed completion gold payout');
-assert.equal(bountyMax.loot.length, 3, 'two Bounty bonus rolls supplement the single gold reward');
+assert.equal(bountyMax.loot.length, 1, 'bonus items are stored in the chest instead of directly dropped');
+assert.equal(bountyZero.world.endgameRun.completionChest, undefined, 'zero bonus items do not create an empty chest');
+assert.equal(bountyMax.world.endgameRun.completionChest.count, 2, 'the chest stores exactly the earned bonus item quantity');
+assert.equal(bountyMax.world.chests.length, 1, 'a positive reward creates one dedicated completion chest');
+const completionChest = bountyMax.world.chests[0];
+assert.equal(completionChest.label, 'Completion Chest');
+assert.equal(completionChest.chestType, 'completion');
+assert.equal(completionChest.noMimic, true);
+assert.ok(bountyMax.loot.every((loot) => loot.kind !== 'item'), 'completion items are not dropped before chest interaction');
+assert.equal(completionChest.use(), true, 'the chest opens on explicit interaction');
+assert.equal(completionChest.use(), false, 'repeated interaction cannot release contents twice');
+assert.equal(bountyMax.world.endgameRun.completionChest.opened, true);
+assert.equal(bountyMax.world.endgameRun.completionChest.released, true);
+assert.equal(bountyMax.world.endgameRun.completionChest.items.length, 0, 'opened contents are removed from the saved chest receipt');
+const released = bountyMax.loot.filter((loot) => loot.endgameCompletionChestItem);
+assert.equal(released.length, 2, 'opening releases all and only the guaranteed chest items');
+assert.ok(released.every((loot) => loot.suppressAutoPickup && !loot.endgameDungeonMagnet), 'the dungeon magnet and auto-loot do not collect chest contents');
+const beforeDuplicatePayout = bountyMax.loot.length;
+assert.deepEqual(dropEndgameCompletionRewards(bountyMax.world, { bonusChestItems:8 }), bountyMax.payout, 'repeated reward grant returns the saved receipt');
+assert.equal(bountyMax.loot.length, beforeDuplicatePayout, 'repeated reward grant does not duplicate gold or items');
 assert.equal(bountyMax.payout.keys, undefined, 'Bounty payout cannot grant completion keys');
+
+const previousTierPlayer=G.player;
+try {
+  G.player={x:0,y:0,st:{},gainXp(){}};
+  for (let rank=1;rank<=9;rank++) {
+    const tierWorld={ kind:'dungeon', depth:101, endgameRun:{ id:`tier-${rank}`, timed:true, rewardsGranted:false },
+      portals:[], chests:[], addLoot(){} };
+    const reward=endgameRewardBonus([{id:`tier-${rank}`,rank}],{});
+    const payout=dropEndgameCompletionRewards(tierWorld,reward);
+    assert.equal(payout.bonusChestItems,reward.bonusChestItems,`rank ${rank} payout reports its earned item count`);
+    assert.equal(tierWorld.endgameRun.completionChest?.items.length || 0,reward.bonusChestItems,`rank ${rank} stores exactly its guaranteed items`);
+    assert.equal(!!tierWorld.endgameRun.completionChest,reward.bonusChestItems>0,`rank ${rank} creates a chest only for a positive item count`);
+  }
+} finally { G.player=previousTierPlayer; }
+
+const previousExpiredPlayer=G.player;
+try {
+  G.player={x:0,y:0,st:{},gainXp(){}};
+  const expiredWorld={kind:'dungeon',depth:101,endgameRun:{timed:false},chests:[],addLoot(){throw new Error('expired clear must not pay timed loot');}};
+  assert.equal(dropEndgameCompletionRewards(expiredWorld,{bonusChestItems:5}).bonusChestItems,0,'expired clears cannot earn a completion chest');
+  assert.equal(expiredWorld.chests.length,0,'expired clears do not spawn an empty chest');
+} finally { G.player=previousExpiredPlayer; }
+
+const survivor = { team:'enemy', world:null, onDeath(){ throw new Error('cleanup invoked death callback'); } };
+const companion = { team:'player' };
+const hostileHazard = { team:'enemy', dead:false };
+const alliedHazard = { team:'player', dead:false };
+const hoard = new GroundItem(8,0,'item',{ item:{type:'gear',rarity:0}, fades:45 });
+const cleanupWorld = { kind:'dungeon', endgameRun:{complete:true}, creatures:[survivor,companion], hazards:[hostileHazard,alliedHazard], loot:[hoard],
+  movingLoot:new Set(), fadingLoot:new Set([hoard]), remove(creature){ this.creatures.splice(this.creatures.indexOf(creature),1); creature.world=null; } };
+assert.equal(finalizeEndgameWorld(cleanupWorld), true);
+assert.deepEqual(cleanupWorld.creatures,[companion], 'completion cleanup removes remaining hostiles but keeps player companions');
+assert.deepEqual(cleanupWorld.hazards,[alliedHazard], 'hostile attacks are removed but player effects remain');
+assert.equal(hostileHazard.dead,true);
+assert.equal(hoard.endgameDungeonMagnet,true);
+assert.equal(hoard.fades,0,'remaining loot no longer expires while the player collects');
+assert.ok(cleanupWorld.movingLoot.has(hoard),'dungeon-wide loot magnet includes distant ground loot');
+assert.equal(finalizeEndgameWorld(cleanupWorld),true,'re-entry to cleanup remains idempotent');
+const magnetItem = new GroundItem(20,0,'item',{ item:{type:'gear',rarity:0}, fades:0, endgameDungeonMagnet:true, suppressAutoPickup:true });
+magnetItem.vx=magnetItem.vy=magnetItem.vz=0; magnetItem.t=1;
+const magnetWorld = { time:1, map:{walkable:()=>true}, player:{x:0,y:0,dead:false,st:{},lootTarget:null,pickup(){throw new Error('disabled auto-pickup should not run');}} };
+const beforePull = magnetItem.x;
+magnetItem.update(0.1,magnetWorld);
+assert.ok(magnetItem.x < beforePull && magnetItem.endgameDungeonMagnet, 'long-distance loot moves smoothly toward the character');
+magnetWorld.player.x=magnetItem.x; magnetWorld.player.y=magnetItem.y;
+magnetItem.update(0.016,magnetWorld);
+assert.equal(magnetItem.endgameDungeonMagnet,false, 'the magnet settles when loot reaches the player');
+const guardedWorld = Object.create(World.prototype);
+Object.assign(guardedWorld,{ endgameCompletionSafe:true, creatures:[], hazards:[], dungeonAffixes:[], _creatureSerial:0 });
+const lateEnemy = { team:'enemy' }, lateAttack = { team:'enemy' };
+guardedWorld.add(lateEnemy); guardedWorld.addHazard(lateAttack);
+assert.equal(guardedWorld.creatures.length,0,'post-completion spawns cannot repopulate a dungeon');
+assert.equal(guardedWorld.hazards.length,0,'post-completion hostile attacks cannot be created');
+assert.equal(lateEnemy.endgameCompletionSuppressed,true);
+assert.equal(lateAttack.endgameCompletionSuppressed,true);
 
 function objectiveWorld(seed) {
   const force = { team:'enemy', rank:'normal', arch:`test-${seed}`, name:'Test Force', x:2, y:2, maxHp:100, hp:100 };
@@ -160,6 +235,21 @@ function objectiveWorld(seed) {
   return { world, force, boss, run:world.endgameRun };
 }
 const onTime = objectiveWorld(101);
+onTime.run.layoutSeed=101;
+assert.deepEqual(serializeEndgameRun({ ...onTime.run, completionChest:bountyMax.world.endgameRun.completionChest }).completionChest.items, [], 'opened chest state serializes without contents to duplicate');
+onTime.run.completionChest = bountyMax.world.endgameRun.completionChest;
+const openedChestWorld = objectiveWorld(101);
+const openedChestRun = createEndgameRun(openedChestWorld.world, { now:10, restored:serializeEndgameRun(onTime.run) });
+openedChestWorld.world.endgameRun = openedChestRun;
+const restoredChest = ensureEndgameCompletionChest(openedChestWorld.world);
+assert.equal(openedChestRun.completionChest.opened,true,'opened chest state persists through a completed-run reload');
+assert.equal(restoredChest.opened,true,'reload restores the already-open chest appearance');
+assert.equal(restoredChest.use(),false,'reloaded opened chest cannot release a second item set');
+const chestSave = { ...onTime.run, completionChest:{ id:'run:chest', x:4, y:5, count:2, opened:false, released:false, items:[{type:'gear',name:'A'},{type:'gear',name:'B'}] } };
+const chestWorld = objectiveWorld(101);
+const chestRestored = createEndgameRun(chestWorld.world, { now:9, restored:{ version:1, depth:101, biome:'catacombs', layoutSeed:101, id:'run', state:serializeEndgameRun(chestSave) } });
+assert.equal(chestRestored.completionChest.count, 2, 'unopened chest quantity persists through run serialization');
+assert.equal(chestRestored.completionChest.items.length, 2, 'unopened chest items persist through run serialization');
 const beforeControl = tickEndgameRun(onTime.run, 1000 + 30_000);
 assert.equal(beforeControl.notStarted, true, 'boss/objective checks cannot lazily start the timer');
 assert.equal(onTime.run.startedAt, 0, 'timer remains stopped until the loading screen yields control');
@@ -253,5 +343,10 @@ assert.equal(lootWorld.loot[1].completionReward, false, 'ordinary loot does not 
 lootWorld.endgameRun.lootSnapshot = [];
 restoreEndgameLootSnapshot(lootWorld, (saved) => ({ ...saved }));
 assert.equal(lootWorld.loot.length, 0, 'captured empty ground clears regenerated drops that were already collected');
+
+const uiSource = readFileSync(new URL('../../src/ui/ui.js', import.meta.url), 'utf8');
+assert.match(uiSource,/Open your Completion Chest, then use the exit portal when ready\./,'completion text directs players to open their earned chest');
+assert.match(uiSource,/Use the exit portal when ready\./,'no-chest completion text directs players to the exit');
+assert.match(uiSource,/Bonus Chest Item/,'completion summary reports the exact guaranteed item quantity');
 
 console.log(`Infinite Endgame regression passed: ${pool.length} selectable environments, 10,000 town-entry and exit-choice generations, ${AWARD_REGISTRY.length} registered assets, Infernal Mark conversion, saved claims, and timer-boundary progression.`);

@@ -23,6 +23,7 @@ import { CHEST_RARITIES } from '../data/treasurechests.js';
 import { greedQuantity } from './greed.js';
 import { lifetimeAlpha } from '../core/objectlifetimes.mjs';
 import { canDropNaturalSigil, naturalSigilDropChance, recordNaturalSigilDrop } from './sigildrops.mjs';
+import { findReachableInteractableSpot } from '../core/interactable-hit.js';
 
 /** Highest quality unlocked for ground drops at this campaign depth. */
 export function groundDropRarityCap(depth) { return qualityAtDepth(Math.max(1, depth || 1)); }
@@ -208,12 +209,26 @@ export class GroundItem {
     const p = world.player;
     if (!p || p.dead) return true;
     const dx = p.x - this.x, dy = p.y - this.y, d2 = dx * dx + dy * dy;
+    if (this.endgameDungeonMagnet && !this._lootLandingArc) {
+      const d = Math.hypot(dx, dy);
+      if (d > 0.45) {
+        // The completion pull is a one-time dungeon-wide attraction. It uses no
+        // path search and ground items are nonblocking, so walls cannot strand loot.
+        // Elapsed world time keeps movement smooth when the bounded update queue
+        // visits a large loot pile less often than once per frame.
+        const magnetDt = Number.isFinite(world.time) && Number.isFinite(this._endgameMagnetLastAt)
+          ? Math.max(0, world.time - this._endgameMagnetLastAt) : Math.max(0, dt);
+        this._endgameMagnetLastAt = Number.isFinite(world.time) ? world.time : this._endgameMagnetLastAt;
+        const k = 1 - Math.exp(-2.4 * magnetDt);
+        this.x += dx * k; this.y += dy * k;
+      } else this.endgameDungeonMagnet = false;
+    }
     const magnet = Math.max(this.kind === 'gold' ? 2.2 : this.kind.startsWith('orb') || this.kind === 'key' ? 3.2 : 0, p.st?.markPickupRadius || 0);
     if (!this._lootLandingArc && magnet && d2 < magnet * magnet && this.t > 0.4) {
       const k = Math.min(1, dt * 9);
       this.x += dx * k; this.y += dy * k;
     }
-    const auto = !this.dropped && (this.kind !== 'item' || ((G.touch || G.settings.autoLoot) && filterPasses(this.item))); // the loot filter (game/lootfilter.js); never what the hero dropped
+    const auto = !this.dropped && !this.suppressAutoPickup && (this.kind !== 'item' || ((G.touch || G.settings.autoLoot) && filterPasses(this.item))); // the loot filter (game/lootfilter.js); never what the hero dropped or chest contents
     const pickupRadius = 0.55 + (p.st?.markPickupRadius || 0), targetPickupRadius = 1.2 + (p.st?.markPickupRadius || 0);
     if (!this._lootLandingArc && this.t > 0.35 && (d2 < pickupRadius * pickupRadius || (p.lootTarget === this && d2 < targetPickupRadius * targetPickupRadius)) && (auto || p.lootTarget === this)) {
       if (p.pickup(this)) {
@@ -430,10 +445,65 @@ export function dropLoot(world, m) {
   for (let i = 0; i < gems; i++) { const item = rollGroundGem(lvl + (rank === 'boss' ? 6 : 0), world); add('item', { item, fades: fadeOf(item) }); }
 }
 
+function completionChestPosition(world, player) {
+  const x = Number(player?.x) || 0, y = Number(player?.y) || 0;
+  const map = world?.map;
+  if (map) {
+    const angle = rand(TAU), wantedX = x + Math.cos(angle) * 1.1, wantedY = y + Math.sin(angle) * 1.1;
+    const at = findReachableInteractableSpot(map, [x,y], wantedX, wantedY, 5, 0.3, 0.32);
+    if (at) return at;
+    if (map.walkable(x,y) && (typeof map.circleFree !== 'function' || map.circleFree(x,y,0.32))) return [x,y];
+  }
+  return [x + 0.8, y];
+}
+
+/** Recreate the visual/interaction object from the run's saved chest receipt. */
+export function ensureEndgameCompletionChest(world) {
+  const state = world?.endgameRun?.completionChest;
+  if (!world || !state || !Number.isFinite(state.x) || !Number.isFinite(state.y)) return null;
+  const existing = (world.chests || []).find((chest) => chest?.completionChestId === state.id);
+  if (existing) { existing.opened = !!state.opened; return existing; }
+  const chest = {
+    x:state.x, y:state.y, type:'chest', chestType:'completion', completionChestId:state.id,
+    noMimic:true, rare:true, glow:'#42d5c5', label:'Completion Chest', labelColor:'#b8fff0',
+    opened:!!state.opened, reach:1.35,
+    use() {
+      const current = world.endgameRun?.completionChest;
+      if (this.opened || !current || current.id !== this.completionChestId || current.opened || current.released || (G.world && G.world !== world)) return false;
+      // Persist the one-shot state before materializing any item. The normal save
+      // snapshot immediately records both this receipt and the released ground loot.
+      const items = Array.isArray(current.items) ? [...current.items] : [];
+      current.opened = true; current.released = true; current.items = [];
+      this.opened = true;
+      sfx('chest'); sfx('gold');
+      const player = world.player || G.player;
+      const px = Number(player?.x ?? this.x), py = Number(player?.y ?? this.y);
+      for (let i=0;i<items.length;i++) {
+        const angle = items.length === 1 ? 0 : TAU * i / items.length;
+        const radius = 1.35 + (i % 3) * 0.18;
+        const item = items[i];
+        world.addLoot(new GroundItem(px + Math.cos(angle)*radius, py + Math.sin(angle)*radius, 'item', {
+          item, fades:fadeOf(item), endgameCompletionReward:true, endgameCompletionChestItem:true,
+          suppressAutoPickup:true,
+        }));
+      }
+      G.game?.snapshotEndgameRun?.(G.char);
+      G.game?.autosave?.();
+      G.ui?.event?.({ category:'loot.reward', text:`Completion Chest opened: ${items.length} guaranteed item${items.length===1?'':'s'} released nearby.`, meta:{ important:true, data:{ runId:world.endgameRun?.id, count:items.length } } });
+      return true;
+    },
+  };
+  world.chests ||= [];
+  world.chests.push(chest);
+  return chest;
+}
+
 /** One-time, depth-scaled payout for a successful Infinite Endgame run. */
 export function dropEndgameCompletionRewards(world, bonus = {}) {
+  if (world?.kind === 'dungeon' && world.endgameRun?.rewardsGranted)
+    return world.endgameRun.rewardPayout || { gold:0, xp:0, bonusChestItems:0 };
   const player = G.player;
-  if (!world || !player || world.kind !== 'dungeon' || !world.endgameRun?.timed) return { gold:0, xp:0, lootRolls:0 };
+  if (!world || !player || world.kind !== 'dungeon' || !world.endgameRun?.timed) return { gold:0, xp:0, bonusChestItems:0 };
   const run = world.endgameRun;
   const level = depthLevel(world.depth || G.char?.depth || 1);
   const st = player.st || {};
@@ -447,16 +517,26 @@ export function dropEndgameCompletionRewards(world, bonus = {}) {
   const x = Number(exit?.x ?? player.x), y = Number(exit?.y ?? player.y);
   world.addLoot(new GroundItem(x, y, 'gold', { amount:gold, endgameCompletionReward:true }));
   player.gainXp(xp);
-  const lootRolls = Math.max(0, Math.min(8, Math.floor(Number(bonus.lootRolls) || 0)));
-  for (let i=0; i<lootRolls; i++) {
-    const ilvl = level + 2;
-    const item = maybeAccountRelic(rollGroundItem(ilvl, { world, mf:(st.magicFind || 0) + (world.mfAdd || 0), bonus:0.35 }),
-      (1 + (st.markCollector || 0) / 100) * (world.relicMul || 1), world);
-    world.addLoot(new GroundItem(x + rand(-0.45,0.45), y + rand(-0.45,0.45), 'item', { item, fades:fadeOf(item), endgameCompletionReward:true }));
+  // Accept the legacy field only for callers built against an older serialized
+  // reward object; new calculations and all presentation use Bonus Chest Items.
+  const bonusChestItems = Math.max(0, Math.min(8, Math.floor(Number(bonus.bonusChestItems ?? bonus.lootRolls) || 0)));
+  if (bonusChestItems > 0) {
+    const contents = [];
+    for (let i=0; i<bonusChestItems; i++) {
+      const ilvl = level + 2;
+      const item = maybeAccountRelic(rollGroundItem(ilvl, { world, mf:(st.magicFind || 0) + (world.mfAdd || 0), bonus:0.35 }),
+        (1 + (st.markCollector || 0) / 100) * (world.relicMul || 1), world);
+      contents.push(item);
+    }
+    const [cx,cy] = completionChestPosition(world, player);
+    run.completionChest = { id:`${run.id}:completion-chest`, x:cx, y:cy, count:contents.length, opened:false, released:false, items:contents };
+    ensureEndgameCompletionChest(world);
   }
   run.rewardsGranted = true;
-  G.ui?.event?.({ category:'loot.reward', text:`Infinite Endgame completion rewards: ${gold} gold, ${xp} experience and ${lootRolls} bonus loot roll${lootRolls===1?'':'s'}.`, meta:{ important:true, data:{ gold, xp, lootRolls } } });
-  return { gold, xp, lootRolls };
+  const payout = { gold, xp, bonusChestItems };
+  run.rewardPayout = payout;
+  G.ui?.event?.({ category:'loot.reward', text:`Infinite Endgame completion rewards: ${gold} gold, ${xp} experience and ${bonusChestItems} guaranteed Bonus Chest Item${bonusChestItems===1?'':'s'}.`, meta:{ important:true, data:payout } });
+  return payout;
 }
 
 export function dropChest(world, chest, depth) {

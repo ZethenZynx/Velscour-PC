@@ -577,7 +577,7 @@ export const UI = {
       <section class="endgame-summary-section"><h3>Run Statistics</h3><div class="endgame-completion-stats"></div></section>
       <section class="endgame-summary-section"><h3>Completion Rewards</h3><div class="endgame-completion-rewards"></div></section>
       <section class="endgame-awards-section"><h3>Earned Awards</h3><div class="endgame-award-grid" aria-label="Earned performance awards"></div></section>
-      <div class="endgame-completion-actions"><span>Collect dropped loot, then use the exit portal when ready.</span><div><button type="button" class="btn endgame-skip-reveal">Skip Reveals</button><button type="button" class="btn endgame-continue">Continue</button></div></div>`);
+      <div class="endgame-completion-actions"><span class="endgame-completion-next-step"></span><div><button type="button" class="btn endgame-skip-reveal">Skip Reveals</button><button type="button" class="btn endgame-continue">Continue</button></div></div>`);
     card.addEventListener('pointerdown', (event) => event.stopPropagation());
     card.querySelector('.endgame-completion-close').addEventListener('click', () => this.hideEndgameCompletion());
     card.querySelector('.endgame-completion-summary').textContent =
@@ -591,9 +591,13 @@ export const UI = {
       `${data.forcesDefeated||0}/${data.forcesTotal||0} forces (${data.forcePct||0}% defeated; ${data.requiredForces||0}% required) \u00b7 `+
       `${data.bossDefeated||0}/${data.bossTotal||0} bosses \u00b7 ${data.deaths||0} player deaths`;
     const reward = data.timed ? data.rewardBonus || {} : {};
+    const bonusChestItems = Math.max(0, Number(data.bonusChestItems ?? reward.bonusChestItems) || 0);
     card.querySelector('.endgame-completion-rewards').textContent = data.timed
-      ? `+${data.keys || 0} completion key \u00b7 Depth ${data.nextDepth || data.depth + 1} unlocked \u00b7 +${data.goldReward || 0} gold \u00b7 +${data.xpReward || 0} XP \u00b7 ${reward.lootRolls || 0} additional loot rolls`
-      : 'Time expired: no completion key, next-depth unlock, or timed performance rewards.';
+      ? `+${data.keys || 0} completion key \u00b7 Depth ${data.nextDepth || data.depth + 1} unlocked \u00b7 +${data.goldReward || 0} gold \u00b7 +${data.xpReward || 0} XP \u00b7 ${bonusChestItems} Bonus Chest Item${bonusChestItems===1?'':'s'}`
+      : `Time expired: no completion key, next-depth unlock, or timed performance rewards \u00b7 0 Bonus Chest Items.`;
+    card.querySelector('.endgame-completion-next-step').textContent = bonusChestItems > 0
+      ? 'Open your Completion Chest, then use the exit portal when ready.'
+      : 'Use the exit portal when ready.';
     const grid = card.querySelector('.endgame-award-grid');
     if (!awards.length) grid.textContent = 'No performance awards earned.';
     for (const [index, award] of awards.entries()) {

@@ -49,6 +49,8 @@ export class World {
     this.lootCells = new Map();
     this.lootCellByItem = new WeakMap();
     this.movingLoot = new Set();
+    this.endgameMagnetQueue = null;
+    this.endgameMagnetQueueCursor = 0;
     this.fadingLoot = new Set();
     this.fadingLootOrder = [];
     this.lootExpiry = [];
@@ -122,6 +124,12 @@ export class World {
   }
 
   add(c) {
+    // A completed Infinite Endgame floor is a quiet collection space. Late wave
+    // callbacks cannot repopulate it after the one-time cleanup.
+    if (this.endgameCompletionSafe && c?.team === 'enemy') {
+      c.world = null; c.endgameCompletionSuppressed = true;
+      return c;
+    }
     c.world = this;
     // never start inside a wall or prop: a body that overlaps one can't take a step
     if (this.map && !c.ghost && !c.isPlayer && !c.clutter) [c.x, c.y] = this.map.nudge(c.x, c.y, bodyR(c));
@@ -142,7 +150,13 @@ export class World {
     if (c.world === this) c.world = null;
     return c;
   }
-  addHazard(h) { h.world = this; this.hazards.push(h); if (developerRecordingActive()) this.lifecycle.hazardsCreated++; return h; }
+  addHazard(h) {
+    if (this.endgameCompletionSafe && (h?.team || h?.src?.team || h?.owner?.team) === 'enemy') {
+      h.dead = true; h.world = null; h.endgameCompletionSuppressed = true;
+      return h;
+    }
+    h.world = this; this.hazards.push(h); if (developerRecordingActive()) this.lifecycle.hazardsCreated++; return h;
+  }
   addLoot(l) {
     // A newly generated world can receive transferred rewards before setWorld
     // attaches the hero. Use its intended entry point instead of coordinates
@@ -563,6 +577,18 @@ export class World {
       if (l.z <= 0 && l.vz <= 0) this.movingLoot.delete(l);
     };
     for (const l of this.movingLoot) updateLoot(l);
+    // Completion magnet work is spread across frames so a large old loot pile
+    // does not turn each dungeon update into a full-world loot scan.
+    const magnetQueue = this.endgameMagnetQueue;
+    if (magnetQueue?.length) {
+      let cursor = Math.max(0, Math.min(magnetQueue.length, this.endgameMagnetQueueCursor || 0));
+      const stop = Math.min(magnetQueue.length, cursor + 256);
+      for (; cursor < stop; cursor++) updateLoot(magnetQueue[cursor]);
+      if (cursor >= magnetQueue.length) {
+        this.endgameMagnetQueue = magnetQueue.filter((loot) => loot && !loot._lootRemoved && loot.endgameDungeonMagnet);
+        this.endgameMagnetQueueCursor = 0;
+      } else this.endgameMagnetQueueCursor = cursor;
+    }
     for (const l of this.unindexedLoot) updateLoot(l);
     if (p && !p.dead) {
       const radius = Math.max(4, p.st?.markPickupRadius || 0);

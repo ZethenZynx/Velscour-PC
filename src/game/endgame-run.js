@@ -224,6 +224,15 @@ export function createEndgameRun(world, { character = null, now = Date.now(), re
       recoveredFromDanger:false, _enemyKinds:[], _enemyKindsDefeated:[], _deadPacks:[],
     },
     rewardsGranted: !!savedRun?.rewardsGranted, progressionGranted: !!savedRun?.progressionGranted, rewardPayout: savedRun?.rewardPayout || null, result: savedRun?.result || null,
+    completionChest: savedRun?.completionChest && typeof savedRun.completionChest === 'object' ? {
+      id:String(savedRun.completionChest.id || `${savedRun?.id || state?.id || 'legacy-run'}:completion-chest`),
+      x:finite(savedRun.completionChest.x), y:finite(savedRun.completionChest.y),
+      count:Math.max(0, Math.floor(Number.isFinite(Number(savedRun.completionChest.count))
+        ? Number(savedRun.completionChest.count)
+        : Array.isArray(savedRun.completionChest.items) ? savedRun.completionChest.items.length : finite(savedRun.rewardPayout?.bonusChestItems))),
+      opened:!!savedRun.completionChest.opened, released:!!savedRun.completionChest.released,
+      items:Array.isArray(savedRun.completionChest.items) ? savedRun.completionChest.items.filter((item)=>item && typeof item === 'object').map((item)=>({...item})) : [],
+    } : null,
     openedChestIds: Array.isArray(savedRun?.openedChestIds) ? [...new Set(savedRun.openedChestIds.map(String))] : [],
     lootSnapshot: Array.isArray(savedRun?.lootSnapshot) ? savedRun.lootSnapshot : [],
     lootSnapshotCaptured: !!savedRun?.lootSnapshotCaptured,
@@ -456,7 +465,7 @@ export function endgameRewardBonus(awards, { upgradePct = 0 } = {}) {
   const upgrade = Math.max(0, Math.min(12.5, finite(upgradePct)));
   const awardPct = Math.max(0, Math.round(base+extra+secretBonus));
   const rolls = Math.max(0,best-1)+Math.floor(Math.max(0,ranked.length-1)/2);
-  return Object.freeze({ goldPct:Math.min(150,Math.round(awardPct+upgrade)), xpPct:Math.min(150,Math.round(awardPct+upgrade)), lootRolls:Math.min(8,rolls+Math.min(2,Math.floor(upgrade/5))) });
+  return Object.freeze({ goldPct:Math.min(150,Math.round(awardPct+upgrade)), xpPct:Math.min(150,Math.round(awardPct+upgrade)), bonusChestItems:Math.min(8,rolls+Math.min(2,Math.floor(upgrade/5))) });
 }
 
 export function serializeEndgameRun(run) {
@@ -467,7 +476,49 @@ export function serializeEndgameRun(run) {
     forceIds:run.forceIds.slice(),defeatedIds:run.defeatedIds.slice(),bossIds:run.bossIds.slice(),bossDefeatedIds:[...(run.bossDefeatedIds||[])],
     bossDefeated:run.bossDefeated,bossTotal:run.bossTotal,bossActivated:!!run.bossActivated,bossDeathPosition:run.bossDeathPosition?{...run.bossDeathPosition}:null,stats:{...run.stats,skillsUsed:[...(run.stats.skillsUsed||[])],
       _enemyKinds:[...(run.stats._enemyKinds||[])],_enemyKindsDefeated:[...(run.stats._enemyKindsDefeated||[])],_deadPacks:[...(run.stats._deadPacks||[])],_knownPacks:[...(run.stats._knownPacks||[])]},
-    rewardsGranted:run.rewardsGranted,progressionGranted:run.progressionGranted,rewardPayout:run.rewardPayout||null,result:run.result,openedChestIds:run.openedChestIds.slice(),lootSnapshot:run.lootSnapshot||[],lootSnapshotCaptured:!!run.lootSnapshotCaptured };
+    rewardsGranted:run.rewardsGranted,progressionGranted:run.progressionGranted,rewardPayout:run.rewardPayout||null,result:run.result,
+    completionChest:run.completionChest ? { ...run.completionChest, items:(run.completionChest.items||[]).map((item)=>item ? ({...item}) : null) } : null,
+    openedChestIds:run.openedChestIds.slice(),lootSnapshot:run.lootSnapshot||[],lootSnapshotCaptured:!!run.lootSnapshotCaptured };
+}
+
+/** Freeze a completed dungeon: remove surviving hostiles without kill callbacks and begin a one-time loot pull. */
+export function finalizeEndgameWorld(world) {
+  if (!world || world.kind !== 'dungeon' || !world.endgameRun?.complete) return false;
+  world.endgameCompletionSafe = true;
+  if (!world.endgameCompletionFinalized) {
+    for (const creature of [...(world.creatures || [])]) {
+      if (creature?.team === 'enemy') world.remove?.(creature);
+    }
+    const hazards = world.hazards || [];
+    for (let i=hazards.length-1;i>=0;i--) {
+      const hazard=hazards[i];
+      if ((hazard?.team || hazard?.src?.team || hazard?.owner?.team) !== 'enemy') continue;
+      hazard.dead = true; hazard.world = null;
+      hazards.splice(i,1);
+      if (world.lifecycle) world.lifecycle.hazardsRemoved = (world.lifecycle.hazardsRemoved || 0) + 1;
+    }
+    world.endgameCompletionFinalized = true;
+  }
+  world.endgameLootMagnetActive = true;
+  if (!world.endgameLootMagnetStarted) {
+    const queue = [];
+    for (const loot of world.loot || []) {
+      if (!loot || loot._lootRemoved) continue;
+      loot.endgameDungeonMagnet = true;
+      loot._endgameMagnetLastAt = Number(world.time) || 0;
+      // A completed run keeps uncollected loot available while the player decides
+      // when to leave. Invalidate the old expiry-heap entry rather than rescanning it.
+      loot.fades = 0; loot._lootExpiryAt = Infinity; loot._lootFadeAt = Infinity;
+      loot._lootTimerToken = (loot._lootTimerToken || 0) + 1;
+      world.fadingLoot?.delete(loot);
+      queue.push(loot);
+      if (loot.z > 0 || loot.vz > 0 || loot._lootLandingArc) world.movingLoot?.add(loot);
+    }
+    world.endgameMagnetQueue = queue;
+    world.endgameMagnetQueueCursor = 0;
+    world.endgameLootMagnetStarted = true;
+  }
+  return true;
 }
 
 /** Restore the exact captured live ground-loot set after deterministic map generation. */
