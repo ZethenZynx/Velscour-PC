@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BIOME_BY_ID, biomesForDepth, biomeChoices, drawBiome, takeBiome } from '../../src/data/biomes.js';
+import { BIOME_BY_ID, ENDGAME_POOL_VERSION, biomesForDepth, biomeChoices, drawBiome, takeBiome } from '../../src/data/biomes.js';
+import { phobosToken } from '../../src/data/phobosfamily.js';
 import { WINGS, placeLayout } from '../../src/data/phobos.js';
 import { REGIONS } from '../../src/game/regions.js';
 import { castleFloorAtDepth } from '../../src/game/regions/castle_velscour.js';
@@ -43,8 +44,17 @@ function reachableWithLinks(gen) {
 }
 
 const layouts = new Set(), wings = new Set(), generated = [];
+const familyTokens = [...new Set(biomesForDepth(depth).map(phobosToken))].sort();
+const forcedCastle = () => ({ biomeBag: ['castle_velscour'], biomeBagRegistryTokens: familyTokens, endgamePoolVersion: ENDGAME_POOL_VERSION, sheerEndgamePoolVersion: ENDGAME_POOL_VERSION, lastBiome: 'catacombs' });
 for (let floor = 1; floor <= 100; floor++) {
-  const gen = region.generate(depth + floor - 1, biome, (floor * 0x9e3779b1) >>> 0, tileset);
+  const floorDepth = depth + floor - 1;
+  const autoCharacter = forcedCastle();
+  assert.equal(drawBiome(autoCharacter, floorDepth), biome.id, `Castle configuration ${floor} is selectable from town`);
+  const exitCharacter = forcedCastle();
+  const cards = biomeChoices(exitCharacter, floorDepth, 3);
+  assert.ok(cards.includes(biome.id), `Castle configuration ${floor} appears in the exit selection`);
+  takeBiome(exitCharacter, biome.id, floorDepth);
+  const gen = region.generate(floorDepth, biome, (floor * 0x9e3779b1) >>> 0, tileset);
   assert.equal(gen.castleFloor, floor, `floor ${floor} retains its authored configuration identity`);
   assert.ok(gen.castleWing && WINGS.some((w) => w.id === gen.castleWing), `floor ${floor} maps to a registered wing`);
   const bosses = gen.spawns.filter((s) => s.rank === 'boss' || s.rank === 'raid');

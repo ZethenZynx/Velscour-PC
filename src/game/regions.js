@@ -8,7 +8,7 @@
 //   portal    the portal dialog's line before entering
 //   townLine  the Quest Log's line in town when the portal opens on it
 //   load(biome)                    -> Promise: art/three.js this level needs (before generate)
-//   ready()                        -> bool: false falls back to the Forsaken Wilds (three.js failed to load)
+//   ready()                        -> bool: false aborts entry visibly instead of substituting another biome
 //   generate(depth, biome, seed)   -> gen: { map, start, exit, spawns, chests, props, torches, ... } like the others
 //   createRun(world, gen, biome, depth, win) -> the run (game.js sets it as world.overworldScenario); call win() once
 //   intro(world, gen)              -> the log line on arrival

@@ -1,6 +1,6 @@
 // THE IRON EXPRESS (region id ghost_train; docs/GHOST_TRAIN.md): raiders have taken the night express across the
 // Wilds. The map is world/ghosttrain.js, the run game/ghosttrain.js, the three.js train gfx/ghosttrain3d.js. three.js
-// failing to load leaves ready() false, and the level plays as the Forsaken Wilds.
+// failing to load leaves ready() false, so entry reports the unavailable route and keeps it selected for retry.
 import { registerRegion } from '../regions.js';
 import { generateGhostTrain } from '../../world/ghosttrain.js';
 import { createGhostTrainRun } from '../ghosttrain.js';

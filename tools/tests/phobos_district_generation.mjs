@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { A } from '../../src/core/assets.js';
-import { BIOME_BY_ID, biomesForDepth, campaignActForBiome, drawBiome, DEPTH_BIOME_RANGES } from '../../src/data/biomes.js';
+import { BIOME_BY_ID, biomesForDepth, campaignActForBiome, drawBiome, DEPTH_BIOME_RANGES, CAMPAIGN_PHOBOS_DEPTHS } from '../../src/data/biomes.js';
 import { PHOBOS_VARIANTS, PHOBOS_ENVIRONMENTS, PHOBOS_DISTRICTS, PHOBOS_SELECTION_TOKEN, phobosToken } from '../../src/data/phobosfamily.js';
 import { generatePhobosDistrict } from '../../src/world/phobosdistrict.js';
 import '../../src/game/regions/phobos.js';
@@ -30,8 +30,11 @@ assert.deepEqual(PHOBOS_ENVIRONMENTS.map((env) => PHOBOS_VARIANTS.filter((varian
 assert.equal(new Set(PHOBOS_VARIANTS.map((variant) => variant.id)).size, 38, 'all combination IDs unique');
 for (const variant of PHOBOS_VARIANTS) {
   assert.equal(BIOME_BY_ID[variant.id]?.id, variant.id, `registered ${variant.id}`);
-  assert.equal(campaignActForBiome(({ 1: 15, 2: 40, 3: 65, 4: 90 })[variant.phobosAct], variant.id), variant.phobosAct);
-  assert.ok(biomesForDepth(({ 1: 15, 2: 40, 3: 65, 4: 90 })[variant.phobosAct]).includes(variant.id), `${variant.id} campaign eligible`);
+  for (const assignedDepth of CAMPAIGN_PHOBOS_DEPTHS[variant.phobosAct]) {
+    assert.equal(campaignActForBiome(assignedDepth, variant.id), variant.phobosAct);
+    assert.ok(biomesForDepth(assignedDepth).includes(variant.id), `${variant.id} campaign eligible at assigned depth ${assignedDepth}`);
+  }
+  assert.equal(campaignActForBiome(CAMPAIGN_PHOBOS_DEPTHS[variant.phobosAct][0] + 1, variant.id), null, `${variant.id} is restricted to assigned Phobos slots`);
   assert.ok(biomesForDepth(101).includes(variant.id), `${variant.id} Infinite Endgame eligible`);
   assert.ok(variant.name.includes(variant.phobosDistrictName) && variant.name.includes('Phobos'), `readable level label: ${variant.name}`);
 }
@@ -71,12 +74,19 @@ assert.equal(endgame.filter((id) => BIOME_BY_ID[id].phobos).length, 38);
 let phobosCampaignRolls = 0;
 const originalRandom = Math.random;
 try {
-  Math.random = () => 0.01;
   for (const act of [1, 2, 3, 4]) {
-    const low = { 1: 10, 2: 35, 3: 60, 4: 85 }[act];
+    const low = CAMPAIGN_PHOBOS_DEPTHS[act][0];
+    Math.random = () => 0.01;
     const chosen = drawBiome({ lastPhobosDistrict: null }, low);
     assert.ok(BIOME_BY_ID[chosen]?.phobos && BIOME_BY_ID[chosen].phobosAct === act, `campaign Act ${act} can roll Phobos`);
     phobosCampaignRolls++;
+  }
+  for (const variant of PHOBOS_VARIANTS) {
+    const actVariants = PHOBOS_VARIANTS.filter((candidate) => candidate.phobosAct === variant.phobosAct);
+    const index = actVariants.findIndex((candidate) => candidate.id === variant.id);
+    const assignedDepth = CAMPAIGN_PHOBOS_DEPTHS[variant.phobosAct][0];
+    Math.random = () => (index + 0.25) / actVariants.length;
+    assert.equal(drawBiome({ lastPhobosDistrict: null }, assignedDepth), variant.id, `${variant.id} can be directly selected at its scheduled campaign depth`);
   }
 } finally { Math.random = originalRandom; }
 assert.equal(phobosCampaignRolls, 4);

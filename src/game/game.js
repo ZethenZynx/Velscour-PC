@@ -1592,7 +1592,11 @@ export const game = {
       c.nextBiome = drawBiome(c, depth);
       destination = resolveDepthDestination(depth, c.breach?.best, c.nextBiome);
     }
-    const biome = BIOME_BY_ID[destination.id] || BIOME_BY_ID.catacombs;
+    const biome = BIOME_BY_ID[destination.id];
+    if (!biome) {
+      UI.log(`The selected destination “${destination.id}” is not registered. No substitute dungeon was loaded; the saved selection can be corrected and retried.`, '#ff8060');
+      return false;
+    }
     const mix = mixPartner(biome); // a like-coloured biome whose tiles this level borrows, or null
     if (entryPrepareStarted) profileExternalTiming('dungeon.entryPreparation', entryPrepareStarted, { biome: biome.id, depth });
     LoadingScreen.show({
@@ -1614,7 +1618,13 @@ export const game = {
         const campaignAct = campaignActForBiome(depth, biome.id);
         try { await this.loadLevelArt(biome, mix, { campaignAct }); }
         finally { if (loadArtStarted) profileExternalTiming('dungeon.requiredArtLoad', loadArtStarted, { biome: biome.id, depth, async: true }); }
-      } catch (e) { console.warn(e); }
+      } catch (e) {
+        console.warn(e);
+        c.nextBiome = biome.id;
+        UI.log(`${biome.name} could not be prepared. Your destination is saved; try entering again when its resources are available.`, '#ff8060');
+        await LoadingScreen.hide();
+        return;
+      }
       try {
         LoadingScreen.setProgress(40, `Mapping ${biome.name}…`);
         await yieldForLoadingPaint();
@@ -1653,16 +1663,20 @@ export const game = {
           }
           if (active && G.world === active) await warmEnemyArt(active);
         }).catch((e) => console.warn(e));
+      } catch (e) {
+        console.warn(e);
+        c.nextBiome = biome.id;
+        UI.log(`${biome.name} could not be generated. Your selected destination is saved so you can retry.`, '#ff8060');
       } finally { await LoadingScreen.hide(); }
     }, 40);
   },
 
   buildDungeon(depth, biome, mix = null, isStarterDepth = false, { practiceFinalBoss = false } = {}) {
     const c = G.char;
-    if (biome.tower && !tower3dReady()) { UI.log('Clouds hide the Serpentine Tower today (three.js could not be loaded).', '#a0a0a0'); biome = BIOME_BY_ID.overworld; }
-    if (regionOf(biome) && regionOf(biome).ready && !regionOf(biome).ready()) { UI.log(`The way to ${biome.name} is closed today (its art could not be loaded).`, '#a0a0a0'); biome = BIOME_BY_ID.overworld; }
-    if (biome.cave && !cave3dReady()) { UI.log("A rockfall seals the Depth's Edge Caverns today (three.js could not be loaded).", '#a0a0a0'); biome = BIOME_BY_ID.overworld; }
-    if (biome.sea && !sea3dReady()) { UI.log('A storm keeps the Dawnwake in harbour today (three.js could not be loaded).', '#a0a0a0'); biome = BIOME_BY_ID.overworld; }
+    if (biome.tower && !tower3dReady()) throw new Error(`Cannot generate ${biome.name}: required 3D resources are unavailable.`);
+    if (regionOf(biome)?.ready && !regionOf(biome).ready()) throw new Error(`Cannot generate ${biome.name}: its required resources are unavailable.`);
+    if (biome.cave && !cave3dReady()) throw new Error(`Cannot generate ${biome.name}: required 3D resources are unavailable.`);
+    if (biome.sea && !sea3dReady()) throw new Error(`Cannot generate ${biome.name}: required 3D resources are unavailable.`);
     const old = G.world;
     const forest = biome.id === 'dark_forest';
     const castle = biome.id === 'castle';
@@ -2490,11 +2504,16 @@ export const game = {
         ids = ids.filter((id) => !regionNeeds(BIOME_BY_ID[id], c.level));
         if (!ids.length) ids = biomesForDepth(next).filter((id) => BIOME_BY_ID[id] && !regionNeeds(BIOME_BY_ID[id], c.level)).slice(0, 3);
       }
+      const invalidIds = ids.filter((id) => id !== 'eternal_breach' && !BIOME_BY_ID[id]);
+      if (!ids.length || invalidIds.length) {
+        UI.log(`Dungeon choices could not be prepared${invalidIds.length ? ` (${invalidIds.join(', ')})` : ''}. The current level remains available; retry the exit after the issue is resolved.`, '#ff8060');
+        return;
+      }
       const eligible = new Set(biomesForDepth(next));
       const want = destination.kind === 'biome' && destination.id !== 'throne' ? wantedBiomes(c).filter((id) => eligible.has(id) && BIOME_BY_ID[id] && !ids.includes(id) && id !== c.lastBiome) : [];
       if (want.length && ids.length && next !== FINAL_DEPTH && Math.random() < 0.4) ids[ids.length - 1] = want[Math.floor(Math.random() * want.length)];
       const cards = ids.map((id) => {
-        const biome = id === 'eternal_breach' ? BREACH_BIOME : BIOME_BY_ID[id] || BIOME_BY_ID.catacombs;
+        const biome = id === 'eternal_breach' ? BREACH_BIOME : BIOME_BY_ID[id];
         const comm = commState(c).open.find((e) => { const ch = LINE_BY_ID[e.id] && LINE_BY_ID[e.id].chapters[e.ch]; return ch && ch.biome === biome.id; });
         const affixes = next <= FINAL_DEPTH || destination.kind === 'breach' || biome.id === 'throne' || !endgameUnlocked(c) ? [] : rollGreedAffixes(greedOf(c));
         return { id: biome.id, biome, affixes, comm: comm && LINE_BY_ID[comm.id].name, floor: destination.kind === 'breach' ? destination.floor : 0 };

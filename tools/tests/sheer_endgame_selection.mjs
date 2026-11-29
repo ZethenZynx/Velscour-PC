@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { BIOME_BY_ID, biomesForDepth, biomeChoices, drawBiome, takeBiome } from '../../src/data/biomes.js';
-import { phobosToken } from '../../src/data/phobosfamily.js';
+import { BIOME_BY_ID, BIOMES, BETA_BIOMES, ENDGAME_POOL_VERSION, biomesForDepth, biomeChoices, drawBiome, takeBiome, DEPTH_DUNGEON_RANGES, syncSavedEndgamePool } from '../../src/data/biomes.js';
+import { PHOBOS_VARIANTS, PHOBOS_SELECTION_TOKEN, phobosToken } from '../../src/data/phobosfamily.js';
 import { SHEER } from '../../src/data/sheer.js';
 import { generateDungeon } from '../../src/world/dungeon.js';
+import { recordBiomeVisit } from '../../src/data/biomes.js';
 
 const depth = 101;
 const sheerIds = SHEER.map(({ id }) => id);
 const pool = biomesForDepth(depth);
-const legacyPool = pool.filter((id) => !sheerIds.includes(id));
-const rotationSize = new Set(pool.map(phobosToken)).size;
+const tokens = [...new Set(pool.map(phobosToken))];
+const currentSnapshot = tokens.slice().sort();
 const total = 10_000;
 const tileset = {
   bases: [0], features: [], floors: [{ name: 'test stone', lum: 0.5 }], families: ['test'],
@@ -17,106 +18,160 @@ const tileset = {
 };
 
 assert.equal(sheerIds.length, 10);
-assert.ok(sheerIds.every((id) => pool.includes(id)), 'all ten dungeons belong to the live Infinite Endgame registry');
+assert.equal(PHOBOS_VARIANTS.length, 38);
+assert.ok(sheerIds.every((id) => pool.includes(id)), 'all Sheer Drops are in Infinite Endgame');
+assert.ok(PHOBOS_VARIANTS.every(({ id }) => pool.includes(id)), 'all 38 Phobos combinations are in Infinite Endgame');
+for (const biome of [...BIOMES, ...BETA_BIOMES]) {
+  if (['throne', 'town', 'act2_town', 'act3_town', 'eternal_breach'].includes(biome.id) || biome.town || biome.challenge) continue;
+  assert.ok(pool.includes(biome.id), `${biome.id} is eligible in Infinite Endgame`);
+}
+assert.equal(pool.filter((id) => id === 'castle_velscour').length, 1, 'Castle Velscour configurations use one family weight');
+assert.equal(new Set(pool.map(phobosToken)).size, tokens.length, 'Phobos districts are one family weight');
 
-const newCharacter = { biomeBag: [], lastBiome: null };
-const firstNewCharacterDraw = drawBiome(newCharacter, depth);
-assert.ok(pool.includes(firstNewCharacterDraw));
-assert.equal(newCharacter.biomeBag.length, rotationSize - 1, 'new characters begin with the full weighted endgame rotation');
-const newCharacterExit = { biomeBag: [], lastBiome: null };
-biomeChoices(newCharacterExit, depth, 3);
-assert.equal(newCharacterExit.biomeBag.length, rotationSize, 'new-character exit choices retain the full weighted endgame rotation');
+const fresh = { biomeBag: [], lastBiome: null };
+assert.ok(pool.includes(drawBiome(fresh, depth)));
+assert.equal(fresh.biomeBag.length, tokens.length - 1, 'new characters start with the complete family rotation');
+assert.equal(fresh.endgamePoolVersion, ENDGAME_POOL_VERSION);
+const freshExit = { biomeBag: [], lastBiome: null };
+biomeChoices(freshExit, depth, 3);
+assert.equal(freshExit.biomeBag.length, tokens.length, 'new-character exit choices leave the complete rotation intact');
 
-// Reproducible randomness makes both 10,000-selection runs repeatable.
+// Existing v2 saves keep valid unspent destinations, remove stale IDs, and receive newly
+// eligible families only once. This must not touch campaign depth or completion records.
+const legacy = {
+  depth: 164, deepest: 163, cleared: { 100: true, 163: true }, inventory: [{ id: 'keep-me' }],
+  biomeBag: ['catacombs', 'castle_velscour', 'phobos-city-family', 'removed-old-biome'], sheerEndgamePoolVersion: 2, lastBiome: 'frozen',
+};
+biomeChoices(legacy, depth, 3);
+assert.ok(legacy.biomeBag.includes('catacombs'), 'valid old unspent destinations are preserved');
+assert.ok(legacy.biomeBag.includes(PHOBOS_SELECTION_TOKEN), 'the old Phobos family is preserved');
+assert.ok(!legacy.biomeBag.includes('removed-old-biome'), 'obsolete destinations are removed');
+assert.ok(legacy.biomeBag.includes('overworld') && legacy.biomeBag.includes('castle_keep'), 'newly eligible campaign families are reconciled');
+assert.ok(legacy.biomeBag.includes('castle_velscour'), 'the existing Castle family remains available');
+assert.ok(!legacy.biomeBag.includes('frozen'), 'migration does not re-add a previously spent old-family token');
+assert.deepEqual(legacy.biomeBagRegistryTokens, currentSnapshot, 'the current registry snapshot is saved');
+assert.equal(legacy.endgamePoolVersion, ENDGAME_POOL_VERSION);
+assert.equal(legacy.depth, 164); assert.equal(legacy.deepest, 163); assert.deepEqual(legacy.cleared, { 100: true, 163: true }); assert.deepEqual(legacy.inventory, [{ id: 'keep-me' }]);
+const migratedBag = legacy.biomeBag.slice();
+drawBiome(legacy, depth);
+assert.deepEqual(legacy.biomeBagRegistryTokens, currentSnapshot, 'repeated selection does not repeat migration');
+assert.ok(legacy.biomeBag.every((id) => tokens.includes(id)), 'migrated bag remains valid');
+assert.ok(migratedBag.length >= legacy.biomeBag.length, 'a selection consumes rather than expands a reconciled bag');
+
+const futureRegistry = { biomeBag: ['catacombs', 'removed-old-biome'], biomeBagRegistryTokens: [...currentSnapshot, 'removed-old-biome'], endgamePoolVersion: ENDGAME_POOL_VERSION };
+syncSavedEndgamePool(futureRegistry, [...pool, 'future_registered_family']);
+assert.deepEqual(futureRegistry.biomeBag, ['catacombs', 'future_registered_family'], 'future registry changes add only new families and remove obsolete ones');
+const reconciledFutureBag = futureRegistry.biomeBag.slice();
+syncSavedEndgamePool(futureRegistry, [...pool, 'future_registered_family']);
+assert.deepEqual(futureRegistry.biomeBag, reconciledFutureBag, 'future registry reconciliation runs only when the registry changes');
+const partialBag = { biomeBag: ['catacombs', 'castle'], endgamePoolVersion: ENDGAME_POOL_VERSION, biomeBagRegistryTokens: currentSnapshot };
+takeBiome(partialBag, 'frozen', depth);
+assert.deepEqual(partialBag.biomeBag, ['catacombs', 'castle'], 'choosing a valid exit card absent from the current partial bag does not reset spent-history');
+const exhaustedBag = { biomeBag: [], endgamePoolVersion: ENDGAME_POOL_VERSION, biomeBagRegistryTokens: currentSnapshot };
+takeBiome(exhaustedBag, 'frozen', depth);
+assert.equal(exhaustedBag.biomeBag.length, tokens.length - 1, 'choosing from an exhausted bag opens the next cycle and spends the selected family');
+assert.ok(!exhaustedBag.biomeBag.includes('frozen'));
+
+// Reproducible 10,000-draw tests exercise the actual shared town and exit selectors.
 const originalRandom = Math.random;
 let randomState = 0x5eed1234;
-Math.random = () => {
-  randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
-  return randomState / 0x1_0000_0000;
-};
-
+Math.random = () => { randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0; return randomState / 0x1_0000_0000; };
 function countsFor(ids) { return Object.fromEntries(ids.map((id) => [id, 0])); }
 function pct(count, denominator) { return (100 * count / denominator).toFixed(2); }
-function legacyCharacter() { return { biomeBag: legacyPool.slice(), lastBiome: null }; }
-
+const townCounts = countsFor(pool), townFamilies = countsFor(tokens);
+const exitCardCounts = countsFor(pool), exitSelectedCounts = countsFor(pool), exitFamilies = countsFor(tokens);
+let exitCardTotal = 0;
 try {
-  // Exercise the town-entry automatic selector over persistent character state.
-  const autoCharacter = legacyCharacter();
-  const autoCounts = countsFor(pool);
+  const town = { biomeBag: [], lastBiome: null };
   for (let i = 0; i < total; i++) {
-    const id = drawBiome(autoCharacter, depth);
-    assert.ok(pool.includes(id), `automatic selector returned unknown dungeon ${id}`);
-    autoCounts[id]++;
-    autoCharacter.lastBiome = id;
+    const currentDepth = depth + i;
+    const id = drawBiome(town, currentDepth);
+    assert.ok(pool.includes(id), `town selector returned unregistered destination ${id}`);
+    townCounts[id]++;
+    townFamilies[phobosToken(id)]++;
+    town.lastBiome = id;
+    if (!BIOME_BY_ID[id].beta) recordBiomeVisit(town, BIOME_BY_ID[id], currentDepth);
   }
-  assert.equal(autoCharacter.sheerEndgamePoolVersion, 2, 'legacy saved destination bag was migrated once');
-  for (const id of sheerIds) assert.ok(autoCounts[id] > 0, `${id} was never selected automatically`);
 
-  // Exercise the exact candidate-list selector used by the cleared-exit portal, then
-  // simulate selecting a card and spending it from the rotation as portalChoice does.
-  const exitCharacter = legacyCharacter();
-  const exitOptionCounts = countsFor(pool);
-  const exitChosenCounts = countsFor(pool);
-  let optionTotal = 0;
+  const exits = { biomeBag: [], lastBiome: null };
   for (let i = 0; i < total; i++) {
-    const options = biomeChoices(exitCharacter, depth, 3);
-    assert.ok(options.length >= 1 && options.length <= 3, 'exit selector returned an invalid card count');
-    assert.equal(new Set(options).size, options.length, 'exit selector returned duplicate cards');
+    const currentDepth = depth + i;
+    const options = biomeChoices(exits, currentDepth, 3);
+    assert.ok(options.length >= 1 && options.length <= 3);
+    assert.equal(new Set(options).size, options.length, 'exit window has no duplicate destination cards');
     for (const id of options) {
-      assert.ok(pool.includes(id), `exit selector returned unknown dungeon ${id}`);
-      exitOptionCounts[id]++;
-      optionTotal++;
+      assert.ok(pool.includes(id), `exit selector returned unregistered destination ${id}`);
+      exitCardCounts[id]++; exitFamilies[phobosToken(id)]++; exitCardTotal++;
     }
     const selected = options[Math.floor(Math.random() * options.length)];
-    exitChosenCounts[selected]++;
-    takeBiome(exitCharacter, selected, depth);
-    exitCharacter.lastBiome = selected;
+    exitSelectedCounts[selected]++;
+    takeBiome(exits, selected, currentDepth);
+    exits.lastBiome = selected;
+    if (!BIOME_BY_ID[selected].beta) recordBiomeVisit(exits, BIOME_BY_ID[selected], currentDepth);
   }
-  assert.equal(exitCharacter.sheerEndgamePoolVersion, 2, 'exit portal migrated legacy saved destination bag once');
-  for (const id of sheerIds) {
-    assert.ok(exitOptionCounts[id] > 0, `${id} never appeared in an exit choice window`);
-    assert.ok(exitChosenCounts[id] > 0, `${id} was never selected from an exit choice window`);
-  }
+} finally { Math.random = originalRandom; }
 
-  // Force each ID through each selector independently, then feed the selected registered
-  // biome to the production dungeon generator. The generated map must retain its Sheer ID.
-  let seed = 1;
-  for (const id of sheerIds) {
-    const auto = { biomeBag: [id], lastBiome: null, sheerEndgamePoolVersion: 2 };
-    const autoId = drawBiome(auto, depth);
-    assert.equal(autoId, id, `${id}: forced town selector destination`);
-    const autoGen = generateDungeon(depth, BIOME_BY_ID[autoId], tileset, seed++ * 7919);
-    assert.equal(autoGen.map.sheer.id, id, `${id}: town-selected dungeon did not load as Sheer terrain`);
-    const autoReachable = autoGen.map.movementReachable(autoGen.start, 0.24);
-    assert.ok(autoGen.map.movementCanReach(autoGen.start, autoGen.exit, 0.24, autoReachable), `${id}: town-selected exit is reachable`);
-
-    const exit = { biomeBag: [id], lastBiome: null, sheerEndgamePoolVersion: 2 };
-    const cards = biomeChoices(exit, depth, 3);
-    assert.ok(cards.includes(id), `${id}: forced exit selector did not present a card`);
-    const selected = cards.find((card) => card === id);
-    takeBiome(exit, selected, depth);
-    exit.nextBiome = selected;
-    const resolved = BIOME_BY_ID[exit.nextBiome] || BIOME_BY_ID.catacombs;
-    assert.equal(resolved.id, id, `${id}: exit destination silently fell back`);
-    const exitGen = generateDungeon(depth, resolved, tileset, seed++ * 7919);
-    assert.equal(exitGen.map.sheer.id, id, `${id}: exit-selected dungeon did not load as Sheer terrain`);
-    const exitReachable = exitGen.map.movementReachable(exitGen.start, 0.24);
-    assert.ok(exitGen.map.movementCanReach(exitGen.start, exitGen.exit, 0.24, exitReachable), `${id}: exit-selected destination is completable on foot`);
-  }
-
-  // Pin the production route wiring: town entry uses c.nextBiome/drawBiome and the exit
-  // selector resolves each card through BIOME_BY_ID before entering the dungeon.
-  const gameSource = await readFile(new URL('../../src/game/game.js', import.meta.url), 'utf8');
-  assert.match(gameSource, /biomeChoices\(c,\s*next,\s*3\)/, 'cleared exit uses the tested candidate selector');
-  assert.match(gameSource, /c\.nextBiome\s*=\s*cd\.id;\s*takeBiome\(c,\s*cd\.id,\s*next\)/, 'exit selection persists and spends the selected destination');
-  assert.match(gameSource, /BIOME_BY_ID\[destination\.id\]\s*\|\|\s*BIOME_BY_ID\.catacombs/, 'town destination resolves against the authoritative biome registry');
-
-  console.log(`Eligible endgame dungeons: ${pool.length}; automatic destination draws: ${total}; exit windows: ${total}; exit card appearances: ${optionTotal}`);
-  console.log('Dungeon | Town auto count (% of 10,000) | Exit cards (% of all cards) | Exit selected (% of 10,000)');
-  for (const id of pool) {
-    console.log(`${BIOME_BY_ID[id].name} (${id}) | ${autoCounts[id]} (${pct(autoCounts[id], total)}%) | ${exitOptionCounts[id]} (${pct(exitOptionCounts[id], optionTotal)}%) | ${exitChosenCounts[id]} (${pct(exitChosenCounts[id], total)}%)`);
-  }
-  console.log('Force-load verification: all ten Sheer dungeons loaded from both selection paths with their intended terrain IDs.');
-} finally {
-  Math.random = originalRandom;
+for (const id of sheerIds) {
+  assert.ok(townCounts[id] > 0, `${id} appeared in town selection`);
+  assert.ok(exitCardCounts[id] > 0 && exitSelectedCounts[id] > 0, `${id} appeared and was selectable in an exit window`);
 }
+for (const token of tokens) {
+  assert.ok(townFamilies[token] > 0, `${token} has town selection weight`);
+  assert.ok(exitFamilies[token] > 0, `${token} has exit selection weight`);
+}
+
+// Force every registered destination through both production selectors. For Phobos, each
+// environment/district ID is chosen as the nested variant of its single weighted family.
+function seededCharacter(token) { return { biomeBag: [token], biomeBagRegistryTokens: currentSnapshot, endgamePoolVersion: ENDGAME_POOL_VERSION, sheerEndgamePoolVersion: ENDGAME_POOL_VERSION, lastBiome: tokens.find((candidate) => candidate !== token) || null, lastPhobosDistrict: null }; }
+for (let index = 0; index < pool.length; index++) {
+  const id = pool[index], token = phobosToken(id);
+  let phobosIndex = PHOBOS_VARIANTS.findIndex((variant) => variant.id === id);
+  const forceRandom = () => phobosIndex >= 0 ? Math.min(0.999999, (phobosIndex + 0.25) / PHOBOS_VARIANTS.length) : 0;
+  Math.random = forceRandom;
+  try {
+    const automatic = seededCharacter(token);
+    assert.equal(drawBiome(automatic, depth), id, `${id}: automatic town selection`);
+    const exit = seededCharacter(token);
+    const cards = biomeChoices(exit, depth, 3);
+    assert.ok(cards.includes(id), `${id}: exit candidate list`);
+    takeBiome(exit, id, depth);
+  } finally { Math.random = originalRandom; }
+}
+
+// Verify all Sheer destinations actually generate through both selectors, with the intended
+// cliff ID, walkable start, and reachable exit.
+let seed = 1;
+for (const id of sheerIds) {
+  const town = seededCharacter(id);
+  assert.equal(drawBiome(town, depth), id);
+  const townGen = generateDungeon(depth, BIOME_BY_ID[id], tileset, seed++ * 7919);
+  assert.equal(townGen.map.sheer.id, id);
+  const townReach = townGen.map.movementReachable(townGen.start, 0.24);
+  assert.ok(townGen.map.movementCanReach(townGen.start, townGen.exit, 0.24, townReach));
+  const exit = seededCharacter(id);
+  const cards = biomeChoices(exit, depth, 3);
+  assert.ok(cards.includes(id));
+  takeBiome(exit, id, depth);
+  assert.equal(BIOME_BY_ID[id].id, id, 'selected destination resolves without an environment fallback');
+  const exitGen = generateDungeon(depth, BIOME_BY_ID[id], tileset, seed++ * 7919);
+  assert.equal(exitGen.map.sheer.id, id);
+  const exitReach = exitGen.map.movementReachable(exitGen.start, 0.24);
+  assert.ok(exitGen.map.movementCanReach(exitGen.start, exitGen.exit, 0.24, exitReach));
+}
+
+const gameSource = await readFile(new URL('../../src/game/game.js', import.meta.url), 'utf8');
+const biomeSource = await readFile(new URL('../../src/data/biomes.js', import.meta.url), 'utf8');
+assert.match(gameSource, /biomeChoices\(c,\s*next,\s*3\)/, 'exit uses the tested candidate selector');
+assert.match(gameSource, /c\.nextBiome\s*=\s*cd\.id;\s*takeBiome\(c,\s*cd\.id,\s*next\)/, 'selected portal destination is persisted and spent');
+assert.match(gameSource, /const biome = BIOME_BY_ID\[destination\.id\];\s*if \(!biome\)/, 'unknown destinations fail visibly instead of substituting Catacombs');
+assert.doesNotMatch(gameSource, /biome = BIOME_BY_ID\.overworld/, 'missing resources do not silently replace a selected destination with the Wilds');
+assert.doesNotMatch(gameSource, /BIOME_BY_ID\[id\]\s*\|\|\s*BIOME_BY_ID\.catacombs/, 'exit cards do not silently replace unregistered environments with Catacombs');
+assert.match(gameSource, /Cannot generate \$\{biome\.name\}: its required resources are unavailable/, 'unavailable selected regions abort generation instead of substituting the Wilds');
+assert.doesNotMatch(biomeSource, /if \(!all\.length\) return ['"]catacombs['"]/, 'empty endgame registries report an error instead of silently selecting Catacombs');
+
+console.log(`Eligible concrete environments: ${pool.length}; weighted environment families: ${tokens.length}; town draws: ${total}; exit windows: ${total}; exit cards counted: ${exitCardTotal}.`);
+console.log('Family | Town draws (%) | Exit card appearances (%)');
+for (const token of tokens) console.log(`${token} | ${townFamilies[token]} (${pct(townFamilies[token], total)}%) | ${exitFamilies[token]} (${pct(exitFamilies[token], exitCardTotal)}%)`);
+console.log('Concrete ID | Town draws (%) | Exit cards (%) | Exit selections (%)');
+for (const id of pool) console.log(`${BIOME_BY_ID[id].name} (${id}) | ${townCounts[id]} (${pct(townCounts[id], total)}%) | ${exitCardCounts[id]} (${pct(exitCardCounts[id], exitCardTotal)}%) | ${exitSelectedCounts[id]} (${pct(exitSelectedCounts[id], total)}%)`);
+console.log(`Force selection passed for all ${pool.length} concrete environments; Sheer cliff generation and reachability passed via both paths.`);

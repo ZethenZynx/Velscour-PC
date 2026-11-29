@@ -1,36 +1,46 @@
-// Campaign biome schedule regression: sequential act rotations, boss overrides, and open endgame pool.
-import { CAMPAIGN_BOSS_ENVIRONMENTS, CAMPAIGN_ENVIRONMENT_ROTATIONS, DEPTH_BIOME_RANGES, DEPTH_DUNGEON_RANGES, BIOME_BY_ID, biomesForDepth, drawBiome, biomeChoices } from '../../src/data/biomes.js';
+// Complete campaign assignment, recurring Phobos slots, and shared Infinite Endgame registry.
+import { CAMPAIGN_BOSS_ENVIRONMENTS, CAMPAIGN_ENVIRONMENT_ROTATIONS, CAMPAIGN_PHOBOS_DEPTHS, DEPTH_BIOME_RANGES, DEPTH_DUNGEON_RANGES, ENDGAME_EXCLUDED_BIOME_IDS, BIOME_BY_ID, biomesForDepth, drawBiome, biomeChoices, campaignBiomeForDepth, isCampaignPhobosDepth } from '../../src/data/biomes.js';
 import { ACTS, FINAL_DEPTH } from '../../src/data/depth.js';
+import { PHOBOS_VARIANTS, phobosToken } from '../../src/data/phobosfamily.js';
 
 const fail = (message) => { throw new Error(message); };
-if (DEPTH_BIOME_RANGES.length !== FINAL_DEPTH) fail(`Expected one deterministic environment assignment for each of ${FINAL_DEPTH} campaign depths`);
+if (DEPTH_BIOME_RANGES.length !== FINAL_DEPTH) fail(`Expected one environment assignment for each of ${FINAL_DEPTH} campaign depths`);
 for (let depth = 1; depth <= FINAL_DEPTH; depth++) {
   const act = ACTS.find((entry) => depth >= entry.start && depth <= entry.end);
-  const rotation = CAMPAIGN_ENVIRONMENT_ROTATIONS[act.act];
-  const expected = CAMPAIGN_BOSS_ENVIRONMENTS[depth] || rotation[(depth - act.start) % rotation.length];
+  const expected = CAMPAIGN_BOSS_ENVIRONMENTS[depth] || campaignBiomeForDepth(depth);
   const range = DEPTH_BIOME_RANGES[depth - 1];
-  if (range.start !== depth || range.end !== depth || range.ids.length !== 1 || range.ids[0] !== expected) fail(`Depth ${depth} must use only ${expected}`);
-  if (!BIOME_BY_ID[expected]) fail(`Unknown campaign environment ${expected} at depth ${depth}`);
-  if (biomesForDepth(depth).join() !== expected) fail(`Depth ${depth} resolved to an environment outside its schedule`);
-  if (drawBiome({ biomeBag: ['throne'], lastBiome: 'throne' }, depth) !== expected) fail(`Campaign depth ${depth} draw was not deterministic`);
-  if (biomeChoices({ biomeBag: [], lastBiome: null }, depth).join() !== expected) fail(`Campaign depth ${depth} portal choice did not match its schedule`);
+  if (range.start !== depth || range.end !== depth || !range.ids.length) fail(`Depth ${depth} is missing its campaign assignment`);
+  if (!range.ids.includes(expected) || !BIOME_BY_ID[expected]) fail(`Unknown campaign environment ${expected} at Depth ${depth}`);
+  if (biomesForDepth(depth).join() !== range.ids.join()) fail(`Depth ${depth} resolved outside its assigned environment family`);
+  const drawn = drawBiome({ biomeBag: ['throne'], lastBiome: 'throne', lastPhobosDistrict: null }, depth);
+  if (!range.ids.includes(drawn)) fail(`Campaign depth ${depth} drew an environment outside its assigned family`);
+  if (biomeChoices({ biomeBag: [], lastBiome: null, lastPhobosDistrict: null }, depth).some((id) => !range.ids.includes(id))) fail(`Depth ${depth} portal choice did not match its schedule`);
+  if (range.act !== act.act || isCampaignPhobosDepth(depth) !== range.ids.every((id) => BIOME_BY_ID[id]?.phobos)) fail(`Depth ${depth} has inconsistent Act or Phobos family metadata`);
 }
 for (const [depth, id] of Object.entries(CAMPAIGN_BOSS_ENVIRONMENTS)) if (biomesForDepth(Number(depth)).join() !== id) fail(`Boss environment override at depth ${depth} is incorrect`);
 for (const act of ACTS) {
   const rotation = CAMPAIGN_ENVIRONMENT_ROTATIONS[act.act];
-  if (rotation.length !== 4 || new Set(rotation).size !== rotation.length) fail(`Act ${act.act} must have four distinct environments`);
-  for (let i = 0; i < rotation.length; i++) if (biomesForDepth(act.start + i).join() !== rotation[i]) fail(`Act ${act.act} rotation does not restart correctly`);
+  if (new Set(rotation).size !== rotation.length) fail(`Act ${act.act} rotation has duplicate environments`);
+  for (const family of rotation) if (!DEPTH_BIOME_RANGES.slice(act.start - 1, act.end).some((range) => range.ids.includes(family))) fail(`Act ${act.act} no longer includes ${family}`);
+  const slots = CAMPAIGN_PHOBOS_DEPTHS[act.act];
+  if (slots.length !== 3 || slots.some((depth) => depth < act.start + 9 || depth > act.end - 1)) fail(`Act ${act.act} Phobos slots are outside the approved band`);
+  for (const variant of PHOBOS_VARIANTS.filter((b) => b.phobosAct === act.act)) {
+    if (!slots.some((depth) => DEPTH_BIOME_RANGES[depth - 1].ids.includes(variant.id))) fail(`${variant.id} has no assigned campaign position`);
+    if (slots.some((depth) => !DEPTH_BIOME_RANGES[depth - 1].ids.includes(variant.id))) fail(`${variant.id} is inconsistently assigned within its Act`);
+  }
 }
 if (biomesForDepth(99).join() !== 'deep_mines' || biomesForDepth(FINAL_DEPTH).join() !== 'throne') fail('Final campaign environment schedule is incorrect');
 
-const scheduled = new Set(DEPTH_BIOME_RANGES.flatMap((range) => range.ids));
 const endgame = new Set(DEPTH_DUNGEON_RANGES[0].ids);
-if (!endgame.size || endgame.has('throne') || [...scheduled].some((id) => endgame.has(id))) fail('Campaign environments leaked into the infinite endgame pool');
+if (!endgame.size || [...ENDGAME_EXCLUDED_BIOME_IDS].some((id) => endgame.has(id))) fail('Excluded final, town, or challenge environment leaked into Infinite Endgame');
+for (const id of ['overworld', 'dark_forest', 'castle_keep', 'sea_of_sand', 'scorpion_king_pyramid', 'snowy_summit', 'ghost_train', 'endless_siege', 'deep_mines', 'castle_velscour']) {
+  if (!endgame.has(id)) fail(`Approved endgame family ${id} is missing`);
+}
+if (new Set([...endgame].map(phobosToken)).size !== endgame.size - PHOBOS_VARIANTS.length + 1) fail('Phobos districts are not represented as one family weight');
 for (const d of [101, 102, 125, 500, 501, Number.MAX_SAFE_INTEGER]) {
   const eligible = biomesForDepth(d);
-  if (!eligible.length) fail(`No eligible destination at Depth ${d}`);
-  if (eligible.some((id) => !endgame.has(id))) fail(`Unexpected environment in endgame pool at Depth ${d}`);
-  for (const id of [drawBiome({ biomeBag: [], lastBiome: null }, d), ...biomeChoices({ biomeBag: [], lastBiome: null }, d)]) if (!eligible.includes(id)) fail(`Ineligible ${id} offered at Depth ${d}`);
+  if (!eligible.length || eligible.some((id) => !endgame.has(id))) fail(`Invalid endgame registry at depth ${d}`);
+  for (const id of [drawBiome({ biomeBag: [], lastBiome: null }, d), ...biomeChoices({ biomeBag: [], lastBiome: null }, d)]) if (!eligible.includes(id)) fail(`Ineligible ${id} offered at depth ${d}`);
 }
-for (let d = 1; d <= FINAL_DEPTH; d++) if (biomesForDepth(d).length !== 1) fail(`Campaign Depth ${d} has more than one selectable environment`);
-console.log('Sequential 100-depth act rotations, boss overrides, and infinite dungeon pool OK');
+for (let d = 1; d <= FINAL_DEPTH; d++) if (biomesForDepth(d).length !== (isCampaignPhobosDepth(d) ? PHOBOS_VARIANTS.filter((b) => b.phobosAct === DEPTH_BIOME_RANGES[d - 1].act).length : 1)) fail(`Campaign Depth ${d} has an invalid environment family size`);
+console.log('Complete 100-depth campaign sequence, Act-gated recurring Phobos placements, finales, and Infinite Endgame registry OK');
