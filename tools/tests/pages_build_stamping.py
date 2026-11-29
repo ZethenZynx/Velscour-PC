@@ -52,6 +52,25 @@ class PagesBuildStampingTests(unittest.TestCase):
             str(root / "assets/source/castle3d"), ["tex", "source_art"]
         )
         self.assertEqual(castle_ignored, {"source_art"})
+        award_ignored = pages_build.deployment_ignore(
+            str(root / "assets/ui/endgame-awards"), ["sheets", "traditional_metals", "unranked.webp"]
+        )
+        self.assertEqual(award_ignored, {"sheets"})
+        self.assertTrue((root / "assets/ui/endgame-awards/traditional_metals/01.webp").is_file())
+
+    def test_award_artwork_urls_receive_the_commit_build_stamp(self):
+        build_id = "pages-0123456789abcdef"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            module = Path(temp_dir) / "endgame-awards.js"
+            module.write_text(
+                "asset: 'assets/ui/endgame-awards/gemstones/01.webp'\n",
+                encoding="utf-8",
+            )
+            pages_build.rewrite_text(module, build_id)
+            self.assertIn(
+                "assets/ui/endgame-awards/gemstones/01.webp?v=pages-0123456789abcdef",
+                module.read_text(encoding="utf-8"),
+            )
 
 
 if __name__ == "__main__":

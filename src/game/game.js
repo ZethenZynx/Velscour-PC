@@ -546,7 +546,7 @@ export const game = {
     const run = world?.endgameRun, result = world?.endgameCompletionResult || run?.result;
     if (!run) return null;
     const progress = endgameRunProgress(run);
-    return { biome: run.biome, name: world.biome?.name || run.biome, variant: run.variant,
+    return { runId: run.id, biome: run.biome, name: world.biome?.name || run.biome, variant: run.variant,
       depth: run.depth, timed: !!run.timed, expired: !!run.expired, elapsedMs: run.elapsedMs,
       limitMs: run.limitMs, remainingMs: Math.max(0, run.limitMs-run.elapsedMs),
       forcesDefeated: run.forcesDefeated, forcesTotal: run.forcesTotal, forcePct: Math.floor(progress.forces*100), requiredForces: Math.round(run.requiredForces*100),

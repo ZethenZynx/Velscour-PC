@@ -24,6 +24,9 @@ let audioProcessingMs = 0, audioProcessingSamples = 0, audioProcessingWorstMs = 
 let audioFrameProcessingMs = 0;
 let audioFocusGain = 1;
 const ironExpressWhistleSources = new Set();
+const endgameAwardRevealSources = new Set();
+const endgameAwardRevealVoices = new Set();
+let endgameAwardNoiseBuffer = null;
 let fanfareEnd = 0;
 let notificationDuckUntil = 0;
 let audioDiagnosticSink = null, currentDiagnostic = null, nextDiagnosticId = 0;
@@ -160,6 +163,100 @@ export function finishAudioVoice(token, reason = 'ended') {
   if (!token) return;
   token.playback.endsAt = ac?.currentTime || 0;
   if (token.diagnostic) { token.diagnostic.sealed = true; if (!token.diagnostic.sources) finishDiagnostic(token.diagnostic, reason); }
+}
+
+/** Short, cancelable award one-shots routed through the existing notification mixer. */
+export function playEndgameAwardRevealSound(config, volume = 0.72) {
+  if (!config || !ac || G.settings.sfx <= 0) return null;
+  // Reveals arrive every 275 ms. Keep at most two short voices overlapping so
+  // large award sets remain clear without creating a notification wall.
+  while (endgameAwardRevealVoices.size >= 2) {
+    const oldest = endgameAwardRevealVoices.values().next().value;
+    if (!oldest) break;
+    for (const source of oldest.sources) { try { source.stop(ac.currentTime); } catch {} }
+    try { oldest.masterGain.gain.cancelScheduledValues(ac.currentTime); oldest.masterGain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.008); } catch {}
+    finishAudioVoice(oldest.token, 'award-reveal-overlap-limit');
+    try { oldest.masterGain.disconnect(); } catch {}
+    endgameAwardRevealVoices.delete(oldest);
+  }
+  const duration = Math.max(0.24, Math.min(0.8, (Number(config.durationMs) || 420) / 1000));
+  const token = beginAudioVoice('endgame-award:' + config.id, 'questAchievement', 'Infinite Endgame award reveal', duration);
+  if (!token) return null;
+  const now = ac.currentTime, strength = Math.max(0.2, Math.min(1, Number(config.intensity) || 0.5));
+  const attack = Math.max(0.004, Math.min(0.05, (Number(config.attackMs) || 10) / 1000));
+  const peak = Math.max(0.0002, Math.min(0.18, volume * strength * 0.12));
+  const out = audioOut('questAchievement'), masterGain = ac.createGain();
+  masterGain.gain.setValueAtTime(0.0001, now);
+  masterGain.gain.exponentialRampToValueAtTime(peak, now + attack);
+  masterGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  masterGain.connect(out);
+  const sources = new Set(), style = String(config.style || ''), family = String(config.familyStyle || ''), identity = `${style} ${family}`;
+  const wave = config.timbre === 'rough-impact' || /drum|impact|growl|roar|clash|crack|explosion/i.test(identity) ? 'triangle'
+    : config.timbre === 'bright-metal' || /forge|metal|clang|blade|coin|crystal|chime/i.test(identity) ? 'sawtooth'
+    : (['sine','triangle','sawtooth'].includes(config.waveform) ? config.waveform : 'sine');
+  const notes = [Number(config.rootHz) || 392, ...(Array.isArray(config.partialHz) ? config.partialHz : [])].slice(0, 3);
+  const offsets = [0, 0.045, 0.09];
+  for (let index = 0; index < notes.length; index++) {
+    const oscillator = ac.createOscillator(), gain = ac.createGain();
+    const start = now + offsets[index], stop = Math.min(now + duration, start + (index === 0 ? duration * 0.76 : duration * 0.56));
+    if (stop <= start + 0.02) continue;
+    oscillator.type = wave;
+    oscillator.frequency.setValueAtTime(Math.max(45, notes[index]), start);
+    const ratio = config.timbre === 'rough-impact' || /impact|explosion|drum|growl|roar/i.test(identity) ? 0.48 : index === 0 ? 0.995 : 1.012;
+    oscillator.frequency.exponentialRampToValueAtTime(Math.max(35, notes[index] * ratio), stop);
+    gain.gain.setValueAtTime(index === 0 ? 0.65 : index === 1 ? 0.25 : 0.13, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, stop);
+    oscillator.connect(gain); gain.connect(masterGain);
+    oscillator.onended = () => { sources.delete(oscillator); endgameAwardRevealSources.delete(oscillator); try { gain.disconnect(); } catch {} };
+    oscillator.start(start); oscillator.stop(stop);
+    sources.add(oscillator); endgameAwardRevealSources.add(oscillator);
+    registerAudioVoiceSource(token, oscillator, start, stop);
+  }
+  // A short filtered noise layer gives airy and rough awards a distinct texture
+  // instead of relying only on pitch. Its sample buffer is shared across reveals.
+  if (config.timbre === 'airy-noise' || config.timbre === 'rough-impact') {
+    if (!endgameAwardNoiseBuffer || endgameAwardNoiseBuffer.sampleRate !== ac.sampleRate) {
+      const frameCount = Math.ceil(ac.sampleRate * 0.8);
+      endgameAwardNoiseBuffer = ac.createBuffer(1, frameCount, ac.sampleRate);
+      const samples = endgameAwardNoiseBuffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length * 0.2);
+    }
+    const noise = ac.createBufferSource(), filter = ac.createBiquadFilter(), gain = ac.createGain();
+    noise.buffer = endgameAwardNoiseBuffer;
+    filter.type = config.timbre === 'airy-noise' ? 'highpass' : 'lowpass';
+    filter.frequency.setValueAtTime(config.timbre === 'airy-noise' ? 2600 : 1100, now);
+    filter.frequency.exponentialRampToValueAtTime(config.timbre === 'airy-noise' ? 900 : 260, now + Math.min(duration, 0.36));
+    gain.gain.setValueAtTime(config.timbre === 'airy-noise' ? 0.12 : 0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.min(duration, 0.42));
+    noise.connect(filter); filter.connect(gain); gain.connect(masterGain);
+    noise.onended = () => { sources.delete(noise); endgameAwardRevealSources.delete(noise); try { filter.disconnect(); gain.disconnect(); } catch {} };
+    const noiseStop = now + Math.min(duration, 0.45);
+    noise.start(now); noise.stop(noiseStop);
+    sources.add(noise); endgameAwardRevealSources.add(noise);
+    registerAudioVoiceSource(token, noise, now, noiseStop);
+  }
+  const voice = { token, sources, masterGain };
+  endgameAwardRevealVoices.add(voice);
+  setTimeout(() => {
+    endgameAwardRevealVoices.delete(voice);
+    finishAudioVoice(token);
+    try { masterGain.disconnect(); } catch {}
+  }, duration * 1000 + 100);
+  return voice;
+}
+
+/** Stop scheduled award tones when a reveal is skipped or its window closes. */
+export function cancelEndgameAwardRevealSounds() {
+  if (!ac) { endgameAwardRevealVoices.clear(); endgameAwardRevealSources.clear(); return; }
+  const now = ac.currentTime;
+  for (const voice of endgameAwardRevealVoices) {
+    for (const source of voice.sources) { try { source.stop(now); } catch {} }
+    try { voice.masterGain.gain.cancelScheduledValues(now); voice.masterGain.gain.setTargetAtTime(0.0001, now, 0.008); } catch {}
+    finishAudioVoice(voice.token, 'award-reveal-cancelled');
+    try { voice.masterGain.disconnect(); } catch {}
+  }
+  endgameAwardRevealVoices.clear();
+  endgameAwardRevealSources.clear();
 }
 
 /** Add a real Web Audio source to a registered voice's diagnostics after scheduling it. */

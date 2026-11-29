@@ -5,6 +5,8 @@ import { G, saveSettings } from '../state.js';
 import { el, escapeHtml } from '../core/util.js';
 import { sfx, notificationSfx } from '../core/audio.js';
 import { tickHeadline, tickLine, tickerOn } from './ticker.js';
+import { awardPresentation } from '../data/endgame-award-presentation.js';
+import { revealAwardsSequence } from './endgame-award-reveals.js';
 
 /** Calculate a responsive, untransformed default for the paired Altar/Marks windows. */
 export function heresyPairLayout(viewW, viewH, saved = {}, naturalHeights = {}) {
@@ -569,34 +571,60 @@ export const UI = {
     const awards = Array.isArray(data.awards) ? data.awards : [];
     const card = el('section', 'endgame-completion', `
       <button type="button" class="endgame-completion-close" aria-label="Close completion summary">×</button>
-      <div class="endgame-completion-kicker">INFINITE ENDGAME · DEPTH ${Math.max(1, Number(data.depth) || 1)}</div>
-      <h2>${data.timed ? 'DUNGEON CLEARED' : 'OBJECTIVES COMPLETE'}</h2>
-      <div class="endgame-completion-summary"></div>
-      <div class="endgame-completion-rewards"></div>
-      <div class="endgame-award-grid" aria-label="Performance awards"></div>
-      <div class="endgame-completion-actions"><span>Collect remaining loot, then use the exit portal when ready.</span></div>`);
+      <div class="endgame-completion-kicker">INFINITE ENDGAME &middot; ${escapeHtml(data.name || 'DUNGEON')} &middot; DEPTH ${Math.max(1, Number(data.depth) || 1)}</div>
+      <h2>${data.expired ? 'TIME EXPIRED' : data.timed ? 'DUNGEON CLEARED' : 'OBJECTIVES COMPLETE'}</h2>
+      <section class="endgame-summary-section"><h3>Dungeon Completion</h3><div class="endgame-completion-summary"></div></section>
+      <section class="endgame-summary-section"><h3>Run Statistics</h3><div class="endgame-completion-stats"></div></section>
+      <section class="endgame-summary-section"><h3>Completion Rewards</h3><div class="endgame-completion-rewards"></div></section>
+      <section class="endgame-awards-section"><h3>Earned Awards</h3><div class="endgame-award-grid" aria-label="Earned performance awards"></div></section>
+      <div class="endgame-completion-actions"><span>Collect dropped loot, then use the exit portal when ready.</span><div><button type="button" class="btn endgame-skip-reveal">Skip Reveals</button><button type="button" class="btn endgame-continue">Continue</button></div></div>`);
     card.addEventListener('pointerdown', (event) => event.stopPropagation());
     card.querySelector('.endgame-completion-close').addEventListener('click', () => this.hideEndgameCompletion());
     card.querySelector('.endgame-completion-summary').textContent =
-      `${Math.floor((Number(data.elapsedMs) || 0) / 60000)}:${String(Math.floor((Number(data.elapsedMs) || 0) / 1000) % 60).padStart(2, '0')} · ` +
-      `${data.forcesDefeated || 0}/${data.forcesTotal || 0} forces · ${data.bossDefeated || 0}/${data.bossTotal || 0} required bosses`;
+      `${data.variant ? data.variant + ' \u00b7 ' : ''}Depth ${Math.max(1,Number(data.depth)||1)} \u00b7 ${data.timed ? 'Timed completion' : 'Expired / Unranked completion'}`;
+    const fmtTime = (milliseconds) => {
+      const seconds=Math.max(0,Math.floor((Number(milliseconds)||0)/1000));
+      return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
+    };
+    card.querySelector('.endgame-completion-stats').textContent =
+      `Time limit ${fmtTime(data.limitMs)} \u00b7 Completed ${fmtTime(data.elapsedMs)} \u00b7 Remaining ${fmtTime(data.remainingMs)} (${Math.floor((Number(data.remainingMs)||0)/Math.max(1,Number(data.limitMs)||1)*100)}%) \u00b7 `+
+      `${data.forcesDefeated||0}/${data.forcesTotal||0} forces (${data.forcePct||0}% defeated; ${data.requiredForces||0}% required) \u00b7 `+
+      `${data.bossDefeated||0}/${data.bossTotal||0} bosses \u00b7 ${data.deaths||0} player deaths`;
     const reward = data.timed ? data.rewardBonus || {} : {};
     card.querySelector('.endgame-completion-rewards').textContent = data.timed
-      ? `+${data.keys || 0} completion key · Depth ${data.nextDepth || data.depth + 1} unlocked · +${data.goldReward || 0} gold · +${data.xpReward || 0} XP · ${reward.lootRolls || 0} bonus loot rolls`
+      ? `+${data.keys || 0} completion key \u00b7 Depth ${data.nextDepth || data.depth + 1} unlocked \u00b7 +${data.goldReward || 0} gold \u00b7 +${data.xpReward || 0} XP \u00b7 ${reward.lootRolls || 0} additional loot rolls`
       : 'Time expired: no completion key, next-depth unlock, or timed performance rewards.';
     const grid = card.querySelector('.endgame-award-grid');
     if (!awards.length) grid.textContent = 'No performance awards earned.';
     for (const [index, award] of awards.entries()) {
-      const node = el('figure', 'endgame-award-card', `<img src="${escapeHtml(award.asset || '')}" alt=""><figcaption>${escapeHtml(award.name || 'Award')}</figcaption>`);
-      node.style.setProperty('--award-reveal-delay', `${Math.min(index, 24) * 115}ms`);
+      const presentation=awardPresentation(award.id);
+      const node = el('figure', 'endgame-award-card reveal-pending', `<span class="endgame-award-secret-kicker">EXCEPTIONAL ACHIEVEMENT</span><img src="${escapeHtml(award.asset || '')}" alt="${escapeHtml(award.name || 'Award')}" loading="lazy" decoding="async"><figcaption>${escapeHtml(award.name || 'Award')}</figcaption>`);
+      node.style.setProperty('--award-name-color',presentation.nameColor);
+      node.dataset.awardId=award.id || '';
       node.title = award.id || award.name || 'Performance award';
       grid.append(node);
-      setTimeout(() => { if (node.isConnected) { node.classList.add('revealed'); sfx('infernal_mark', 0.18, 0.94 + Math.min(index, 8) * 0.025); } }, 100 + index * 115);
     }
     this.endgameCompletionEl = card;
     $('#hud')?.append(card);
+    let revealSeen=false;
+    const revealKey='velscour_endgame_awards_revealed_v1:' + String(data.runId || data.depth || 'unknown');
+    try { revealSeen=sessionStorage.getItem(revealKey)==='1'; if(!revealSeen) sessionStorage.setItem(revealKey,'1'); } catch {}
+    const reveal = revealAwardsSequence(grid,awards,{animate:!revealSeen && awards.length>0,onComplete:()=>{
+      card.querySelector('.endgame-skip-reveal')?.setAttribute('hidden','');
+    }});
+    this.endgameCompletionReveal=reveal;
+    const skip=card.querySelector('.endgame-skip-reveal');
+    if(revealSeen||!awards.length) skip.setAttribute('hidden','');
+    skip.addEventListener('click',(event)=>{event.stopPropagation();reveal.skip();skip.setAttribute('hidden','');});
+    card.querySelector('.endgame-continue').addEventListener('click',()=>this.hideEndgameCompletion());
+    card.addEventListener('click',(event)=>{
+      if(event.target.closest('button')) return;
+      if(!reveal.complete){reveal.skip();skip.setAttribute('hidden','');}
+    });
   },
   hideEndgameCompletion() {
+    this.endgameCompletionReveal?.close?.();
+    this.endgameCompletionReveal = null;
     this.endgameCompletionEl?.remove();
     this.endgameCompletionEl = null;
   },

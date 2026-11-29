@@ -2,6 +2,7 @@
 // No enemy/object scans are performed per frame; only the frozen final run
 // counters are evaluated when both required objectives are satisfied.
 import { AWARD_FAMILIES, SECRET_AWARDS, UNRANKED_AWARD, AWARD_RANK_THRESHOLDS } from '../data/endgame-awards.js';
+import { AWARD_METRIC_THRESHOLDS } from '../data/endgame-award-scoring.js';
 import { endgameRunConfig } from '../data/endgame-run-config.js';
 import { findReachableInteractableSpot } from '../core/interactable-hit.js';
 
@@ -91,36 +92,47 @@ export function configureEndgameBosses(world, run, { announce = false } = {}) {
 
 const clamp01 = (n) => Math.max(0, Math.min(1, finite(n)));
 const divide = (a,b) => b > 0 ? clamp01(a/b) : 0;
+// A perfect ratio from only a handful of opportunities is weak evidence. Use
+// a one-sided 90% Wilson lower bound for count-based awards so small eligible
+// populations cannot jump straight to the highest ranks.
+const sampleAdjustedRatio = (successes, total) => {
+  const n=Math.max(0,Math.floor(finite(total)));
+  if(!n) return 0;
+  const p=clamp01(finite(successes)/n), z=1.28, z2=z*z, denominator=1+z2/n;
+  const center=p+z2/(2*n), margin=z*Math.sqrt((p*(1-p)/n)+(z2/(4*n*n)));
+  return clamp01((center-margin)/denominator);
+};
 const metricScore = (metric, s) => {
   switch (metric) {
     case 'completionSpeed': return { eligible:s.limitMs>0 && s.elapsedMs<s.limitMs, score:divide(s.limitMs-s.elapsedMs,s.limitMs) };
-    case 'combatEfficiency': return { eligible:s.damageDealt>0, score:divide(s.damageDealt,s.damageDealt+s.damageTaken+1) };
+    case 'combatEfficiency': return { eligible:s.damageDealt>0 && s.expectedDamage>0, score:divide(Math.min(s.damageDealt,s.expectedDamage),s.expectedDamage+s.damageTaken) };
     case 'enemyClearance': return { eligible:s.forcesTotal>0, score:divide(s.forcesDefeated,s.forcesTotal) };
-    case 'overall': return { eligible:s.forcesTotal>0 && s.bossTotal>0, score:clamp01(s.speedRatio*.25+s.forceRatio*.35+s.bossScore*.2+s.damageEfficiency*.2) };
-    case 'rareEnemies': return { eligible:s.rareAvailable>0, score:divide(s.rareDefeated,s.rareAvailable) };
-    case 'destructibles': return { eligible:s.destructiblesAvailable>0, score:divide(s.destructiblesDestroyed,s.destructiblesAvailable) };
-    case 'optionalObjectives': return { eligible:s.optionalAvailable>0, score:divide(s.optionalCompleted,s.optionalAvailable) };
-    case 'eliteEnemies': return { eligible:s.elitesAvailable>0, score:divide(s.elitesDefeated,s.elitesAvailable) };
+    case 'overall': return { eligible:s.forcesTotal>0 && s.bossTotal>0, score:clamp01(s.speedRatio*.35+s.forceRatio*.4+s.bossScore*.25) };
+    case 'rareEnemies': return { eligible:s.rareAvailable>=8, score:sampleAdjustedRatio(s.rareDefeated,s.rareAvailable) };
+    case 'destructibles': return { eligible:s.destructiblesAvailable>=5, score:sampleAdjustedRatio(s.destructiblesDestroyed,s.destructiblesAvailable) };
+    case 'optionalObjectives': return { eligible:s.optionalAvailable>=3, score:sampleAdjustedRatio(s.optionalCompleted,s.optionalAvailable) };
+    case 'eliteEnemies': return { eligible:s.elitesAvailable>=10, score:sampleAdjustedRatio(s.elitesDefeated,s.elitesAvailable) };
     case 'bossPerformance': return { eligible:s.bossTotal>0 && s.bossDefeated>=s.bossTotal, score:s.bossScore };
-    case 'enemyGroups': return { eligible:s.groupsAvailable>0, score:divide(s.groupsDefeated,s.groupsAvailable) };
-    case 'skillVariety': return { eligible:s.skillSlotsAvailable>0, score:divide(s.skillsUsed.size,s.skillSlotsAvailable) };
-    case 'combatUptime': return { eligible:s.elapsedMs>0 && s.combatMs>0, score:divide(s.combatMs,s.elapsedMs) };
-    case 'effectiveDamage': return { eligible:s.expectedDamage>0, score:divide(s.damageDealt,s.expectedDamage) };
-    case 'enemyVariety': return { eligible:s.enemyKindsAvailable>0, score:divide(s.enemyKindsDefeated,s.enemyKindsAvailable) };
-    case 'areaDamage': return { eligible:s.damageDealt>0 && s.aoeDamage>0, score:divide(s.aoeDamage,s.damageDealt) };
-    case 'rapidKills': return { eligible:s.forcesTotal>0 && s.elapsedMs>0, score:clamp01(s.maxKillStreak/8*.5 + (s.forcesDefeated/(s.elapsedMs/60000+1))/10*.5) };
+    case 'enemyGroups': return { eligible:s.groupsAvailable>=10, score:sampleAdjustedRatio(s.groupsDefeated,s.groupsAvailable) };
+    case 'skillVariety': return { eligible:s.skillSlotsAvailable>=3, score:divide(s.skillsUsed.size,s.skillSlotsAvailable) };
+    case 'combatUptime': return { eligible:s.elapsedMs>=30000 && s.combatMs>=15000, score:divide(s.combatMs,s.elapsedMs) };
+    case 'effectiveDamage': return { eligible:s.damageAttempted>0 && s.damageDealt>0, score:divide(s.damageDealt,s.damageAttempted) };
+    case 'enemyVariety': return { eligible:s.enemyKindsAvailable>=12, score:sampleAdjustedRatio(s.enemyKindsDefeated,s.enemyKindsAvailable) };
+    case 'areaDamage': return { eligible:s.damageDealt>0 && s.aoeDamage>=s.damageDealt*0.08, score:divide(s.aoeDamage,s.damageDealt) };
+    case 'rapidKills': return { eligible:s.forcesDefeated>=12 && s.elapsedMs>0, score:clamp01((s.forcesDefeated/(s.elapsedMs/60000))/15) };
     case 'defense': return { eligible:s.damageTaken>0 && s.damagePrevented>0, score:divide(s.damagePrevented,s.damageTaken+s.damagePrevented) };
     case 'traversal': return { eligible:s.elapsedMs>0 && s.distanceTravelled>0, score:clamp01(s.distanceTravelled/Math.max(1,s.expectedDistance)) };
     case 'beastEnemies': case 'dragonEnemies': case 'undeadEnemies': case 'celestialEnemies': case 'demonEnemies': case 'flyingEnemies': {
       const key = metric === 'beastEnemies' ? 'beast' : metric === 'dragonEnemies' ? 'dragon' : metric === 'undeadEnemies' ? 'undead' : metric === 'celestialEnemies' ? 'celestial' : metric === 'demonEnemies' ? 'demon' : 'flying';
-      return { eligible:s.enemyKindsByTag[key]?.available>0, score:divide(s.enemyKindsByTag[key]?.defeated,s.enemyKindsByTag[key]?.available) };
+      const tag = s.enemyKindsByTag?.[key];
+      return { eligible:tag?.available>=8, score:sampleAdjustedRatio(tag?.defeated,tag?.available) };
     }
     case 'killStreak': return { eligible:s.maxKillStreak>0, score:clamp01(s.maxKillStreak/40) };
     case 'criticalPerformance': return { eligible:s.criticalHits>0 && s.hits>0, score:divide(s.criticalHits,s.hits) };
-    case 'cooldownEfficiency': return { eligible:s.skillActivations>0 && s.cooldownOpportunities>0, score:divide(s.skillActivations,s.cooldownOpportunities) };
-    case 'exploration': return { eligible:s.explorationAvailable>0, score:divide(s.explorationVisited,s.explorationAvailable) };
+    case 'cooldownEfficiency': return { eligible:s.skillActivations>=3 && s.cooldownOpportunities>=6, score:divide(s.skillActivations,s.cooldownOpportunities) };
+    case 'exploration': return { eligible:s.explorationAvailable>=6, score:sampleAdjustedRatio(s.explorationVisited,s.explorationAvailable) };
     case 'goldCollected': return { eligible:s.goldAvailable>0, score:divide(s.goldCollected,s.goldAvailable) };
-    case 'treasureDiscoveries': return { eligible:s.treasureAvailable>0, score:divide(s.treasureDiscovered,s.treasureAvailable) };
+    case 'treasureDiscoveries': return { eligible:s.treasureAvailable>=4, score:sampleAdjustedRatio(s.treasureDiscovered,s.treasureAvailable) };
     default: return { eligible:false, score:0 };
   }
 };
@@ -185,14 +197,14 @@ export function createEndgameRun(world, { character = null, now = Date.now(), re
     bossDefeated: Math.min(bossIds.length, Math.max(bossDefeatedIds.length, finite(savedRun?.bossDefeated))), bossTotal: bossIds.length,
     bossActivated: false, bossDeathPosition: savedRun?.bossDeathPosition && Number.isFinite(savedRun.bossDeathPosition.x) && Number.isFinite(savedRun.bossDeathPosition.y) ? { ...savedRun.bossDeathPosition } : null,
     stats: savedRun?.stats && typeof savedRun.stats === 'object' ? { ...savedRun.stats } : {
-      damageDealt:0, damageTaken:0, damagePrevented:0, aoeDamage:0, hits:0, criticalHits:0,
+      damageDealt:0, damageAttempted:0, damageTaken:0, damagePrevented:0, aoeDamage:0, hits:0, criticalHits:0,
       skillsUsed:[], skillActivations:0, cooldownOpportunities:0, combatMs:0, distanceTravelled:0,
       expectedDistance:Math.max(1, finite(world.expectedTraversalDistance)), maxKillStreak:0, currentKillStreak:0,
       rareAvailable:0, rareDefeated:0, elitesAvailable:0, elitesDefeated:0, groupsAvailable:0, groupsDefeated:0,
       enemyKindsAvailable:0, enemyKindsDefeated:0, enemyKindsByTag:{}, expectedDamage:0,
       destructiblesAvailable:0, destructiblesDestroyed:0, optionalAvailable:0, optionalCompleted:0,
       explorationAvailable:0, explorationVisited:0, goldAvailable:0, goldCollected:0,
-      treasureAvailable:0, treasureDiscovered:0, deaths:0, bossScore:0, modifierCount:world.dungeonAffixes?.length||0,
+      treasureAvailable:0, treasureDiscovered:0, deaths:0, bossScore:0, bossScoreTotal:0, bossScoreCount:0, modifierCount:world.dungeonAffixes?.length||0,
       recoveredFromDanger:false, _enemyKinds:[], _enemyKindsDefeated:[], _deadPacks:[],
     },
     rewardsGranted: !!savedRun?.rewardsGranted, progressionGranted: !!savedRun?.progressionGranted, rewardPayout: savedRun?.rewardPayout || null, result: savedRun?.result || null,
@@ -216,6 +228,7 @@ export function createEndgameRun(world, { character = null, now = Date.now(), re
     run.stats._knownPacks = [...new Set([...forces.values()].map(m=>m.enemyPackId || idFor(m)))];
     run.stats.groupsAvailable = run.stats._knownPacks.length;
   }
+  run.stats.damageAttempted = Math.max(0, finite(run.stats.damageAttempted ?? run.stats.damageDealt));
   const defeated = new Set(run.defeatedIds);
   run.forcesDefeated = [...defeated].filter((id)=>run.forceIds.includes(id)).length;
   // Deterministic level regeneration reconstructs defeated actors. Remove them
@@ -262,6 +275,15 @@ export function completeEndgameRun(run, now = Date.now()) {
   run.lastTickAt = Math.max(Number(run.lastTickAt) || 0, now);
   run.expired ||= run.elapsedMs >= run.limitMs;
   if (run.bossDefeated < run.bossTotal || !run.requiredForceKills || run.forcesDefeated < run.requiredForceKills) return false;
+  const bossHealth = Math.max(1, finite(run.stats?.bossEncounterPlayerMaxHp));
+  const bossDamage = Math.max(0, finite(run.stats?.bossEncounterDamage));
+  // Boss performance is based on player damage received while the required
+  // boss phase was active. Legacy bossScore values were derived from an
+  // unpopulated enemy field and cannot be trusted after save restoration.
+  run.stats.bossScore = run.stats.bossEncounterPlayerMaxHp > 0 ? clamp01(1 - bossDamage / (bossHealth * 2)) : 0;
+  run.stats.bossScoreTotal = run.stats.bossScore;
+  run.stats.bossScoreCount = 1;
+  run.stats.bossScoreVersion = 2;
   run.timed = !run.expired && run.elapsedMs < run.limitMs;
   run.complete = true;
   run.result = evaluateEndgameAwards(run);
@@ -306,8 +328,6 @@ export function recordEndgameBossDeath(world, boss) {
   run.bossDefeatedIds.push(id);
   run.bossDeathPosition = { x:Number(boss.x), y:Number(boss.y) };
   run.bossDefeated=Math.min(run.bossTotal,run.bossDefeated+1);
-  const maximum=Math.max(1,finite(boss.maxHp));
-  run.stats.bossScore=clamp01(1-(finite(boss.damageTakenDuringEncounter)||0)/maximum);
   if(boss.isVelscour) run.stats.velscourEncounter=true;
   return true;
 }
@@ -340,8 +360,14 @@ export function recordEndgameEvent(world, type, data = {}) {
   if (!run || run.complete) return false;
   const s=run.stats, n=Math.max(0,finite(data.amount ?? data.value));
   switch(type) {
-    case 'damage-dealt': s.damageDealt+=n; if(data.aoe) s.aoeDamage+=n; s.hits++; if(data.critical) s.criticalHits++; break;
-    case 'damage-taken': s.damageTaken+=n; break;
+    case 'damage-dealt': s.damageDealt+=n; s.damageAttempted+=Math.max(n,finite(data.attempted)); if(data.aoe) s.aoeDamage+=n; s.hits++; if(data.critical) s.criticalHits++; break;
+    case 'damage-taken':
+      s.damageTaken+=n;
+      if (run.bossActivated && run.bossDefeated < run.bossTotal) {
+        s.bossEncounterDamage=Math.max(0,finite(s.bossEncounterDamage))+n;
+        s.bossEncounterPlayerMaxHp=Math.max(finite(s.bossEncounterPlayerMaxHp),finite(data.maxHp));
+      }
+      break;
     case 'damage-prevented': s.damagePrevented+=n; break;
     case 'skill': s.skillActivations++; if(data.id) { const set=new Set(s.skillsUsed||[]); set.add(String(data.id)); s.skillsUsed=[...set]; } break;
     case 'cooldown-opportunity': s.cooldownOpportunities++; break;
@@ -361,10 +387,12 @@ export function recordEndgameEvent(world, type, data = {}) {
 function frozenScoreStats(run) {
   const s=run.stats, elapsed=run.elapsedMs, defeated=new Set(run.defeatedIds);
   const remaining=Math.max(0,run.limitMs-elapsed);
-  const bossScore=run.bossTotal ? clamp01(run.bossDefeated/run.bossTotal) : 0;
+  const bossScore=run.bossTotal > 0 && run.bossDefeated >= run.bossTotal && Number(s.bossScoreVersion) === 2
+    ? clamp01(Number(s.bossScoreCount) > 0 ? finite(s.bossScoreTotal) / s.bossScoreCount : finite(s.bossScore))
+    : 0;
   return { ...s, skillsUsed:new Set(s.skillsUsed||[]), elapsedMs:elapsed, limitMs:run.limitMs,
     speedRatio:divide(remaining,run.limitMs), forceRatio:divide(run.forcesDefeated,run.forcesTotal),
-    damageEfficiency:divide(s.damageDealt,s.damageDealt+s.damageTaken+1),bossScore,
+    damageEfficiency:divide(Math.min(s.damageDealt,s.expectedDamage),s.expectedDamage+s.damageTaken),bossScore,
     forcesTotal:run.forcesTotal,forcesDefeated:run.forcesDefeated,bossTotal:run.bossTotal,bossDefeated:run.bossDefeated,
     _defeated: defeated,
   };
@@ -378,23 +406,24 @@ export function evaluateEndgameAwards(run) {
     const result=metricScore(family.metric,s);
     if (!result.eligible) continue;
     let rank=0;
-    for(let i=0;i<AWARD_RANK_THRESHOLDS.length;i++) if(result.score>=AWARD_RANK_THRESHOLDS[i]) rank=i+1;
+    const thresholds = AWARD_METRIC_THRESHOLDS[family.metric] || AWARD_RANK_THRESHOLDS;
+    for(let i=0;i<thresholds.length;i++) if(result.score>=thresholds[i]) rank=i+1;
     if (family.metric==='completionSpeed' && result.score>0) rank=Math.max(1,rank);
     if (rank) awards.push(family.ranks[rank-1]);
   }
   // Rare standalone recognitions are deterministic predicates, never random rolls.
   const checks={
-    'secret.untouchable': s.damageTaken<=0 && s.forcesDefeated>0,
-    'secret.one_against_all': s.maxKillStreak>=18,
-    'secret.deathless': s.deaths===0 && s.forcesTotal>=30 && s.forceRatio>=0.9,
+    'secret.untouchable': s.damageTaken<=0 && s.forcesTotal>=50 && s.forceRatio>=0.99,
+    'secret.one_against_all': s.maxKillStreak>=45 && s.groupsAvailable>=20 && s.forceRatio>=0.97,
+    'secret.deathless': s.deaths===0 && s.forcesTotal>=75 && s.forceRatio>=0.99 && s.bossScore>=0.95,
     'secret.the_last_second': s.elapsedMs<run.limitMs && run.limitMs-s.elapsedMs<=1000,
-    'secret.perfect_storm': s.forceRatio>=0.95 && s.damageEfficiency>=0.9 && divide(s.combatMs,s.elapsedMs)>=0.65,
-    'secret.absolute_dominion': s.elitesAvailable>=5 && s.elitesDefeated===s.elitesAvailable && s.bossScore>=0.9,
-    'secret.beyond_mortal_limits': s.forceRatio>=0.98 && s.speedRatio>=0.65 && s.damageEfficiency>=0.9,
-    'secret.the_collector': s.treasureAvailable>0 && divide(s.treasureDiscovered,s.treasureAvailable)>=0.95,
-    'secret.walking_apocalypse': s.damageDealt>0 && divide(s.aoeDamage,s.damageDealt)>=0.8 && s.maxKillStreak>=12,
-    'secret.fatebreaker': s.modifierCount>=4 && s.forcesTotal>0 && s.bossScore>=0.9 && s.forceRatio>=0.9,
-    'secret.velscour_s_bane': s.velscourEncounter===true && s.bossScore>=0.9 && s.speedRatio>=0.2,
+    'secret.perfect_storm': s.forceRatio>=0.995 && s.damageEfficiency>=0.97 && divide(s.combatMs,s.elapsedMs)>=0.8,
+    'secret.absolute_dominion': s.elitesAvailable>=16 && s.elitesDefeated===s.elitesAvailable && s.bossScore>=0.99,
+    'secret.beyond_mortal_limits': s.forcesTotal>=60 && s.forceRatio>=0.995 && s.speedRatio>=0.8 && s.damageEfficiency>=0.98,
+    'secret.the_collector': s.treasureAvailable>=10 && s.treasureDiscovered===s.treasureAvailable,
+    'secret.walking_apocalypse': s.damageDealt>0 && divide(s.aoeDamage,s.damageDealt)>=0.9 && s.maxKillStreak>=30 && s.forceRatio>=0.95,
+    'secret.fatebreaker': s.modifierCount>=4 && s.forcesTotal>=50 && s.bossScore>=0.98 && s.forceRatio>=0.97 && s.speedRatio>=0.3,
+    'secret.velscour_s_bane': s.velscourEncounter===true && s.bossScore>=0.98 && s.speedRatio>=0.4,
   };
   if (s.recoveredFromDanger===true && s.forceRatio>=0.85 && s.bossScore>=0.75) checks['secret.against_all_odds']=true;
   for(const award of SECRET_AWARDS) if(checks[award.id]) awards.push(award);

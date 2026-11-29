@@ -35,9 +35,8 @@ const familyRows = [
 
 // Rank thresholds are normalized 0..1. A metric returns a normalized score and
 // an eligible flag; families without a relevant opportunity are ineligible.
-// The first band guarantees Copper for every successful timed run; subsequent
-// bands follow the requested ten-percent time-remaining steps.
-export const AWARD_RANK_THRESHOLDS = Object.freeze([Number.EPSILON,0.10,0.20,0.30,0.40,0.50,0.60,0.70,0.80]);
+// Metric-specific thresholds are defined in endgame-award-scoring.js.
+export const AWARD_RANK_THRESHOLDS = Object.freeze([0.75,0.82,0.88,0.92,0.95,0.975,0.99,0.997,1]);
 export const AWARD_FAMILIES = Object.freeze(familyRows.map(([id,name,metric,names]) => Object.freeze({
   id, name, metric, ranks: Object.freeze(names.map((label,index)=>Object.freeze({
     id:`${id}.${String(index+1).padStart(2,'0')}`, rank:index+1, name:label,

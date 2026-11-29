@@ -1461,8 +1461,8 @@ body.touch.portrait #hud-top-left > #sand-objective { width: min(214px, calc(100
 .rift-completion-actions .btn { min-width: 130px; padding: 6px 10px; font-size: 12px; }
 .endgame-completion {
   position: absolute; z-index: 28; top: 108px; left: 50%; transform: translateX(-50%);
-  width: min(760px, calc(100vw - 28px)); max-height: min(70vh, 620px); overflow: auto; box-sizing: border-box;
-  padding: 14px 18px; color: #f0dfc0; text-align: center; pointer-events: auto;
+  width: min(980px, calc(100vw - 28px)); max-height: min(78vh, 760px); overflow: auto; box-sizing: border-box;
+  padding: 16px 20px 12px; color: #f0dfc0; text-align: center; pointer-events: auto;
   border: 1px solid #9b482e; border-radius: 8px;
   background: linear-gradient(145deg, rgba(37,12,12,.97), rgba(13,8,10,.97) 68%, rgba(29,16,10,.97));
   box-shadow: 0 8px 28px rgba(0,0,0,.68), inset 0 0 20px rgba(196,64,30,.12);
@@ -1470,22 +1470,44 @@ body.touch.portrait #hud-top-left > #sand-objective { width: min(214px, calc(100
 .endgame-completion-close { position:absolute; top:5px; right:7px; border:0; color:#d8bd92; background:transparent; font-size:22px; cursor:pointer; }
 .endgame-completion-kicker { color:#ff9860; font:700 10px var(--font-head); letter-spacing:2px; }
 .endgame-completion h2 { margin:3px 0 5px; color:#ffd174; font:900 19px var(--font-head); }
-.endgame-completion-summary,.endgame-completion-rewards { margin:4px 0; font-size:12px; }
+.endgame-summary-section,.endgame-awards-section { margin:8px 0; padding:7px 9px; border:1px solid rgba(157,111,64,.34); border-radius:5px; background:rgba(10,7,7,.38); }
+.endgame-summary-section h3,.endgame-awards-section h3 { margin:0 0 4px; color:#d7b775; font:700 11px var(--font-head); letter-spacing:1.3px; text-transform:uppercase; }
+.endgame-completion-summary,.endgame-completion-stats,.endgame-completion-rewards { margin:2px 0; font-size:12px; line-height:1.45; }
+.endgame-completion-stats { color:#d4c5ad; }
 .endgame-completion-rewards { color:#ffcf70; }
-.endgame-award-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(92px,1fr)); gap:8px; margin:10px 0 4px; }
-.endgame-award-card { margin:0; padding:6px 4px; opacity:0; transform:translateY(8px) scale(.92); }
+.endgame-awards-section { padding:8px 8px 5px; border-color:rgba(185,93,55,.56); box-shadow:inset 0 0 18px rgba(178,74,35,.08); }
+.endgame-award-grid { display:flex; flex-wrap:wrap; justify-content:center; align-items:stretch; gap:8px 10px; margin:5px auto 2px; max-width:100%; }
+.endgame-award-card { position:relative; isolation:isolate; flex:0 1 112px; width:112px; min-width:94px; min-height:128px; margin:0; padding:8px 4px 6px; opacity:0; transform:translateY(8px) scale(.92); box-sizing:border-box; overflow:visible; }
 .endgame-award-card.revealed { opacity:1; transform:none; transition:opacity .28s ease,transform .28s ease; }
-.endgame-award-card img { display:block; width:64px; height:64px; margin:0 auto 4px; object-fit:contain; filter:drop-shadow(0 2px 5px #000); }
-.endgame-award-card figcaption { color:#e9d8b8; font:700 10px var(--font-head); }
-.endgame-completion-actions { color:#b9aa91; font-size:11px; }
+.endgame-award-card img { position:relative; z-index:1; display:block; width:clamp(72px, 8vw, 94px); height:clamp(72px, 8vw, 94px); margin:4px auto 5px; object-fit:contain; filter:drop-shadow(0 2px 5px #000); }
+.endgame-award-card figcaption { position:relative; z-index:2; color:var(--award-name-color,#e9d8b8); font:700 11px/1.25 var(--font-head); text-shadow:0 1px 2px #080504,0 0 8px color-mix(in srgb,var(--award-name-color,#e9d8b8) 22%,transparent); overflow-wrap:anywhere; }
+.endgame-award-secret-kicker { position:relative; z-index:2; display:block; min-height:12px; color:#ffdd89; font:800 8px/1.2 var(--font-head); letter-spacing:.7px; opacity:0; text-shadow:0 0 7px rgba(255,172,57,.8); }
+.endgame-award-secret-kicker.shown { opacity:1; }
+.endgame-award-vfx { position:absolute; z-index:0; top:10px; left:50%; width:112px; height:112px; transform:translateX(-50%); pointer-events:none; overflow:visible; }
+.endgame-completion-actions { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:3px 2px 0; color:#b9aa91; font-size:11px; }
+.endgame-completion-actions > div { display:flex; gap:7px; flex:none; }
+.endgame-completion-actions .btn { min-width:110px; padding:6px 10px; }
+.endgame-completion button[hidden] { display:none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .endgame-award-card,.endgame-award-card.revealed { transform:none; transition:none; }
+}
 @media (max-width: 600px) {
   .rift-completion { top: 156px; padding: 9px 10px; }
   .rift-completion h2 { font-size: 15px; }
   .rift-completion-actions { gap: 5px; }
   .rift-completion-actions .btn { min-width: 0; flex: 1 1 50%; padding: 6px; font-size: 10px; }
-  .endgame-completion { top: 156px; padding: 9px 10px; }
-  .endgame-award-grid { grid-template-columns:repeat(auto-fit,minmax(68px,1fr)); gap:4px; }
-  .endgame-award-card img { width:48px; height:48px; }
+  .endgame-completion { top: 76px; width:calc(100vw - 16px); max-height:calc(100vh - 88px); padding:10px 9px 8px; }
+  .endgame-completion h2 { font-size:16px; }
+  .endgame-summary-section,.endgame-awards-section { margin:5px 0; padding:5px; }
+  .endgame-completion-summary,.endgame-completion-stats,.endgame-completion-rewards { font-size:10px; }
+  .endgame-award-grid { gap:4px 3px; }
+  .endgame-award-card { flex-basis:88px; width:88px; min-width:76px; min-height:108px; padding:5px 2px; }
+  .endgame-award-card img { width:72px; height:72px; margin:3px auto; }
+  .endgame-award-card figcaption { font-size:9px; }
+  .endgame-award-vfx { top:3px; width:88px; height:88px; }
+  .endgame-completion-actions { align-items:flex-start; flex-direction:column; gap:6px; font-size:10px; }
+  .endgame-completion-actions > div { width:100%; }
+  .endgame-completion-actions .btn { min-width:0; flex:1; }
 }
 .hx-locked { padding: 8px 10px; margin-bottom: 8px; border: 1px solid #7a3020; border-radius: 6px; background: rgba(60,10,5,.5); color: #ffb0a0; }
 .heresy-panel .panel-body { display: flex; flex: 0 1 auto; flex-direction: column; gap: 5px; min-height: 0; overflow: hidden; padding: 10px 10px 12px; }

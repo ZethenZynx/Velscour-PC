@@ -281,8 +281,8 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
   if (byHero && src && src.isPlayer && o.sk && !o.dot && showFx && !o.noClassHitFx) classHitFx(src, tgt, o.sk, el); // the class's own splash (gfx/classfx.js)
   const actualDamage = Math.min(dmg, Math.max(0, tgt.hp));
   if (world?.endgameRun && actualDamage > 0) {
-    if (byHero) recordEndgameEvent(world, 'damage-dealt', { amount: actualDamage, critical: crit, aoe: !!o.aoe });
-    else if (tgt.isPlayer) recordEndgameEvent(world, 'damage-taken', { amount: actualDamage });
+    if (byHero) recordEndgameEvent(world, 'damage-dealt', { amount: actualDamage, attempted: dmg, critical: crit, aoe: !!o.aoe });
+    else if (tgt.isPlayer) recordEndgameEvent(world, 'damage-taken', { amount: actualDamage, maxHp: tgt.maxHp });
   }
   if (actualDamage > 0 && src && src.team !== tgt.team && (src.team === 'enemy' || tgt.team === 'enemy')) {
     markAudioCombatActivity(world, 4, o.dot ? 'persistent-damage-tick' : 'hostile-damage');
