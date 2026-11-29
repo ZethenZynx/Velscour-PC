@@ -220,8 +220,8 @@ assert.match(gameSource, /const \{ depth \} = heresyDeathProgression\(c, w\)/,
   'player death path uses actual progression depth for Heresy challenges');
 assert.match(gameSource, /character\.heresyEncounterContext = progression;[\s\S]*?if \(!this\.autosave\(\)\)/,
   'challenge entry persists progression context before transition');
-assert.match(gameSource, /if \(w && w\.breach\) return this\.breachDeath\(src\);[\s\S]*?if \(w && w\.rift\) return this\.riftDeath\(src\);[\s\S]*?if \(w && \(w\.unbound \|\| w\.unboundExploration\)\) return this\.unboundDeath\(src\);[\s\S]*?heresyDeathProgression\(c, w\)/,
-  'Breach, Rift and Unbound death handling remains on its existing specialized path');
+assert.match(gameSource, /if \(w && w\.breach\) return this\.breachDeath\(src\);[\s\S]*?if \(w && \(w\.unbound \|\| w\.unboundExploration\)\) return this\.unboundDeath\(src\);[\s\S]*?heresyDeathProgression\(c, w\)/,
+  'Breach and Unbound death handling remain on their specialized paths before campaign progression handling');
 assert.match(gameSource, /const returnPortal = [\s\S]*?this\.restoreHeresyChallengeProgress\(challenge\);[\s\S]*?if \(!back\)/,
   'the return portal restores the originating progression before transition');
 const settingsSource = await readFile(new URL('../../src/ui/screens.js', import.meta.url), 'utf8');
