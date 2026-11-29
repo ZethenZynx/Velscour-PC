@@ -353,8 +353,8 @@ body.touch.portrait #hud-btncol { display: contents; }
 #minimap { position: absolute; width: auto; height: auto; border-radius: 50%; background: rgba(0,0,0,.6); cursor: pointer; }
 #minimap-ring { position: absolute; height: auto; pointer-events: none; filter: drop-shadow(0 2px 6px #000); }
 #hud-buttons { display: flex; gap: 2px; }
-.hbtn { position: relative; flex: 0 0 52px; width: 52px; height: 56px; border: 0; border-radius: 7px; background: none; cursor: pointer; padding: 0; display: block; pointer-events: auto; }
-.hbtn img { display: block; width: 100%; height: auto; aspect-ratio: 1; margin: 0 auto; object-fit: contain; filter: drop-shadow(0 2px 3px #000); transition: filter .12s, transform .12s; }
+.hbtn { position: relative; flex: 0 0 52px; width: 52px; height: 56px; border: 0; border-radius: 7px; background: none; cursor: pointer; padding: 0; display: grid; place-items: center; pointer-events: auto; }
+.hbtn img { display: block; width: 100%; height: auto; aspect-ratio: 1; margin: 0; object-fit: contain; filter: drop-shadow(0 2px 3px #000); transition: filter .12s, transform .12s; }
 .hbtn:hover img { filter: drop-shadow(0 0 5px rgba(255,190,90,.75)) brightness(1.12); }
 .hbtn:active img { transform: translateY(1px) scale(.95); }
 .hbtn.active img { filter: drop-shadow(0 0 5px rgba(125,187,226,.72)) brightness(1.08); }

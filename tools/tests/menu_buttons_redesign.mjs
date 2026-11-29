@@ -75,6 +75,7 @@ assert.equal(liveInput.consumeAction('velscourContact'), false, 'a conflicting c
 resetKeyBindings();
 
 assert.match(css, /#hud-buttons \{ display: flex; gap: 2px; \}/);
+assert.match(css, /\.hbtn \{[^}]*display: grid; place-items: center/);
 assert.match(css, /\.hbtn img \{[^}]*aspect-ratio: 1/);
 assert.match(css, /body\.touch #hud-buttons \{[^}]*flex-wrap: wrap/);
 assert.match(html, /id="minimap-wrap"/);
