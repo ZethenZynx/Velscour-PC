@@ -2110,7 +2110,7 @@ export const game = {
     // monsters
     const lvl = depthLevel(depth);
     world.unbound = biome.id === 'throne' && !!G.unboundNext; G.unboundNext = false; // Velscour Unbound (game/unbound.js)
-    world.practice = biome.id === 'throne' && depth !== FINAL_DEPTH && practiceFinalBoss && !world.unbound; // Skull-only Velscour practice; ordinary Throne depths use a regular guardian
+    world.practice = biome.id === 'throne' && practiceFinalBoss && !world.unbound; // Explicit practice calls stay non-progression even at campaign Depth 100.
     const heresies = heresyBegin(world, c); // the Heresies (game/heresies.js): twinned packs now, BOSS ROOM phases, the rest as monsters appear
     const destination = resolveDepthDestination(depth, c?.breach?.best, biome.id);
     const greedPopulationEligible = depth > FINAL_DEPTH && endgameUnlocked(c) && destination.kind !== 'breach' && destination.id !== 'throne';
@@ -2720,6 +2720,14 @@ export const game = {
     if (world.contactTravel) {
       this.restoreContactTravelState(world);
       this.enterTown();
+      return;
+    }
+    if (world.practice) {
+      UI.dialog({
+        title: 'Practice Encounter Complete',
+        html: '<p>The practice encounter is over. No campaign progression or rewards were recorded.</p>',
+        buttons: [{ label: 'Return to Town', cls: 'red', fn: () => { sfx('portal'); this.enterTown(); } }, { label: 'Stay' }],
+      });
       return;
     }
     const actFinale = actFinaleExit(world.depth);

@@ -75,6 +75,8 @@ assert.doesNotMatch(bossHandler[1], /void this\.enterAct2Town\(|void this\.enter
   'defeating an Act finale never forces a town transition or victory-screen transition');
 assert.match(bossHandler[1], /recordActFinaleProgress\(c, depth\)/, 'finale progression is recorded while the dungeon stays loaded');
 assert.match(bossHandler[1], /if \(m\.isVelscour && !world\.practice && depth === FINAL_DEPTH\)/, 'only the true Depth 100 Velscour encounter unlocks endgame');
+assert.match(gameSource, /world\.practice = biome\.id === 'throne' && practiceFinalBoss && !world\.unbound/,
+  'an explicitly requested practice fight remains practice even when entered at Depth 100');
 assert.match(gameSource, /const canUseExit = !!exit\?\.active;[\s\S]*?const actFinale = actFinaleExit\(world\.depth\);[\s\S]*?if \(actFinale && world\.depth < FINAL_DEPTH[\s\S]*?void this\.enterAct2Town\(\)[\s\S]*?void this\.enterAct3Town\(\)[\s\S]*?void this\.enterTessarielKeep\(\)/,
   'Depths 25, 50 and 75 transition only through their active exit portal');
 assert.match(gameSource, /openVendor: \(id\) => Vendor\.open\(id\)[\s\S]*?openStash: \(\) => Stash\.open\(\)[\s\S]*?openReliquary: \(\) => G\.ui\.reliquary\.open\(\)[\s\S]*?openJewelBox: \(\) => JewelBox\.open\(\)/,
@@ -159,6 +161,19 @@ try {
   assert.deepEqual(clicked, [], 'Depth 100 does not transition until the player chooses Return to Town');
   finaleDialog.buttons[0].fn();
   assert.deepEqual(clicked, ['post-campaign-town']);
+
+  // A skull-command practice encounter is not a campaign clear, even when it
+  // is entered while the character's current depth is the Depth 100 finale.
+  G.char = { depth: 45, deepest: 44, cleared: { 25: true, 44: true }, lastTown: 'act2' };
+  clicked = [];
+  game.enterTown = () => clicked.push('practice-town');
+  game.useExit({ depth: 45, practice: true, boss: { isVelscour: true }, biome: { id: 'throne' } }, { active: true });
+  assert.equal(finaleDialog.title, 'Practice Encounter Complete');
+  finaleDialog.buttons[0].fn();
+  assert.deepEqual(clicked, ['practice-town']);
+  assert.equal(G.char.depth, 45, 'practice return preserves the character depth');
+  assert.equal(G.char.deepest, 44, 'practice return does not unlock campaign depths');
+  assert.deepEqual(G.char.cleared, { 25: true, 44: true }, 'practice return does not create campaign clear flags');
 } finally {
   UI.dialog = oldDialog;
   game.enterTown = oldTown;
