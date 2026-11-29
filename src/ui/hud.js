@@ -707,7 +707,8 @@ export const HUD = {
       if (s.last.nm !== nm) { s.last.nm = nm; s.nomana.classList.toggle('hidden', !nm); }
     }
     // The ornate top banner shows the awake boss first, then the current live target.
-    const activeBoss = w && w.boss && !w.boss.dead && w.boss.awake ? w.boss : null;
+    const activeBoss = w && w.boss && !w.boss.dead && w.boss.awake ? w.boss
+      : w?.endgameRun ? w.creatures.find((creature) => creature.endgameBossActive && !creature.dead) || null : null;
     const attackTarget = p.attackTarget && p.attackTarget.target;
     let ordinaryTarget = null;
     if (isPlayerTargetable(G.hover)) ordinaryTarget = G.hover;
@@ -786,7 +787,8 @@ export const HUD = {
       const requiredPct = Math.max(1, Math.round(run.requiredForces * 100));
       $('#rift-fill').style.width = `${Math.round(progress.forceFill * 10000) / 100}%`;
       const forceText = `${run.forcesDefeated}/${progress.requiredForceKills} required kills (${Math.floor(progress.forces*100)}%/${requiredPct}%)`;
-      const bossText = progress.bossDone ? 'Boss complete' : `Boss ${run.bossDefeated}/${run.bossTotal}`;
+      const bossText = progress.bossDone ? 'Boss complete' : run.bossActivated
+        ? `Boss awake ${run.bossDefeated}/${run.bossTotal}` : `Boss dormant ${run.bossDefeated}/${run.bossTotal}`;
       $('#rift-pct').textContent = `${forceText} · ${bossText}${progress.expired ? ' · Overtime' : ''}`;
       bar.classList.toggle('urgent', !progress.expired && !run.complete && left <= 60);
       bar.classList.toggle('boss', !!activeBoss);

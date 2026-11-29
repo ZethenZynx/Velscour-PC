@@ -718,6 +718,18 @@ export class Creature {
   }
 
   drawOverhead(ctx, px, py, w) {
+    if (this.endgameBossDormant) {
+      const scale = G.barK || 1;
+      ctx.save();
+      ctx.font = `700 ${Math.max(10, 11 * scale)}px Cinzel, Georgia, serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, 3 * scale);
+      ctx.strokeStyle = 'rgba(5,8,12,.94)'; ctx.fillStyle = '#b9c7d1';
+      ctx.strokeText('DORMANT', px, py - 3 * scale);
+      ctx.fillText('DORMANT', px, py - 3 * scale);
+      ctx.restore();
+      return;
+    }
     if (!overheadHealthBarDrawEligible(this)) return; // a see-through copy carries no overhead marks
     // stun stars / curse marks
     const s = this.status;

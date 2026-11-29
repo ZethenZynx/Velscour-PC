@@ -708,28 +708,62 @@ export const DEPTH_BIOME_RANGES = Array.from({ length: FINAL_DEPTH }, (_, i) => 
 });
 
 const CAMPAIGN_ENVIRONMENTS = new Set(DEPTH_BIOME_RANGES.flatMap((range) => range.ids));
-// Shared non-town/non-final registry for every Infinite Endgame entry path.
-// Campaign routes that were explicitly approved for the Endgame remain here;
-// individual campaign-only sub-variants are filtered by their region registry.
-export const ENDGAME_EXCLUDED_BIOME_IDS = Object.freeze(new Set(['throne', 'town', 'act2_town', 'act3_town', 'eternal_breach']));
-export const DEPTH_DUNGEON_RANGES = [{
-  start: FINAL_DEPTH + 1,
-  end: Number.MAX_SAFE_INTEGER,
-  ids: [...new Set([...BIOMES, ...BETA_BIOMES, SCORPION_KING_PYRAMID_BIOME]
-    .filter((b) => !ENDGAME_EXCLUDED_BIOME_IDS.has(b.id) && !b.town && !b.challenge)
-    .map((b) => b.id))],
-}];
+// Infinite Endgame is a dungeon progression mode. Keep this list explicit so
+// adding a campaign zone or a new biome cannot silently make it selectable.
+// The Phobos districts are approved dungeon configurations; Castle Velscour's
+// Broken Spires is a layout within its approved family, not a separate biome.
+export const ENDGAME_DUNGEON_IDS = Object.freeze(new Set([
+  'catacombs', 'sheer_ossuary', 'castle_keep', 'frozen', 'sheer_rime', 'ice_temple',
+  'molten', 'sheer_cinder', 'fungal', 'sunken', 'sheer_drowned', 'blood', 'ashen',
+  'void', 'sheer_starless', 'gilded', 'sheer_gilded', 'plague', 'crystal', 'sheer_crystal',
+  'desert', 'sheer_canyon', 'shadow', 'forge', 'abyss', 'thorn', 'storm', 'obsidian',
+  'flesh', 'serpent', 'shattered', 'sheer_storm', 'library', 'sewers', 'necropolis',
+  'cathedral', 'sheer_cloister', 'amber', 'desert_temple', 'hell', 'astral_plane', 'heavenly',
+  'phobos_city_barbican', 'phobos_city_rookeries', 'phobos_city_chainmarket', 'phobos_city_wharf',
+  'phobos_city_tanners', 'phobos_city_boneyards', 'phobos_city_barracks', 'phobos_city_mages',
+  'phobos_city_dukes', 'phobos_city_approach',
+  'phobos_sunscorched_barbican', 'phobos_sunscorched_rookeries', 'phobos_sunscorched_chainmarket',
+  'phobos_sunscorched_tanners', 'phobos_sunscorched_boneyards', 'phobos_sunscorched_barracks',
+  'phobos_sunscorched_mages', 'phobos_sunscorched_dukes', 'phobos_sunscorched_approach',
+  'phobos_frostbound_barbican', 'phobos_frostbound_rookeries', 'phobos_frostbound_chainmarket',
+  'phobos_frostbound_wharf', 'phobos_frostbound_boneyards', 'phobos_frostbound_barracks',
+  'phobos_frostbound_mages', 'phobos_frostbound_dukes', 'phobos_frostbound_approach',
+  'phobos_hellfallen_barbican', 'phobos_hellfallen_cinder', 'phobos_hellfallen_rookeries',
+  'phobos_hellfallen_chainmarket', 'phobos_hellfallen_tanners', 'phobos_hellfallen_boneyards',
+  'phobos_hellfallen_barracks', 'phobos_hellfallen_mages', 'phobos_hellfallen_dukes',
+  'phobos_hellfallen_approach',
+  'castle_velscour',
+]));
+const ENDGAME_DUNGEON_IDS_MISSING = [...ENDGAME_DUNGEON_IDS].filter((id) => !BIOME_BY_ID[id]);
+if (ENDGAME_DUNGEON_IDS_MISSING.length) {
+  throw new Error(`Infinite Endgame dungeon registry references missing environments: ${ENDGAME_DUNGEON_IDS_MISSING.join(', ')}`);
+}
 
+// Keep the immediately previous broad pool for safely migrating saves that
+// have a version number but no registry snapshot.
+const PREVIOUS_ENDGAME_POOL_IDS = [...new Set([...BIOMES, ...BETA_BIOMES, SCORPION_KING_PYRAMID_BIOME]
+  .filter((b) => !b.town && !b.challenge && b.id !== 'throne')
+  .map((b) => phobosToken(b.id)))];
 const LEGACY_ENDGAME_IDS = [...new Set([...BIOMES, ...BETA_BIOMES]
   .filter((b) => !b.overworld && (!CAMPAIGN_ENVIRONMENTS.has(b.id) || b.phobos))
   .map((b) => phobosToken(b.id)))];
-export const ENDGAME_POOL_VERSION = 6;
+export const ENDGAME_EXCLUDED_BIOME_IDS = Object.freeze(new Set([
+  ...[...BIOMES, ...BETA_BIOMES, SCORPION_KING_PYRAMID_BIOME].map((b) => b.id)
+    .filter((id) => !ENDGAME_DUNGEON_IDS.has(id)),
+  'throne', 'town', 'act2_town', 'act3_town', 'eternal_breach',
+]));
+export const DEPTH_DUNGEON_RANGES = [{
+  start: FINAL_DEPTH + 1,
+  end: Number.MAX_SAFE_INTEGER,
+  ids: [...ENDGAME_DUNGEON_IDS],
+}];
+export const ENDGAME_POOL_VERSION = 7;
 
 /** Campaign depths use exactly one scheduled environment; endgame depths share the open dungeon pool. */
 export function biomesForDepth(depth) {
   depth = Math.max(1, Math.floor(Number(depth) || 1));
   if (depth <= FINAL_DEPTH) return DEPTH_BIOME_RANGES[depth - 1]?.ids || [campaignBiomeForDepth(depth)];
-  // Every ordinary dungeon pool is eligible as soon as the infinite endgame begins.
+  // Every explicitly approved dungeon is eligible as soon as Infinite Endgame begins.
   if (depth > FINAL_DEPTH) return DEPTH_DUNGEON_RANGES[0].ids.filter((id) => BIOME_BY_ID[id]);
   const ids = [];
   for (const range of [...DEPTH_BIOME_RANGES, ...DEPTH_DUNGEON_RANGES]) {
@@ -745,10 +779,9 @@ export function syncSavedEndgamePool(c, all) {
   const tokens = [...new Set(all.map(phobosToken))];
   const current = tokens.slice().sort();
   const savedVersion = c.endgamePoolVersion || c.sheerEndgamePoolVersion || 0;
-  const hasRegistrySnapshot = Array.isArray(c.biomeBagRegistryTokens);
   const previous = Array.isArray(c.biomeBagRegistryTokens)
     ? [...new Set(c.biomeBagRegistryTokens.map(phobosToken))]
-    : (savedVersion < ENDGAME_POOL_VERSION ? LEGACY_ENDGAME_IDS : current);
+    : (savedVersion >= 6 ? PREVIOUS_ENDGAME_POOL_IDS : savedVersion < ENDGAME_POOL_VERSION ? LEGACY_ENDGAME_IDS : current);
   let bag = Array.isArray(c.biomeBag) ? [...new Set(c.biomeBag.map(phobosToken).filter((id) => tokens.includes(id)))] : null;
   const registryChanged = previous.join('|') !== current.join('|');
   if (!bag || (bag.length === 0 && registryChanged)) bag = tokens.slice();
@@ -762,7 +795,7 @@ export function syncSavedEndgamePool(c, all) {
 }
 
 /**
- * A shuffled pool for this depth's configured ranges. Campaign bands are fixed; the endgame cycles its open pool.
+ * A shuffled pool for this depth's configured ranges. Campaign bands are fixed; Endgame cycles only approved dungeons.
  */
 export function drawBiome(c, depth) {
   if (depth <= FINAL_DEPTH) {
@@ -780,15 +813,6 @@ export function drawBiome(c, depth) {
   if (!all.length) throw new Error(`No eligible dungeon environments are registered for depth ${depth}.`);
   syncSavedEndgamePool(c, all);
   const tokens = [...new Set(all.map(phobosToken))];
-  const overworldIds = tokens.filter((id) => BIOME_BY_ID[id]?.overworld);
-
-  if ((c.overworldMisses || 0) >= 3 && overworldIds.length) {
-    c.biomeBag = (c.biomeBag || []).map(phobosToken).filter((id) => !overworldIds.includes(id) && tokens.includes(id));
-    let options = overworldIds.filter((id) => id !== phobosToken(c.lastBiome));
-    if (!options.length) options = overworldIds;
-    const token = options[Math.floor(Math.random() * options.length)];
-    return token === PHOBOS_SELECTION_TOKEN ? selectPhobosForCharacter(c, all) : token;
-  }
   let bag = (c.biomeBag || []).map(phobosToken).filter((id) => tokens.includes(id));
   if (!bag.length || (bag.length === 1 && bag[0] === phobosToken(c.lastBiome) && tokens.length > 1)) bag = tokens.slice();
   const pool = bag.filter((id) => id !== phobosToken(c.lastBiome));
@@ -807,8 +831,7 @@ function selectPhobosForCharacter(c, all, act = null) {
 
 /**
  * Up to n different biomes for the next depth (the three portals at a cleared exit, game.portalChoice), drawn like
- * drawBiome but without spending any: takeBiome spends the one chosen. While the overworld guarantee is due they
- * are all overworlds.
+ * drawBiome but without spending any: takeBiome spends the one chosen.
  */
 export function biomeChoices(c, depth, n = 3) {
   if (depth <= FINAL_DEPTH) return [drawBiome(c, depth)];
@@ -816,13 +839,7 @@ export function biomeChoices(c, depth, n = 3) {
   if (!all.length) throw new Error(`No eligible dungeon environments are registered for depth ${depth}.`);
   syncSavedEndgamePool(c, all);
   const tokens = [...new Set(all.map(phobosToken))];
-  const overworldIds = tokens.filter((id) => BIOME_BY_ID[id]?.overworld);
   const mix = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-
-  if ((c.overworldMisses || 0) >= 3 && overworldIds.length) {
-    const options = overworldIds.filter((id) => id !== phobosToken(c.lastBiome));
-    return mix(options.length ? options : overworldIds).slice(0, n);
-  }
   const bag = (c.biomeBag || []).map(phobosToken).filter((id) => tokens.includes(id) && id !== phobosToken(c.lastBiome));
   const out = mix(bag).slice(0, n);
   // a bag running dry tops up from the rest (as drawBiome refills it)
@@ -831,11 +848,10 @@ export function biomeChoices(c, depth, n = 3) {
   if (!out.length) throw new Error(`No eligible dungeon families remain for depth ${depth}.`);
   return out.map((token) => token === PHOBOS_SELECTION_TOKEN ? selectPhobosForCharacter(c, all) : token);
 }
-/** The portal taken: spend its biome from the bag (and keep the overworld guarantee's bag clean, as drawBiome does). */
+/** The portal taken: spend its family token from the saved destination bag. */
 export function takeBiome(c, id, depth) {
   if (id === 'throne' || depth <= FINAL_DEPTH) return;
   const all = biomesForDepth(depth ?? c.depth ?? 1);
-  if ((c.overworldMisses || 0) >= 3) { c.biomeBag = (c.biomeBag || []).map(phobosToken).filter((x) => all.map(phobosToken).includes(x) && !BIOME_BY_ID[x]?.overworld); return; }
   const tokens = [...new Set(all.map(phobosToken))];
   let bag = (c.biomeBag || []).map(phobosToken).filter((x) => tokens.includes(x));
   const token = phobosToken(id);

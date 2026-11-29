@@ -484,7 +484,7 @@ export class World {
       if (profiling) creaturesVisited++;
       if (c.dead) { if (profiling) deadCreaturesSkipped++; continue; }
       // only simulate creatures near the action
-      if (c.team === 'enemy' && !c.awake && dist2(c.x, c.y, ax, ay) > 26 * 26) { if (profiling) inactiveEnemiesSkipped++; continue; }
+      if (c.team === 'enemy' && !c.awake && !c.endgameBossActive && dist2(c.x, c.y, ax, ay) > 26 * 26) { if (profiling) inactiveEnemiesSkipped++; continue; }
       const started = profiling ? profileStart() : 0;
       c.update(dt);
       if (profiling) { const elapsed = profileEnd(started); creatureCallbacksMs += elapsed; creaturesUpdated++; profileRecord('creatureUpdateCallbacks', elapsed); profileRecordAIUpdate(c, c.team || 'creature', elapsed); }

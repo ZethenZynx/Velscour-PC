@@ -1,5 +1,5 @@
 // Complete campaign assignment, recurring Phobos slots, and shared Infinite Endgame registry.
-import { CAMPAIGN_BOSS_ENVIRONMENTS, CAMPAIGN_ENVIRONMENT_ROTATIONS, CAMPAIGN_PHOBOS_DEPTHS, DEPTH_BIOME_RANGES, DEPTH_DUNGEON_RANGES, ENDGAME_EXCLUDED_BIOME_IDS, BIOME_BY_ID, biomesForDepth, drawBiome, biomeChoices, campaignBiomeForDepth, isCampaignPhobosDepth } from '../../src/data/biomes.js';
+import { CAMPAIGN_BOSS_ENVIRONMENTS, CAMPAIGN_ENVIRONMENT_ROTATIONS, CAMPAIGN_PHOBOS_DEPTHS, DEPTH_BIOME_RANGES, DEPTH_DUNGEON_RANGES, ENDGAME_EXCLUDED_BIOME_IDS, ENDGAME_DUNGEON_IDS, BIOME_BY_ID, biomesForDepth, drawBiome, biomeChoices, campaignBiomeForDepth, isCampaignPhobosDepth } from '../../src/data/biomes.js';
 import { ACTS, FINAL_DEPTH } from '../../src/data/depth.js';
 import { PHOBOS_VARIANTS, phobosToken } from '../../src/data/phobosfamily.js';
 
@@ -32,9 +32,11 @@ for (const act of ACTS) {
 if (biomesForDepth(99).join() !== 'deep_mines' || biomesForDepth(FINAL_DEPTH).join() !== 'throne') fail('Final campaign environment schedule is incorrect');
 
 const endgame = new Set(DEPTH_DUNGEON_RANGES[0].ids);
-if (!endgame.size || [...ENDGAME_EXCLUDED_BIOME_IDS].some((id) => endgame.has(id))) fail('Excluded final, town, or challenge environment leaked into Infinite Endgame');
-for (const id of ['overworld', 'dark_forest', 'castle_keep', 'sea_of_sand', 'scorpion_king_pyramid', 'snowy_summit', 'ghost_train', 'endless_siege', 'deep_mines', 'castle_velscour']) {
-  if (!endgame.has(id)) fail(`Approved endgame family ${id} is missing`);
+if (!endgame.size || [...ENDGAME_EXCLUDED_BIOME_IDS].some((id) => endgame.has(id))) fail('Excluded campaign, final, town, or challenge environment leaked into Infinite Endgame');
+if (endgame.size !== ENDGAME_DUNGEON_IDS.size || [...endgame].some((id) => !ENDGAME_DUNGEON_IDS.has(id))) fail('Infinite Endgame differs from its explicit approved dungeon registry');
+for (const id of ['overworld', 'dark_forest', 'castle', 'sea_of_sand', 'scorpion_king_pyramid', 'snowy_summit', 'ghost_train', 'endless_siege', 'deep_mines', 'great_hunt', 'castle_velscour', 'castle_keep']) {
+  const expected = id === 'castle_velscour' || id === 'castle_keep';
+  if (endgame.has(id) !== expected) fail(`Infinite Endgame eligibility for ${id} should be ${expected}`);
 }
 if (new Set([...endgame].map(phobosToken)).size !== endgame.size - PHOBOS_VARIANTS.length + 1) fail('Phobos districts are not represented as one family weight');
 for (const d of [101, 102, 125, 500, 501, Number.MAX_SAFE_INTEGER]) {

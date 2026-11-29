@@ -16,6 +16,7 @@ import { turretMuzzle } from '../gfx/gunner3d.js';
 import { dragonMuzzle, preloadDragons } from '../gfx/dragons3d.js';
 import { preloadBirds } from '../gfx/birds3d.js';
 import { bodyR, aloft } from '../world/map.js';
+import { findReachableInteractableSpot } from '../core/interactable-hit.js';
 import { profileRecord } from '../core/perfdiagnostics.js';
 import { toughness, danger, densityXp, dmgScale, endgameScaling, endgameBaseLevel, FINAL_DEPTH } from '../data/depth.js';
 import { attachSlime, slimeUpdate, courtDef } from './slimecourt.js';
@@ -210,6 +211,7 @@ export class Monster extends Creature {
   // ---------------------------------------------------------------- targeting
   pickTarget() {
     const w = this.world;
+    if (this.endgameBossActive && w.player && !w.player.dead && this.team === 'enemy') return w.player;
     if (this.curses.confuse && this.curses.confuse.t > 0) {
       const others = w.query(this.x, this.y, 8, (c) => c !== this && c.team === this.team && !c.isPlayer);
       if (others.length) return others[0];
@@ -232,6 +234,11 @@ export class Monster extends Creature {
   // ---------------------------------------------------------------- main update
   update(dt) {
     const w = this.world;
+    if (this.endgameBossDormant) {
+      this.awake = false; this.moving = false; this.action = null; this.state = 'idle';
+      this.kbx = 0; this.kby = 0; this.aggro = null; this.target = null;
+      return;
+    }
     this.animT += dt;
     if (!G.cine) this.lifeT += dt;
     if (this.regenSuppress > 0) this.regenSuppress -= dt;
@@ -1447,7 +1454,28 @@ export class Monster extends Creature {
       this.face(angleTo(this.x, this.y, t.x, t.y));
       if (this.cd <= 0) this.startAction('melee', 0.35, { target: t });
       this.moving = false;
-    } else this.chase(dt, t);
+    } else {
+      this.chase(dt, t);
+      if (this.endgameBossActive) {
+        const nav = this.nav;
+        if (nav?.none && !nav.path) this.endgamePathFailureT = (this.endgamePathFailureT || 0) + dt;
+        else this.endgamePathFailureT = 0;
+        // A required guardian that remains unreachable for several full replans
+        // is recovered only to a validated open tile near the player, never onto
+        // the player's coordinates. This is a last-resort path failure recovery.
+        if (this.endgamePathFailureT >= 8 && (this.world.time || 0) >= (this.endgameRecoveryAt || 0)) {
+          const dx = this.x - p.x, dy = this.y - p.y, d = Math.hypot(dx, dy) || 1;
+          const gx = p.x + dx / d * 6, gy = p.y + dy / d * 6;
+          const spot = findReachableInteractableSpot(w.map, [p.x, p.y], gx, gy, 6, 0.5, bodyR(this));
+          if (spot) {
+            this.x = spot[0]; this.y = spot[1]; this.nav = null; this.aggro = null;
+            this.endgamePathFailureT = 0; this.endgameRecoveryAt = (this.world.time || 0) + 12;
+          } else {
+            this.endgamePathFailureT = 4; this.endgameRecoveryAt = (this.world.time || 0) + 12;
+          }
+        }
+      }
+    }
   }
 
   bossPattern(pat, t) {

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { BIOME_BY_ID, BIOMES, BETA_BIOMES, ENDGAME_POOL_VERSION, biomesForDepth, biomeChoices, drawBiome, takeBiome, DEPTH_DUNGEON_RANGES, syncSavedEndgamePool } from '../../src/data/biomes.js';
+import { BIOME_BY_ID, BIOMES, BETA_BIOMES, ENDGAME_DUNGEON_IDS, CAMPAIGN_ENVIRONMENT_ROTATIONS, ENDGAME_POOL_VERSION, biomesForDepth, biomeChoices, drawBiome, takeBiome, DEPTH_DUNGEON_RANGES, syncSavedEndgamePool } from '../../src/data/biomes.js';
 import { PHOBOS_VARIANTS, PHOBOS_SELECTION_TOKEN, phobosToken } from '../../src/data/phobosfamily.js';
 import { SHEER } from '../../src/data/sheer.js';
 import { generateDungeon } from '../../src/world/dungeon.js';
 import { recordBiomeVisit } from '../../src/data/biomes.js';
-import { createEndgameRun, recordEndgameForceDeath, recordEndgameBossDeath, tickEndgameRun } from '../../src/game/endgame-run.js';
+import { createEndgameRun, recordEndgameForceDeath, recordEndgameBossDeath, endgameBossRuntimeId, endgameExitPosition, serializeEndgameRun, tickEndgameRun } from '../../src/game/endgame-run.js';
+import { Monster } from '../../src/game/monster.js';
+import { hit } from '../../src/game/combat.js';
 
 const depth = 101;
 const sheerIds = SHEER.map(({ id }) => id);
@@ -22,10 +24,15 @@ assert.equal(sheerIds.length, 10);
 assert.equal(PHOBOS_VARIANTS.length, 38);
 assert.ok(sheerIds.every((id) => pool.includes(id)), 'all Sheer Drops are in Infinite Endgame');
 assert.ok(PHOBOS_VARIANTS.every(({ id }) => pool.includes(id)), 'all 38 Phobos combinations are in Infinite Endgame');
+assert.deepEqual(new Set(pool), ENDGAME_DUNGEON_IDS, 'the actual pool is exactly the explicit approved dungeon registry');
+assert.equal(pool.length, 81, 'only actual and approved dungeons are eligible');
 for (const biome of [...BIOMES, ...BETA_BIOMES]) {
-  if (['throne', 'town', 'act2_town', 'act3_town', 'eternal_breach'].includes(biome.id) || biome.town || biome.challenge) continue;
-  assert.ok(pool.includes(biome.id), `${biome.id} is eligible in Infinite Endgame`);
+  assert.equal(pool.includes(biome.id), ENDGAME_DUNGEON_IDS.has(biome.id), `${biome.id}: registration alone cannot grant Endgame eligibility`);
 }
+for (const id of ['overworld','castle','sea_of_sand','dark_forest','skyship','pirate_seas','serpentine_tower','depths_edge','mountainside','snowy_summit','ghost_train','endless_siege','deep_mines','great_hunt','scorpion_king_pyramid','throne']) {
+  assert.ok(!pool.includes(id), `${id} is a campaign/general environment, not an Infinite Endgame dungeon`);
+}
+assert.ok(CAMPAIGN_ENVIRONMENT_ROTATIONS[1].includes('great_hunt'), 'excluding Great Hunt from Endgame preserves its Act I campaign placement');
 assert.equal(pool.filter((id) => id === 'castle_velscour').length, 1, 'Castle Velscour configurations use one family weight');
 assert.equal(new Set(pool.map(phobosToken)).size, tokens.length, 'Phobos districts are one family weight');
 
@@ -37,8 +44,8 @@ const freshExit = { biomeBag: [], lastBiome: null };
 biomeChoices(freshExit, depth, 3);
 assert.equal(freshExit.biomeBag.length, tokens.length, 'new-character exit choices leave the complete rotation intact');
 
-// Existing v2 saves keep valid unspent destinations, remove stale IDs, and receive newly
-// eligible families only once. This must not touch campaign depth or completion records.
+// Existing saves keep valid unspent dungeon destinations and remove the previous
+// broad-pool outdoor entries. Campaign depth and completion records remain intact.
 const legacy = {
   depth: 164, deepest: 163, cleared: { 100: true, 163: true }, inventory: [{ id: 'keep-me' }],
   biomeBag: ['catacombs', 'castle_velscour', 'phobos-city-family', 'removed-old-biome'], sheerEndgamePoolVersion: 2, lastBiome: 'frozen',
@@ -47,12 +54,17 @@ biomeChoices(legacy, depth, 3);
 assert.ok(legacy.biomeBag.includes('catacombs'), 'valid old unspent destinations are preserved');
 assert.ok(legacy.biomeBag.includes(PHOBOS_SELECTION_TOKEN), 'the old Phobos family is preserved');
 assert.ok(!legacy.biomeBag.includes('removed-old-biome'), 'obsolete destinations are removed');
-assert.ok(legacy.biomeBag.includes('overworld') && legacy.biomeBag.includes('castle_keep'), 'newly eligible campaign families are reconciled');
+assert.ok(!legacy.biomeBag.includes('overworld') && legacy.biomeBag.includes('castle_keep'), 'general zones are removed while approved dungeons remain');
 assert.ok(legacy.biomeBag.includes('castle_velscour'), 'the existing Castle family remains available');
 assert.ok(!legacy.biomeBag.includes('frozen'), 'migration does not re-add a previously spent old-family token');
 assert.deepEqual(legacy.biomeBagRegistryTokens, currentSnapshot, 'the current registry snapshot is saved');
 assert.equal(legacy.endgamePoolVersion, ENDGAME_POOL_VERSION);
 assert.equal(legacy.depth, 164); assert.equal(legacy.deepest, 163); assert.deepEqual(legacy.cleared, { 100: true, 163: true }); assert.deepEqual(legacy.inventory, [{ id: 'keep-me' }]);
+const broadV6Save = { depth:207, deepest:206, keys:14, endgamePoolVersion:6,
+  biomeBag:['great_hunt','overworld','catacombs','castle_velscour','phobos-city-family'], lastBiome:'great_hunt' };
+syncSavedEndgamePool(broadV6Save,pool);
+assert.deepEqual(broadV6Save.biomeBag,['catacombs','castle_velscour','phobos-city-family'], 'v6 migration removes outdoor entries while preserving valid unspent dungeon families');
+assert.equal(broadV6Save.depth,207); assert.equal(broadV6Save.deepest,206); assert.equal(broadV6Save.keys,14, 'v6 migration preserves all progression fields');
 const migratedBag = legacy.biomeBag.slice();
 drawBiome(legacy, depth);
 assert.deepEqual(legacy.biomeBagRegistryTokens, currentSnapshot, 'repeated selection does not repeat migration');
@@ -67,7 +79,7 @@ syncSavedEndgamePool(futureRegistry, [...pool, 'future_registered_family']);
 assert.deepEqual(futureRegistry.biomeBag, reconciledFutureBag, 'future registry reconciliation runs only when the registry changes');
 const partialBag = { biomeBag: ['catacombs', 'castle'], endgamePoolVersion: ENDGAME_POOL_VERSION, biomeBagRegistryTokens: currentSnapshot };
 takeBiome(partialBag, 'frozen', depth);
-assert.deepEqual(partialBag.biomeBag, ['catacombs', 'castle'], 'choosing a valid exit card absent from the current partial bag does not reset spent-history');
+assert.deepEqual(partialBag.biomeBag, ['catacombs'], 'reconciliation removes the outdoor token but preserves other spent-history');
 const exhaustedLegacy = { biomeBag: [], sheerEndgamePoolVersion: 2, depth: 187, deepest: 186, lastBiome: 'catacombs' };
 biomeChoices(exhaustedLegacy, depth, 3);
 assert.equal(exhaustedLegacy.biomeBag.length, tokens.length, 'an exhausted legacy bag migrates into one complete current cycle');
@@ -117,7 +129,7 @@ try {
   }
 } finally { Math.random = originalRandom; }
 
-for (const id of sheerIds) {
+for (const id of pool) {
   assert.ok(townCounts[id] > 0, `${id} appeared in town selection`);
   assert.ok(exitCardCounts[id] > 0 && exitSelectedCounts[id] > 0, `${id} appeared and was selectable in an exit window`);
 }
@@ -150,18 +162,42 @@ function verifyGeneratedRun(gen, biome, seed, label) {
   } finally { Math.random = old; }
   if (!bosses.length) bosses.push({ team:'enemy',rank:'boss',arch:`${biome.id}-guardian`,x:gen.exit[0],y:gen.exit[1],hp:1000,maxHp:1000 });
   const world = { kind:'dungeon',depth:101,biome,environmentVariant:gen.variant?.id || null,environmentTrapSeed:seed,
-    map:gen.map,startPos:gen.start,creatures:[...creatures,...bosses],boss:bosses[0] };
+    map:gen.map,startPos:gen.start,player:{x:gen.start[0],y:gen.start[1],team:'player',dead:false},creatures:[...creatures,...bosses],boss:bosses[0] };
   const run = world.endgameRun = createEndgameRun(world,{now:1000});
   assert.ok(run.forcesTotal > 0, `${label}: generated reachable force population`);
   assert.ok(run.requiredForceKills > 0 && run.requiredForceKills <= run.forcesTotal, `${label}: objective never exceeds generated population`);
   run.startedAt=1000; run.lastTickAt=1000;
   const requiredActors = creatures.filter((actor) => run.forceIds.includes(actor.endgameForceId || `${actor.arch}:${Math.round(actor.x*100)}:${Math.round(actor.y*100)}`)).slice(0,run.requiredForceKills);
   assert.equal(requiredActors.length,run.requiredForceKills,`${label}: enough actual generated actors can satisfy the target`);
+  assert.ok(bosses.every((boss) => boss.endgameBossDormant && !boss.awake && boss.targetable === false), `${label}: required bosses start dormant and untargetable`);
+  for (const boss of bosses) {
+    const before = [boss.x, boss.y]; boss.action = { kind:'attack' }; boss.kbx = 12; boss.kby = -8;
+    Monster.prototype.update.call(boss, 1);
+    assert.deepEqual([boss.x,boss.y], before, `${label}: dormant boss does not move during its update`);
+    assert.equal(boss.action,null,`${label}: dormant boss cannot continue an attack`);
+    assert.equal(boss.kbx,0,`${label}: dormancy clears knockback`);
+  }
+  assert.equal(recordEndgameBossDeath(world,bosses[0]),false,`${label}: dormant boss cannot advance completion`);
+  const dormantHealth = bosses[0].hp;
+  assert.equal(hit({team:'player'}, bosses[0], dormantHealth * 10, 'fire', {force:true, crit:false}),0,`${label}: forced incidental damage cannot hurt a dormant boss`);
+  assert.equal(bosses[0].hp,dormantHealth,`${label}: dormant boss health remains unchanged`);
+  const initialBossIds = new Map(bosses.map((boss)=>[boss,run.bossIds.find((id)=>id===endgameBossRuntimeId(boss))]));
   for (const actor of requiredActors) { actor.dead=true; actor.hp=0; assert.equal(recordEndgameForceDeath(world,actor),true,`${label}: generated actor advances forces`); }
-  for (const boss of bosses) { boss.dead=true; boss.hp=0; assert.equal(recordEndgameBossDeath(world,boss),true,`${label}: generated guardian advances boss objective`); }
+  assert.ok(bosses.every((boss) => boss.endgameBossActive && !boss.endgameBossDormant && boss.awake && boss.targetable !== false), `${label}: force target activates all required bosses immediately`);
+  const farPlayer = { x:gen.start[0] + 10000, y:gen.start[1] + 10000, dead:false };
+  assert.equal(Monster.prototype.pickTarget.call({ endgameBossActive:true, team:'enemy', world:{ player:farPlayer }, x:0, y:0 }), farPlayer, `${label}: active boss target selection ignores ordinary aggro distance`);
+  for (const boss of bosses) { boss.x += 0.2; boss.dead=true; boss.hp=0; assert.equal(endgameBossRuntimeId(boss),initialBossIds.get(boss),`${label}: moving guardian keeps its spawn identity`); assert.equal(recordEndgameBossDeath(world,boss),true,`${label}: generated guardian advances boss objective after movement`); }
+  const lastBoss = bosses[bosses.length - 1], portalSpot = endgameExitPosition(world, run);
+  assert.ok(portalSpot, `${label}: boss death yields a reachable exit portal location`);
+  assert.ok(gen.map.movementCanReach(gen.start, portalSpot, 0.24), `${label}: exit portal remains reachable from entry`);
+  assert.ok(Math.hypot(portalSpot[0] - lastBoss.x, portalSpot[1] - lastBoss.y) <= 18, `${label}: exit portal remains beside boss loot`);
   const finished=tickEndgameRun(run,1100);
   assert.equal(finished.complete,true,`${label}: generated dungeon reaches normal completion`);
   assert.equal(run.timed,true,`${label}: objective completion remains inside the running timer`);
+  const saved = serializeEndgameRun(run);
+  const restored = createEndgameRun(world,{now:1200,restored:{version:1,depth:101,biome:biome.id,variant:world.environmentVariant,layoutSeed:seed,state:saved}});
+  assert.equal(restored.bossDefeated,run.bossTotal,`${label}: saved boss completion survives deterministic reload`);
+  assert.ok(bosses.every((boss)=>boss.dead),`${label}: defeated required bosses cannot respawn on reload`);
   return run.forcesTotal;
 }
 let generatedCompletionRuns = 0, generatedEligibleActors = 0;
@@ -211,9 +247,17 @@ for (const id of sheerIds) {
 
 const gameSource = await readFile(new URL('../../src/game/game.js', import.meta.url), 'utf8');
 const biomeSource = await readFile(new URL('../../src/data/biomes.js', import.meta.url), 'utf8');
+const worldSource = await readFile(new URL('../../src/game/world.js', import.meta.url), 'utf8');
+const combatSource = await readFile(new URL('../../src/game/combat.js', import.meta.url), 'utf8');
+const creatureSource = await readFile(new URL('../../src/game/creature.js', import.meta.url), 'utf8');
 assert.match(gameSource, /biomeChoices\(c,\s*next,\s*3\)/, 'exit uses the tested candidate selector');
 assert.match(gameSource, /c\.nextBiome\s*=\s*cd\.id;\s*takeBiome\(c,\s*cd\.id,\s*next\)/, 'selected portal destination is persisted and spent');
 assert.match(gameSource, /const biome = BIOME_BY_ID\[destination\.id\];\s*if \(!biome\)/, 'unknown destinations fail visibly instead of substituting Catacombs');
+assert.match(gameSource, /let activeDungeonWorld = null;[\s\S]*activeDungeonWorld = w;[\s\S]*this\.startEndgameRunClock\(activeDungeonWorld\)/, 'loading completion retains the entered world for the timer handoff');
+assert.match(gameSource, /!w\.endgameRun\.startedAt[\s\S]*this\.startEndgameRunClock\(w\)/, 'the first playable frame starts any missed timer handoff');
+assert.match(combatSource, /if \(tgt\.endgameBossDormant\) return 0;/, 'dormant bosses reject direct and forced combat damage');
+assert.match(creatureSource, /if \(this\.endgameBossDormant\)[\s\S]*DORMANT/, 'dormant bosses have a visible state label and no overhead bar');
+assert.match(worldSource, /!c\.endgameBossActive && dist2\(c\.x, c\.y, ax, ay\) > 26 \* 26/, 'active required bosses bypass inactive distance-based update skipping');
 assert.doesNotMatch(gameSource, /biome = BIOME_BY_ID\.overworld/, 'missing resources do not silently replace a selected destination with the Wilds');
 assert.doesNotMatch(gameSource, /BIOME_BY_ID\[id\]\s*\|\|\s*BIOME_BY_ID\.catacombs/, 'exit cards do not silently replace unregistered environments with Catacombs');
 assert.match(gameSource, /Cannot generate \$\{biome\.name\}: its required resources are unavailable/, 'unavailable selected regions abort generation instead of substituting the Wilds');

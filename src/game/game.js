@@ -201,7 +201,7 @@ import { endgameUnlocked, campaignVictoryRecorded, unlockEndgame, endgame, canEa
 import { heresySpawns, heresyWorld, heresyBegin, heresyTick, heresyMonster, heresiesOf, heresyRank, HERESY_MAX_RANK, worldRank, MARKS_RANK, spawnHeresyEncounters } from './heresies.js';
 import { unboundReady, spendKeys, keysOf, canEnterUnbound, spendUnboundKey, unboundWaypoints, MAX_UNBOUND_DEPTH, isUnboundCheckpointFloor, unboundDepth } from './unbound.js';
 import { grantMarksWithBonus, saveMarkXp, prepareCharacterMarkProgress } from './marks.js';
-import { createEndgameRun, tickEndgameRun, endgameRunProgress, serializeEndgameRun, restoreEndgameLootSnapshot, recordEndgameBossDeath, recordEndgameEvent, completeEndgameRun, endgameRewardBonus, evaluateEndgameAwards, isEndgameForce, endgameClockNow, claimEndgameRun, advanceTimedEndgameProgression } from './endgame-run.js';
+import { createEndgameRun, tickEndgameRun, endgameRunProgress, serializeEndgameRun, restoreEndgameLootSnapshot, recordEndgameBossDeath, endgameBossRuntimeId, endgameExitPosition, recordEndgameEvent, completeEndgameRun, endgameRewardBonus, evaluateEndgameAwards, isEndgameForce, endgameClockNow, claimEndgameRun, advanceTimedEndgameProgression } from './endgame-run.js';
 import { Heresies } from '../ui/heresies.js';
 import { Marks } from '../ui/marks.js';
 import { MacrosUI } from '../ui/macros.js';
@@ -487,6 +487,18 @@ export const game = {
     return true;
   },
 
+  placeEndgameExitAtBossDeath(world, run = world?.endgameRun) {
+    const exit = world?.portals?.find((portal) => portal.type === 'exit');
+    if (!exit) return false;
+    // Keep the portal beside the corpse and dropped loot. If the exact death
+    // tile is blocked, choose the closest clear tile with a verified route from
+    // the level start; this is computed once on completion, never per frame.
+    const position = endgameExitPosition(world, run);
+    if (!position) return false;
+    exit.x = position[0]; exit.y = position[1];
+    return true;
+  },
+
   checkEndgameCompletion(world = G.world) {
     const run = world?.endgameRun, char = G.char;
     if (!run || !char || G.world !== world || world.endgameCompletionApplied) return false;
@@ -521,7 +533,7 @@ export const game = {
       }
     }
     const exit = world.portals?.find((portal) => portal.type === 'exit');
-    if (exit) { exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - collect loot or return'; }
+    if (exit) { this.placeEndgameExitAtBossDeath(world, run); exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - collect loot or return'; }
     addEffect(new Ring(exit?.x || G.player?.x || 0, exit?.y || G.player?.y || 0, 0.2, 3, 1, '#40a0ff', 5));
     sfx('gate');
     UI.showEndgameCompletion?.(this.endgameCompletionData(world));
@@ -1700,6 +1712,7 @@ export const game = {
     sfx('portal');
     // fetch this biome's art first (about 1 MB); if that fails the default set stands in
     setTimeout(async () => {
+      let activeDungeonWorld = null;
       try {
         if (G.room && net.connected) {
           net.requestDungeonState(depth);
@@ -1727,6 +1740,7 @@ export const game = {
         finally { if (buildStarted) profileExternalTiming('dungeon.buildAndSpawn', buildStarted, { biome: biome.id, depth, creatures: G.world?.creatures?.length || 0, mapTiles: (G.world?.map?.w || 0) * (G.world?.map?.h || 0) }); }
         // the level's monster art (set 2 sheets load per level); a failed sheet falls back to pixel sprites
         const w = G.world;
+        activeDungeonWorld = w;
         LoadingScreen.setProgress(75, 'Loading inhabitants…');
         await yieldForLoadingPaint();
         const levelArt = [...w.creatures.map((m) => m.art), ...(w.looks ? w.looks.ids() : [])];
@@ -1761,7 +1775,9 @@ export const game = {
         UI.log(`${biome.name} could not be generated. Your selected destination is saved so you can retry.`, '#ff8060');
       } finally {
         await LoadingScreen.hide();
-        if (G.world === w) this.startEndgameRunClock(w);
+        // `w` is scoped to the try block; keep the completed destination in the
+        // outer async scope so the control-handoff cannot fail with a ReferenceError.
+        if (activeDungeonWorld && G.world === activeDungeonWorld) this.startEndgameRunClock(activeDungeonWorld);
       }
     }, 40);
   },
@@ -2091,13 +2107,31 @@ export const game = {
       UI.centerMsg(m.name, m.isVelscour ? 'The Demon Lord rises' : m.raid ? `${m.title}${m.raid.mods.length ? ' · ' + m.raid.modText() : ''}` : 'Guardian of the Exit', 3);
       sfx('boss');
     };
+    world.onEndgameBossAwake = (m) => {
+      if (world.endgameBossAwakeningNotified) return;
+      world.endgameBossAwakeningNotified = true;
+      UI.centerMsg(m.name || 'Dungeon Guardian', 'The required dungeon boss has awakened.', 3);
+      sfx('boss');
+    };
+    world.onEndgameBossActivated = (m) => {
+      if (!m.static || !G.player || G.player.dead) return;
+      // Some authored guardians are intentionally stationary. Activate those
+      // encounters at a clear, reachable tile several steps from the player;
+      // keep their stationary combat behavior after that one-time relocation.
+      const dx = m.x - G.player.x, dy = m.y - G.player.y, d = Math.hypot(dx, dy) || 1;
+      const point = [G.player.x + dx / d * 6, G.player.y + dy / d * 6];
+      const spot = findReachableInteractableSpot(world.map, [G.player.x, G.player.y], point[0], point[1], 4, 0.4, 0.42);
+      if (spot) { m.x = spot[0]; m.y = spot[1]; m.nav = null; m.aggro = null; }
+    };
     world.onBossKilled = (m) => {
       if (world.endgameRun) {
-        if (world.dungeonAffixes.includes('twin_guardians') && world.creatures.some((enemy) => enemy.team === 'enemy' && enemy.rank === 'boss' && !enemy.dead)) return;
         if (m.raid && m.raid.court) return;
+        const counted = recordEndgameBossDeath(world, m);
+        if (!counted) return;
+        const requiredBossesAlive = world.creatures.some((enemy) => world.endgameRun.bossIds.includes(endgameBossRuntimeId(enemy)) && !enemy.dead);
+        if (requiredBossesAlive) { this.snapshotEndgameRun(G.char); this.autosave(); return; }
         this.awardHeresyBounty(world, m);
         world.overworldScenario?.bossDefeated?.(m);
-        recordEndgameBossDeath(world, m);
         this.checkEndgameCompletion(world);
         return;
       }
@@ -2275,7 +2309,7 @@ export const game = {
         world.endgameCompletionApplied = true;
         world.endgameCompletionResult = world.endgameRun.result;
         const exit = world.portals?.find((portal) => portal.type === 'exit');
-        if (exit) { exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - collect loot or return'; }
+        if (exit) { this.placeEndgameExitAtBossDeath(world, world.endgameRun); exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - collect loot or return'; }
       }
       this.snapshotEndgameRun(c);
     } else if (c.activeEndgameRun && (c.activeEndgameRun.depth !== depth || c.activeEndgameRun.biome !== biome.id)) {
@@ -3575,6 +3609,9 @@ export const game = {
         input.endFrame();
       }
     }
+    // The clock starts on the first playable update as a safety net in case a
+    // nonstandard entry path bypasses enterDungeon's loading-screen handoff.
+    if (G.world === w && w.endgameRun && !w.endgameRun.startedAt && !w.endgameRun.complete && !G.paused && !G.cine) this.startEndgameRunClock(w);
     if (G.world === w && w.endgameRun?.startedAt && !w.endgameRun.complete) {
       const timer = tickEndgameRun(w.endgameRun, endgameClockNow());
       if (timer.justExpired) {

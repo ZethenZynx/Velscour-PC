@@ -2146,9 +2146,29 @@ export function drawMinimap(world, dt, canvas, big = false) {
     : world.creatures;
   for (const m of mapActors) {
     if (m.dead || m === p || m.clutter) continue;
+    if (m.endgameBossActive) continue; // required guardians receive persistent objective markers below
     const d = Math.hypot(m.x - p.x, m.y - p.y);
     if (isPlayerHostile(m) && d < 14 && (!m.goblin || m.impDiscovered)) dot(m.x, m.y, m.goblin ? m.impColor : m.depthBountyMark ? '#ffe080' : m.rank === 'boss' ? '#ff8000' : m.rank !== 'normal' ? '#ffb040' : '#ff3030', m.depthBountyMark ? (big ? 5 : 3) : m.rank === 'boss' ? 4 : 2);
     else if (m.team === 'player') dot(m.x, m.y, '#40ff60', 1.8);
+  }
+  for (const boss of world.creatures || []) {
+    if (boss.dead || !boss.endgameBossActive || boss.team !== 'enemy') continue;
+    if (big) {
+      questTarget({ x:boss.x, y:boss.y, label:`Boss: ${boss.name || 'Guardian'}` });
+      continue;
+    }
+    const distance = Math.hypot(boss.x - p.x, boss.y - p.y);
+    if (distance < 14) { questTarget(boss, boss.name || 'Guardian'); continue; }
+    // The minimap is player-centered and locally zoomed, so distant guardians
+    // use a directional edge marker until their exact position enters view.
+    const [bx, by] = toS(boss.x, boss.y), [px, py] = toS(p.x, p.y);
+    let dx = bx - px, dy = by - py;
+    const length = Math.hypot(dx, dy) || 1; dx /= length; dy /= length;
+    const radius = Math.max(10, Math.min(W, H) * 0.42), x = cx + dx * radius, y = cy + dy * radius;
+    c.save(); c.translate(x, y); c.rotate(Math.atan2(dy, dx));
+    c.fillStyle = '#ffb040'; c.strokeStyle = '#fff0b0'; c.lineWidth = 1.3;
+    c.shadowColor = '#ff8020'; c.shadowBlur = 5;
+    c.beginPath(); c.moveTo(7, 0); c.lineTo(-5, -4.5); c.lineTo(-3, 0); c.lineTo(-5, 4.5); c.closePath(); c.fill(); c.stroke(); c.restore();
   }
   if (world.cave && world.cave.mapMarks) for (const [x, y, col, r, label] of world.cave.mapMarks()) {
     if (label) questTarget({ x, y, label });

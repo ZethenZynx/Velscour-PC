@@ -67,6 +67,9 @@ function bloodOf(c) {
 export function hit(src, tgt, amount, el = 'phys', o = {}) {
   // Reject NaN as well as non-positive hits. NaN HP never reaches the death check.
   if (!tgt || tgt.dead || tgt.invuln > 0 || !(amount > 0)) return 0;
+  // Infinite Endgame guardians are objective-gated; even forced/incidental hits
+  // cannot damage them before the finite enemy-forces target activates the fight.
+  if (tgt.endgameBossDormant) return 0;
   // Structural Great Hunt terrain may have a defensive Clutter wrapper in
   // legacy/runtime paths; neither forced nor environmental damage can break it.
   if (tgt.clutter && (tgt.indestructible || tgt.prop?.indestructible)) return 0;
@@ -549,7 +552,7 @@ export function aoe(world, src, x, y, r, amount, el, o = {}) {
 }
 
 export function kill(tgt, src, info = {}) {
-  if (tgt.dead) return;
+  if (tgt.dead || tgt.endgameBossDormant) return;
   if (tgt.isPlayer) { tgt.hp = 0; tgt.die(src); return; }
   tgt.dead = true;
   tgt.hp = 0;
