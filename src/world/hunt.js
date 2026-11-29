@@ -257,9 +257,10 @@ function build(depth, biome, seed, savedSeed, land) {
     const p = { kind: 'scatter', x, y, spr, k, flip: o.flip ?? (spr.isometric ? false : rng.chance(0.5)), light: o.light || 0 };
     const tx = clamp(Math.floor(x), 0, W - 1), ty = clamp(Math.floor(y), 0, H - 1);
     const spriteName = spr.name || spr.id || '';
-    // Red Badlands' cliffs and rock barriers are structural terrain. Tag only
-    // rock art placed on a blocked tile; ordinary containers remain breakable.
-    if (land.id === 'badlands' && map.block[id(tx, ty)]
+    // Red Badlands' cliffs and rock barriers can be placed before their tile is
+    // finally blocked (the lair ring does this). Tag the structural rock art at
+    // placement time; ordinary containers remain breakable.
+    if (land.id === 'badlands'
       && !BREAKABLE_PROP.test(spriteName)
       && (spr.cliff || BADLANDS_ROCK_PROP.test(spriteName))) p.indestructible = true;
     if (spr.tree) p.tree = true;

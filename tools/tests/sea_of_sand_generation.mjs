@@ -10,6 +10,7 @@ globalThis.fetch=async()=>({ok:true,json:async()=>pack});
 globalThis.Image=class { set src(_) { queueMicrotask(()=>this.onload?.()); } };
 const {loadSeaOfSandPack,seaOfSandFrames}=await import(pathToFileURL(path.join(root,'src/gfx/seaofsand.js')));
 const {BIOME_BY_ID}=await import(pathToFileURL(path.join(root,'src/data/biomes.js')));
+const {SCENARIOS}=await import(pathToFileURL(path.join(root,'src/game/overworld.js')));
 const {generateOverworld,SEA_OF_SAND_OBJECTIVE_COUNT}=await import(pathToFileURL(path.join(root,'src/world/overworld.js')));
 const {SAND_SCATTER,SAND_TREES,SAND_CREATURES,SAND_BOSSES}=await import(pathToFileURL(path.join(root,'src/data/seaofsand.js')));
 const {rollSandScenarioRewards}=await import(pathToFileURL(path.join(root,'src/game/sandrewards.js')));
@@ -25,15 +26,22 @@ if(second.items.length!==1||second.items[0].rarity!==3||second.items[0].slot!=='
 if(last.items.length!==2||last.items[0].rarity!==4||last.items[1].rarity!==5||Math.abs(last.mythicChance-.1)>1e-9)throw Error('five-beat reward roll mismatch');
 if(plain.items.length!==1||plain.items[0].rarity!==3)throw Error('five-beat plain reward mismatch');
 if(early.items.length!==1||early.items[0].rarity!==2||early.mythicChance!==0)throw Error('item level 10 reward should step down to a Rare, no Mythic');
-const biome=BIOME_BY_ID.sea_of_sand,counts=new Set(),scenarioIds=new Set(),routeShapes=new Set();let minCliffs=Infinity,minFree=Infinity;
+const biome=BIOME_BY_ID.sea_of_sand,counts=new Set(),scenarioIds=new Set(),routeShapes=new Set();let minCliffs=Infinity,minFree=Infinity,walkingDeadSeed=null;
 if(SEA_OF_SAND_OBJECTIVE_COUNT!==3)throw Error(`Sea of Sand objective count constant must be 3, got ${SEA_OF_SAND_OBJECTIVE_COUNT}`);
 for(let n=1;n<=100;n++){
   const gen=generateOverworld(13,biome,n*32+1),m=gen.map,I=(x,y)=>y*m.w+x;
+  if(m.seaOfSandVariant!=='flat')throw Error(`Sea of Sand run should use flat environment variant, got ${m.seaOfSandVariant}`);
+  if(gen.scenarioId%SCENARIOS.length===2)walkingDeadSeed=n;
   counts.add(gen.scenarioCount);
   scenarioIds.add(gen.scenarioId);
   if(gen.scenarioCount!==3||gen.scenarioSites.length!==3)throw Error(`seed ${n} generated ${gen.scenarioCount} required objectives`);
   if(n<=12)routeShapes.add(Array.from(m.v,(v,i)=>v===15?i:null).filter(i=>i!==null).join(','));
   minCliffs=Math.min(minCliffs,gen.props.filter(p=>p.spr.cliff).length);
+  const cliffs=gen.props.filter(p=>p.spr?.cliff);
+  if(!cliffs.length||cliffs.some(p=>!p.indestructible))throw Error(`flat Sea of Sand seed ${n}: a structural cliff is not indestructible`);
+  const blockedRockProps=gen.props.filter(p=>m.block[I(p.x,p.y)]&&/(?:boulder|rock|stone|spires|bedrock|outcrop)/i.test(p.spr?.name||''));
+  if(blockedRockProps.some(p=>!p.indestructible))throw Error(`flat Sea of Sand seed ${n}: a blocked rock barrier is not indestructible`);
+  if(gen.props.some(p=>p.indestructible&&/(?:crate|barrel|urn|chest|coffin|pot|container)/i.test(p.spr?.name||'')))throw Error(`flat Sea of Sand seed ${n}: a breakable container was marked indestructible`);
   minFree=Math.min(minFree,m.block.reduce((sum,v)=>sum+!v,0));
   const seen=new Uint8Array(m.w*m.h),q=[I(Math.floor(gen.start[0]),Math.floor(gen.start[1]))];seen[q[0]]=1;
   for(let a=0;a<q.length;a++){const i=q[a],x=i%m.w,y=(i/m.w)|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,j=I(nx,ny);if(m.walkableTile(nx,ny)&&!seen[j]){seen[j]=1;q.push(j);}}}
@@ -41,6 +49,7 @@ for(let n=1;n<=100;n++){
 }
 if(counts.size!==1||!counts.has(3))throw Error(`expected exactly three scenario areas for every seed, got ${[...counts]}`);
 if(scenarioIds.size<2)throw Error('repeated visits should vary the selected scenario objectives');
+if(SCENARIOS[2]?.[0]!=='Night of the Walking Dead'||walkingDeadSeed===null)throw Error('Sea of Sand scenario registry does not expose Night of the Walking Dead (scenario id 2)');
 if(minCliffs<100)throw Error(`cliff maze too sparse (${minCliffs})`);
 if(minFree<1800)throw Error(`not enough open combat area (${minFree})`);
 const {G}=await import(pathToFileURL(path.join(root,'src/state.js')));

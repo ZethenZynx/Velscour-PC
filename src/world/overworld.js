@@ -329,7 +329,8 @@ function generateSeaOfSand(depth,biome,seed) {
     return 0;
   };
   const reserved=(x,y)=>[ENTRY,EXIT,...SAND_SITES].some(p=>dist(x,y,p)<9.5)||onRoute(x,y,3.1);
-  const add=(spr,x,y,options={})=>{if(!spr)return;props.push({kind:'scatter',x,y,spr,k:TW/160*(options.scale||1),flip:false,light:options.light||0,tree:options.tree||spr.tree||false});};
+  const add=(spr,x,y,options={})=>{if(!spr)return;props.push({kind:'scatter',x,y,spr,k:TW/160*(options.scale||1),flip:false,light:options.light||0,tree:options.tree||spr.tree||false,
+    ...(options.indestructible?{indestructible:true}:{})});};
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     const i=I(x,y),cx=x+.5,cy=y+.5;
     map.v[i]=floorAt(cx,cy);
@@ -364,7 +365,7 @@ function generateSeaOfSand(depth,biome,seed) {
     const material=nearRuin&&ruinBrick?ruinBrick:sandstone;
     const family=variants.filter(v=>v.material===material);
     const f=rng.pick(family.length?family:variants);
-    add(seaOfSandCliff(f?.name),x+.5,y+.5,{scale:1});
+    add(seaOfSandCliff(f?.name),x+.5,y+.5,{scale:1,indestructible:true});
   }
   // Sizes and places. The pack draws every object to fit one cell (a well, a palm and a pot all ~59 px), so each gets
   // its own height in world px against the 60 px hero (SAND_H), and goes where it would be: palms by the dry wash and

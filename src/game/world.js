@@ -96,7 +96,11 @@ export class World {
       if ((pr.kind === 'scatter' || pr.kind === 'decor') && !pr.throne) {
         // Red Badlands structural props retain the map's blocking terrain,
         // but must never become attackable Clutter entities.
-        if (this.biome?.id === 'great_hunt' && this.environmentVariant === 'badlands' && pr.indestructible) continue;
+        const structuralTerrain = pr.indestructible && (
+          (this.biome?.id === 'great_hunt' && this.environmentVariant === 'badlands')
+          || (this.biome?.id === 'sea_of_sand' && this.map.seaOfSandVariant === 'flat')
+        );
+        if (structuralTerrain) continue;
         if (isTreeProp(pr)) {
           pr.destructible = false;
           pr.tree = true;
