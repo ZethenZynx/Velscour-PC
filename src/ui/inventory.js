@@ -31,8 +31,10 @@ import { bagRows, nextRowCost, buyBagRow, BAG_MAX_ROWS, gemBagRows, nextGemBagRo
 import { Stash } from './stash.js';
 import { Reliquary } from './reliquary.js';
 import { keepSocket, keepUpgrade } from '../game/keep.js';
+import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations } from '../game/equipment-recommendations.js';
 
 export const DOLL = { head: [2, 1], weapon: [1, 2], body: [2, 2], offhand: [3, 2], hands: [1, 3], legs: [2, 3], feet: [2, 4], ring1: [4, 1], ring2: [4, 2], ring3: [4, 3], ring4: [4, 4] };
+let activeEquipmentRecommendations = new Map();
 
 export function getItem(ref) {
   const c = G.char;
@@ -46,6 +48,7 @@ export function getItem(ref) {
 }
 
 export function changed() {
+  invalidateEquipmentRecommendations();
   if (G.player) G.player.recompute();
   UI.refresh();
   if (G.game) G.game.autosave();
@@ -323,6 +326,8 @@ function selectSlotEl(d, ref) {
 function bagSlot(idx) {
   const c = G.char, it = c.bag[idx];
   const d = el('div', 'bslot ' + rarityClass(it));
+  const recommendation = activeEquipmentRecommendations.get(idx);
+  if (recommendation) d.classList.add('equipment-recommendation', `equipment-recommendation-${recommendation.type}`);
   const sel = UI.selected;
   if (sel && sel.where === 'bag' && sel.idx === idx) d.classList.add('sel');
   if (it) d.appendChild(itemCell(it));
@@ -344,27 +349,32 @@ function bagTip(idx) {
   const c = G.char, it = c.bag[idx];
   if (!it) return '';
   const acts = getBagActions(idx);
+  const recommendation = activeEquipmentRecommendations.get(idx);
+  const recommendationHint = recommendation
+    ? `<span class="equipment-recommendation-tooltip equipment-recommendation-tooltip-${recommendation.type}">${escapeHtml(recommendation.reason)}</span>`
+    : '';
+  const normalHint = G.ui.vendor && G.ui.vendor.active
+    ? 'Right-click or double-tap to sell'
+    : G.ui.jewelBox && G.ui.jewelBox.active
+      ? (it.type === 'gem' ? 'Right-click or double-tap to store in Jewel Box' : '')
+      : G.ui.stash && G.ui.stash.active
+        ? 'Right-click or double-tap to store'
+        : G.ui.reliquary && G.ui.reliquary.active
+          ? 'Right-click or double-tap to store in Reliquary'
+          : it.type === 'gear'
+            ? 'Right-click or double-tap to equip'
+            : it.type === 'gem'
+              ? 'Drag onto gear to socket'
+              : it.type === 'banner_kit'
+                ? 'Right-click or double-tap to customize banner'
+                : it.type === 'sheet'
+                  ? (it.inked && c.classId === 'bard' ? 'Right-click to load into a Tab' : it.inked ? 'Right-click to read' : 'Right-click to write on it')
+                  : '';
   return {
     ...itemGearTip(it, {
       price: G.ui.vendor && G.ui.vendor.active && it.relic !== 'heir' ? Math.max(1, Math.floor(itemValue(it) / 4)) : 0,
       priceLabel: 'Sells for',
-      hint: G.ui.vendor && G.ui.vendor.active
-        ? 'Right-click or double-tap to sell'
-        : G.ui.jewelBox && G.ui.jewelBox.active
-          ? (it.type === 'gem' ? 'Right-click or double-tap to store in Jewel Box' : '')
-          : G.ui.stash && G.ui.stash.active
-            ? 'Right-click or double-tap to store'
-            : G.ui.reliquary && G.ui.reliquary.active
-              ? 'Right-click or double-tap to store in Reliquary'
-              : it.type === 'gear'
-                  ? 'Right-click or double-tap to equip'
-                  : it.type === 'gem'
-                    ? 'Drag onto gear to socket'
-                    : it.type === 'banner_kit'
-                      ? 'Right-click or double-tap to customize banner'
-                      : it.type === 'sheet'
-                        ? (it.inked && c.classId === 'bard' ? 'Right-click to load into a Tab' : it.inked ? 'Right-click to read' : 'Right-click to write on it')
-                        : '',
+      hint: [normalHint, recommendationHint].filter(Boolean).join('<br>'),
       actions: acts,
     }),
     actions: acts,
@@ -1054,6 +1064,7 @@ export function toggleCharacter() {
 
 export function renderInventory(body, panel) {
   const c = G.char;
+  activeEquipmentRecommendations = inventoryEquipmentRecommendations(c, G.settings.inventoryEquipmentRecommendationGlows !== false);
   if (!Array.isArray(c.gemBag)) c.gemBag = Array(30).fill(null);
   if (panel && panel.root) panel.root.classList.add('inventory-panel');
   body.innerHTML = '';
@@ -1106,6 +1117,13 @@ export function renderInventory(body, panel) {
 
   titleRow.appendChild(actions);
   mid.appendChild(titleRow);
+
+  if (G.settings.inventoryEquipmentRecommendationGlows !== false) {
+    const legend = el('div', 'equipment-recommendation-legend');
+    legend.setAttribute('aria-label', 'Equipment recommendation glow legend');
+    legend.innerHTML = '<span class="equipment-rec-key green">Direct upgrade</span><span class="equipment-rec-key yellow">Stat upgrade</span><span class="equipment-rec-key orange">Item level</span><span class="equipment-rec-key blue">Skill synergy</span><span class="equipment-rec-key purple">Class set</span><span class="equipment-rec-key red">Worst downgrade</span>';
+    mid.appendChild(legend);
+  }
 
   const bag = el('div', 'bag');
   for (let i = 0; i < c.bag.length; i++) bag.appendChild(bagSlot(i));

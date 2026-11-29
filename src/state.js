@@ -45,6 +45,7 @@ export const G = {
     heldFx: true, // their glows and particles, gem sparks and rarity sparkles on armor (with held gear on)
     autoSummon: true, // re-raise pets, totems and turrets on the skill bar the moment one is missing (Player.autoSummon)
     autoEquip: true, // equip received gear when a matching equipment slot is empty
+    inventoryEquipmentRecommendationGlows: true, // color-coded, read-only gear recommendations in the backpack
     dkBlade: 'sprite', // the Death Knight's flying sword: 'sprite' (his sword as a 2D object), 'model' (live three.js), 'runeblade'
     noSkipCine: false, // Keep previously seen cutscenes at normal speed
     skipCutscenes: false, // Skip cutscene playback and scripted camera transitions
