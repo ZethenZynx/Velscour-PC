@@ -86,7 +86,7 @@ function rollRarity() {
   return 0;
 }
 function makeClaimKey(world) {
-  const area = world.breach ? `breach-${world.breach.floor}` : world.rift ? `rift-${world.rift.tier}` : world.unboundExploration ? `unbound-${world.unboundExploration.floor}` : G.unboundExplorationFloor ? `unbound-${G.unboundExplorationFloor}` : `depth-${world.depth || 1}`;
+  const area = world.breach ? `breach-${world.breach.floor}` : world.endgameRun ? `endgame-${world.depth}` : world.unboundExploration ? `unbound-${world.unboundExploration.floor}` : G.unboundExplorationFloor ? `unbound-${G.unboundExplorationFloor}` : `depth-${world.depth || 1}`;
   return `${world.biome?.id || 'special'}:${area}`;
 }
 function rewardScale(o) { return rar(o.rarity).scale; }

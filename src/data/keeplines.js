@@ -78,7 +78,7 @@ export const GREETS_WHEN = [
   [(c, k) => k.have.trophy.length >= 5, 'Your trophies are crowding mine out, {you}.'],
   [(c, k) => k.have.trophy.length === 0, 'Empty pedestals, {you}. Go and fill one.'],
   [(c) => (c.unbound?.wins || 0) > 0 || (c.velscourKills || 0) > 0, 'You killed him. You actually killed him.'],
-  [(c) => (c.rifts?.best || 0) > 0, 'A Rift, {you}? And you came back?'],
+  [(c) => (c.keep?.st?.endgame || 0) > 0, 'The timed depths have tested you, {you}.'],
   [(c) => (c.breach?.best || 0) > 0, 'They say you walked the Breach. What colour is the sky there?'],
   [(c, k, me) => me.deep > (c.deepest || 0) + 10, 'Depth {depth}, {you}. I\'ll wait for you down there.'],
   [(c, k, me) => (c.deepest || 0) > me.deep + 10, 'Depth {ydepth}? Save some of the deep for me.'],

@@ -101,7 +101,7 @@ export function treasureImpAreaKey(world = {}) {
   if (world.impAreaKey) return String(world.impAreaKey);
   const biome = world.biome?.id || 'dungeon';
   if (world.breach) return `breach:${world.breach.floor}`;
-  if (world.rift) return `rift:${world.rift.tier}:${biome}`;
+  if (world.endgameRun) return `endgame:${world.depth}:${biome}`;
   if (world.unboundExploration) return `unbound:${world.unboundExploration.floor}`;
   return `${biome}:${Math.max(1, Math.floor(Number(world.depth) || 1))}`;
 }

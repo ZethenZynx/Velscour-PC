@@ -130,7 +130,7 @@ export const controls = {
           if (isPlayerTargetable(G.hover)) this.attack(G.hover, tx, ty);
           else this.useSlot(0, [tx, ty]);
         } else {
-          const exit = activeExitSpriteAt(G.world?.portals, mouse.x, mouse.y, camera.zoom, (x, y, z) => camera.tileToScreen(x, y, z), G.world?.rift);
+          const exit = activeExitSpriteAt(G.world?.portals, mouse.x, mouse.y, camera.zoom, (x, y, z) => camera.tileToScreen(x, y, z));
           const loot = lootAt(mouse.x, mouse.y);
           const it = exit || interactableAt(tx, ty, mouse.x, mouse.y);
           // A completed exit's visible artwork takes priority over overlapping

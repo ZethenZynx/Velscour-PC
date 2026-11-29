@@ -25,6 +25,9 @@ export function keepState(c = G.char) {
   k.v ||= 1;
   k.embers ??= 0; k.renown ??= 0; k.st ||= {}; k.rec ||= {}; k.sagas ||= {}; k.done ||= {}; k.owed ||= [];
   k.bounty ||= { day: -1, list: [] };
+  if (Array.isArray(k.bounty.list)) k.bounty.list = k.bounty.list.map((entry) => entry?.m === 'rift'
+    ? { ...entry, id:'endgame', m:'endgame', n:1, base:Math.max(0, Number(k.st.endgame)||0) }
+    : entry);
   k.vault ||= { week: -1, marks: 0, claimed: false, offer: null };
   k.have ||= {};
   for (const kind of ['banner', 'glass', 'rug', 'trophy']) if (!Array.isArray(k.have[kind])) k.have[kind] = [];
@@ -47,7 +50,7 @@ export function metricValue(c, m) {
     case 'level': return c.level || 1;
     case 'deepest': return c.deepest || 0;
     case 'breachBest': return c.breach?.best || 0;
-    case 'riftBest': return c.rifts?.best || 0;
+    case 'endgame': return k.st.endgame || 0;
     case 'kills': return c.kills || 0;
     case 'unboundWins': return c.unbound?.wins || 0;
     case 'heresyRank': return 0;
@@ -94,10 +97,11 @@ export function keepKill(world, m) {
 /** A level the hero just won (game.brokeThrough): a depth cleared, an overworld trial won; its time and potions. */
 export function keepClear(world) {
   const c = G.char;
-  if (!c || !world || world.keepCleared || world.kind !== 'dungeon' || world.breach || world.rift || !keepWorthy(world, c)) return;
+  if (!c || !world || world.keepCleared || world.kind !== 'dungeon' || world.breach || !keepWorthy(world, c)) return;
   world.keepCleared = true;
   const b = world.biome?.id, t = world.time || 0, pots = world.keepPotions || 0, k = keepState(c);
   const list = [['clear', 1]];
+  if (world.endgameRun?.timed) list.push(['endgame', 1]);
   if (b) list.push(['clear:' + b, 1]);
   if (world.biome?.overworld || world.overworldScenario || world.sky || world.seaRun) { list.push(['region', 1]); if (b) list.push(['region:' + b, 1]); }
   const raid = isRaidDepth(world.depth) && !world.biome?.overworld;
@@ -119,12 +123,6 @@ export function keepClear(world) {
   checkProgress(c, 'deepest');   // a new deepest depth: the Descent, the chapters that ask for one
 }
 export function keepBreach(floor) { const c = G.char; if (!c) return; keepEvent('breach', 1); const R = keepState(c).rec; R.breach = Math.max(R.breach || 0, floor); }
-export function keepRift(tier, time) {
-  const c = G.char; if (!c) return;
-  keepEvent('rift', 1);
-  const R = keepState(c).rec;
-  if (!R.rift || tier > R.rift.tier || (tier === R.rift.tier && time < R.rift.t)) R.rift = { tier, t: Math.round(time * 10) / 10 };
-}
 export function keepGold(n) { if (n > 0 && G.char) keepEvent('gold', Math.round(n)); }
 export function keepItem(it) {
   if (!it || it.type !== 'gear' || !G.char) return;
@@ -185,9 +183,9 @@ function checkSaga(c, s, taking = false) {
 
 // ------------------------------------------------------------------ Bounties
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-/** The bounties a hero can do: breach and rifts once open, the dungeons and trials every hero can reach. */
+/** The bounties a hero can do: Eternal Breach and the dungeons/trials they can reach. */
 function bountyPool(c) {
-  return BOUNTIES.filter((b) => (b.m !== 'breach' || (c.deepest || 0) >= 20) && (b.m !== 'rift' || (c.rifts?.best || 0) > 0 || (c.deepest || 0) >= 500)
+  return BOUNTIES.filter((b) => (b.m !== 'breach' || (c.deepest || 0) >= 20) && (b.m !== 'endgame' || (c.deepest || 0) > 100)
     && (b.m !== 'region:great_hunt' || (c.level || 1) >= 10) && (b.m !== 'raid' || (c.deepest || 0) >= 4) && (!b.m.includes(':') || reachable(b.m, c)));
 }
 /** The act whose depths deal a biome or region ('clear:x' / 'region:x'), or 0: none does (the skull in town takes a

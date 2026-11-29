@@ -17,7 +17,7 @@ function runtimeContext() {
     game: { version: GAME_VERSION, buildId: GAME_BUILD_ID, gitCommitId: globalThis.__VELSCOUR_GIT_COMMIT__ || null },
     character: character ? { name: character.name || null, classId: character.classId || null, level: character.level ?? null } : null,
     gameplay: world ? { worldId: world.id ?? null, mode: world.kind || null, environment: world.biome?.name || world.kind || null,
-      depth: world.depth ?? null, riftTier: world.rift?.tier ?? null, greed: world.greed ?? character?.greedLevel ?? null,
+      depth: world.depth ?? null, endgameRun: world.endgameRun ? { elapsedMs: world.endgameRun.elapsedMs, expired: !!world.endgameRun.expired, complete: !!world.endgameRun.complete } : null, greed: world.greed ?? character?.greedLevel ?? null,
       heresyRank: world.heresy?.rank ?? null, worldSeconds: Number(world.time || 0) } : null,
     graphicsSettings: { resolutionScale: G.resScale || 1, devicePixelRatio: G.dpr || 1, fpsCap: G.settings?.fpsCap ?? null,
       graphicsPreset: G.settings?.graphicsPreset || 'standard', adaptivePerformance: G.settings?.adaptivePerformance === true },

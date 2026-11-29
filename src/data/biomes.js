@@ -723,7 +723,7 @@ export const DEPTH_DUNGEON_RANGES = [{
 const LEGACY_ENDGAME_IDS = [...new Set([...BIOMES, ...BETA_BIOMES]
   .filter((b) => !b.overworld && (!CAMPAIGN_ENVIRONMENTS.has(b.id) || b.phobos))
   .map((b) => phobosToken(b.id)))];
-export const ENDGAME_POOL_VERSION = 3;
+export const ENDGAME_POOL_VERSION = 5;
 
 /** Campaign depths use exactly one scheduled environment; endgame depths share the open dungeon pool. */
 export function biomesForDepth(depth) {

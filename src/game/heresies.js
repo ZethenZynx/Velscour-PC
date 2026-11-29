@@ -1,6 +1,6 @@
 // Heresies (docs/ENDGAME.md, data/heresies.js): the difficulty modifiers a hero switches on at the Altar of Heresy
 // from the beginning. They are read when a level is built (game.buildDungeon / buildBreach: heresySpawns and
-// heresyWorld, alongside endgame Greed rewards) and never in Abyssal Rifts or Velscour Unbound; heresyTick (from happeningsTick)
+// heresyWorld, alongside Infinite Endgame Greed rewards) and never in Velscour Unbound; heresyTick (from happeningsTick)
 // marks every enemy as it appears. The hero's own ones (Glass Cannon, Dry Throat, Hunger) read the level he is in, so
 // a rift is played clean. Saves keep c.heresy.on; the rank's rewards are heresyMods in data/heresies.js.
 import { G } from '../state.js';
@@ -77,7 +77,7 @@ export function heresySpawns(spawns, ids) {
 }
 /** Which Heresies a level is built with: set before its monsters are made (BOSS ROOM bosses read it), none in rifts and Unbound. */
 export function heresyBegin(world, c = G.char, { accountWide = false } = {}) {
-  if (!world || world.kind !== 'dungeon' || world.rift || world.unbound || world.unboundExploration) { if (world) world.heresy = null; return []; }
+  if (!world || world.kind !== 'dungeon' || world.unbound || world.unboundExploration) { if (world) world.heresy = null; return []; }
   let ids = heresiesOf(c);
   if (accountWide) {
     if (!campaignVictoryRecorded()) ids = [];
@@ -142,7 +142,7 @@ export function heresyWorld(world, c = G.char) {
 /** Install the once-per-generated-floor optional Heresy encounters. */
 export function spawnHeresyEncounters(world, makePortal = null) {
   const H = world?.heresy;
-  if (!H?.rank || H.encountersSpawned || world.rift || world.unbound || world.unboundExploration) return false;
+  if (!H?.rank || H.encountersSpawned || world.unbound || world.unboundExploration) return false;
   H.encountersSpawned = true;
   const plan = H.encounters || (H.encounters = rollHeresyEncounters(H.rank));
   const c = G.char;

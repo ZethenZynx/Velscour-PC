@@ -10,7 +10,6 @@ export function naturalSigilDropLevelKey(world) {
   if (!world || world.kind !== 'dungeon') return null;
   const depth = Math.max(1, Math.floor(numberOr(world.depth, 1)));
   const biome = String(world.biome?.id || world.environmentVariant || 'unknown');
-  if (world.rift) return `rift:${Math.max(1, Math.floor(numberOr(world.rift.tier, world.riftTier || 1)))}:${numberOr(world.riftSeed, world.environmentTrapSeed || depth)}`;
   if (world.breach) {
     const floor = Math.max(1, Math.floor(numberOr(world.breach.floor, 1)));
     return `breach:${floor}:${numberOr(world.breach.seed, world.environmentTrapSeed || depth)}`;

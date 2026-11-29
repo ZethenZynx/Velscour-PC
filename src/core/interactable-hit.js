@@ -17,16 +17,13 @@ export function portalSpriteHit(p, sx, sy, zoom, tileToScreen) {
     sy >= py - 98 * scale && sy <= py + 24 * scale;
 }
 
-export function exitPortalIsOpen(p, run = p?.riftRun) {
-  // A Rift has one exit. Treat its registered exit as open from the run state
-  // even if an older saved/session reference still points at a replaced portal.
-  const isLinkedCompletedRift = run?.done && !run?.failed;
-  return !!(p && !p.hidden && (p.active || isLinkedCompletedRift));
+export function exitPortalIsOpen(p) {
+  return !!(p && !p.hidden && p.active);
 }
 
 /** Completed exit artwork wins over overlapping ground-loot labels when clicked. */
-export function activeExitSpriteAt(portals, sx, sy, zoom, tileToScreen, riftRun = undefined) {
-  return (portals || []).find((p) => p?.type === 'exit' && exitPortalIsOpen(p, riftRun) &&
+export function activeExitSpriteAt(portals, sx, sy, zoom, tileToScreen) {
+  return (portals || []).find((p) => p?.type === 'exit' && exitPortalIsOpen(p) &&
     portalSpriteHit(p, sx, sy, zoom, tileToScreen)) || null;
 }
 

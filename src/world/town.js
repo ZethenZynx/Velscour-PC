@@ -497,8 +497,7 @@ function rollTown(tileset, seed, last) {
     return null;
   }
   if (!last && (npcs.filter((n) => n.vendor).length < VENDORS.length || !reach(portal.x, portal.y) || !reach(breach.x, breach.y) || npcs.some((n) => !reach(n.x, n.y)))) return null;
-  // The Altar of Heresy remains a town fixture; Abyssal Rift selection now
-  // opens from the Portal to the Depths rather than a second town entrance.
+  // Infinite Endgame selection stays within the existing Portal to the Depths.
   const altar = spot(C.x + 0.5 + Math.cos(aB + 1.3) * 5.5, C.y + 0.5 + Math.sin(aB + 1.3) * 5.5, 0, 3) || spot(C.x + 0.5, C.y + 0.5, 4, 7);
   // The sprite's bottom edge is the front tip of its ritual circle. The marked
   // base point is about 0.64 map tiles back on both axes; block the tile under it.

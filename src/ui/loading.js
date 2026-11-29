@@ -14,7 +14,7 @@ export const LORE_TIPS = [
   "Gilded critters flee on sight, but reward immense gold and experience to any hero swift enough to catch them.",
   "Elemental resistances dramatically reduce fire, frost, lightning, and void damage from abyssal elites.",
   "The Eternal Breach holds ever-escalating floors. Defeat the Breach Keeper to unseal deeper depths.",
-  "Abyssal Rifts challenge heroes against the clock. Faster completions unlock higher tiers and greater rewards.",
+  "Timed Infinite Endgame clears grant one key and unlock only the next depth.",
   "The town's contact skull whispers words from the abyss. Certain ancient phrases may invoke forgotten secrets.",
   "Equip vanity armor and helmets to customize your hero's silhouette without sacrificing combat stats.",
   "Bards compose their own music sheets in Herrington Hollow. Equipped sheets play live melodies during battle.",

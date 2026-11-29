@@ -225,7 +225,7 @@ function heroCard(n) {
   UI.dialog({
     title: n.name,
     html: `<p class="dim" style="margin-top:0">${cls} · one of your heroes, at rest in the keep</p><table style="width:100%;border-spacing:0 3px">${row('Level', n.lvl)}${row('Deepest depth', n.deep)}${row('Slain', n.kills.toLocaleString('en-US'))}
-      ${row('Eternal Breach', h.breach?.best || '—')}${row('Abyssal Rift', h.rifts?.best || '—')}${row('Fastest depth', t(R.clear?.t))}${row('Fastest BOSS ROOM', t(R.raid?.t))}</table>`,
+      ${row('Eternal Breach', h.breach?.best || '—')}${row('Timed Endgame clears', h.keep?.st?.endgame || 0)}${row('Fastest depth', t(R.clear?.t))}${row('Fastest BOSS ROOM', t(R.raid?.t))}</table>`,
     buttons: [{ label: 'A word', fn: talk }, { label: 'Send on an errand', cls: 'red', fn: () => G.ui.keep.open('war') }, { label: 'Farewell' }],
   });
 }

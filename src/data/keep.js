@@ -28,16 +28,16 @@ export const KEEP_FOLK = [
 export const METRICS = {
   kill: 'monsters slain', elite: 'champions or uniques slain', unique: 'uniques slain', guardian: 'guardians slain',
   raid: 'BOSS ROOM lords slain', clear: 'depths cleared', clearBoss: 'BOSS ROOMs cleared', region: 'overworld trials won',
-  breach: 'Eternal Breach floors won', rift: 'Abyssal Rifts closed', heresyClear: 'depths cleared under a Heresy',
+  breach: 'Eternal Breach floors won', endgame: 'timed Infinite Endgame dungeons completed', heresyClear: 'depths cleared under a Heresy',
   gold: 'gold gathered', epic: 'Epic or better items found', legendary: 'Legendary or better items found', mythic: 'Mythic or better items found',
   potion: 'potions drunk', socket: 'gems socketed', upgrade: 'items upgraded', death: 'deaths',
   cleanClear: 'depths cleared without a potion', fastClear: 'depths cleared in under 90 seconds', blitzClear: 'depths cleared in under 45 seconds',
   raidFast: 'BOSS ROOMs cleared in under 2 minutes', raidClean: 'BOSS ROOMs cleared without a potion', velscour: 'Velscours slain',
   // absolute (read off the save)
-  level: 'hero level', deepest: 'deepest depth', breachBest: 'best Breach floor', riftBest: 'best Rift tier', kills: 'monsters slain (all time)',
+  level: 'hero level', deepest: 'deepest depth', breachBest: 'best Breach floor', kills: 'monsters slain (all time)',
   unboundWins: 'Velscour Unbound defeated', heresyRank: 'Heresy rank',
 };
-export const ABS = new Set(['level', 'deepest', 'breachBest', 'riftBest', 'kills', 'unboundWins', 'heresyRank']);
+export const ABS = new Set(['level', 'deepest', 'breachBest', 'kills', 'unboundWins', 'heresyRank']);
 // per biome / region counters: 'clear:<biome>' and 'region:<id>' (names from data/biomes.js)
 export const REGION_IDS = ['overworld', 'castle', 'sea_of_sand', 'dark_forest', 'skyship', 'pirate_seas', 'serpentine_tower', 'depths_edge', 'mountainside', 'snowy_summit', 'ghost_train', 'endless_siege', 'deep_mines', 'great_hunt'];
 export const REGION_NAMES = { overworld: 'the Forsaken Wilds', castle: 'the Castle', sea_of_sand: 'the Sea of Sand', dark_forest: 'the Dark Forest', skyship: 'the Sky Battle',
@@ -164,7 +164,7 @@ export const WATCHES = [
   { id: 'w_raid', m: 'raid', every: 5, embers: 4, name: 'Crowns Without End', text: 'Every {n} BOSS ROOM lords broken' },
   { id: 'w_region', m: 'region', every: 5, embers: 4, name: 'The Roads Kept Open', text: 'Every {n} overworld trials won' },
   { id: 'w_breach', m: 'breach', every: 5, embers: 4, name: 'The Breach Held', text: 'Every {n} floors of the Eternal Breach won' },
-  { id: 'w_rift', m: 'rift', every: 5, embers: 5, name: 'Rifts Sewn Shut', text: 'Every {n} Abyssal Rifts closed' },
+  { id: 'w_endgame', m: 'endgame', every: 5, embers: 5, name: 'Depths Mastered', text: 'Every {n} timed Infinite Endgame dungeons completed' },
 ];
 
 // ------------------------------------------------------------------ the Sagas
@@ -230,7 +230,7 @@ export const SAGAS = [
     ch: [
       C('breach', 1, 'Win a floor of the Eternal Breach.'), C('breachBest', 5, 'Win Breach floor 5.', { abs: true }), C('breach', 10, 'Win 10 Breach floors.', { trophy: 'wyrm_shield' }),
       C('deepest', 250, 'Reach Depth 250.', { abs: true }), C('breachBest', 15, 'Win Breach floor 15.', { abs: true }), C('deepest', 500, 'Reach Velscour\'s throne at Depth 500.', { abs: true }),
-      C('velscour', 1, 'Slay Velscour on his throne.', { trophy: 'radiant_lance', decor: ['banner', 'holy_open_hands'] }), C('rift', 3, 'Close 3 Abyssal Rifts.'), C('riftBest', 20, 'Close a Rift of Tier 20.', { abs: true, trophy: 'radiant_shield' }),
+      C('velscour', 1, 'Slay Velscour on his throne.', { trophy: 'radiant_lance', decor: ['banner', 'holy_open_hands'] }), C('endgame', 3, 'Complete 3 timed Infinite Endgame dungeons.'), C('deepest', 500, 'Reach Depth 500.', { abs: true, trophy: 'radiant_shield' }),
       C('heresyClear', 25, 'Clear 25 depths under a Heresy.', { trophy: 'orrery_staff', decor: ['glass', 'glass_c'] }),
     ] },
   { id: 'hearth_hall', name: 'Hearth and Hall', giver: 'Brother Cael', min: 3, color: '#ffd890',
@@ -283,7 +283,7 @@ export const BOUNTIES = [];
   B('tithe', 'gold', 0, 'Gather {n} gold for the keep\'s tithe.'); B('jewels', 'socket', 2, 'Socket {n} gems.'); B('finds', 'epic', 2, 'Find {n} Epic or better items.');
   for (const b of DUNGEON_IDS) B('pilgrim_' + b, 'clear:' + b, 1, 'A pilgrimage: clear a depth of {biome}.');
   for (const r of REGION_IDS) B('errand_' + r, 'region:' + r, 1, 'An errand: win ' + REGION_NAMES[r] + '.');
-  B('breach', 'breach', 1, 'Win a floor of the Eternal Breach.'); B('rift', 'rift', 1, 'Close an Abyssal Rift.');
+  B('breach', 'breach', 1, 'Win a floor of the Eternal Breach.'); B('endgame', 'endgame', 1, 'Complete a timed Infinite Endgame dungeon.');
 }
 export const BOUNTY_REWARD = { embers: 8, renown: 1, gold: 3 };
 export const BOUNTIES_A_DAY = 3;
@@ -322,8 +322,8 @@ for (const b of DUNGEON_IDS) tiers('Dungeons', 'dg_' + b, 'clear:' + b, [1, 10],
 // the endgame
 tiers('Endgame', 'breach', 'breach', [1, 5, 15, 40, 100], 'Breach-Walker', 'Win {n} floors of the Eternal Breach.');
 tiers('Endgame', 'breachBest', 'breachBest', [5, 10, 20, 30, 40, 50], 'Into the Void', 'Win Breach floor {n}.', { 5: { trophy: 'phoenix_staff' } });
-tiers('Endgame', 'rift', 'rift', [1, 10, 50, 150], 'Riftcloser', 'Close {n} Abyssal Rifts.');
-tiers('Endgame', 'riftBest', 'riftBest', [5, 15, 30, 60, 100, 150], 'The Abyssal Tiers', 'Close a Rift of Tier {n}.');
+tiers('Endgame', 'endgame', 'endgame', [1, 10, 50, 150], 'Endgame Victor', 'Complete {n} timed Infinite Endgame dungeons.');
+tiers('Endgame', 'endgameDepth', 'deepest', [110, 150, 200, 300, 500, 750], 'The Endless Descent', 'Reach Depth {n}.');
 tiers('Endgame', 'heresy', 'heresyClear', [5, 50, 200], 'Heretic', 'Clear {n} depths under a Heresy.');
 tiers('Endgame', 'velscour', 'velscour', [1, 3, 10], 'Fiendslayer', 'Slay Velscour {n} time(s).', { 0: { decor: ['rug', 'ivory_wool'] } });
 tiers('Endgame', 'unbound', 'unboundWins', [1, 5, 20], 'Unbinder', 'Defeat Velscour Unbound {n} time(s).', { 0: { trophy: 'ivory_shield' } });

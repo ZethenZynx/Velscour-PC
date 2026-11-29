@@ -8,7 +8,7 @@ import { FINAL_DEPTH } from '../data/depth.js';
 import { commissionsHtml } from '../game/commissions.js';
 import { endgameUnlocked } from '../game/endgame.js';
 import { heresyRankOf, heresiesOf, heresyText } from '../game/heresies.js';
-import { riftOpen, fmtTime } from '../game/rifts.js';
+import { endgameRunProgress } from '../game/endgame-run.js';
 import { marksTotal, marksFree } from '../game/marks.js';
 import { regionOf } from '../game/regions.js';
 
@@ -166,15 +166,15 @@ export function renderQuest(body) {
   h += '</div>';
   // the Endgame (docs/ENDGAME.md)
   if (endgameUnlocked(c)) {
-    const rank = heresyRankOf(c), R = w && w.rift;
+    const rank = heresyRankOf(c), R = w?.endgameRun;
     h += '<div class="q-sec"><h3>The Endgame</h3>';
-    if (R) h += step(R.done, `<b style="color:#20e0ff">Abyssal Rift Tier ${R.tier}</b> — ${R.done ? 'closed' : R.failed ? 'collapsed' : R.guardian ? 'slay the Guardian' : `${R.pct}% of the quota`} · ${fmtTime(R.left)} left`);
+    if (R) { const p = endgameRunProgress(R); h += step(R.complete, `<b style="color:#20e0ff">Infinite Endgame Depth ${R.depth}</b> - ${Math.floor(p.forces*100)}% / ${Math.round(R.requiredForces*100)}% forces; boss ${p.bossDone ? 'defeated' : 'remaining'}${p.complete ? ' · complete' : p.expired ? ' · overtime' : ` · ${Math.ceil(p.remainingMs/1000)}s remaining`}`); }
     h += step(false, `Heresy rank <b>${rank}</b>${rank ? ` (${escapeHtml(heresyText(heresiesOf(c)))})` : ' — none embraced; the Altar of Heresy stands by the plaza'}`);
-    h += step(c.rifts.best > 0, `Abyssal Rifts: best Tier <b>${c.rifts.best || 0}</b>, Tier ${riftOpen(c)} open${c.rifts.best ? ` · ${c.rifts.runs || 0} runs, ${c.rifts.fails || 0} collapsed` : ''}`);
+    h += step((c.endgameHighestUnlockedDepth || 101) > 101, `Highest Infinite Endgame depth unlocked: <b>${Math.max(101, c.endgameHighestUnlockedDepth || 101)}</b>`);
     h += step(c.unbound.wins > 0, `Velscour Unbound: <b>${Math.min(3, c.keys)}/3</b> Abyssal Keys${c.unbound.wins ? ` · beaten ${c.unbound.wins}x` : ''}`);
     h += step(false, `Infernal Marks: <b>${marksTotal()}</b> (${marksFree()} free)`);
     h += '</div>';
-  } else if (deepest >= FINAL_DEPTH - 50) h += `<div class="q-sec"><h3>The Endgame</h3>${step(false, `Slay Velscour at Depth ${FINAL_DEPTH}: the Altar of Heresy and the Abyssal Rift gate open for every hero.`)}</div>`;
+  } else if (deepest >= FINAL_DEPTH - 50) h += `<div class="q-sec"><h3>The Endgame</h3>${step(false, `Slay Velscour at Depth ${FINAL_DEPTH}: the Altar of Heresy and Infinite Endgame unlock for every hero.`)}</div>`;
   h += `<div class="q-sec"><h3>Boss Rooms Conquered</h3><div class="q-raids">${BOSS_ROOM_DEPTHS.map((d) => {
     const defeated = !!(c.cleared || {})[d];
     const state = defeated ? 'defeated' : 'upcoming';

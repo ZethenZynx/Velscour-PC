@@ -17,7 +17,6 @@ import { Stash } from './ui/stash.js';
 import { JewelBox } from './ui/jewelbox.js';
 import { Reliquary } from './ui/reliquary.js';
 import { Heresies } from './ui/heresies.js';
-import { Rifts } from './ui/rifts.js';
 import { Marks } from './ui/marks.js';
 import { MacrosUI } from './ui/macros.js';
 import { game } from './game/game.js';
@@ -333,7 +332,7 @@ async function boot() {
   UI.stash = Stash;
   UI.jewelBox = JewelBox;
   UI.reliquary = Reliquary;
-  UI.heresies = Heresies; UI.rifts = Rifts; UI.marks = Marks; // the Endgame's panels (docs/ENDGAME.md)
+  UI.heresies = Heresies; UI.marks = Marks; // the Endgame's panels (docs/ENDGAME.md)
   UI.macros = MacrosUI;
   window.addEventListener('error', (e) => reportError(e.error || e.message));
   window.addEventListener('unhandledrejection', (e) => reportError(e.reason));

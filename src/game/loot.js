@@ -20,7 +20,6 @@ import { maybeAccountRelic } from './reliquary.js';
 import { heresyAllows } from './heresies.js';
 import { keyChance } from './unbound.js';
 import { CHEST_RARITIES } from '../data/treasurechests.js';
-import { riftQualityRange, riftRewardProgressionDepth } from '../data/rifts.js';
 import { greedQuantity } from './greed.js';
 import { lifetimeAlpha } from '../core/objectlifetimes.mjs';
 import { canDropNaturalSigil, naturalSigilDropChance, recordNaturalSigilDrop } from './sigildrops.mjs';
@@ -28,14 +27,13 @@ import { canDropNaturalSigil, naturalSigilDropChance, recordNaturalSigilDrop } f
 /** Highest quality unlocked for ground drops at this campaign depth. */
 export function groundDropRarityCap(depth) { return qualityAtDepth(Math.max(1, depth || 1)); }
 
-/** Progression depth for a ground reward; Rift items scale by Rift tier while combat level stays capped at 100. */
+/** Progression depth for a ground reward. */
 export function groundRewardDepth(world = G.world, fallbackDepth = 1) {
-  return world?.rift ? riftRewardProgressionDepth(world.rift.tier, G.char) : fallbackDepth;
+  return Math.max(1, Number(world?.depth) || Number(fallbackDepth) || 1);
 }
 
-/** Rift sigils follow Rift tier but cannot outrun the hero's normal-depth unlocks. */
 export function groundRewardSigilDepth(world = G.world, fallbackDepth = world?.depth || G.char?.depth || 1) {
-  return world?.rift ? riftRewardProgressionDepth(world.rift.tier, G.char) : Math.max(1, Number(fallbackDepth) || 1);
+  return Math.max(1, Number(fallbackDepth) || Number(world?.depth) || 1);
 }
 
 /** Roll a Sigil using the owning world's effective progression depth. */
@@ -58,33 +56,23 @@ export function rollOrbKind(rejuvenationChance = 0.05, furyChance = 0.02, health
 /** Roll gear drops at the character's level and current depth's quality cap. Keep vendor rolls on rollItem. */
 export function rollGroundItem(ilvl, opts = {}) {
   // Use the world that owns the reward, not an unrelated/stale global world.
-  // This matters for asynchronous rewards and generation tests as well as Rift
-  // drops: G.world.depth is always 100 in a Rift, while eligibility follows its tier.
+  // Always use the owning world so queued rewards cannot inherit a stale depth.
   const { world = G.world, ...rollOpts } = opts;
   const level = G.char?.level;
   const depth = world?.depth > 0 ? world.depth : G.char?.depth ?? 1;
   const progressionDepth = groundRewardDepth(world, depth);
   const depthCap = groundDropRarityCap(progressionDepth);
   const requestedCap = Number.isFinite(rollOpts.maxRarity) ? rollOpts.maxRarity : depthCap;
-  const bounds = world?.rift ? riftQualityRange(world.rift.tier, G.char) : null;
-  const rarityCap = Math.max(0, Math.min(depthCap, requestedCap, bounds ? bounds.max - 1 : depthCap));
-  const rarityFloor = bounds ? Math.min(rarityCap, bounds.min - 1) : Math.min(rarityCap, Number.isFinite(rollOpts.minRarity) ? rollOpts.minRarity : 0);
-  // Rifts preserve existing MF/quality weights but gently favor the lower end
-  // of their eligible band so higher quality remains a rarer find.
-  const finalOpts = { ...rollOpts, maxRarity: rarityCap, minRarity: rarityFloor, ...(bounds ? { lowerQualityBias: 0.75 } : {}) };
-  // A Rift-specific requested rarity is honored only if it is eligible. An
-  // out-of-range request falls back to a weighted roll across the legal band;
-  // it is never clamped into a guaranteed maximum-quality reward.
-  if (bounds && Number.isFinite(finalOpts.rarity) &&
-      (finalOpts.rarity < rarityFloor || finalOpts.rarity > rarityCap)) delete finalOpts.rarity;
+  const rarityCap = Math.max(0, Math.min(depthCap, requestedCap));
+  const rarityFloor = Math.min(rarityCap, Number.isFinite(rollOpts.minRarity) ? rollOpts.minRarity : 0);
+  const finalOpts = { ...rollOpts, maxRarity: rarityCap, minRarity: rarityFloor };
   return rollItem(level == null ? ilvl : Math.min(ilvl, level), finalOpts);
 }
 
 /** Roll ground gems at a tier available to the character's current level. */
 export function rollGroundGem(ilvl, world = G.world) {
   const level = G.char?.level;
-  const progressionDepth = world?.rift ? riftRewardProgressionDepth(world.rift.tier, G.char) : 0;
-  const progressionLevel = world?.rift ? depthLevel(progressionDepth) + 4 : ilvl;
+  const progressionLevel = ilvl;
   return rollGem(level == null ? progressionLevel : Math.min(progressionLevel, level), G.player?.st?.markGemTier || 0);
 }
 
@@ -371,7 +359,6 @@ export function dropLoot(world, m) {
   if (m.chestMimic) return; // the disguised chest pays its own stored reward when the mimic dies
   const p = G.player;
   if (!p) return;
-  const isRiftActive = world.rift && !world.rift.done && !m.isRaid && !m.riftPinata;
   const st = p.st;
   const breachScale = world.breach ? 1 + (st.markBreachRewards || 0) / 100 : 1;
   const lvl = m.level;
@@ -381,12 +368,12 @@ export function dropLoot(world, m) {
   const lootBonusPct = (world.greedLootPct || 0) + (world.heresyLootPct || 0);
   const more = (n) => greedQuantity(n, (st.drops || 0) + lootBonusPct, chance);
   const greedMore = (n) => greedQuantity(n, lootBonusPct, chance);
-  // gold (suppressed during active rifts)
-  if (!isRiftActive && chance(rank === 'normal' ? 0.45 : 1)) {
+  // Gold is awarded through the ordinary drop table in every Infinite Endgame dungeon.
+  if (chance(rank === 'normal' ? 0.45 : 1)) {
     const n = rank === 'boss' ? 5 : 1;
     for (let i = 0; i < n; i++) add('gold', { amount: Math.max(1, Math.round(goldPile(lvl) * rand(0.6, 1.4) * Math.sqrt(R) * breachScale * ((1 + (st.goldFind + (st.markGold || 0)) / 100) * (world.goldMul || 1) + ((world.greedGoldPct || 0) + (world.heresyGoldPct || 0)) / 100))) });
   }
-  if (!isRiftActive && st.legendary.greed && chance(0.15)) for (let i = 0; i < 4; i++) add('gold', { amount: Math.round((2 + lvl) * goldScale(lvl) * (1 + (st.goldFind + (st.markGold || 0)) / 100) * breachScale) });
+  if (st.legendary.greed && chance(0.15)) for (let i = 0; i < 4; i++) add('gold', { amount: Math.round((2 + lvl) * goldScale(lvl) * (1 + (st.goldFind + (st.markGold || 0)) / 100) * breachScale) });
   // Orbs (none under the Hunger of the Abyss Heresy).
   if (heresyAllows('orb', p.char, world)) {
     // Health orbs: primary recovery in dungeons with natural HP regen removed outside of town.
@@ -412,9 +399,6 @@ export function dropLoot(world, m) {
     if (chance(0.05 * rankScale)) add('orb_rejuv', {});
     if (chance(0.02 * rankScale)) add('orb_fury', {});
   }
-  // active rifts suppress gear/gold drops until the Guardian piñata
-  if (isRiftActive) return;
-
   // potions
   if (chance(0.035 * R)) add('potion', { item: potionItem(pick(['hp', 'hp', 'mp', 'mp', 'rejuv', 'fury'])) });
   // gear
@@ -436,7 +420,7 @@ export function dropLoot(world, m) {
     const dropped = add('item', { item: rollGroundSigil(world, world.depth, rank === 'boss' ? 1 : 0) });
     if (dropped && recordNaturalSigilDrop(world, G.char)) G.game?.autosave?.();
   }
-  // an Abyssal Key (docs/ENDGAME.md): BOSS ROOM bosses past depth 600 under Heresy rank 10, rift guardians from tier 10
+  // An Abyssal Key can drop from eligible raid bosses; only timed Infinite Endgame clears grant progression keys.
   if (m.isRaid && chance(keyChance(world, m))) add('key', {}); // (keyChance rolls once a boss: a raid boss pays out three dropLoots)
   // rings: a guardian usually drops one
   if ((rank === 'boss' && chance(0.6)) || (rank === 'unique' && chance(0.2))) add('item', { item: rollGroundItem(lvl + 2, { world, slot: 'ring', mf: st.magicFind + (world.mfAdd || 0), bonus }) });
@@ -444,6 +428,35 @@ export function dropLoot(world, m) {
   const gemChance = Math.min(1, (rank === 'normal' ? 0.025 : 0.25) * (world.gemDropMul || 1) * (1 + (st.markGemChance || 0) / 100) * breachScale);
   const gems = greedMore(rank === 'boss' ? randi(1, 3) : chance(gemChance) ? 1 : 0);
   for (let i = 0; i < gems; i++) { const item = rollGroundGem(lvl + (rank === 'boss' ? 6 : 0), world); add('item', { item, fades: fadeOf(item) }); }
+}
+
+/** One-time, depth-scaled payout for a successful Infinite Endgame run. */
+export function dropEndgameCompletionRewards(world, bonus = {}) {
+  const player = G.player;
+  if (!world || !player || world.kind !== 'dungeon' || !world.endgameRun?.timed) return { gold:0, xp:0, lootRolls:0 };
+  const run = world.endgameRun;
+  const level = depthLevel(world.depth || G.char?.depth || 1);
+  const st = player.st || {};
+  const goldScaleFactor = (1 + ((st.goldFind || 0) + (st.markGold || 0)) / 100) * (world.goldMul || 1) +
+    ((world.greedGoldPct || 0) + (world.heresyGoldPct || 0)) / 100;
+  const baseGold = Math.max(1, Math.round(goldPile(level) * Math.sqrt(10) * 5 * goldScaleFactor));
+  const gold = Math.max(1, Math.round(baseGold * (1 + Math.max(0, Number(bonus.goldPct) || 0) / 100)));
+  const baseXp = Math.max(1, Number(world.boss?.xp) || Math.round((level + 1) * 10));
+  const xp = Math.max(1, Math.round(baseXp * (1 + Math.max(0, Number(bonus.xpPct) || 0) / 100)));
+  const exit = world.portals?.find((portal) => portal.type === 'exit');
+  const x = Number(exit?.x ?? player.x), y = Number(exit?.y ?? player.y);
+  world.addLoot(new GroundItem(x, y, 'gold', { amount:gold, endgameCompletionReward:true }));
+  player.gainXp(xp);
+  const lootRolls = Math.max(0, Math.min(8, Math.floor(Number(bonus.lootRolls) || 0)));
+  for (let i=0; i<lootRolls; i++) {
+    const ilvl = level + 2;
+    const item = maybeAccountRelic(rollGroundItem(ilvl, { world, mf:(st.magicFind || 0) + (world.mfAdd || 0), bonus:0.35 }),
+      (1 + (st.markCollector || 0) / 100) * (world.relicMul || 1), world);
+    world.addLoot(new GroundItem(x + rand(-0.45,0.45), y + rand(-0.45,0.45), 'item', { item, fades:fadeOf(item), endgameCompletionReward:true }));
+  }
+  run.rewardsGranted = true;
+  G.ui?.event?.({ category:'loot.reward', text:`Infinite Endgame completion rewards: ${gold} gold, ${xp} experience and ${lootRolls} bonus loot roll${lootRolls===1?'':'s'}.`, meta:{ important:true, data:{ gold, xp, lootRolls } } });
+  return { gold, xp, lootRolls };
 }
 
 export function dropChest(world, chest, depth) {

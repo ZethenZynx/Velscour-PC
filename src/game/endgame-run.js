@@ -1,0 +1,353 @@
+// Event-driven Infinite Endgame objectives and hidden performance scoring.
+// No enemy/object scans are performed per frame; only the frozen final run
+// counters are evaluated when both required objectives are satisfied.
+import { AWARD_FAMILIES, SECRET_AWARDS, UNRANKED_AWARD, AWARD_RANK_THRESHOLDS } from '../data/endgame-awards.js';
+import { endgameRunConfig } from '../data/endgame-run-config.js';
+
+const finite = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
+export function endgameEnemyDamageMultiplier(stats, world) {
+  return world?.endgameRun ? 1 + Math.max(0, finite(stats?.markEndgameDamage)) / 100 : 1;
+}
+export const endgameClockNow = () => typeof performance !== 'undefined' && Number.isFinite(performance.now()) ? performance.now() : Date.now();
+const idFor = (m) => String(m?.endgameForceId || `${m?.arch || m?.name || 'enemy'}:${Math.round(finite(m?.x)*100)}:${Math.round(finite(m?.y)*100)}`);
+export function isEndgameForce(m, includeDead = false) {
+  if (!m || (!includeDead && m.dead) || m.team !== 'enemy' || m.noLoot || m.summon || m.companion || m.friendly || m.chestMimic || m.mimic || m.impVariant || m.goblin) return false;
+  if (m.infiniteSpawn || m.infiniteRespawn || m.cosmetic || m.environmental || m.affixSummon || m.owner?.team === 'enemy') return false;
+  return ['normal','champion','elite','unique','nemesis','boss','raid'].includes(m.rank || 'normal');
+}
+
+const clamp01 = (n) => Math.max(0, Math.min(1, finite(n)));
+const divide = (a,b) => b > 0 ? clamp01(a/b) : 0;
+const metricScore = (metric, s) => {
+  switch (metric) {
+    case 'completionSpeed': return { eligible:s.limitMs>0 && s.elapsedMs<s.limitMs, score:divide(s.limitMs-s.elapsedMs,s.limitMs) };
+    case 'combatEfficiency': return { eligible:s.damageDealt>0, score:divide(s.damageDealt,s.damageDealt+s.damageTaken+1) };
+    case 'enemyClearance': return { eligible:s.forcesTotal>0, score:divide(s.forcesDefeated,s.forcesTotal) };
+    case 'overall': return { eligible:s.forcesTotal>0 && s.bossTotal>0, score:clamp01(s.speedRatio*.25+s.forceRatio*.35+s.bossScore*.2+s.damageEfficiency*.2) };
+    case 'rareEnemies': return { eligible:s.rareAvailable>0, score:divide(s.rareDefeated,s.rareAvailable) };
+    case 'destructibles': return { eligible:s.destructiblesAvailable>0, score:divide(s.destructiblesDestroyed,s.destructiblesAvailable) };
+    case 'optionalObjectives': return { eligible:s.optionalAvailable>0, score:divide(s.optionalCompleted,s.optionalAvailable) };
+    case 'eliteEnemies': return { eligible:s.elitesAvailable>0, score:divide(s.elitesDefeated,s.elitesAvailable) };
+    case 'bossPerformance': return { eligible:s.bossTotal>0 && s.bossDefeated>=s.bossTotal, score:s.bossScore };
+    case 'enemyGroups': return { eligible:s.groupsAvailable>0, score:divide(s.groupsDefeated,s.groupsAvailable) };
+    case 'skillVariety': return { eligible:s.skillSlotsAvailable>0, score:divide(s.skillsUsed.size,s.skillSlotsAvailable) };
+    case 'combatUptime': return { eligible:s.elapsedMs>0 && s.combatMs>0, score:divide(s.combatMs,s.elapsedMs) };
+    case 'effectiveDamage': return { eligible:s.expectedDamage>0, score:divide(s.damageDealt,s.expectedDamage) };
+    case 'enemyVariety': return { eligible:s.enemyKindsAvailable>0, score:divide(s.enemyKindsDefeated,s.enemyKindsAvailable) };
+    case 'areaDamage': return { eligible:s.damageDealt>0 && s.aoeDamage>0, score:divide(s.aoeDamage,s.damageDealt) };
+    case 'rapidKills': return { eligible:s.forcesTotal>0 && s.elapsedMs>0, score:clamp01(s.maxKillStreak/8*.5 + (s.forcesDefeated/(s.elapsedMs/60000+1))/10*.5) };
+    case 'defense': return { eligible:s.damageTaken>0 && s.damagePrevented>0, score:divide(s.damagePrevented,s.damageTaken+s.damagePrevented) };
+    case 'traversal': return { eligible:s.elapsedMs>0 && s.distanceTravelled>0, score:clamp01(s.distanceTravelled/Math.max(1,s.expectedDistance)) };
+    case 'beastEnemies': case 'dragonEnemies': case 'undeadEnemies': case 'celestialEnemies': case 'demonEnemies': case 'flyingEnemies': {
+      const key = metric === 'beastEnemies' ? 'beast' : metric === 'dragonEnemies' ? 'dragon' : metric === 'undeadEnemies' ? 'undead' : metric === 'celestialEnemies' ? 'celestial' : metric === 'demonEnemies' ? 'demon' : 'flying';
+      return { eligible:s.enemyKindsByTag[key]?.available>0, score:divide(s.enemyKindsByTag[key]?.defeated,s.enemyKindsByTag[key]?.available) };
+    }
+    case 'killStreak': return { eligible:s.maxKillStreak>0, score:clamp01(s.maxKillStreak/40) };
+    case 'criticalPerformance': return { eligible:s.criticalHits>0 && s.hits>0, score:divide(s.criticalHits,s.hits) };
+    case 'cooldownEfficiency': return { eligible:s.skillActivations>0 && s.cooldownOpportunities>0, score:divide(s.skillActivations,s.cooldownOpportunities) };
+    case 'exploration': return { eligible:s.explorationAvailable>0, score:divide(s.explorationVisited,s.explorationAvailable) };
+    case 'goldCollected': return { eligible:s.goldAvailable>0, score:divide(s.goldCollected,s.goldAvailable) };
+    case 'treasureDiscoveries': return { eligible:s.treasureAvailable>0, score:divide(s.treasureDiscovered,s.treasureAvailable) };
+    default: return { eligible:false, score:0 };
+  }
+};
+
+export function createEndgameRun(world, { character = null, now = Date.now(), restored = null } = {}) {
+  if (!world || world.kind !== 'dungeon' || Number(world.depth) <= 100 || world.unbound || world.unboundExploration || world.practice || world.breach) return null;
+  const cfg = endgameRunConfig(world.biome, world.environmentVariant);
+  if (!cfg) throw new Error(`No Infinite Endgame rules are registered for ${world.biome?.id || 'unknown environment'}.`);
+  const forces = new Map();
+  for (const m of world.creatures || []) if (isEndgameForce(m) && m.rank!=='boss' && m.rank!=='raid') { const id=idFor(m); m.endgameForceId=id; forces.set(id, m); }
+  const bosses = [...new Set([world.boss, ...(world.creatures || []).filter((m)=>m.rank==='boss'||m.rank==='raid')].filter((m)=>m && m.team==='enemy' && !m.dead))];
+  if (!bosses.length) throw new Error(`Infinite Endgame environment ${world.biome.id} has no required boss encounter.`);
+  const bossIds = bosses.map(idFor);
+  const sameLayout = restored && restored.version === 1 && restored.depth === world.depth &&
+    restored.biome === world.biome.id && (!restored.variant || restored.variant === (world.environmentVariant || null)) &&
+    Number(restored.layoutSeed) === Number(world.environmentTrapSeed);
+  const state = sameLayout ? restored : null;
+  const savedRun = state?.state || state;
+  const wallNow = Date.now();
+  const savedElapsed = Math.max(0, finite(savedRun?.elapsedMs));
+  const elapsedOffline = !savedRun || savedRun.complete || savedRun.savedAtWall == null ? 0 : wallNow < Number(savedRun.savedAtWall)
+    ? Infinity : Math.max(0, wallNow - Number(savedRun.savedAtWall));
+  const restoredElapsed = savedRun ? Math.min(Number.MAX_SAFE_INTEGER, savedElapsed + elapsedOffline) : 0;
+  const run = {
+    version: 1, id: state?.id || `ie-${world.depth}-${world.environmentTrapSeed ?? now}-${world.id ?? ''}-${Math.floor(Math.random()*0x100000000).toString(36)}`,
+    depth: Number(world.depth), biome: world.biome.id, variant: world.environmentVariant || null,
+    config: cfg, startedAt: 0, lastTickAt: 0, savedAtWall: wallNow, elapsedMs: restoredElapsed,
+    limitMs: cfg.limitMs, expired: !!savedRun?.expired || elapsedOffline === Infinity || restoredElapsed >= cfg.limitMs, complete: !!savedRun?.complete,
+    timed: !!savedRun?.timed, forcesTotal: Math.max(forces.size, finite(savedRun?.forcesTotal)),
+    forcesDefeated: Math.max(0, finite(savedRun?.forcesDefeated)), requiredForces: cfg.requiredForces,
+    forceIds: [...new Set([...forces.keys(), ...(Array.isArray(savedRun?.forceIds) ? savedRun.forceIds : [])])], defeatedIds: Array.isArray(savedRun?.defeatedIds) ? [...new Set(savedRun.defeatedIds)] : [],
+    bossIds, bossDefeated: Math.max(0, finite(savedRun?.bossDefeated)), bossTotal: Math.max(bosses.length, finite(savedRun?.bossTotal)),
+    stats: savedRun?.stats && typeof savedRun.stats === 'object' ? { ...savedRun.stats } : {
+      damageDealt:0, damageTaken:0, damagePrevented:0, aoeDamage:0, hits:0, criticalHits:0,
+      skillsUsed:[], skillActivations:0, cooldownOpportunities:0, combatMs:0, distanceTravelled:0,
+      expectedDistance:Math.max(1, finite(world.expectedTraversalDistance)), maxKillStreak:0, currentKillStreak:0,
+      rareAvailable:0, rareDefeated:0, elitesAvailable:0, elitesDefeated:0, groupsAvailable:0, groupsDefeated:0,
+      enemyKindsAvailable:0, enemyKindsDefeated:0, enemyKindsByTag:{}, expectedDamage:0,
+      destructiblesAvailable:0, destructiblesDestroyed:0, optionalAvailable:0, optionalCompleted:0,
+      explorationAvailable:0, explorationVisited:0, goldAvailable:0, goldCollected:0,
+      treasureAvailable:0, treasureDiscovered:0, deaths:0, bossScore:0, modifierCount:world.dungeonAffixes?.length||0,
+      recoveredFromDanger:false, _enemyKinds:[], _enemyKindsDefeated:[], _deadPacks:[],
+    },
+    rewardsGranted: !!savedRun?.rewardsGranted, progressionGranted: !!savedRun?.progressionGranted, rewardPayout: savedRun?.rewardPayout || null, result: savedRun?.result || null,
+    openedChestIds: Array.isArray(savedRun?.openedChestIds) ? [...new Set(savedRun.openedChestIds.map(String))] : [],
+    lootSnapshot: Array.isArray(savedRun?.lootSnapshot) ? savedRun.lootSnapshot : [],
+    lootSnapshotCaptured: !!savedRun?.lootSnapshotCaptured,
+  };
+  for (const m of forces.values()) {
+    if (savedRun) continue;
+    const s=run.stats;
+    s.expectedDamage += Math.max(0,finite(m.maxHp));
+    if (m.rank==='champion'||m.rank==='elite'||m.rank==='unique'||m.rank==='nemesis'||m.rank==='boss'||m.rank==='raid') s.elitesAvailable++;
+    if (m.rank==='unique'||m.rank==='nemesis'||m.rank==='boss'||m.rank==='raid') s.rareAvailable++;
+    const kind=String(m.arch||m.name||'').toLowerCase();
+    s._enemyKinds ||= []; if (!s._enemyKinds.includes(kind)) s._enemyKinds.push(kind);
+    const tags=[...(m.beast?['beast']:[]),...(m.dragon?['dragon']:[]),...(m.undead?['undead']:[]),...(m.celestial||m.holy?['celestial']:[]),...(m.demon?['demon']:[]),...(m.fly?['flying']:[])];
+    for (const tag of tags) { const q=s.enemyKindsByTag[tag] ||= {available:0,defeated:0}; q.available++; }
+  }
+  if (!savedRun) {
+    run.stats.enemyKindsAvailable = run.stats._enemyKinds?.length || 0;
+    run.stats._knownPacks = [...new Set([...forces.values()].map(m=>m.enemyPackId || idFor(m)))];
+    run.stats.groupsAvailable = run.stats._knownPacks.length;
+  }
+  const defeated = new Set(run.defeatedIds);
+  run.forcesDefeated = [...defeated].filter((id)=>run.forceIds.includes(id)).length;
+  // Deterministic level regeneration reconstructs defeated actors. Remove them
+  // before control is returned so reloading cannot duplicate their loot/XP.
+  for (const m of world.creatures || []) {
+    const id = idFor(m);
+    if ((isEndgameForce(m) && defeated.has(id)) || (m.team === 'enemy' && (m.rank === 'boss' || m.rank === 'raid') && run.bossIds.includes(id) && run.bossDefeated >= run.bossTotal)) {
+      m.dead = true; m.hp = 0; m.endgameRestoredDefeat = true;
+    }
+  }
+  return run;
+}
+
+export function endgameRunProgress(run) {
+  if (!run) return { forces:0, required:0, bossDone:false, elapsedMs:0, remainingMs:0, expired:false, complete:false };
+  const elapsedMs = run.complete ? run.elapsedMs : run.startedAt
+    ? run.elapsedMs + Math.max(0, endgameClockNow() - (Number(run.lastTickAt) || Number(run.startedAt)))
+    : run.elapsedMs;
+  const forces = run.forcesTotal ? Math.min(1,run.forcesDefeated/run.forcesTotal) : 0;
+  return { forces, required:run.requiredForces, bossDone:run.bossDefeated>=run.bossTotal,
+    elapsedMs, remainingMs:Math.max(0,run.limitMs-elapsedMs), expired:run.expired||elapsedMs>=run.limitMs, complete:run.complete };
+}
+
+export function tickEndgameRun(run, now = Date.now()) {
+  if (!run || run.complete) return { expired:!!run?.expired, justExpired:false, ready:false };
+  if (!run.startedAt) { run.startedAt = Math.max(1,now); run.lastTickAt = run.startedAt; }
+  const previous = Number(run.lastTickAt) || Number(run.startedAt) || now;
+  const delta = Math.max(0, Number(now) - previous);
+  run.elapsedMs += delta;
+  run.lastTickAt = Math.max(previous, Number(now));
+  const justExpired = !run.expired && run.elapsedMs >= run.limitMs;
+  if (justExpired) run.expired = true;
+  const ready = run.bossDefeated>=run.bossTotal && run.forcesTotal>0 && run.forcesDefeated/run.forcesTotal>=run.requiredForces;
+  if (ready) completeEndgameRun(run, now);
+  return { expired:run.expired, justExpired, ready, complete:run.complete };
+}
+
+export function completeEndgameRun(run, now = Date.now()) {
+  if (!run || run.complete) return false;
+  if (!run.startedAt) { run.startedAt = Math.max(1, now); run.lastTickAt = run.startedAt; }
+  if (now > run.lastTickAt) run.elapsedMs += now - run.lastTickAt;
+  run.lastTickAt = Math.max(Number(run.lastTickAt) || 0, now);
+  run.expired ||= run.elapsedMs >= run.limitMs;
+  if (run.bossDefeated < run.bossTotal || !run.forcesTotal || run.forcesDefeated/run.forcesTotal < run.requiredForces) return false;
+  run.timed = !run.expired && run.elapsedMs < run.limitMs;
+  run.complete = true;
+  run.result = evaluateEndgameAwards(run);
+  return true;
+}
+
+export function recordEndgameForceDeath(world, monster) {
+  const run=world?.endgameRun;
+  if (!run || run.complete || !isEndgameForce(monster, true)) return false;
+  const id=idFor(monster);
+  if (!run.forceIds.includes(id) || run.defeatedIds.includes(id)) return false;
+  run.defeatedIds.push(id); run.forcesDefeated++;
+  const s=run.stats;
+  if (monster.rank==='champion'||monster.rank==='elite'||monster.rank==='unique'||monster.rank==='nemesis'||monster.rank==='boss'||monster.rank==='raid') s.elitesDefeated++;
+  if (monster.rank==='unique'||monster.rank==='nemesis'||monster.rank==='boss'||monster.rank==='raid') s.rareDefeated++;
+  const tags=[...(monster.beast?['beast']:[]),...(monster.dragon?['dragon']:[]),...(monster.undead?['undead']:[]),...(monster.celestial||monster.holy?['celestial']:[]),...(monster.demon?['demon']:[]),...(monster.fly?['flying']:[])];
+  for (const tag of tags) if (s.enemyKindsByTag?.[tag]) s.enemyKindsByTag[tag].defeated++;
+  if (s._enemyKinds?.includes(String(monster.arch||monster.name||'').toLowerCase())) {
+    // Only mark a type defeated after the last finite instance of that type dies.
+    const stillAlive=world.creatures?.some(m=>isEndgameForce(m)&&m!==monster&&(m.arch||m.name)===(monster.arch||monster.name));
+    s._enemyKindsDefeated ||= []; const kind=String(monster.arch||monster.name||'').toLowerCase(); if (!stillAlive && !s._enemyKindsDefeated.includes(kind)) s._enemyKindsDefeated.push(kind);
+    s.enemyKindsDefeated=s._enemyKindsDefeated.length;
+  }
+  const pack=monster.enemyPackId || id;
+  s._deadPacks ||= [];
+  const packAlive=world.creatures?.some(m=>isEndgameForce(m)&&m!==monster&&(m.enemyPackId||idFor(m))===pack);
+  if (!packAlive && !s._deadPacks.includes(pack)) { s._deadPacks.push(pack); s.groupsDefeated++; }
+  s.currentKillStreak++; s.maxKillStreak=Math.max(s.maxKillStreak,s.currentKillStreak);
+  return true;
+}
+
+export function recordEndgameBossDeath(world, boss) {
+  const run=world?.endgameRun;
+  if(!run||run.complete||!boss) return false;
+  const id=idFor(boss);
+  if(!run.bossIds.includes(id)) return false;
+  if(boss.endgameBossDefeatRecorded) return false;
+  boss.endgameBossDefeatRecorded=true;
+  run.bossDefeated=Math.min(run.bossTotal,run.bossDefeated+1);
+  const maximum=Math.max(1,finite(boss.maxHp));
+  run.stats.bossScore=clamp01(1-(finite(boss.damageTakenDuringEncounter)||0)/maximum);
+  if(boss.isVelscour) run.stats.velscourEncounter=true;
+  return true;
+}
+
+/** Add only explicitly planned, finite later waves; summons and infinite spawns stay out. */
+export function registerEndgameForceSpawn(world, monster, { finiteEncounter=false, groupId=null } = {}) {
+  const run=world?.endgameRun;
+  if(!run||run.complete||!finiteEncounter||!isEndgameForce(monster)||monster.rank==='boss'||monster.rank==='raid') return false;
+  const id=idFor(monster);
+  if(run.forceIds.includes(id)) return false;
+  run.forceIds.push(id); run.forcesTotal++; monster.endgameForceId=id;
+  if(groupId) monster.enemyPackId=groupId;
+  const s=run.stats, kind=String(monster.arch||monster.name||'').toLowerCase();
+  s.expectedDamage+=Math.max(0,finite(monster.maxHp));
+  if(['champion','elite','unique','nemesis'].includes(monster.rank)) s.elitesAvailable++;
+  if(['unique','nemesis'].includes(monster.rank)) s.rareAvailable++;
+  s._enemyKinds ||= [];
+  if (!s._enemyKinds.includes(kind)) { s._enemyKinds.push(kind); s.enemyKindsAvailable=s._enemyKinds.length; }
+  const tags=[...(monster.beast?['beast']:[]),...(monster.dragon?['dragon']:[]),...(monster.undead?['undead']:[]),...(monster.celestial||monster.holy?['celestial']:[]),...(monster.demon?['demon']:[]),...(monster.fly?['flying']:[])];
+  for (const tag of tags) { const q=s.enemyKindsByTag[tag] ||= {available:0,defeated:0}; q.available++; }
+  s._knownPacks ||= [];
+  const pack=monster.enemyPackId || id;
+  if (!s._knownPacks.includes(pack)) { s._knownPacks.push(pack); s.groupsAvailable++; }
+  return true;
+}
+
+export function recordEndgameEvent(world, type, data = {}) {
+  const run=world?.endgameRun;
+  if (!run || run.complete) return false;
+  const s=run.stats, n=Math.max(0,finite(data.amount ?? data.value));
+  switch(type) {
+    case 'damage-dealt': s.damageDealt+=n; if(data.aoe) s.aoeDamage+=n; s.hits++; if(data.critical) s.criticalHits++; break;
+    case 'damage-taken': s.damageTaken+=n; break;
+    case 'damage-prevented': s.damagePrevented+=n; break;
+    case 'skill': s.skillActivations++; if(data.id) { const set=new Set(s.skillsUsed||[]); set.add(String(data.id)); s.skillsUsed=[...set]; } break;
+    case 'cooldown-opportunity': s.cooldownOpportunities++; break;
+    case 'combat-time': s.combatMs+=n; break;
+    case 'distance': s.distanceTravelled+=n; break;
+    case 'death': s.deaths++; s.currentKillStreak=0; break;
+    case 'destructible': if(data.available) s.destructiblesAvailable++; else s.destructiblesDestroyed++; break;
+    case 'optional': if(data.available) s.optionalAvailable++; else s.optionalCompleted++; break;
+    case 'exploration': if(data.available) s.explorationAvailable++; else s.explorationVisited++; break;
+    case 'gold': s.goldCollected+=n; break;
+    case 'treasure': if(data.available) s.treasureAvailable++; else s.treasureDiscovered++; break;
+    default: return false;
+  }
+  return true;
+}
+
+function frozenScoreStats(run) {
+  const s=run.stats, elapsed=run.elapsedMs, defeated=new Set(run.defeatedIds);
+  const remaining=Math.max(0,run.limitMs-elapsed);
+  const bossScore=run.bossTotal ? clamp01(run.bossDefeated/run.bossTotal) : 0;
+  return { ...s, skillsUsed:new Set(s.skillsUsed||[]), elapsedMs:elapsed, limitMs:run.limitMs,
+    speedRatio:divide(remaining,run.limitMs), forceRatio:divide(run.forcesDefeated,run.forcesTotal),
+    damageEfficiency:divide(s.damageDealt,s.damageDealt+s.damageTaken+1),bossScore,
+    forcesTotal:run.forcesTotal,forcesDefeated:run.forcesDefeated,bossTotal:run.bossTotal,bossDefeated:run.bossDefeated,
+    _defeated: defeated,
+  };
+}
+
+export function evaluateEndgameAwards(run) {
+  if (!run) return { awards:[UNRANKED_AWARD], timed:false };
+  if (run.expired || run.elapsedMs>=run.limitMs) return { awards:[UNRANKED_AWARD], timed:false };
+  const s=frozenScoreStats(run), awards=[];
+  for (const family of AWARD_FAMILIES) {
+    const result=metricScore(family.metric,s);
+    if (!result.eligible) continue;
+    let rank=0;
+    for(let i=0;i<AWARD_RANK_THRESHOLDS.length;i++) if(result.score>=AWARD_RANK_THRESHOLDS[i]) rank=i+1;
+    if (family.metric==='completionSpeed' && result.score>0) rank=Math.max(1,rank);
+    if (rank) awards.push(family.ranks[rank-1]);
+  }
+  // Rare standalone recognitions are deterministic predicates, never random rolls.
+  const checks={
+    'secret.untouchable': s.damageTaken<=0 && s.forcesDefeated>0,
+    'secret.one_against_all': s.maxKillStreak>=18,
+    'secret.deathless': s.deaths===0 && s.forcesTotal>=30 && s.forceRatio>=0.9,
+    'secret.the_last_second': s.elapsedMs<run.limitMs && run.limitMs-s.elapsedMs<=1000,
+    'secret.perfect_storm': s.forceRatio>=0.95 && s.damageEfficiency>=0.9 && divide(s.combatMs,s.elapsedMs)>=0.65,
+    'secret.absolute_dominion': s.elitesAvailable>=5 && s.elitesDefeated===s.elitesAvailable && s.bossScore>=0.9,
+    'secret.beyond_mortal_limits': s.forceRatio>=0.98 && s.speedRatio>=0.65 && s.damageEfficiency>=0.9,
+    'secret.the_collector': s.treasureAvailable>0 && divide(s.treasureDiscovered,s.treasureAvailable)>=0.95,
+    'secret.walking_apocalypse': s.damageDealt>0 && divide(s.aoeDamage,s.damageDealt)>=0.8 && s.maxKillStreak>=12,
+    'secret.fatebreaker': s.modifierCount>=4 && s.forcesTotal>0 && s.bossScore>=0.9 && s.forceRatio>=0.9,
+    'secret.velscour_s_bane': s.velscourEncounter===true && s.bossScore>=0.9 && s.speedRatio>=0.2,
+  };
+  if (s.recoveredFromDanger===true && s.forceRatio>=0.85 && s.bossScore>=0.75) checks['secret.against_all_odds']=true;
+  for(const award of SECRET_AWARDS) if(checks[award.id]) awards.push(award);
+  return { awards, timed:true };
+}
+
+export function endgameRewardBonus(awards, { upgradePct = 0 } = {}) {
+  const ranked=(awards||[]).filter(a=>Number.isInteger(a?.rank));
+  const secret=(awards||[]).filter(a=>String(a?.id||'').startsWith('secret.')).length;
+  const best=ranked.reduce((n,a)=>Math.max(n,a.rank),0);
+  const base=[0,5,10,20,30,40,50,65,80,100][best]||0;
+  const extra=ranked.length>1 ? ranked.slice().sort((a,b)=>b.rank-a.rank).slice(1).reduce((sum,a,i)=>sum+Math.max(1,a.rank*1.25/(i+2)),0) : 0;
+  const secretBonus=Math.min(10,secret*2.5);
+  const upgrade = Math.max(0, Math.min(12.5, finite(upgradePct)));
+  const awardPct = Math.max(0, Math.round(base+extra+secretBonus));
+  const rolls = Math.max(0,best-1)+Math.floor(Math.max(0,ranked.length-1)/2);
+  return Object.freeze({ goldPct:Math.min(150,Math.round(awardPct+upgrade)), xpPct:Math.min(150,Math.round(awardPct+upgrade)), lootRolls:Math.min(8,rolls+Math.min(2,Math.floor(upgrade/5))) });
+}
+
+export function serializeEndgameRun(run) {
+  if(!run) return null;
+  return { version:1,id:run.id,depth:run.depth,biome:run.biome,variant:run.variant,layoutSeed:run.layoutSeed,savedAtWall:Date.now(),
+    elapsedMs:run.elapsedMs,limitMs:run.limitMs,expired:run.expired,complete:run.complete,timed:run.timed,
+    forcesTotal:run.forcesTotal,forcesDefeated:run.forcesDefeated,requiredForces:run.requiredForces,
+    forceIds:run.forceIds.slice(),defeatedIds:run.defeatedIds.slice(),bossIds:run.bossIds.slice(),
+    bossDefeated:run.bossDefeated,bossTotal:run.bossTotal,stats:{...run.stats,skillsUsed:[...(run.stats.skillsUsed||[])],
+      _enemyKinds:[...(run.stats._enemyKinds||[])],_enemyKindsDefeated:[...(run.stats._enemyKindsDefeated||[])],_deadPacks:[...(run.stats._deadPacks||[])],_knownPacks:[...(run.stats._knownPacks||[])]},
+    rewardsGranted:run.rewardsGranted,progressionGranted:run.progressionGranted,rewardPayout:run.rewardPayout||null,result:run.result,openedChestIds:run.openedChestIds.slice(),lootSnapshot:run.lootSnapshot||[],lootSnapshotCaptured:!!run.lootSnapshotCaptured };
+}
+
+/** Restore the exact captured live ground-loot set after deterministic map generation. */
+export function restoreEndgameLootSnapshot(world, createLoot) {
+  const run = world?.endgameRun;
+  if (!run?.lootSnapshotCaptured || !Array.isArray(run.lootSnapshot) || typeof createLoot !== 'function') return 0;
+  for (const loot of [...(world.loot || [])]) world.removeLoot?.(loot);
+  let restored = 0;
+  for (const saved of run.lootSnapshot) {
+    if (!saved || !Number.isFinite(saved.x) || !Number.isFinite(saved.y) || !['item','gold','key','potion','orb_hp','orb_mp','orb_rejuv','orb_fury'].includes(saved.kind)) continue;
+    if (saved.kind === 'item' && !saved.item) continue;
+    const loot = createLoot(saved);
+    if (!loot) continue;
+    loot.t = Math.max(0, Number(saved.t) || 0);
+    world.addLoot(loot);
+    restored++;
+  }
+  return restored;
+}
+
+/** Idempotent per-character completion receipt shared by all completion rewards. */
+export function claimEndgameRun(character, run) {
+  if (!character || !run?.id) return false;
+  character.endgameRunClaims ||= {};
+  if (character.endgameRunClaims[run.id]) return false;
+  character.endgameRunClaims[run.id] = true;
+  const ids = Object.keys(character.endgameRunClaims);
+  if (ids.length > 128) for (const oldId of ids.slice(0, ids.length - 128)) delete character.endgameRunClaims[oldId];
+  return true;
+}
+
+/** A timed clear grants exactly one key and at most the next depth, never an award-scaled amount. */
+export function advanceTimedEndgameProgression(character, run) {
+  const depth = Math.floor(Number(run?.depth));
+  if (!character || !run?.timed || run.progressionGranted || !Number.isSafeInteger(depth) || depth <= 100) return null;
+  run.progressionGranted = true;
+  character.keys = Math.max(0, Math.floor(Number(character.keys) || 0)) + 1;
+  character.endgameHighestUnlockedDepth = Math.max(100, Math.floor(Number(character.endgameHighestUnlockedDepth) || 100), depth + 1);
+  return { keys:1, nextDepth:depth + 1, highestUnlockedDepth:character.endgameHighestUnlockedDepth };
+}

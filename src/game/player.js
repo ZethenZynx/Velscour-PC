@@ -241,7 +241,7 @@ export class Player extends Creature {
       markDiscount: Math.min(40, mk.discount), markSell: mk.sell,
       markPickupRadius: mk.pickupRadius, markShrineDuration: mk.shrineDuration,
       markPotionDuration: mk.potionDuration, markImpDamage: mk.impDamage,
-      markBounty: mk.bounty, markRiftRewards: mk.riftRewards, markRiftDamage: mk.riftDamage,
+      markBounty: mk.bounty, markEndgameRewards: mk.endgameRewards, markEndgameDamage: mk.endgameDamage,
       markBreachRewards: mk.breachRewards, markHeretic: mk.heretic,
       markAffixReduce: mk.affixReduce, markUnboundDamage: mk.unboundDamage,
       markEfficiency: mk.manaCost, markGemMastery: mk.gemTier,

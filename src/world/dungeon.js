@@ -273,7 +273,7 @@ function generateCastleKeepLayout(depth, biome, tileset, seed, layout) {
   };
 }
 
-/** opts.raid: a BOSS ROOM arena whatever the depth; opts.small: a 4 x 4 chunk maze (Abyssal Rifts, docs/ENDGAME.md). */
+/** opts.raid: a BOSS ROOM arena whatever the depth; opts.small: a compact 4 x 4 chunk maze. */
 function generateDungeonRaw(depth, biome, tileset, seed, opts = {}) {
   if (!opts.rift && (depth === FINAL_DEPTH || biome.id === 'throne')) return generateThrone(biome, tileset, seed, depth, !!opts.practiceVelscour, !!opts.unbound);
   const raid = opts.raid ?? isRaidDepth(depth);
@@ -445,7 +445,7 @@ function generateDungeonRaw(depth, biome, tileset, seed, opts = {}) {
   const roster = biome.roster && biome.roster.length ? biome.roster : ['ghoul', 'skeleton'];
   const rnd = () => rng.next();
   const looks = rollLooks(biome, rnd); // this level's bestiary: which art and palette swap each archetype gets
-  const dens = density(depth) * (opts.density || 1); // opts.density: Abyssal Rifts thin the packs (data/rifts.js RIFT_DENSITY)
+  const dens = density(depth) * (opts.density || 1);
   const pickArch = () => roster[Math.floor(Math.pow(rng.next(), 1.35) * roster.length)];
   const pickOrdinary = encounterPicker(roster, rng);
   const roomFloorSpot = (r) => {

@@ -14,6 +14,7 @@ import { reconcileBossDefeats } from './bosscompletion.js';
 import { resolveLootLanding } from './lootplacement.mjs';
 import { sheerUpdate } from './sheer.js';
 import { developerRecordingActive } from '../core/developer-session.js';
+import { isEndgameForce, registerEndgameForceSpawn } from './endgame-run.js';
 
 const CELL = 2;
 const LOOT_CELL = 8;
@@ -125,6 +126,7 @@ export class World {
     // never start inside a wall or prop: a body that overlaps one can't take a step
     if (this.map && !c.ghost && !c.isPlayer && !c.clutter) [c.x, c.y] = this.map.nudge(c.x, c.y, bodyR(c));
     this.creatures.push(c);
+    if (this.endgameRun && isEndgameForce(c)) registerEndgameForceSpawn(this, c, { finiteEncounter: true, groupId: c.enemyPackId || null });
     c._worldRenderOrder = ++this._creatureSerial;
     if (developerRecordingActive()) this.lifecycle.creaturesCreated++;
     if (Array.isArray(this.dungeonAffixes)) for (const id of this.dungeonAffixes) applyDungeonAffix(c, id);
@@ -232,7 +234,7 @@ export class World {
     this._lootTombstones = (this._lootTombstones || 0) + 1;
     this._lootRegistered = Math.max(0, (this._lootRegistered || 0) - 1);
     // Persist completion-hoard pickups immediately so reloads cannot duplicate a claimed reward.
-    if (l.riftCompletionReward && G.world === this) G.game?.autosave?.();
+    if ((l.endgameCompletionReward || l.riftCompletionReward) && G.world === this) G.game?.autosave?.();
     return true;
   }
   rebuildLootIndex() {

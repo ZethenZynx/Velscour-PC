@@ -576,11 +576,6 @@ function rollAct2Town(tileset, seed, isLastTry) {
     mat[I(altarBlockX, altarBlockY)] = 32;
   }
 
-  // Abyssal Rift Gate (for endgame): on the breach approach road
-  const rift = { x: breach.x + 4.5, y: breach.y + 0.5 };
-  keep[I(Math.floor(rift.x), Math.floor(rift.y))] = 1;
-  map.block[I(Math.floor(rift.x), Math.floor(rift.y))] = 0;
-
   // Braziers along the bazaar plaza and roads
   for (const road of roads) {
     for (let s = 5; s < road.length - 4; s += rng.int(8, 12)) {

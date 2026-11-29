@@ -17,8 +17,7 @@ import { dragonMuzzle, preloadDragons } from '../gfx/dragons3d.js';
 import { preloadBirds } from '../gfx/birds3d.js';
 import { bodyR, aloft } from '../world/map.js';
 import { profileRecord } from '../core/perfdiagnostics.js';
-import { toughness, danger, densityXp, riftHold, dmgScale, endgameScaling, endgameBaseLevel, FINAL_DEPTH } from '../data/depth.js';
-import { riftHpMul, riftDmgMul } from '../data/rifts.js';
+import { toughness, danger, densityXp, dmgScale, endgameScaling, endgameBaseLevel, FINAL_DEPTH } from '../data/depth.js';
 import { attachSlime, slimeUpdate, courtDef } from './slimecourt.js';
 import { grubUpdate, attachGrub, grubDef, rouseBrood } from './carriongrubs.js';
 import { ART_BY_ID, REVIVED, greaterSwap, rollLooks, uniqueSwap } from '../data/bestiary.js';
@@ -1618,14 +1617,6 @@ export function makeMonster(world, archId, biome, level, rank = 'normal', x = 0,
     B.hp = baseline.hp * scale.health;
     B.dmg = baseline.dmg * scale.damage;
   }
-  const riftTier = world.rift?.tier ?? world.riftTier;
-  if (riftTier != null) {
-    // Rifts stay anchored to the Depth 100 baseline, then apply the selected
-    // tier exactly once. Children and summons inherit already-scaled values.
-    B.hp *= riftHpMul(riftTier);
-    B.dmg *= riftDmgMul(riftTier);
-  }
-  if (world.riftHold) B.hp *= riftHold(level);
   if (isDesert(biome) && look === undefined) look = lookFor(world, archId);
   // Chest-only enemy art cannot be injected through ordinary scripts or randomized looks.
   // The chest interaction passes an explicit capability when it reveals the Mimic.

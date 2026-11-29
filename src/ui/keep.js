@@ -272,15 +272,15 @@ export const KeepUI = {
     const rows = heroes.map(({ save: h, me }) => {
       const R = (h.keep && h.keep.rec) || {}, tr = (h.keep && h.keep.have && h.keep.have.trophy.length) || 0;
       return `<tr class="${me ? 'me' : ''}"><td><b>${escapeHtml(h.name)}</b><br><span class="dim">${escapeHtml(CLASSES[h.classId]?.name || h.classId)}</span></td><td>${h.level || 1}</td><td>${h.deepest || 0}</td><td>${fmtInt(h.kills || 0)}</td>
-        <td>${h.breach?.best || 0}</td><td>${h.rifts?.best || 0}</td><td>${fmtT(R.clear?.t)}</td><td>${fmtT(R.raid?.t)}</td><td>${tr}</td></tr>`;
+        <td>${h.breach?.best || 0}</td><td>${fmtInt(h.keep?.st?.endgame || 0)}</td><td>${fmtT(R.clear?.t)}</td><td>${fmtT(R.raid?.t)}</td><td>${tr}</td></tr>`;
     });
-    page.appendChild(el('div', 'kp-chron', `<table><thead><tr><th>Hero</th><th>Level</th><th>Depth</th><th>Slain</th><th>Breach</th><th>Rift</th><th>Fastest depth</th><th>Fastest BOSS ROOM</th><th>Trophies</th></tr></thead><tbody>${rows.join('')}</tbody></table>`));
+    page.appendChild(el('div', 'kp-chron', `<table><thead><tr><th>Hero</th><th>Level</th><th>Depth</th><th>Slain</th><th>Breach</th><th>Timed Endgame clears</th><th>Fastest depth</th><th>Fastest BOSS ROOM</th><th>Trophies</th></tr></thead><tbody>${rows.join('')}</tbody></table>`));
     // the hall's records, the best of all heroes
     const best = (f, low = true) => { let b = null; for (const { save: h } of heroes) { const v = f(h); if (v == null) continue; if (!b || (low ? v < b.v : v > b.v)) b = { v, h }; } return b; };
     const rec = [
       ['Fastest depth cleared', best((h) => h.keep?.rec?.clear?.t), fmtT], ['Fastest BOSS ROOM', best((h) => h.keep?.rec?.raid?.t), fmtT], ['Fastest overworld trial', best((h) => h.keep?.rec?.region?.t), fmtT],
       ['Deepest descent', best((h) => h.deepest || 0, false), (v) => 'Depth ' + v], ['Highest Breach floor', best((h) => h.breach?.best || 0, false), (v) => 'Floor ' + v],
-      ['Highest Rift tier', best((h) => h.rifts?.best || 0, false), (v) => 'Tier ' + v], ['Most slain', best((h) => h.kills || 0, false), fmtInt],
+      ['Timed Endgame clears', best((h) => h.keep?.st?.endgame || 0, false), fmtInt], ['Most slain', best((h) => h.kills || 0, false), fmtInt],
     ];
     page.appendChild(el('div', 'kp-records', rec.map(([label, b, f]) => `<div><span>${label}</span><b>${b && b.v ? f(b.v) : '—'}</b><i>${b && b.v ? escapeHtml(b.h.name) : ''}</i></div>`).join('')));
   },

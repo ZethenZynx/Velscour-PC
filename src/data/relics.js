@@ -9,7 +9,6 @@
 import { chance, pick, clamp } from '../core/util.js';
 import { rollItem, affixValue, AFFIX_BY_STAT, GEMS, SIGILS, RELIC_HOOK, powerLevel, legendaryScale, LEGENDARY, RARITY_COMMON, RARITY_MYTHIC, WEAPONS, OFFHANDS, ARMORS, qualityAtDepth } from './items.js';
 import { G } from '../state.js';
-import { riftLootDepth, riftQualityRange } from './rifts.js';
 
 // ---------------------------------------------------------------- line values
 const MYTHIC = RARITY_MYTHIC;
@@ -307,17 +306,10 @@ export function makeCovenant(ilvl, opts = {}) {
   if (!pool.length) return null;
   const P = pick(pool);
   const world = opts.world || G.world;
-  // Rift gear must always obey the active Rift, even when a caller supplies a
-  // character depth or an overly generous maxRarity. Outside Rifts, preserve
-  // the existing source-provided campaign reward cap.
-  const activityDepth = world?.rift ? riftLootDepth(world.rift.tier)
-    : Number.isFinite(opts.depth) ? opts.depth : Number(world?.depth) || ilvl;
+  const activityDepth = Number.isFinite(opts.depth) ? opts.depth : Number(world?.depth) || ilvl;
   const progressionCap = qualityAtDepth(activityDepth);
-  const bounds = world?.rift ? riftQualityRange(world.rift.tier, G.char) : null;
-  const maxRarity = bounds
-    ? Math.min(progressionCap, bounds.max - 1, Number.isFinite(opts.maxRarity) ? opts.maxRarity : progressionCap)
-    : Number.isFinite(opts.maxRarity) ? opts.maxRarity : progressionCap;
-  const minRarity = bounds ? Math.min(maxRarity, bounds.min - 1) : 0;
+  const maxRarity = Number.isFinite(opts.maxRarity) ? Math.min(progressionCap, opts.maxRarity) : progressionCap;
+  const minRarity = 0;
   const rarity = Number.isFinite(opts.rarity) && opts.rarity >= minRarity && opts.rarity <= maxRarity ? opts.rarity : undefined;
   const it = rollItem(ilvl, { slot: P.slot, ...(rarity === undefined ? {} : { rarity }), maxRarity, minRarity, base: P.base, generic: true });
   it.cset = P.set;

@@ -38,7 +38,7 @@ def deployment_ignore(directory: str, names: list[str]) -> set[str]:
     base = Path(directory).resolve()
     relative = base.relative_to(ROOT)
     ignored = {
-        ".git", ".github", "node_modules", "__pycache__", ".pytest_cache",
+        ".git", ".github", "node_modules", "__pycache__", ".pytest_cache", "artifacts",
         "_site", "docs", "source_art", "reference_sheets", "qa",
         "template", "SHA256SUMS.txt",
     }
@@ -64,6 +64,10 @@ def deployment_ignore(directory: str, names: list[str]) -> set[str]:
         excluded.update(name for name in names if name != "textures")
     elif relative == Path("assets/source/castle3d"):
         excluded.update(name for name in names if name != "tex")
+    elif relative == Path("assets/ui/endgame-awards"):
+        # The combined atlas is retained in the repository for artwork edits;
+        # gameplay loads only the 283 separately validated, lossless icons.
+        excluded.add("sheets")
 
     # Project notes and local helper scripts are not part of the game UI.
     for name in names:

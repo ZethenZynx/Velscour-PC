@@ -1,5 +1,5 @@
 // Velscour Unbound (docs/ENDGAME.md): the rematch three Abyssal Keys open. The keys (c.keys) drop from BOSS ROOM bosses
-// past depth 600 under Heresy rank 10 and from completed Abyssal Rift Guardians (game/rifts.js reward table).
+// at high depth and from timed Infinite Endgame completions.
 // The fight itself is Velscour's five phases (game/velscour.js) with the Court of the Abyss, the Pact, the Abyssal Crown
 // and the Unbound Chains on top (setupUnbound, called by setupVelscour when world.unbound). game.enterUnbound builds it.
 //   The Court: two signature raid bosses (never the same two, nor last fight's pair; not the Pipe Organ), 0.8x a BOSS
@@ -35,7 +35,7 @@ export const unboundDepth = (floor) => Math.round(500 + Math.min(MAX_UNBOUND_DEP
  *  plain fight 5-6): his life on top of HP_MUL (he sits at the damage cap, so it mostly sizes his seals, shards and
  *  obelisks), his hits instead of DMG_MUL, the clock, the court's life and hits (of a BOSS ROOM boss's) and cast pace
  *  while he fights, the Pact's ward, the Crown's odds after the first win, an Unbound Chains obelisk's life (of his); the
- *  win's Abyssal items and Infernal Marks (a rift Guardian gives one item, Abyssal 10-60% of the time, and 1-8 Marks). */
+ *  win's Abyssal items and Infernal Marks. */
 export const UNBOUND = { hp: 2.4, dmg: 0.85, enrage: 20 * 60, courtHp: 0.8, courtDmg: 0.65, courtGap: 1.6, courtHeal: 0.35, pact: 0.4, pactFor: 120, crown: 0.25, obelisk: 0.035, abyssal: 3, marks: 20 };
 // the throne arena as a raid arena (Raid.inside, startInter's leap); the gate is off the map so its seal blocks nothing
 const ARENA = { x: 6, y: 4, w: 32, h: 27, cx: 22, cy: 17.5, gate: { x: -40, y0: -40, y1: -39 } };
@@ -79,7 +79,7 @@ export function keyChance(world, m) {
   if (!world || !m || !m.isRaid || m.raid?.court || m._keyRoll) return 0;
   m._keyRoll = true;
   let k = 0;
-  if (world.rift) k = world.rift.tier >= 10 ? clamp(0.12 + 0.005 * world.rift.tier, 0, 0.5) : 0;
+  if (world.endgameRun) k = 0; // timed completion keys are guaranteed once by the run claim; never double-roll.
   else if (world.unboundExploration) k = clamp(0.15 + 0.003 * world.unboundExploration.floor, 0.15, 0.5);
   else if (world.depth >= 400 && worldRank(world) >= KEYS_RANK) k = clamp(0.08 + 0.002 * (world.depth - 400), 0, 0.3);
   return k > 0 && G.forceKey ? 1 : k;

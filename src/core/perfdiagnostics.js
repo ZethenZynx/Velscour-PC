@@ -696,7 +696,7 @@ export function performanceReport() {
     character: G.char?.name || null, depth: G.world?.depth ?? null, environment: G.world?.biome?.name || G.world?.kind || null,
     gameplayContext: {
       worldId: G.world?.id ?? null, worldSeconds: Number((G.world?.time || 0).toFixed(2)), worldKind: G.world?.kind || null,
-      riftTier: G.world?.rift?.tier ?? null, characterClass: G.char?.classId || null, characterLevel: G.char?.level ?? null,
+      endgameRunDepth: G.world?.endgameRun?.depth ?? null, characterClass: G.char?.classId || null, characterLevel: G.char?.level ?? null,
       greedLevel: G.world?.greed ?? G.char?.greedLevel ?? G.char?.greed ?? 0, heresyRank: G.world?.heresy?.rank ?? null,
       enemies: lastSample?.enemies ?? null, inactiveEnemies: lastSample?.inactiveEnemies ?? null, kills: G.world?.kills ?? null,
     },

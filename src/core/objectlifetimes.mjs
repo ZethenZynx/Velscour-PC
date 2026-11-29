@@ -15,7 +15,7 @@ export const OBJECT_LIFETIMES = Object.freeze({
   orb: Object.freeze({ max: 90, fade: 5 }),
 });
 
-const PROTECTED_LOOT_FLAGS = ['riftCompletionReward', 'questItem', 'requiredProgression', 'protectedReward'];
+const PROTECTED_LOOT_FLAGS = ['endgameCompletionReward', 'riftCompletionReward', 'questItem', 'requiredProgression', 'protectedReward'];
 
 /** Returns true only for explicitly protected loot or required progression keys. */
 export function isProtectedGroundLoot(loot) {

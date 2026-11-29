@@ -171,7 +171,7 @@ import { hit, kill } from './combat.js';
 import { makeRaidBoss, RAID_BOSSES } from './raid.js';
 import { ART_BY_ID } from '../data/bestiary.js';
 import { applyBossMechanics } from './phobosbosses.js';
-import { dropChest, GroundItem } from './loot.js';
+import { dropChest, GroundItem, dropEndgameCompletionRewards } from './loot.js';
 import { initializeCharacterLootFilters } from './lootfilter.js';
 import { renderWorld, drawMinimap, preloadTownSheets, releaseTownSheets, propReach } from './render.js';
 import { controls } from './controls.js';
@@ -196,15 +196,13 @@ import { loadVelscourThrone } from '../gfx/velscourthrone.js';
 import { offerCommissions, setupCommissions, commissionClear, wantedBiomes, LINE_BY_ID, commState } from './commissions.js';
 import { titleScreen, hide as hideScreen, deathScreen, pauseMenu, helpDialog } from '../ui/screens.js';
 import { LoadingScreen } from '../ui/loading.js';
-// the Endgame (docs/ENDGAME.md): Heresies, Abyssal Rifts, Velscour Unbound, Infernal Marks
+// Infinite Endgame and shared endgame progression systems.
 import { endgameUnlocked, campaignVictoryRecorded, unlockEndgame, endgame, canEarnInfernalMarks } from './endgame.js';
 import { heresySpawns, heresyWorld, heresyBegin, heresyTick, heresyMonster, heresiesOf, heresyRank, HERESY_MAX_RANK, worldRank, MARKS_RANK, spawnHeresyEncounters } from './heresies.js';
-import { createRiftRun, riftTick, riftOpen, riftDepth, riftLevel, fmtTime, riftLeave, requestRiftReturn, restoreRiftCompletion, activatePylon, riftDeathPenalty, RIFT_QUOTA, RIFT_DENSITY } from './rifts.js';
-import { PYLONS, normalizeRiftTier, riftRewardProgressionDepth, riftHpMul, riftDmgMul } from '../data/rifts.js';
 import { unboundReady, spendKeys, keysOf, canEnterUnbound, spendUnboundKey, unboundWaypoints, MAX_UNBOUND_DEPTH, isUnboundCheckpointFloor, unboundDepth } from './unbound.js';
-import { grantMarks, grantMarksWithBonus, saveMarkXp, prepareCharacterMarkProgress } from './marks.js';
+import { grantMarksWithBonus, saveMarkXp, prepareCharacterMarkProgress } from './marks.js';
+import { createEndgameRun, tickEndgameRun, endgameRunProgress, serializeEndgameRun, restoreEndgameLootSnapshot, recordEndgameBossDeath, recordEndgameEvent, completeEndgameRun, endgameRewardBonus, evaluateEndgameAwards, isEndgameForce, endgameClockNow, claimEndgameRun, advanceTimedEndgameProgression } from './endgame-run.js';
 import { Heresies } from '../ui/heresies.js';
-import { Rifts } from '../ui/rifts.js';
 import { Marks } from '../ui/marks.js';
 import { MacrosUI } from '../ui/macros.js';
 import { REGIONS, regionOf, parseRegionWord, regionNeeds, rollRegionVariant } from './regions.js';
@@ -403,10 +401,7 @@ export const game = {
     applyUILayoutSettings();
     setTimeout(() => {
       if (G.char !== c || (G.world && G.world.kind !== 'town')) return;   // (a test or the skull has already taken the hero elsewhere)
-      if (c.riftCompletionPending) {
-        this.restoreRiftCompletion(c);
-        return;
-      }
+      if (c.riftCompletionPending?.version === 1) this.recoverLegacyEndgameLoot(c);
       if (fresh) {
         UI.centerMsg('HERRINGTON HOLLOW', 'The last town above the abyss', 3.5);
         UI.log(`Welcome, ${escapeHtml(c.name)}. Visit the vendors, then step into the <b style="color:#ff8050">portal</b> at the edge of town.`, '#ffe2a0');
@@ -421,7 +416,7 @@ export const game = {
   autosave() {
     if (!G.char) return false;
     const saveStart = developerRecordingActive() ? profileStart() : 0;
-    this.snapshotRiftCompletion(G.char);
+    this.snapshotEndgameRun(G.char);
     const characterSaved = writeSave(G.char);
     const marksSaved = saveMarkXp();   // post-level-cap per-hero XP progress (game/marks.js)
     saveT = 0;
@@ -429,31 +424,125 @@ export const game = {
     return characterSaved && marksSaved;
   },
 
-  snapshotRiftCompletion(char) {
-    const world = G.world, R = world?.rift;
-    if (!R?.done || R.failed || R.completion?.returning) return;
-    char.riftCompletionPending = {
-      version: 1, tier: normalizeRiftTier(R.tier), seed: world.riftSeed,
-      biomeId: world.biome?.id || 'catacombs', mixId: world.riftMixId || null, mixFlipped: !!world.riftMixFlipped,
-      player: { x: G.player?.x, y: G.player?.y },
-      result: R.result || {}, completion: { ...R.completion },
-      loot: (world.loot || []).filter((l) => l?.riftCompletionReward && !l._lootRemoved)
-        .map((l) => ({ x: l.x, y: l.y, kind: l.kind, item: l.item, amount: l.amount, t: l.t, z: l.z }))
-        .filter((l) => Number.isFinite(l.x) && Number.isFinite(l.y) && ['item', 'gold', 'key'].includes(l.kind)),
-    };
+  // A prior Rift build could serialize unclaimed, already-earned completion
+  // drops before returning to town. Preserve those exact drops once; never
+  // reconstruct the old mode or grant its rewards a second time.
+  recoverLegacyEndgameLoot(char = G.char) {
+    const pending = char?.riftCompletionPending;
+    const town = G.world;
+    if (!pending || pending.version !== 1 || G.char !== char || town?.kind !== 'town') return false;
+    const allowed = new Set(['item', 'gold', 'key']);
+    const drops = Array.isArray(pending.loot) ? pending.loot : [];
+    const recovered = [];
+    try {
+      for (const saved of drops) {
+        if (!saved || !allowed.has(saved.kind) || !Number.isFinite(saved.x) || !Number.isFinite(saved.y) || (saved.kind === 'item' && !saved.item)) continue;
+        const [x, y] = town.map?.randomNear?.(G.player?.x || 0, G.player?.y || 0, 2) || [G.player?.x || 0, G.player?.y || 0];
+        const loot = new GroundItem(x, y, saved.kind, { item:saved.item, amount:saved.amount, t:saved.t, z:saved.z });
+        town.addLoot(loot);
+        recovered.push(loot);
+      }
+      char.riftCompletionPending = null;
+      this.autosave();
+      if (recovered.length) UI.log(`${recovered.length} previously earned completion drop${recovered.length === 1 ? ' was' : 's were'} recovered in town.`, '#bcecff');
+      return true;
+    } catch (error) {
+      // Keep the source payload intact if any part of the recovery cannot be
+      // applied, so a later load can retry without silently losing rewards.
+      for (const loot of recovered) town.removeLoot?.(loot);
+      console.error('Legacy completion loot recovery failed:', error);
+      return false;
+    }
   },
 
-  async restoreRiftCompletion(char) {
-    const pending = char?.riftCompletionPending;
-    if (!pending || pending.version !== 1) return false;
-    const biome = BIOME_BY_ID[pending.biomeId] || BIOME_BY_ID.catacombs;
-    const mix = pending.mixId ? BIOME_BY_ID[pending.mixId] : null;
-    await this.loadLevelArt(biome, mix).catch((e) => console.warn(e));
-    // A character switch during asynchronous asset loading must never restore the
-    // prior character's completed Rift over the newly selected character.
-    if (G.char !== char || char.riftCompletionPending !== pending) return false;
-    this.buildRift(normalizeRiftTier(pending.tier), biome, mix, Number(pending.seed) || Math.floor(Math.random() * 1e9), { restoreCompletion: pending, mixFlipped: !!pending.mixFlipped });
+  snapshotEndgameRun(char = G.char) {
+    const world = G.world, run = world?.endgameRun;
+    if (!char || !run) return false;
+    if (run.startedAt && !run.complete) {
+      const now = endgameClockNow();
+      const last = Number(run.lastTickAt) || Number(run.startedAt);
+      run.elapsedMs += Math.max(0, now - last);
+      run.lastTickAt = Math.max(last, now);
+      if (run.elapsedMs >= run.limitMs) run.expired = true;
+    }
+    char.activeEndgameRun = {
+      version: 1, layoutSeed: Number(world.environmentTrapSeed) || 0,
+      depth: run.depth, biome: run.biome, variant: run.variant,
+      state: serializeEndgameRun(run),
+    };
+    run.lootSnapshot = (world.loot || []).filter((loot) => loot && !loot._lootRemoved && ['item','gold','key','potion','orb_hp','orb_mp','orb_rejuv','orb_fury'].includes(loot.kind))
+      .map((loot) => ({ x:loot.x, y:loot.y, kind:loot.kind, amount:loot.amount, item:loot.item, fades:loot.fades, t:loot.t, completionReward:!!loot.endgameCompletionReward }))
+      .filter((loot) => Number.isFinite(loot.x) && Number.isFinite(loot.y));
+    run.lootSnapshotCaptured = true;
+    char.activeEndgameRun.state = serializeEndgameRun(run);
     return true;
+  },
+
+  startEndgameRunClock(world = G.world) {
+    const run = world?.endgameRun;
+    if (!run || run.startedAt || run.complete || G.world !== world) return false;
+    run.startedAt = endgameClockNow();
+    run.lastTickAt = run.startedAt;
+    this.autosave();
+    return true;
+  },
+
+  checkEndgameCompletion(world = G.world) {
+    const run = world?.endgameRun, char = G.char;
+    if (!run || !char || G.world !== world || world.endgameCompletionApplied) return false;
+    const now = endgameClockNow();
+    if (!run.complete) {
+      const result = tickEndgameRun(run, now);
+      if (!result.complete && !completeEndgameRun(run, now)) return false;
+    }
+    world.endgameCompletionApplied = true;
+    world.endgameCompletionResult = run.result || evaluateEndgameAwards(run);
+    const first = claimEndgameRun(char, run);
+    if (first) {
+      char.endgameAwardIds ||= [];
+      for (const award of run.result?.awards || []) {
+        if (award?.id && !char.endgameAwardIds.includes(award.id)) char.endgameAwardIds.push(award.id);
+      }
+      char.cleared ||= {};
+      char.cleared[run.depth] = true;
+      char.deepest = Math.max(Number(char.deepest) || 0, run.depth);
+      this.brokeThrough(run.depth);
+      if (run.timed) this.awardFloorClear(run.depth, G.player?.st?.markEndgameRewards || 0);
+      recordDepth(world, run.depth);
+      if (run.timed) {
+        const progression = advanceTimedEndgameProgression(char, run);
+        world.endgameNextDepthUnlocked = progression?.nextDepth || null;
+      }
+      if (run.timed && !run.rewardsGranted) {
+        const reward = endgameRewardBonus(run.result?.awards || [], { upgradePct:G.player?.st?.markEndgameRewards || 0 });
+        const payout = dropEndgameCompletionRewards(world, reward);
+        world.endgameRewardPayout = payout;
+        run.rewardPayout = payout;
+      }
+    }
+    const exit = world.portals?.find((portal) => portal.type === 'exit');
+    if (exit) { exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - collect loot or return'; }
+    addEffect(new Ring(exit?.x || G.player?.x || 0, exit?.y || G.player?.y || 0, 0.2, 3, 1, '#40a0ff', 5));
+    sfx('gate');
+    UI.showEndgameCompletion?.(this.endgameCompletionData(world));
+    UI.refresh();
+    this.autosave();
+    return true;
+  },
+
+  endgameCompletionData(world = G.world) {
+    const run = world?.endgameRun, result = world?.endgameCompletionResult || run?.result;
+    if (!run) return null;
+    const progress = endgameRunProgress(run);
+    return { biome: run.biome, name: world.biome?.name || run.biome, variant: run.variant,
+      depth: run.depth, timed: !!run.timed, expired: !!run.expired, elapsedMs: run.elapsedMs,
+      limitMs: run.limitMs, remainingMs: Math.max(0, run.limitMs-run.elapsedMs),
+      forcesDefeated: run.forcesDefeated, forcesTotal: run.forcesTotal, forcePct: Math.floor(progress.forces*100), requiredForces: Math.round(run.requiredForces*100),
+      bossDefeated: run.bossDefeated, bossTotal: run.bossTotal, deaths: run.stats?.deaths||0,
+      awards: result?.awards || [], rewardBonus: result?.timed ? endgameRewardBonus(result.awards, { upgradePct:G.player?.st?.markEndgameRewards || 0 }) : { goldPct:0,xpPct:0,lootRolls:0 },
+      keys: run.timed ? 1 : 0, nextDepth: world.endgameNextDepthUnlocked || null,
+      goldReward: (world.endgameRewardPayout || run.rewardPayout)?.gold || 0, xpReward: (world.endgameRewardPayout || run.rewardPayout)?.xp || 0,
+    };
   },
 
   quitToTitle() {
@@ -480,6 +569,10 @@ export const game = {
   setWorld(world, start, oldWorld) {
     const transitionStarted = developerRecordingActive() ? profileStart() : 0;
     const p = G.player;
+    if (oldWorld && oldWorld !== world && oldWorld.endgameRun) {
+      if (oldWorld.endgameAbandonRun && G.char) G.char.activeEndgameRun = null;
+      else this.snapshotEndgameRun();
+    }
     if (oldWorld && oldWorld !== world && audioDiagnosticsEnabled()) {
       const from = { worldId: oldWorld.id, kind: oldWorld.kind, environment: oldWorld.biome?.name || oldWorld.kind, depth: oldWorld.depth ?? null };
       const to = { worldId: world.id, kind: world.kind, environment: world.biome?.name || world.kind, depth: world.depth ?? null };
@@ -490,9 +583,8 @@ export const game = {
     }
     if (oldWorld?.map?.ghostTrain && oldWorld !== world) stopIronExpressWhistleSfx();
     if (oldWorld?.keep && !world?.keep) releaseKeepArt();
-    UI.hideRiftCompletion();
+    UI.hideEndgameCompletion?.();
     if (oldWorld && oldWorld !== world) clearWorldObjectBuffs(p);
-    if (oldWorld && oldWorld.rift && oldWorld !== world) riftLeave(oldWorld); // walking out of an unfinished rift is a fail
     const keep = this.carrySummons(oldWorld);
     clearVfx();
     UI.closeAll();
@@ -890,6 +982,13 @@ export const game = {
 
   /** The deepest floor the town portal can open on: any floor down to one past the deepest cleared. */
   maxPortalFloor(c = G.char) {
+    // Existing Endgame saves are migrated to an explicit highest-unlocked
+    // depth. From then on only timed completion can unlock the next one;
+    // clearing or re-entering an expired run never advances this boundary.
+    const unlockedEndgame = Math.floor(Number(c?.endgameHighestUnlockedDepth) || 0);
+    if (c && (Number(c.depth) > FINAL_DEPTH || unlockedEndgame > FINAL_DEPTH)) {
+      return Math.min(MAX_DEPTH, Math.max(FINAL_DEPTH + 1, Number(c.depth) || FINAL_DEPTH + 1, unlockedEndgame));
+    }
     return Math.min(MAX_DEPTH, Math.max(1, c?.depth || 1, (c?.deepest || 0) + 1));
   },
 
@@ -1014,7 +1113,6 @@ export const game = {
           <div class="portal-mode-tabs" style="display:flex;gap:8px;justify-content:center;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:10px;">
             <button type="button" class="btn portal-tab-btn tab-campaign" data-mode="campaign" style="flex:1;padding:6px 12px;font-size:12px;font-weight:bold;">Campaign &amp; Torment (1+)</button>
             <button type="button" class="btn portal-tab-btn tab-unbound" data-mode="unbound" style="flex:1;padding:6px 12px;font-size:12px;font-weight:bold;${canUnbound ? '' : 'opacity:0.4;'}" ${canUnbound ? '' : 'disabled title="Complete the 100-depth campaign to unlock"'}><span style="color:#20e0ff;">✦</span> Unbound Exploration (1–100)</button>
-            <button type="button" class="btn portal-tab-btn tab-rifts" data-mode="rifts" style="flex:1;padding:6px 12px;font-size:12px;font-weight:bold;color:#8feaff;border-color:rgba(32,224,255,0.45);${canUnbound ? '' : 'opacity:0.4;'}" ${canUnbound ? '' : 'disabled title="Defeat Velscour at Depth 100 to unlock"'}>Abyssal Rifts</button>
           </div>
 
           <div class="portal-pane portal-campaign-pane">
@@ -1086,7 +1184,6 @@ export const game = {
     const box = dialog.box;
     const tabCampaign = box.querySelector('.tab-campaign');
     const tabUnbound = box.querySelector('.tab-unbound');
-    const tabRifts = box.querySelector('.tab-rifts');
     const paneCampaign = box.querySelector('.portal-campaign-pane');
     const paneUnbound = box.querySelector('.portal-unbound-pane');
 
@@ -1173,11 +1270,6 @@ export const game = {
 
     tabCampaign.addEventListener('click', () => { sfx('ui'); setMode('campaign'); });
     if (canUnbound) tabUnbound.addEventListener('click', () => { sfx('ui'); setMode('unbound'); });
-    if (canUnbound) tabRifts.addEventListener('click', () => {
-      sfx('ui');
-      dialog.close();
-      this.confirmRift(undefined, { backToDepths: true });
-    });
 
     const set = (v, fromTyping = false) => {
       const n = parseInt(v, 10);
@@ -1364,7 +1456,6 @@ export const game = {
           } else if (['heresy', 'heresies', 'altar'].includes(message.trim().toLowerCase())) { close(); Heresies.open(); }
           else if (['marks', 'infernal marks'].includes(message.trim().toLowerCase())) { close(); Marks.open(); }
           else if (['macro', 'macros'].includes(message.trim().toLowerCase())) { close(); MacrosUI.open(); }
-          else if (['rift', 'rifts', 'abyssal rift'].includes(message.trim().toLowerCase())) { close(); this.confirmRift(); }
           else if (message.trim().toLowerCase() === 'tower') {
             close();
             this.teleportToBiome(BIOME_BY_ID.serpentine_tower);
@@ -1668,7 +1759,10 @@ export const game = {
         console.warn(e);
         c.nextBiome = biome.id;
         UI.log(`${biome.name} could not be generated. Your selected destination is saved so you can retry.`, '#ff8060');
-      } finally { await LoadingScreen.hide(); }
+      } finally {
+        await LoadingScreen.hide();
+        if (G.world === w) this.startEndgameRunClock(w);
+      }
     }, 40);
   },
 
@@ -1688,7 +1782,8 @@ export const game = {
     // the two overworlds that save their progress per depth rebuild the same map after a town trip
     const reg = regionOf(biome);
     const kept = biome.id === 'sea_of_sand' ? c.seaOfSandRuns[depth] : forest ? c.darkForestRuns[depth] : reg && reg.kept ? reg.kept(c, depth) : null;   // (a region may keep its map per depth: the mountains)
-    const seed = kept ? kept.seed : (Math.random() * 1e9) | 0;
+    const resumeCandidate = c.activeEndgameRun?.version === 1 && c.activeEndgameRun.depth === depth && c.activeEndgameRun.biome === biome.id ? c.activeEndgameRun : null;
+    const seed = kept ? kept.seed : resumeCandidate?.layoutSeed ? resumeCandidate.layoutSeed : (Math.random() * 1e9) | 0;
     const sky = biome.id === 'skyship', sea = !!biome.sea;
     const generateAt = (layoutSeed) => reg ? reg.generate(depth, biome, layoutSeed) : forest ? generateDarkForest(depth, biome, tileset, layoutSeed)
       : sky ? generateSkyship(depth, biome, layoutSeed, castle3dState())
@@ -1823,11 +1918,17 @@ export const game = {
         rolled.chestType = 'standard'; rolled.tint = null;
         rolled.label = `${rolled.label.split(' ')[0]} Starter Chest`;
       }
+      const chestId = `${index}:${Math.round(ch.x*100)}:${Math.round(ch.y*100)}`;
       return {
-        ...ch, ...rolled, opened: false, reach: 1.3,
+        ...ch, ...rolled, opened: false, endgameChestId:chestId, reach: 1.3,
         use() {
-          if (this.opened) return;
+          if (this.opened || world.endgameRun?.openedChestIds?.includes(chestId)) return;
           this.opened = true;
+          const recordOpened = () => {
+            if (!world.endgameRun || world.endgameRun.openedChestIds.includes(chestId)) return;
+            world.endgameRun.openedChestIds.push(chestId);
+            recordEndgameEvent(world, 'treasure', { available:false });
+          };
           sfx('chest');
           if (this.chestType === 'mimic') {
             const arch = pickMonsterArchetype(world);
@@ -1846,8 +1947,10 @@ export const game = {
               mimic.aura = '#b84c2f';
               mimic.onDeath = () => {
                 sfx('gold');
+                recordOpened();
                 dropChest(world, rewardChest, depth);
                 sparkle(mimic.x, mimic.y, 20, '#ffd060', 24, 0.6);
+                G.game?.autosave?.();
               };
               world.add(mimic);
               addEffect(new Ring(spawn.x, spawn.y, 0.18, 1.15, 0.42, '#c84b32', 3, { z: 3 }));
@@ -1859,6 +1962,7 @@ export const game = {
             // If this area has no usable archetype or safe spawn position, preserve
             // the chest reward rather than trapping the hero or creating an invalid enemy.
           }
+          recordOpened();
           if (this.chestType === 'explosive') {
             floatText(this.x, this.y, 34, 'TRAP!', '#ff7040', 11);
             const source = world.creatures.find((creature) => creature.team === 'enemy') || {
@@ -1873,6 +1977,7 @@ export const game = {
           sfx('gold');
           dropChest(world, this, depth);
           sparkle(this.x, this.y, 20, this.tint || '#ffd060', 20, 0.5);
+          if (world.endgameRun) G.game?.autosave?.();
         },
       };
     });
@@ -1987,6 +2092,15 @@ export const game = {
       sfx('boss');
     };
     world.onBossKilled = (m) => {
+      if (world.endgameRun) {
+        if (world.dungeonAffixes.includes('twin_guardians') && world.creatures.some((enemy) => enemy.team === 'enemy' && enemy.rank === 'boss' && !enemy.dead)) return;
+        if (m.raid && m.raid.court) return;
+        this.awardHeresyBounty(world, m);
+        world.overworldScenario?.bossDefeated?.(m);
+        recordEndgameBossDeath(world, m);
+        this.checkEndgameCompletion(world);
+        return;
+      }
       if (biome.overworld && !forest && !castle && !forsakenWilds) return;
       if (world.dungeonAffixes.includes('twin_guardians') && world.creatures.some((enemy) => enemy.team === 'enemy' && enemy.rank === 'boss' && !enemy.dead)) return;
       if (m.raid && m.raid.court) return; // one of Velscour Unbound's court: not the fight's end
@@ -2031,7 +2145,7 @@ export const game = {
       }
       if (m.isVelscour && !world.practice && depth === FINAL_DEPTH) {
         // Defeating Velscour is the sole campaign clear and opens all existing endgame activities.
-        if (unlockEndgame()) UI.log('<b style="color:#20e0ff">The Endgame opens.</b> The Altar of Heresy and Abyssal Rifts in the Portal to the Depths answer to every hero now.', '#a0f0ff');
+        if (unlockEndgame()) UI.log('<b style="color:#20e0ff">The Endgame opens.</b> The Altar of Heresy and Infinite Endgame answer to every hero now.', '#a0f0ff');
       }
       this.autosave();
     };
@@ -2130,6 +2244,43 @@ export const game = {
       world.portals.push(portal); return portal;
     });
     spawnGuaranteedImp(world);
+    // Beta-labelled environments that are in the shared Infinite Endgame pool
+    // are selectable content, not an exemption from timed-run objectives.
+    const endgameEligible = depth > FINAL_DEPTH && endgameUnlocked(c) && !world.unbound && !world.unboundExploration && !world.breach && !world.practice;
+    if (endgameEligible && !world.boss && !world.creatures.some((m) => m.team === 'enemy' && (m.rank === 'boss' || m.rank === 'raid') && !m.dead)) {
+      const bossArch = pick(world.roster) || pickMonsterArchetype(world) || 'demon';
+      const requested = Array.isArray(gen.boss) ? gen.boss : gen.exit;
+      const bossPos = requested && world.map.walkable(requested[0], requested[1]) ? requested : world.map.randomNear(gen.start[0], gen.start[1], Math.max(4, Math.min(world.map.w,world.map.h)/3));
+      const guardian = makeMonster(world, bossArch, biome, lvl + 2, 'boss', bossPos[0], bossPos[1]);
+      guardian.name = `${biome.name} Guardian`;
+      guardian.endgameRequiredBoss = true;
+      heresyMonster(guardian, heresies);
+      world.add(guardian); world.boss = guardian;
+      G.ui?.event?.({ category: 'dungeon.objective', text: `${guardian.name} guards the Infinite Endgame exit.`, meta: { data: { depth, environment: biome.id } } });
+    }
+    if (endgameEligible) {
+      const restored = resumeCandidate?.state?.version === 1 && resumeCandidate.state.biome === biome.id &&
+        Number(resumeCandidate.state.layoutSeed) === Number(acceptedSeed) ? resumeCandidate.state : null;
+      world.endgameRun = createEndgameRun(world, { character: c, restored });
+      world.endgameRun.layoutSeed = acceptedSeed;
+      world.endgameRun.openedChestIds ||= [];
+      world.endgameRun.stats.treasureAvailable = Math.max(Number(world.endgameRun.stats.treasureAvailable)||0, gen.chests?.length||0);
+      for (const chest of world.chests || []) if (world.endgameRun.openedChestIds.includes(chest.endgameChestId)) chest.opened = true;
+      // Deterministic generation recreates its initial drops on reload. Replace
+      // those drops with the captured live set so neither ordinary nor timed
+      // completion loot duplicates while the player is collecting after a clear.
+      restoreEndgameLootSnapshot(world, (saved) => new GroundItem(saved.x, saved.y, saved.kind, { item:saved.item, amount:saved.amount, fades:saved.fades, endgameCompletionReward:!!saved.completionReward }));
+      world.endgameRun.expired ||= world.endgameRun.elapsedMs >= world.endgameRun.limitMs;
+      if (world.endgameRun.complete && c.endgameRunClaims?.[world.endgameRun.id]) {
+        world.endgameCompletionApplied = true;
+        world.endgameCompletionResult = world.endgameRun.result;
+        const exit = world.portals?.find((portal) => portal.type === 'exit');
+        if (exit) { exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - collect loot or return'; }
+      }
+      this.snapshotEndgameRun(c);
+    } else if (c.activeEndgameRun && (c.activeEndgameRun.depth !== depth || c.activeEndgameRun.biome !== biome.id)) {
+      c.activeEndgameRun = null;
+    }
     announceDungeonAffixes(world);
     if (biome.id === 'castle') { world.ambientFx = gen.variant?.look?.ambient || null; c.lastCastle = gen.variant?.id; }
     if (biome.overworld && !sky && !sea && !biome.cave && !gen.dunes && (!reg || reg.wilds)) {
@@ -2183,6 +2334,7 @@ export const game = {
       UI.log('Activate the glowing shrine and complete its objective to open the exit.', '#ffe2a0');
     }
     else if (!c.tips.dungeon) { c.tips.dungeon = true; setTimeout(() => UI.log('Find the exit portal. It stays sealed until the depth\'s guardian is slain. The blue portal returns you to town.', '#ffe2a0'), 1500); }
+    if (world.endgameRun?.complete && world.endgameCompletionApplied) UI.showEndgameCompletion?.(this.endgameCompletionData(world));
     this.autosave();
   },
 
@@ -2192,7 +2344,7 @@ export const game = {
 
   awardHeresyBounty(world, boss) {
     const c = G.char, H = world?.heresy;
-    if (!H || H.rank < 30 || !H.encounters?.bounty || world.rift || world.unbound || world.unboundExploration || !(world.raid || boss?.isRaid || boss?.raid)) return false;
+    if (!H || H.rank < 30 || !H.encounters?.bounty || world.unbound || world.unboundExploration || !(world.raid || boss?.isRaid || boss?.raid)) return false;
     const key = this.heresyRunKey(world);
     c.heresyRewards ||= { bountyClaims: {}, sanctumClaims: {}, retributionClaims: {}, throneComplete: false };
     c.heresyRewards.bountyClaims ||= {};
@@ -2423,25 +2575,22 @@ export const game = {
 
   useTownPortal() {
     const w = G.world;
-    if (w?.rift?.done) { requestRiftReturn(w, false); return; }
     UI.dialog({
       title: 'Return to Town?',
-      html: `<p>You will return to Herrington Hollow. ${w?.breach ? `Floor ${w.breach.floor} of the Eternal Breach` : w?.rift ? `The Rift (Tier ${w.rift.tier}) collapses behind you; it` : w?.unbound ? 'Velscour Unbound' : `Depth ${G.char.depth}`} will be re-forged when you come back.</p>`,
+      html: `<p>You will return to Herrington Hollow. ${w?.breach ? `Floor ${w.breach.floor} of the Eternal Breach` : w?.unbound ? 'Velscour Unbound' : `Depth ${G.char.depth}`} will be re-forged when you come back.</p>`,
       buttons: [{ label: 'Stay' }, { label: 'Return', fn: () => { sfx('portal'); this.enterTown(); } }],
     });
   },
 
   useExit(world, exit) {
     const c = G.char;
-    if (world.rift) {
-      // Compatibility for older already-open Rift instances: a stale exit
-      // click now routes through completion safeguards instead of a portal.
-      if (world.rift.done) requestRiftReturn(world, false);
-      else { floatText(exit?.x || 0, exit?.y || 0, 70, 'The Rift Guardian still stands.', '#ff6040', 13, { life: 1.6 }); sfx('error'); }
+    if (world.endgameRun) {
+      if (!world.endgameRun.complete || !exit?.active) { floatText(exit?.x || 0, exit?.y || 0, 70, 'Sealed - complete both Infinite Endgame objectives!', '#ff6040', 13, { life: 1.6 }); sfx('error'); return; }
+      this.endgamePortalChoice(world);
       return;
     }
     const canUseExit = !!exit?.active;
-    if (!canUseExit) { floatText(exit?.x || 0, exit?.y || 0, 70, world.breach ? 'Sealed - the Breach Heart still beats!' : world.rift ? 'Sealed - the Guardian still stands!' : world.biome?.id === 'dark_forest' ? 'Sealed - defeat the Forest Guardian!' : world.biome?.id === 'castle' ? 'Sealed - defeat the Castle Guardian!' : world.biome?.id === 'overworld' ? 'Sealed - defeat the Forsaken Guardian!' : world.overworldScenario ? 'Sealed - complete the shrine trial!' : 'Sealed - slay the guardian!', '#ff6040', 13, { life: 1.6 }); sfx('error'); return; }
+    if (!canUseExit) { floatText(exit?.x || 0, exit?.y || 0, 70, world.breach ? 'Sealed - the Breach Heart still beats!' : world.biome?.id === 'dark_forest' ? 'Sealed - defeat the Forest Guardian!' : world.biome?.id === 'castle' ? 'Sealed - defeat the Castle Guardian!' : world.biome?.id === 'overworld' ? 'Sealed - defeat the Forsaken Guardian!' : world.overworldScenario ? 'Sealed - complete the shrine trial!' : 'Sealed - slay the guardian!', '#ff6040', 13, { life: 1.6 }); sfx('error'); return; }
     const actFinale = actFinaleExit(world.depth);
     if (actFinale && world.depth < FINAL_DEPTH && !world.unbound && !world.practice) {
       sfx('portal');
@@ -2479,6 +2628,49 @@ export const game = {
       if (c.summitRuns) delete c.summitRuns[world.depth];
       this.portalChoice(world);
     }
+  },
+
+  endgamePortalChoice(world) {
+    const c = G.char, run = world?.endgameRun;
+    if (!c || !run?.complete || world !== G.world) return;
+    const next = run.timed && run.depth < MAX_DEPTH ? run.depth + 1 : null;
+    const ids = next ? biomeChoices(c, next, 3).filter((id) => !!BIOME_BY_ID[id]) : [];
+    const cards = ids.map((id) => ({ id, biome: BIOME_BY_ID[id] }));
+    let selected = 0;
+    const html = `<p>${run.timed
+      ? `Depth ${run.depth} is complete. Your timed success unlocked only Depth ${next}. Collect the remaining loot before choosing where to go.`
+      : `Depth ${run.depth} is complete, but the timer expired. You may collect the remaining loot, replay this depth, or return to town.`}</p>
+      ${cards.length ? `<div class="pc-row">${cards.map((card, i) => `<button type="button" class="pc-card${i===0?' sel':''}" data-i="${i}" style="--pc:${card.biome.torch||'#ff8040'}"><i class="pc-swirl"></i><b class="pc-name">${escapeHtml(card.biome.name)}</b><span class="pc-tag">Depth ${next}</span></button>`).join('')}</div>` : ''}`;
+    const abandon = () => { world.endgameAbandonRun = true; c.activeEndgameRun = null; };
+    const dialog = UI.dialog({
+      title: `Depth ${run.depth} Cleared`, html, cls: 'portal-choice', closable: true,
+      buttons: [
+        { label: 'Cancel' },
+        { label: 'Return to Town', fn: () => {
+          abandon();
+          if (next) {
+            const card = cards[selected] || cards[0];
+            if (card) { c.depth = next; c.nextBiome = card.id; takeBiome(c, card.id, next); }
+            else c.depth = Math.min(MAX_DEPTH, Math.max(run.depth, Number(c.endgameHighestUnlockedDepth)||run.depth));
+          } else c.depth = run.depth;
+          sfx('portal'); this.enterTown(); this.autosave();
+        } },
+        { label: `Replay Depth ${run.depth}`, fn: () => {
+          abandon(); c.depth = run.depth; c.nextBiome = run.biome; c.dungeonAffixes = normalizeDungeonAffixIds(c.nextAffixes || c.dungeonAffixes);
+          sfx('portal'); this.enterDungeon();
+        } },
+        ...(next && cards.length ? [{ label: `Enter Depth ${next}`, cls: 'red', fn: () => {
+          const card = cards[selected]; abandon(); c.depth = next; c.nextBiome = card.id; takeBiome(c, card.id, next);
+          c.dungeonAffixes = normalizeDungeonAffixIds(c.nextAffixes || c.dungeonAffixes); c.nextAffixes = [...c.dungeonAffixes];
+          c.greedAffixPreview = c.greedLevel > 0 ? { level:greedOf(c), depth:next, environment:card.id, ids:[...c.dungeonAffixes] } : null;
+          sfx('portal'); this.enterDungeon();
+        } }] : []),
+      ],
+    });
+    dialog.box.querySelectorAll('.pc-card').forEach((button) => button.addEventListener('click', () => {
+      selected = Number(button.dataset.i) || 0; sfx('ui');
+      dialog.box.querySelectorAll('.pc-card').forEach((card) => card.classList.toggle('sel', card === button));
+    }));
   },
 
   /**
@@ -2556,11 +2748,11 @@ export const game = {
     }));
   },
 
-  awardFloorClear(depth) {
+  awardFloorClear(depth, rewardBonus = 0) {
     const c = G.char;
     if (!c) return;
     if (depth > FINAL_DEPTH) {
-      grantMarks(1, `for clearing Depth ${depth}`, G.world);
+      grantMarksWithBonus(1, `for clearing Depth ${depth}`, G.world, rewardBonus);
     }
   },
 
@@ -2581,9 +2773,9 @@ export const game = {
   onPlayerDeath(src) {
     const c = G.char;
     const w = G.world;
+    if (w?.endgameRun) { w.endgameRun.stats.deaths++; w.endgameRun.stats.currentKillStreak = 0; this.snapshotEndgameRun(c); }
     keepDeath();
     if (w && w.breach) return this.breachDeath(src);
-    if (w && w.rift) return this.riftDeath(src);
     if (w && (w.unbound || w.unboundExploration)) return this.unboundDeath(src);
     const { depth } = heresyDeathProgression(c, w);
     if (w?.heresyChallenge) this.restoreHeresyChallengeProgress(w);
@@ -2601,7 +2793,7 @@ export const game = {
       deathScreen(depth, killer, () => {
         // Keep the selected Greed level. A changed environment receives a fresh saved affix preview on entry.
         c.depth = Math.max(1, depth || c.depth || 1);
-        c.nextBiome = drawBiome(c, c.depth);
+        if (!w?.endgameRun) c.nextBiome = drawBiome(c, c.depth);
         delete c.mountainRuns; delete c.summitRuns;   // the mountains' checkpoints don't outlive a death
         const p = G.player;
         p.dead = false;
@@ -2640,7 +2832,7 @@ export const game = {
         finally { if (artStarted) profileExternalTiming('breach.requiredArtLoad', artStarted, { floor, biome: BREACH_BIOME.id, async: true }); }
       } catch (e) { console.warn(e); }
       try {
-        LoadingScreen.setProgress(55, 'Forging the shattered rift…');
+        LoadingScreen.setProgress(55, 'Forging the endgame dungeon…');
         const buildStarted = performanceProfilerEnabled() ? performance.now() : 0;
         try { this.buildBreach(floor); }
         finally { if (buildStarted) profileExternalTiming('breach.buildAndSpawn', buildStarted, { floor, biome: BREACH_BIOME.id, depth: breachDepth(floor), creatures: G.world?.creatures?.length || 0, mapTiles: (G.world?.map?.w || 0) * (G.world?.map?.h || 0) }); }
@@ -2760,179 +2952,11 @@ export const game = {
     }, 1700);
   },
 
-  // ------------------------------------------------------------ ABYSSAL RIFTS (docs/ENDGAME.md)
-  /** The rift gate: pick a tier (ui/rifts.js) and step in. Refused until the Endgame is open. */
-  confirmRift(tier, { backToDepths = false } = {}) {
-    if (!endgameUnlocked()) { UI.log(`<b style="color:#20e0ff">The Abyssal Rift</b> is sealed: slay Velscour at Depth ${FINAL_DEPTH} to open it for every hero.`, '#a0f0ff'); sfx('error'); return null; }
-    return Rifts.open(tier, { onBack: backToDepths ? () => this.confirmDungeon() : null });
-  },
-  enterRift(tier) {
-    const c = G.char;
-    if (!endgameUnlocked() || this.riftLoading) return;
-    tier = Math.min(riftOpen(c), normalizeRiftTier(tier));
-    const pool = BIOMES.filter((b) => !b.overworld && !b.beta && !b.challenge && !b.tower && !b.cave && b.id !== 'throne' && b.id !== c.lastRift);
-    const biome = pick(pool.length ? pool : BIOMES.filter((b) => !b.overworld)) || BIOME_BY_ID.catacombs;
-    c.lastRift = biome.id;
-    const mix = mixPartner(biome);
-    LoadingScreen.show({
-      title: 'Abyssal Rift',
-      subtitle: `Tier ${tier} · ${biome.name}`,
-      text: `Into the Abyssal Rift — Tier ${tier}…`,
-      progress: 15,
-    });
-    sfx('portal');
-    this.riftLoading = true;
-    setTimeout(async () => {
-      try {
-        LoadingScreen.setProgress(30, 'Breaching dimensional folds…');
-        await this.loadLevelArt(biome, mix);
-      } catch (e) { console.warn(e); }
-      try {
-        this.riftLoading = false;
-        LoadingScreen.setProgress(55, 'Weaving rift chaos…');
-        this.buildRift(tier, biome, mix);
-        const w = G.world;
-        LoadingScreen.setProgress(75, 'Empowering champions…');
-        await loadArtFor([...w.creatures.map((m) => m.art), ...(w.looks ? w.looks.ids() : [])], true).catch((e) => console.warn(e));
-        LoadingScreen.setProgress(90, 'Igniting the beacon…');
-        await warmLevelArt(w);
-        releaseLevelArt(biome, w);
-        LoadingScreen.setProgress(100, 'Arriving…');
-      } finally { await LoadingScreen.hide(); }
-    }, 40);
-  },
-  /** A rift level: a small maze and a BOSS ROOM arena; independent Rift tiers scale its difficulty. */
-  buildRift(tier, biome = BIOME_BY_ID.catacombs, mix = null, seed = G.riftSeed ?? Math.floor(Math.random() * 1e9), { restoreCompletion = null, mixFlipped = Math.random() < 0.5 } = {}) {
-    tier = normalizeRiftTier(tier);
-    const c = G.char, old = G.world, depth = riftDepth(tier), lvl = riftLevel(tier);
-    const tileset = mix ? mixedTileSet(biome, mix, mixFlipped) : biomeTileSet(biome);
-    keepTileSets(tileset);
-    const gen = generateDungeon(depth, biome, tileset, seed, { rift: true, raid: true, small: true, density: RIFT_DENSITY });
-    const world = new World('dungeon', { map: gen.map, tileset, biome, depth, props: gen.props, torches: gen.torches, wallHangings: gen.wallHangings, looks: gen.looks, townTiles: null, buildings: [], environmentTrapSeed: seed, environmentVariant: gen.variant?.id || `rift-${tier}` });
-    world.riftMixId = mix?.id || null;
-    world.riftMixFlipped = !!(mix && mixFlipped);
-    world.impAreaKey = `rift:${tier}:${biome.id}`;
-    world.rooms = gen.rooms || [];
-    world.riftHold = true; // preserves the Depth 100 baseline; Rift tier scaling is applied separately.
-    world.riftTier = tier; // available to monster construction before the live run object exists.
-    world.riftSeed = seed;
-    world.chests = gen.chests.map((ch) => ({ ...ch, opened: false, reach: 1.3, use() { if (this.opened) return; this.opened = true; sfx('chest'); sfx('gold'); dropChest(world, this, depth); sparkle(this.x, this.y, 20, '#ffd060', 20, 0.5); } }));
-    // Spawn 1-2 Pylons in non-start rooms
-    const pylonRooms = shuffle((gen.rooms || []).filter((r) => r.mx > 0 && Math.hypot(r.mx - gen.start[0], r.my - gen.start[1]) > 8));
-    const chosenPylons = shuffle(PYLONS.slice()).slice(0, 2);
-    for (let pi = 0; pi < chosenPylons.length && pi < pylonRooms.length; pi++) {
-      const pdef = chosenPylons[pi];
-      const pr = pylonRooms[pi];
-      const [px, py] = gen.map.walkable(pr.mx, pr.my) && gen.map.circleFree(pr.mx, pr.my, 0.3) ? [pr.mx, pr.my] : gen.map.randomNear(pr.mx, pr.my, 2.5);
-      if (!gen.map.walkable(px, py)) continue;
-      world.chests.push({
-        x: px, y: py, opened: false, reach: 1.5, dot: pdef.color, pylon: true,
-        label: pdef.name,
-        use() {
-          if (this.opened) return;
-          this.opened = true;
-          this.label = `${pdef.name} (Spent)`;
-          activatePylon(world, pdef);
-        },
-      });
-    }
-    const [sx, sy] = gen.start;
-    let tp = gen.townPortal || [sx + 1.6, sy - 0.6];
-    if (!gen.map.walkable(tp[0], tp[1])) tp = gen.map.randomNear(sx, sy, 2);
-    world.portals = [{ x: tp[0], y: tp[1], type: 'town', active: true, color: '#3a8aff', reach: 1.6, label: 'Town Portal', use: () => this.useTownPortal() }];
-    for (const s of gen.spawns) {
-      if (s.rank === 'raid' || s.rank === 'boss') continue; // the Guardian stirs at the quota (game/rifts.js)
-      const variant = Math.random() < 0.4 ? 1 : 0, trait = rollTrait(world, Math.min(depth, 500));
-      const packMembers = [];
-      for (let i = 0; i < s.n; i++) {
-        const [x, y] = i === 0 ? [s.x, s.y] : gen.map.randomNear(s.x, s.y, 1.6);
-        const rank = s.rank === 'unique' ? (i === 0 ? 'unique' : 'normal') : s.rank;
-        const m = makeMonster(world, s.arch, biome, lvl + (rank === 'normal' ? 0 : 1), rank, x, y, variant, s.look);
-        if (s.rank === 'unique' && i > 0) { m.affixes = []; m.name = m.name + ' Minion'; }
-        if (trait && i === 0) applyTrait(m, trait);
-        world.add(m); packMembers.push(m);
-      }
-      assignPackLeader(world, packMembers, biome, depth, s);
-    }
-    world.roster = [...new Set(gen.spawns.filter((s) => s.arch && !['raid', 'boss'].includes(s.rank)).map((s) => s.arch))];
-    world.rift = createRiftRun(world, gen, tier, {
-      onWin: () => { UI.refresh(); this.autosave(); },
-      onFail: () => this.autosave(),
-      onBack: () => { if (G.world === world) { stopMusic(); this.enterTown(); UI.log(`The Rift threw you back into Herrington Hollow. Tier ${tier} waits at the gate.`, '#a0f0ff'); } },
-    });
-    if (!restoreCompletion) c.rifts.runs = (c.rifts.runs || 0) + 1;
-    setupWorldObjects(world, gen.start, { special: true });
-    setupDungeonEvent(world, null, { start: gen.start });
-    world.onBossAwake = (m) => { UI.centerMsg(m.name, `${m.title}${m.raid && m.raid.mods.length ? ' · ' + m.raid.modText() : ''}`, 3); sfx('boss'); };
-    world.onBossKilled = () => {}; // riftWin handles it
-    this.setWorld(world, gen.start, old);
-    if (restoreCompletion) {
-      // Rebuild a safe, completed instance rather than replaying the Guardian or reward trigger.
-      for (const enemy of [...world.creatures]) if (enemy.team === 'enemy') world.remove(enemy);
-      world.boss = null; world.raid = null;
-      const savedPosition = restoreCompletion.player;
-      if (Number.isFinite(savedPosition?.x) && Number.isFinite(savedPosition?.y) && world.map.walkable(savedPosition.x, savedPosition.y) && world.map.circleFree(savedPosition.x, savedPosition.y, G.player?.r || 0.35)) {
-        G.player.x = savedPosition.x; G.player.y = savedPosition.y;
-      }
-      for (const saved of Array.isArray(restoreCompletion.loot) ? restoreCompletion.loot : []) {
-        if (!['item', 'gold', 'key'].includes(saved.kind) || (saved.kind === 'item' && !saved.item) || !Number.isFinite(saved.x) || !Number.isFinite(saved.y)) continue;
-        const [x, y] = world.map.walkable(saved.x, saved.y) ? [saved.x, saved.y] : world.map.randomNear(gen.start[0], gen.start[1], 3);
-        const loot = new GroundItem(x, y, saved.kind, { item: saved.item, amount: saved.amount });
-        loot.z = Math.max(0, Number(saved.z) || 0); loot.t = Math.max(0, Number(saved.t) || 0); loot.riftCompletionReward = true;
-        world.addLoot(loot);
-      }
-      restoreRiftCompletion(world, restoreCompletion);
-    } else {
-      spawnGuaranteedImp(world);
-    }
-    world.darkK = Math.max(world.darkK || 0, 0.25);
-    HUD.setArea('Abyssal Rift', `Tier ${tier} · ${biome.name} · health ${riftHpMul(tier).toExponential(2)}× · damage ${riftDmgMul(tier).toExponential(2)}×`);
-    playMusic('wilds', { delay: 2 }); setAmbience(biome.id);
-    if (!restoreCompletion) UI.centerMsg('ABYSSAL RIFT', `Tier ${tier} · ${fmtTime(world.rift.limit)} on the clock`, 3);
-    if (!restoreCompletion) UI.log(`<b style="color:#20e0ff">Abyssal Rift Tier ${tier}</b> (${biome.name}): slay ${Math.round(100 * RIFT_QUOTA)}% of the rift's monsters to wake the Guardian in the arena. Health and damage compound by 10% and 6% per tier above Tier 1. Faster timed wins open more tiers.`, '#a0f0ff');
-    this.autosave();
-  },
-  /** Death in a rift: back to town with no Defiance, the descent untouched. */
-  riftDeath(src) {
-    const c = G.char, R = G.world?.rift;
-    c.deaths = (c.deaths || 0) + 1;
-    if (c.rifts) c.rifts.deaths = (c.rifts.deaths || 0) + 1;
-    if (R) riftDeathPenalty(G.world);
-    if (!R || R.left <= 0) {
-      if (R && !R.done) R.failed = true;
-      G.smiteArmed = false;
-      const killer = src ? (src.owner ? src.owner.name : src.name) : null;
-      stopMusic();
-      this.autosave();
-      setTimeout(() => {
-        deathScreen(R ? riftDepth(R.tier) : 500, killer, () => {
-          const p = G.player;
-          p.dead = false; p.buffs = []; p.recompute(); p.hp = p.maxHp; p.mana = p.maxMana;
-          this.enterTown();
-          UI.log(`The Rift collapsed. Tier ${R ? R.tier : 1} waits at the gate.`, '#a0f0ff');
-        }, { where: `in Abyssal Rift Tier ${R ? R.tier : 1}`, note: 'The timer ran out from death penalties. Try the tier again, or a lower one.' });
-      }, 1500);
-      return;
-    }
-    // Time remaining: respawn at start with brief invulnerability
-    const p = G.player;
-    setTimeout(() => {
-      p.dead = false; p.buffs = []; p.recompute(); p.hp = p.maxHp; p.mana = p.maxMana;
-      if (G.world?.gen?.start) {
-        p.x = G.world.gen.start[0];
-        p.y = G.world.gen.start[1];
-        G.world.map.rememberPosition(p);
-      }
-      p.invuln = 4;
-      UI.centerMsg('RESPAWNED', 'Return to the fight before the timer expires', 2.0);
-    }, 1500);
-  },
-
   // ------------------------------------------------------------ VELSCOUR UNBOUND & UNBOUND EXPLORATION (docs/ENDGAME.md)
   /** 1 Abyssal Key (or free when reached via descent / Hearthstone): the rematch on his throne at Floor 100 with the Court of the Abyss. */
   async enterUnbound(floor = 100, costKey = true) {
     const c = G.char;
-    if (costKey && !unboundReady(c)) { UI.log(`<b style="color:#20e0ff">Velscour Unbound</b> needs 1 Abyssal Key (you hold ${keysOf(c)})${endgameUnlocked(c) ? '' : ` and Velscour slain at Depth ${FINAL_DEPTH}`}. Keys drop from Abyssal Rift Guardians and high Bosses.`, '#a0f0ff'); sfx('error'); return false; }
+    if (costKey && !unboundReady(c)) { UI.log(`<b style="color:#20e0ff">Velscour Unbound</b> needs 1 Abyssal Key (you hold ${keysOf(c)})${endgameUnlocked(c) ? '' : ` and Velscour slain at Depth ${FINAL_DEPTH}`}. Keys drop from high-depth bosses and timed Infinite Endgame completions.`, '#a0f0ff'); sfx('error'); return false; }
     if (costKey) spendUnboundKey(c);
     if (costKey && hearthPortalActive()) closeHearthPortals();
     const depth = 500, biome = BIOME_BY_ID.throne;
@@ -2985,7 +3009,7 @@ export const game = {
       return this.enterUnbound(100, costKey);
     }
     if (costKey && !canEnterUnbound(c)) {
-      UI.log(`<b style="color:#20e0ff">Unbound Exploration</b> requires 1 Abyssal Key (you hold ${keysOf(c)}). Keys drop from Abyssal Rift Guardians and high Bosses.`, '#a0f0ff');
+      UI.log(`<b style="color:#20e0ff">Unbound Exploration</b> requires 1 Abyssal Key (you hold ${keysOf(c)}). Keys drop from high-depth bosses and timed Infinite Endgame completions.`, '#a0f0ff');
       sfx('error');
       return false;
     }
@@ -3540,7 +3564,6 @@ export const game = {
         else if (!w.sky && !w.seaRun) happeningsTick(w, dt);
         else eventImpsTick(w, dt);
         if (w.kind !== 'town') dungeonEventTick(w, dt);
-        if (w.rift) riftTick(w, dt); // the Abyssal Rift's clock (game/rifts.js)
         if (w.heresy) heresyTick(w, dt); // the Heresies as monsters appear, the Legion's hellgates (game/heresies.js; the Breach has no happenings tick)
         madnessTick(dt);
         hearthTick(dt);
@@ -3551,6 +3574,14 @@ export const game = {
       } else {
         input.endFrame();
       }
+    }
+    if (G.world === w && w.endgameRun?.startedAt && !w.endgameRun.complete) {
+      const timer = tickEndgameRun(w.endgameRun, endgameClockNow());
+      if (timer.justExpired) {
+        UI.log('<b style="color:#ff8a70">The completion time has expired.</b> You may finish the dungeon, but this run cannot award a key, unlock a depth or grant timed awards.', '#ffab8f');
+        this.autosave();
+      }
+      if (timer.complete) this.checkEndgameCompletion(w);
     }
     if (!G.cine) camera.follow(p.x, p.y, dt);
     camera.update(dt);

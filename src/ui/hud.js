@@ -23,6 +23,7 @@ import { dungeonAffixIconURL } from './dungeonaffixicons.js';
 import { appendEnemyHistory, createEnemyHistorySaveQueue, loadEnemyHistory } from './enemyhistory.js';
 import { profileEnd, profileRecord, profileStart } from '../core/perfdiagnostics.js';
 import { BOSS_HEALTH_LAYOUT, HEALTH_BAR_CLASSES, bossFrameTrackBounds, drawHealthBarFrame, healthBarClass, healthBarSettings, healthBarSummaryText, healthBarValueText, healthBarVisible, healthBarAffixText, healthBarStatusText, preloadHealthBarArt } from './healthbars.mjs';
+import { endgameRunProgress } from '../game/endgame-run.js';
 
 preloadHealthBarArt();
 function redrawTargetHealthBarFrame() {
@@ -768,19 +769,28 @@ export const HUD = {
       set('bossExtra', '', (v) => { $('#boss-extra').textContent = v; });
       set('bossWard', false, (v) => { $('#boss-bar').classList.toggle('warded', v); });
     }
-    // the Abyssal Rift's clock and quota (game/rifts.js)
-    const R = w && w.rift;
-    set('rift', R ? `${R.tier}|${Math.ceil(R.left)}|${R.pct}|${R.guardian ? 1 : 0}|${R.done ? 1 : 0}|${R.failed ? 1 : 0}|${activeBoss ? 1 : 0}` : '', (v) => {
-      $('#rift-bar').classList.toggle('hidden', !R);
-      if (!R) return;
-      const left = Math.ceil(R.left);
-      $('#rift-tier').textContent = `Tier ${R.tier}`;
-      $('#rift-clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-      $('#rift-fill').style.width = (R.done ? 100 : R.pct) + '%';
-      $('#rift-pct').textContent = R.done ? 'closed' : R.failed ? 'collapsed' : R.guardian ? 'the Guardian' : R.pct + '%';
-      $('#rift-bar').classList.toggle('urgent', !R.done && !R.failed && left <= 60);
-      $('#rift-bar').classList.toggle('boss', !!activeBoss);
-      $('#rift-bar').classList.toggle('guard', !!R.guardian && !R.done && !R.failed);
+    // Retain the existing tracker node and custom HUD placement while it now
+    // reports Infinite Endgame's clock and combined objectives.
+    const run = w?.endgameRun;
+    const progress = run ? endgameRunProgress(run) : null;
+    set('rift', run ? `${run.depth}|${Math.ceil(progress.remainingMs/1000)}|${Math.floor(progress.forces*100)}|${run.bossDefeated}|${run.bossTotal}|${progress.expired}|${activeBoss ? 1 : 0}|${run.complete}` : '', () => {
+      const bar = $('#rift-bar');
+      bar.classList.toggle('hidden', !run);
+      bar.classList.remove('urgent', 'boss', 'guard');
+      if (!run) return;
+      const left = Math.ceil(progress.remainingMs / 1000);
+      $('#rift-tier').textContent = `Depth ${run.depth}`;
+      $('#rift-clock').textContent = progress.expired
+        ? `+${Math.floor(Math.max(0, progress.elapsedMs-run.limitMs)/60000)}:${String(Math.floor(Math.max(0, progress.elapsedMs-run.limitMs)/1000)%60).padStart(2,'0')}`
+        : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+      const requiredPct = Math.max(1, Math.round(run.requiredForces * 100));
+      $('#rift-fill').style.width = `${Math.min(100, progress.forces * 100 / requiredPct)}%`;
+      const forceText = `${run.forcesDefeated}/${run.forcesTotal} forces (${Math.floor(progress.forces*100)}%/${requiredPct}%)`;
+      const bossText = progress.bossDone ? 'Boss complete' : `Boss ${run.bossDefeated}/${run.bossTotal}`;
+      $('#rift-pct').textContent = `${forceText} · ${bossText}${progress.expired ? ' · Overtime' : ''}`;
+      bar.classList.toggle('urgent', !progress.expired && !run.complete && left <= 60);
+      bar.classList.toggle('boss', !!activeBoss);
+      bar.classList.toggle('guard', !progress.bossDone && !run.complete);
     });
     const forest = w?.biome?.id === 'dark_forest';
     const breach = !!w?.breach;

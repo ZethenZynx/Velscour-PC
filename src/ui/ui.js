@@ -74,8 +74,7 @@ export const UI = {
   pointerX: 0,
   pointerY: 0,
   hasPointerPosition: false,
-  riftCompletionEl: null,
-  riftCompletionActions: null,
+  endgameCompletionEl: null,
   tipIdentity: null,
   tipIdentityFn: null,
   get modal() { return this.modalCount > 0; },
@@ -564,69 +563,42 @@ export const UI = {
   clearCenterMsg() { clearTimeout(this.msgT); this.msgEl.style.opacity = '0'; },
   clearLog() { this.logEl.innerHTML = ''; },
 
-  /** A non-modal Rift completion card: world input remains available behind it. */
-  showRiftCompletion(data, actions = {}) {
-    this.hideRiftCompletion();
-    const card = el('section', 'rift-completion', `
-      <div class="rift-completion-kicker">ABYSSAL RIFT COMPLETE</div>
-      <h2>ABYSSAL GUARDIAN DEFEATED</h2>
-      <div class="rift-completion-tier"></div>
-      <div class="rift-completion-summary"></div>
-      <div class="rift-completion-unlocks"></div>
-      <div class="rift-completion-rewards"></div>
-      <div class="rift-completion-warning" role="status" aria-live="polite"></div>
-      <div class="rift-completion-countdown"><strong></strong><span>Returning to town in</span></div>
-      <div class="rift-completion-track"><i></i></div>
-      <div class="rift-completion-actions"></div>`);
+  /** Non-modal Infinite Endgame results: the player remains in control to collect loot. */
+  showEndgameCompletion(data = {}) {
+    this.hideEndgameCompletion();
+    const awards = Array.isArray(data.awards) ? data.awards : [];
+    const card = el('section', 'endgame-completion', `
+      <button type="button" class="endgame-completion-close" aria-label="Close completion summary">×</button>
+      <div class="endgame-completion-kicker">INFINITE ENDGAME · DEPTH ${Math.max(1, Number(data.depth) || 1)}</div>
+      <h2>${data.timed ? 'DUNGEON CLEARED' : 'OBJECTIVES COMPLETE'}</h2>
+      <div class="endgame-completion-summary"></div>
+      <div class="endgame-completion-rewards"></div>
+      <div class="endgame-award-grid" aria-label="Performance awards"></div>
+      <div class="endgame-completion-actions"><span>Collect remaining loot, then use the exit portal when ready.</span></div>`);
     card.addEventListener('pointerdown', (event) => event.stopPropagation());
-    const button = (label, cls, fn) => {
-      const b = el('button', `btn ${cls || ''}`, label);
-      b.type = 'button'; b.addEventListener('click', (event) => { event.stopPropagation(); sfx('ui'); fn?.(); });
-      return b;
-    };
-    const actionRow = card.querySelector('.rift-completion-actions');
-    actionRow.append(button('Return Now', 'red', () => actions.onReturn?.(false)));
-    actionRow.append(button('More Time (+30s)', '', () => actions.onMoreTime?.()));
-    card._setWarning = (show) => {
-      if (card._warningState === !!show) return;
-      card._warningState = !!show;
-      const warning = card.querySelector('.rift-completion-warning');
-      warning.replaceChildren();
-      actionRow.replaceChildren();
-      if (show) {
-        warning.textContent = 'Uncollected completion rewards remain on the ground. Collect them or confirm that you want to leave them behind.';
-        actionRow.append(button('Collect Remaining Rewards (+30s)', '', () => actions.onCollect?.()));
-        actionRow.append(button('Return to Town Anyway', 'red', () => actions.onReturn?.(true)));
-      } else {
-        actionRow.append(button('Return Now', 'red', () => actions.onReturn?.(false)));
-        actionRow.append(button('More Time (+30s)', '', () => actions.onMoreTime?.()));
-      }
-    };
-    this.riftCompletionEl = card;
-    this.riftCompletionActions = actions;
+    card.querySelector('.endgame-completion-close').addEventListener('click', () => this.hideEndgameCompletion());
+    card.querySelector('.endgame-completion-summary').textContent =
+      `${Math.floor((Number(data.elapsedMs) || 0) / 60000)}:${String(Math.floor((Number(data.elapsedMs) || 0) / 1000) % 60).padStart(2, '0')} · ` +
+      `${data.forcesDefeated || 0}/${data.forcesTotal || 0} forces · ${data.bossDefeated || 0}/${data.bossTotal || 0} required bosses`;
+    const reward = data.timed ? data.rewardBonus || {} : {};
+    card.querySelector('.endgame-completion-rewards').textContent = data.timed
+      ? `+${data.keys || 0} completion key · Depth ${data.nextDepth || data.depth + 1} unlocked · +${data.goldReward || 0} gold · +${data.xpReward || 0} XP · ${reward.lootRolls || 0} bonus loot rolls`
+      : 'Time expired: no completion key, next-depth unlock, or timed performance rewards.';
+    const grid = card.querySelector('.endgame-award-grid');
+    if (!awards.length) grid.textContent = 'No performance awards earned.';
+    for (const [index, award] of awards.entries()) {
+      const node = el('figure', 'endgame-award-card', `<img src="${escapeHtml(award.asset || '')}" alt=""><figcaption>${escapeHtml(award.name || 'Award')}</figcaption>`);
+      node.style.setProperty('--award-reveal-delay', `${Math.min(index, 24) * 115}ms`);
+      node.title = award.id || award.name || 'Performance award';
+      grid.append(node);
+      setTimeout(() => { if (node.isConnected) { node.classList.add('revealed'); sfx('infernal_mark', 0.18, 0.94 + Math.min(index, 8) * 0.025); } }, 100 + index * 115);
+    }
+    this.endgameCompletionEl = card;
     $('#hud')?.append(card);
-    this.updateRiftCompletion(data);
   },
-  updateRiftCompletion(data = {}) {
-    const card = this.riftCompletionEl;
-    if (!card?.isConnected) return;
-    card.querySelector('.rift-completion-tier').textContent = `Rift Tier ${data.tier || 1} · ${data.timed ? 'Timed success' : 'Overtime completion'}`;
-    card.querySelector('.rift-completion-summary').textContent = `Completed in ${data.time || '0:00'} · highest tier unlocked: ${data.highest || 1}`;
-    card.querySelector('.rift-completion-unlocks').textContent = data.additional > 0
-      ? `${data.additional} additional tier${data.additional === 1 ? '' : 's'} unlocked`
-      : 'No additional tiers unlocked';
-    card.querySelector('.rift-completion-rewards').textContent = `+${data.marks || 0} Infernal Marks · ${data.rewardSummary || 'Guardian rewards generated'}`;
-    const remaining = Math.max(0, Number(data.remaining) || 0), total = Math.max(1, Number(data.total) || 10);
-    card.querySelector('.rift-completion-countdown strong').textContent = data.blocked ? 'PAUSED' : `${Math.ceil(remaining)}s`;
-    card.querySelector('.rift-completion-track i').style.width = `${Math.max(0, Math.min(100, remaining / total * 100))}%`;
-    card.classList.toggle('has-warning', !!data.blocked);
-    card._setWarning?.(!!data.blocked);
-  },
-  warnRiftCompletion() { this.riftCompletionEl?._setWarning?.(true); },
-  hideRiftCompletion() {
-    this.riftCompletionEl?.remove();
-    this.riftCompletionEl = null;
-    this.riftCompletionActions = null;
+  hideEndgameCompletion() {
+    this.endgameCompletionEl?.remove();
+    this.endgameCompletionEl = null;
   },
 
   // ------------------------------------------------------------- dialogs

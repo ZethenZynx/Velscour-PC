@@ -75,13 +75,12 @@ export function markBonuses() {
   b.potionDuration = b.alchemy;
   b.impDamage = b.pursuit;
   b.bounty = b.bounty;
-  b.riftRewards = b.riftHunter;
-  b.riftDamage = b.riftSlayer;
+  b.endgameRewards = b.riftHunter;
+  b.endgameDamage = b.riftSlayer;
   b.breachRewards = b.breachMastery;
   b.heretic = b.heretic;
   b.affixReduce = b.affixMastery;
   b.unboundDamage = b.unboundSlayer;
-  b.rift = 0; // compatibility alias: Haste no longer modifies Rift time
   bonusCache = Object.freeze(b); bonusCacheKey = key;
   return bonusCache;
 }

@@ -3,7 +3,7 @@
 const rows = [
   // id, name, category, per-rank, unit, max, first cost, cost growth, description, icon skill
   ['might','Might','offensive',1,'% damage dealt',0,2,1.075,'Increases damage from every damage type.','barbarian.0.0'],
-  ['haste','Haste','offensive',1,'% cast speed',25,2,1.09,'Increases casting speed only. Does not affect movement, critical chance, cooldowns, or Rift time.','wizard.0.0'],
+  ['haste','Haste','offensive',1,'% cast speed',25,2,1.09,'Increases casting speed only. Does not affect movement, critical chance, or cooldowns.','wizard.0.0'],
   ['crit','Crit','offensive',0.35,'percentage points critical chance',20,3,1.11,'Increases critical-hit chance, subject to the normal 75% cap.','ranger.0.0'],
   ['ferocity','Ferocity','offensive',2,'% critical damage',50,3,1.1,'Increases critical-hit damage. Includes the migrated critical-damage bonus from legacy Precision ranks.','barbarian.0.1'],
   ['penetration','Penetration','offensive',0.5,'percentage points resistance ignored',30,4,1.12,'Ignores a portion of enemy elemental and physical resistance.','wizard.0.1'],
@@ -52,8 +52,9 @@ const rows = [
   ['pursuit','Pursuit','utility',1,'% damage to Treasure Imps',20,4,1.12,'Increases damage against Treasure Imps only.','ranger.0.4'],
   ['bounty','Bounty','utility',0.5,'% optional objective rewards',25,4,1.12,'Increases eligible optional dungeon objective gold and item rewards.','paladin.0.6'],
 
-  ['riftHunter','Rift Hunter','endgame',0.5,'% Abyssal Rift rewards',25,5,1.13,'Improves eligible Abyssal Rift reward quantities, including Marks.','wizard.0.10'],
-  ['riftSlayer','Rift Slayer','endgame',0.5,'% damage to Abyssal Rift enemies',30,4,1.12,'Increases damage against enemies in Abyssal Rifts.','wizard.0.11'],
+  // Keep the stable ids so all account-wide purchased ranks transfer in place.
+  ['riftHunter','Endgame Bounty','endgame',0.5,'% timed completion rewards',25,5,1.13,'Increases gold and experience from successful timed Infinite Endgame clears, improves their Infernal Mark payout, and grants up to two additional completion loot rolls. It does not grant keys or depth unlocks.','wizard.0.10'],
+  ['riftSlayer','Endgame Slayer','endgame',0.5,'% damage to Infinite Endgame enemies',30,4,1.12,'Increases damage against enemies in timed or overtime Infinite Endgame dungeons.','wizard.0.11'],
   ['breachMastery','Breach Mastery','endgame',0.5,'% Eternal Breach rewards',25,5,1.13,'Improves eligible Eternal Breach reward quantities.','wizard.0.12'],
   ['heretic','Heretic','endgame',0.35,'% Infernal Marks from Heresy clears',25,5,1.13,'Increases Infernal Mark rewards from eligible Heresy content.','necromancer.0.4'],
   ['affixMastery','Affix Mastery','endgame',0.4,'% dungeon affix hazard damage reduction',25,4,1.12,'Reduces damage from dungeon-affix-created hazards only.','monk.0.6'],

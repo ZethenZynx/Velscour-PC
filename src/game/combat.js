@@ -17,9 +17,9 @@ import { astroOnKill } from './astronomer.js';
 import { sigKill } from './signature.js';
 import { armorDiv, depthLevel, shownDmg, dmgScale } from '../data/depth.js';
 import { uniqueDamageAfterDefense } from './uniqueBalance.js';
+import { endgameEnemyDamageMultiplier } from './endgame-run.js';
 import { relicProc } from './relicprocs.js';
 import { commissionKill } from './commissions.js';
-import { riftKill } from './rifts.js';
 import { keepKill } from './keep.js';
 import { SKILLS } from '../data/skills.js';
 import { skillMorphFor } from '../data/talents.js';
@@ -28,6 +28,7 @@ import { notifyBossDefeated } from './bosscompletion.js';
 import { createCombatSoundGate } from './combat-sound-gate.mjs';
 import { applyStun, isPlayerControlledSource } from './stun.mjs';
 import { kitHit } from './castlekin.js';
+import { recordEndgameForceDeath, recordEndgameEvent } from './endgame-run.js';
 
 const PLAYER_RES = { fire: 'fire', cold: 'cold', light: 'light', poison: 'poison', acid: 'poison' };
 const LEECH_K = 2; // life/mana leech: a whole monster's life taken returns LEECH_K x leech% of the hero's own
@@ -242,7 +243,7 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
       if (['elite', 'champion', 'unique'].includes(tgt.rank) && tgt.rank !== 'boss') dmg *= 1 + Math.max(0, st.markEliteDamage || 0) / 100;
       if (tgt.hp >= tgt.maxHp - 1e-8) dmg *= 1 + Math.max(0, st.markFullHealthDamage || 0) / 100;
       if (tgt.hp <= tgt.maxHp * 0.3) dmg *= 1 + Math.max(0, st.markExecution || 0) / 100;
-      if (world?.rift) dmg *= 1 + Math.max(0, st.markRiftDamage || 0) / 100;
+      dmg *= endgameEnemyDamageMultiplier(st, world);
       if (world?.unbound || world?.unboundExploration || tgt.isVelscour) dmg *= 1 + Math.max(0, st.markUnboundDamage || 0) / 100;
       if (tgt.impVariant) dmg *= 1 + Math.max(0, st.markImpDamage || 0) / 100;
       if (tgt.rank === 'boss' && st.bossDmg) dmg *= 1 + st.bossDmg / 100;
@@ -276,6 +277,10 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
   if (byHero && src && src.isPlayer && !o.dot) G.lastHit = tgt; // the HUD's target window
   if (byHero && src && src.isPlayer && o.sk && !o.dot && showFx && !o.noClassHitFx) classHitFx(src, tgt, o.sk, el); // the class's own splash (gfx/classfx.js)
   const actualDamage = Math.min(dmg, Math.max(0, tgt.hp));
+  if (world?.endgameRun && actualDamage > 0) {
+    if (byHero) recordEndgameEvent(world, 'damage-dealt', { amount: actualDamage, critical: crit, aoe: !!o.aoe });
+    else if (tgt.isPlayer) recordEndgameEvent(world, 'damage-taken', { amount: actualDamage });
+  }
   if (actualDamage > 0 && src && src.team !== tgt.team && (src.team === 'enemy' || tgt.team === 'enemy')) {
     markAudioCombatActivity(world, 4, o.dot ? 'persistent-damage-tick' : 'hostile-damage');
   }
@@ -578,6 +583,7 @@ export function kill(tgt, src, info = {}) {
   }
   if (tgt.onDeath) tgt.onDeath(src);
   if (tgt.onKilled) tgt.onKilled(src, info);
+  if (world?.endgameRun && recordEndgameForceDeath(world, tgt)) tgt._endgameForceRecorded = true;
 
   if (tgt.team === 'enemy' && heresyIds.includes('unstable_remains') && chance(0.22) && world) {
     const x = tgt.x, y = tgt.y, radius = 2.0;
@@ -724,8 +730,9 @@ export function kill(tgt, src, info = {}) {
       if (p.chart && tgt.team === 'enemy') astroOnKill(p, tgt); // the fallen may become a star on the Astronomer's chart
       if (p.sig && !info.sig) sigKill(p, tgt, src); // the class signature (game/signature.js); its own kills never feed it
     }
-      if (tgt.team === 'enemy' && !tgt.noLoot) { dropLoot(world, tgt); commissionKill(world, tgt); keepKill(world, tgt); if (world.rift) riftKill(world, tgt); }
+      if (tgt.team === 'enemy' && !tgt.noLoot) { dropLoot(world, tgt); commissionKill(world, tgt); keepKill(world, tgt); }
     if (world.onKill && !tgt.noLoot) world.onKill(tgt); // streaks, challenges (game/happenings.js)
+    if (world.endgameRun && tgt._endgameForceRecorded) G.game?.checkEndgameCompletion?.(world);
   }
   if ((tgt.rank === 'boss' || tgt.rank === 'raid' || tgt === world?.boss) && world) {
     for (const c of world.creatures) if (c.summon && !c.dead) c.cheerT = 2.5;

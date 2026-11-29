@@ -41,7 +41,9 @@ const ROWS = [
   ['infested_chamber','Infested Chamber','monsters','common','#a7cf4d','infestation'],
   ['necromancers_ritual','Necromancer’s Ritual','monsters','rare','#9f69d7','ritual'],
   ['temporary_treasure_portal','Temporary Treasure Portal','portal','rare','#57ddff','treasure_portal'],
-  ['abyssal_rift','Abyssal Rift','portal','epic','#a647d8','rift'],
+  // Keep the stable event ID for saved encounter compatibility; this is now a
+  // finite monster incursion and never opens the retired Rift mode.
+  ['abyssal_rift','Abyssal Incursion','monsters','epic','#a647d8','incursion'],
   ['mirror_dimension','Mirror Dimension','portal','epic','#8ed8ff','mirror'],
   ['portal_roulette','Portal Roulette','portal','uncommon','#c277ed','roulette'],
   ['temporal_distortion','Temporal Distortion','portal','rare','#65d5dc','temporal'],
@@ -233,7 +235,7 @@ export function addPulseStrike(world, run, x, y) {
 }
 
 function eventClaimKey(world) {
-  const area = world.breach ? `breach-${world.breach.floor}` : world.rift ? `rift-${world.rift.tier}` :
+  const area = world.breach ? `breach-${world.breach.floor}` : world.endgameRun ? `endgame-${world.depth}` :
     world.unboundExploration ? `unbound-${world.unboundExploration.floor}` : world.sky ? `sky-${world.sky.v?.id || world.depth}` :
     world.seaRun ? `sea-${world.seaRun.variant?.id || world.depth}` : `depth-${world.depth || 1}`;
   return `${world.biome?.id || 'map'}:${area}`;
@@ -303,7 +305,7 @@ function startRun(world, def, room) {
       }}));
       break;
     }
-    case 'rift': addEventFoes(world,run,{count:6,rank:'champion',hp:1.25}); run.kind='kill'; run.reward={gear:2,quality:3}; break;
+    case 'incursion': addEventFoes(world,run,{count:6,rank:'champion',hp:1.25}); run.kind='kill'; run.reward={gear:2,quality:3}; break;
     case 'mirror': addEventFoes(world,run,{count:3,rank:'unique',hp:1.05}); run.kind='kill'; run.reward={gear:1,gems:1,quality:3}; break;
     case 'temporal': pulse(world,run,{element:'light',color:'#64d8dc',duration:18,damage:.035,radius:1.4}); run.reward={gems:1}; if(p.addBuff)p.addBuff({id:'event_temporal',name:'Temporal Haste',el:'light',stats:{as:12},t:20,max:20,floorOnly:true}); break;
     case 'collision': addEventFoes(world,run,{count:5,rank:'normal',hp:1.1}); run.kind='kill'; run.reward={gold:3,gear:1}; break;

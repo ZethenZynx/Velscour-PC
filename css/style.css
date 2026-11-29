@@ -1414,7 +1414,7 @@ body.in-keep #velscour-skull { display:none !important; }
 .breach-dialog .velscour-biome-select { width: 100%; border-color: #7a40b0; color: #e0c0ff; }
 .breach-warn { min-height: 1.3em; margin: 10px 0 0; }
 
-/* ---- the Endgame (docs/ENDGAME.md): the rift clock, the Altar of Heresy, the Marks, the honour board ---- */
+/* ---- the Infinite Endgame tracker, Altar of Heresy, Marks and completion awards ---- */
 #rift-bar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 4px 12px; border: 1px solid #1aa8c0; border-radius: 6px; background: rgba(2,18,26,.78); font: 700 13px var(--font-body); color: #a0f0ff; letter-spacing: .5px; text-shadow: 0 0 4px #000; pointer-events: none; white-space: nowrap; }
 #rift-bar b { font: 900 13px var(--font-head); color: #20e0ff; letter-spacing: 2px; }
 #rift-bar #rift-clock { font: 900 16px var(--font-head); color: #fff; min-width: 44px; text-align: center; }
@@ -1459,11 +1459,33 @@ body.touch.portrait #hud-top-left > #sand-objective { width: min(214px, calc(100
 .rift-completion-track i { display: block; height: 100%; background: linear-gradient(90deg, #a93228, #f2a739); transition: width .2s linear; }
 .rift-completion-actions { display: flex; justify-content: center; gap: 8px; margin-top: 9px; }
 .rift-completion-actions .btn { min-width: 130px; padding: 6px 10px; font-size: 12px; }
+.endgame-completion {
+  position: absolute; z-index: 28; top: 108px; left: 50%; transform: translateX(-50%);
+  width: min(760px, calc(100vw - 28px)); max-height: min(70vh, 620px); overflow: auto; box-sizing: border-box;
+  padding: 14px 18px; color: #f0dfc0; text-align: center; pointer-events: auto;
+  border: 1px solid #9b482e; border-radius: 8px;
+  background: linear-gradient(145deg, rgba(37,12,12,.97), rgba(13,8,10,.97) 68%, rgba(29,16,10,.97));
+  box-shadow: 0 8px 28px rgba(0,0,0,.68), inset 0 0 20px rgba(196,64,30,.12);
+}
+.endgame-completion-close { position:absolute; top:5px; right:7px; border:0; color:#d8bd92; background:transparent; font-size:22px; cursor:pointer; }
+.endgame-completion-kicker { color:#ff9860; font:700 10px var(--font-head); letter-spacing:2px; }
+.endgame-completion h2 { margin:3px 0 5px; color:#ffd174; font:900 19px var(--font-head); }
+.endgame-completion-summary,.endgame-completion-rewards { margin:4px 0; font-size:12px; }
+.endgame-completion-rewards { color:#ffcf70; }
+.endgame-award-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(92px,1fr)); gap:8px; margin:10px 0 4px; }
+.endgame-award-card { margin:0; padding:6px 4px; opacity:0; transform:translateY(8px) scale(.92); }
+.endgame-award-card.revealed { opacity:1; transform:none; transition:opacity .28s ease,transform .28s ease; }
+.endgame-award-card img { display:block; width:64px; height:64px; margin:0 auto 4px; object-fit:contain; filter:drop-shadow(0 2px 5px #000); }
+.endgame-award-card figcaption { color:#e9d8b8; font:700 10px var(--font-head); }
+.endgame-completion-actions { color:#b9aa91; font-size:11px; }
 @media (max-width: 600px) {
   .rift-completion { top: 156px; padding: 9px 10px; }
   .rift-completion h2 { font-size: 15px; }
   .rift-completion-actions { gap: 5px; }
   .rift-completion-actions .btn { min-width: 0; flex: 1 1 50%; padding: 6px; font-size: 10px; }
+  .endgame-completion { top: 156px; padding: 9px 10px; }
+  .endgame-award-grid { grid-template-columns:repeat(auto-fit,minmax(68px,1fr)); gap:4px; }
+  .endgame-award-card img { width:48px; height:48px; }
 }
 .hx-locked { padding: 8px 10px; margin-bottom: 8px; border: 1px solid #7a3020; border-radius: 6px; background: rgba(60,10,5,.5); color: #ffb0a0; }
 .heresy-panel .panel-body { display: flex; flex: 0 1 auto; flex-direction: column; gap: 5px; min-height: 0; overflow: hidden; padding: 10px 10px 12px; }

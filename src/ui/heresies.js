@@ -1,5 +1,5 @@
 // The Altar of Heresy panel (docs/ENDGAME.md): the Heresies to switch on, the rank and what it pays, the milestones,
-// and the Endgame's other doors (the Abyssal Rift gate, Velscour Unbound, the Infernal Marks). Every row is one big
+// and the Endgame's other systems (Infinite Endgame, Velscour Unbound, the Infernal Marks). Every row is one big
 // toggle (one column on a phone). The panel is only available after the campaign clear.
 import { G } from '../state.js';
 import { el, escapeHtml } from '../core/util.js';
@@ -56,9 +56,9 @@ export const Heresies = {
       <div class="hx-chips${rank ? '' : ' dim'}">${rewardChips(rank)}</div>`;
     body.appendChild(head);
     // when they take hold (a level already built keeps the set it was built with)
-    const here = w && w.kind === 'dungeon' && !w.rift && !w.unbound ? worldRank(w) : null;
+    const here = w && w.kind === 'dungeon' && !w.unbound ? worldRank(w) : null;
     const built = here !== null && (w.heresy ? w.heresy.ids : []).join() !== on.join();
-    body.appendChild(el('div', 'hx-note', `Your choices take hold from the <b>next level</b> you enter (every depth, the Endless Torment and the Eternal Breach), never in Abyssal Rifts or Velscour Unbound.${built ? ` <span class="hx-warn">This level was built at Heresy ${here}: your changes wait for the next one.</span>` : ''}`));
+    body.appendChild(el('div', 'hx-note', `Your choices take hold from the <b>next level</b> you enter (every depth, the Endless Torment and the Eternal Breach), never in Velscour Unbound.${built ? ` <span class="hx-warn">This level was built at Heresy ${here}: your changes wait for the next one.</span>` : ''}`));
     // Three fixed columns keep all thirty modifier toggles visible together.
     const scrollArea = el('div', 'hx-content');
     const list = el('div', 'hx-list');

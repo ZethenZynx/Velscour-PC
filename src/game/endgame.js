@@ -1,4 +1,4 @@
-// The shared account record: endgame unlock, Infernal Mark currency and upgrades, Rift records and counters. Per-hero
+// The shared account record: endgame unlock, Infernal Mark currency/upgrades, and legacy best-run records. Per-hero
 // experience-earned Mark counts and their XP remainder live in each character save. This record lives in
 // its own localStorage key beside the heroes' saves and the Reliquary.
 import { G } from '../state.js';
@@ -124,9 +124,9 @@ export function saveAccountHeresySelection(ids) {
 /** Direct activity rewards come only from an unlocked endgame activity, never campaign replay or town systems. */
 export function canEarnInfernalMarks(world = G.world, c = G.char) {
   if (!endgameUnlocked(c) || !world) return false;
-  return !!(world.rift || world.unbound || world.unboundExploration || (world.kind === 'dungeon' && Number(world.depth) > FINAL_DEPTH));
+  return !!(world.endgameRun || world.unbound || world.unboundExploration || (world.kind === 'dungeon' && Number(world.depth) > FINAL_DEPTH));
 }
-/** Velscour slain for real: the altar and the rift gate open for every hero. */
+/** Velscour slain for real: the altar and Infinite Endgame open for every hero. */
 export function unlockEndgame() {
   const r = endgame();
   if (r.unlocked) return false;
