@@ -194,7 +194,7 @@ import { setupVelscour } from './velscour.js';
 import { canReceiveMovementAffix, shouldSpawnTwinGuardian } from './targeted-guards.js';
 import { loadVelscourThrone } from '../gfx/velscourthrone.js';
 import { offerCommissions, setupCommissions, commissionClear, wantedBiomes, LINE_BY_ID, commState } from './commissions.js';
-import { titleScreen, hide as hideScreen, deathScreen, pauseMenu, helpDialog } from '../ui/screens.js';
+import { titleScreen, hide as hideScreen, deathScreen, pauseMenu, settingsDialog, helpDialog } from '../ui/screens.js';
 import { LoadingScreen } from '../ui/loading.js';
 // Infinite Endgame and shared endgame progression systems.
 import { endgameUnlocked, campaignVictoryRecorded, unlockEndgame, endgame, canEarnInfernalMarks } from './endgame.js';
@@ -3279,6 +3279,7 @@ export const game = {
       case 'quest': toggleQuest(); break;
       case 'contact': this.openVelscourContact(); break;
       case 'achievements': UI.centerMsg('LEGACY', 'Coming Soon', 2.6); break;
+      case 'configuration': settingsDialog(); break;
       case 'menu': pauseMenu(); break;
     }
   },

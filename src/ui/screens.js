@@ -81,7 +81,7 @@ export function titleScreen() {
       if (c) G.game.loadChar(c);
     });
     add(`Heroes <span style="font-size:13px;color:#a8977c">· ${used}/${CLASS_IDS.length}</span>`, () => classSelect(last ? last.classId : 'paladin'));
-    add('Menu', settingsDialog, 'btn');
+    add('Configuration', settingsDialog, 'btn');
     bundledUpdateButton.classList.toggle('hidden', !getGameUpdateStatus().available);
     add('Check for Updates', async (button) => {
       button.disabled = true; button.textContent = 'Checking for updates...';
@@ -264,7 +264,7 @@ export function titleScreen() {
   });
   if (!unreadableNoted && !savesReadable()) {
     unreadableNoted = true;
-    UI.dialog({ title: 'Saved heroes unreadable', html: '<p>The heroes saved in this browser could not be read. VELSCOUR will not write over them: before anything new is saved, the old data is set aside.</p><p class="dim">Menu &gt; Hero backups can download it, so it can be recovered.</p>', buttons: [{ label: 'OK' }] });
+    UI.dialog({ title: 'Saved heroes unreadable', html: '<p>The heroes saved in this browser could not be read. VELSCOUR will not write over them: before anything new is saved, the old data is set aside.</p><p class="dim">Configuration &gt; Hero backups can download it, so it can be recovered.</p>', buttons: [{ label: 'OK' }] });
   }
 }
 
@@ -761,7 +761,7 @@ export function settingsDialog() {
   </div>
 `;
   let stopKeyCaptureListener = () => {};
-  const d = UI.dialog({ title: 'Menu', html, cls: 'settings-dialog', buttons: [{ label: 'Done', fn: () => { stopKeyCaptureListener(); camera.computeZoom(); if (UI.hud && UI.hud.applyVisibilitySettings) UI.hud.applyVisibilitySettings(); saveSettings(); } }] });
+  const d = UI.dialog({ title: 'Configuration', html, cls: 'settings-dialog', buttons: [{ label: 'Done', fn: () => { stopKeyCaptureListener(); camera.computeZoom(); if (UI.hud && UI.hud.applyVisibilitySettings) UI.hud.applyVisibilitySettings(); saveSettings(); } }] });
   const recoveryButton = d.box.querySelector('[data-sanctum-recovery]');
   if (recoveryButton) recoveryButton.onclick = () => {
     const character = G.char, review = sanctumRecoveryReview(character);
@@ -1236,13 +1236,13 @@ export function helpDialog() {
     <div><kbd>Right click</kbd> right-click skill</div>
     <div><kbd>&#96;</kbd> <kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> <kbd>-</kbd> <kbd>=</kbd> cast skills at the cursor (13 keys + both mouse buttons)</div>
     <div><kbd>${key('healthPotion')}</kbd> <kbd>${key('manaPotion')}</kbd> <kbd>${key('rejuvenationPotion')}</kbd> <kbd>${key('furyPotion')}</kbd> potions</div>
-    <div><kbd>R</kbd> <kbd>E</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> macros: several skills on one key, set up from Mastery's <b>Macros</b> button (or Menu)</div>
+    <div><kbd>R</kbd> <kbd>E</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> macros: several skills on one key, set up from Mastery's <b>Macros</b> button (or Configuration)</div>
     <div><kbd>${key('character')}</kbd> Character · <kbd>${key('inventory')}</kbd> Inventory · <kbd>${key('skillTree')}</kbd> Mastery · <kbd>${key('talents')}</kbd> Aptitude · <kbd>${key('questLog')}</kbd> Journal</div>
-    <div><kbd>${key('legacy')}</kbd> Legacy · <kbd>${key('velscourContact')}</kbd> Velscour · <kbd>Tab</kbd>/<kbd>M</kbd> map · <kbd>Esc</kbd> Menu · wheel zoom</div>
+    <div><kbd>${key('legacy')}</kbd> Legacy · <kbd>${key('velscourContact')}</kbd> Velscour · <kbd>Tab</kbd>/<kbd>M</kbd> map · <kbd>Esc</kbd> Paused · wheel zoom</div>
     <div><kbd>G</kbd> MADNESS · <kbd>F</kbd> CLASS ULTIMATE (Smite, Cataclysm, Supernova, etc.), then click where it should strike (both fill as you fight) · <kbd>H</kbd> HEARTHSTONE (two-way town portal) · <kbd>F12</kbd> How to Play</div>
     <div><b style="color:#ffe2a0">While the hero plays</b></div>
     <div>Click or tap <b style="color:#ffd040">gilded critters</b> before they get away (follow the red arrows): each is worth a big sum of experience (a Golden Scarab, a pile of gold). </div>
-    <div><b>Loot filter</b> (Menu): pick which weapons, off-hands, armor and rings (by rarity) and whether gems get picked up, by auto-pickup and by walking over them.</div>
+    <div><b>Loot filter</b> (Configuration): pick which weapons, off-hands, armor and rings (by rarity) and whether gems get picked up, by auto-pickup and by walking over them.</div>
     <div>After defeating Velscour, configure <b style="color:#ffc040">Greed</b> at the Portal to the Depths. Each level adds one endgame affix and increases enemy populations, champion leaders, gold, experience, and loot rewards. Your selection does not reset on death.</div>
     <div><b style="color:#ffe2a0">Goal</b></div>
     <div>Enter the portal in town. Find the exit of each depth — it is sealed until its guardian falls.</div>
@@ -1258,12 +1258,12 @@ export function helpDialog() {
 
 export function pauseMenu() {
   const d = UI.dialog({
-    title: 'Menu',
+    title: 'Paused',
     html: `<p class="dim">${escapeHtml(G.char.name)} · Level ${G.char.level} · Depth ${G.char.depth}</p>`,
     cls: 'pause-dialog',
     buttons: [
       { label: 'Resume' },
-      { label: 'Menu', fn: settingsDialog },
+      { label: 'Settings', fn: settingsDialog },
       { label: 'Macros', fn: () => G.ui.macros.open() },
       { label: 'How to Play', fn: helpDialog },
       { label: 'Customize UI', keepOpen: true, fn: () => openCustomizeUI() },

@@ -353,11 +353,14 @@ body.touch.portrait #hud-btncol { display: contents; }
 #minimap { position: absolute; width: auto; height: auto; border-radius: 50%; background: rgba(0,0,0,.6); cursor: pointer; }
 #minimap-ring { position: absolute; height: auto; pointer-events: none; filter: drop-shadow(0 2px 6px #000); }
 #hud-buttons { display: flex; gap: 2px; }
-.hbtn { position: relative; flex: 0 0 52px; width: 52px; height: 56px; border: 0; border-radius: 7px; background: none; cursor: pointer; padding: 0; display: grid; place-items: center; pointer-events: auto; }
-.hbtn img { display: block; width: 100%; height: auto; aspect-ratio: 1; margin: 0; object-fit: contain; filter: drop-shadow(0 2px 3px #000); transition: filter .12s, transform .12s; }
-.hbtn:hover img { filter: drop-shadow(0 0 5px rgba(255,190,90,.75)) brightness(1.12); }
+.hbtn { position: relative; flex: 0 0 52px; width: 52px; height: 52px; box-sizing: border-box; border: 0; border-radius: 4px; background: none; cursor: pointer; padding: 0; display: grid; place-items: center; pointer-events: auto; }
+.hbtn::before { content: ""; position: absolute; inset: 0; background: url('../assets/ui/menu-button-frame.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 2px 3px #000); transition: filter .12s; pointer-events: none; }
+.hbtn img { position: relative; z-index: 1; display: block; width: 82%; height: 82%; margin: 0; object-fit: contain; filter: drop-shadow(0 1px 2px #000); transition: filter .12s, transform .12s; }
+.hbtn:hover::before { filter: brightness(1.14) drop-shadow(0 0 4px rgba(255,190,90,.58)); }
+.hbtn:hover img { filter: drop-shadow(0 0 4px rgba(255,190,90,.7)) brightness(1.12); }
 .hbtn:active img { transform: translateY(1px) scale(.95); }
-.hbtn.active img { filter: drop-shadow(0 0 5px rgba(125,187,226,.72)) brightness(1.08); }
+.hbtn.active::before { filter: brightness(1.12) drop-shadow(0 0 4px rgba(125,187,226,.72)); }
+.hbtn.active img { filter: drop-shadow(0 0 4px rgba(125,187,226,.72)) brightness(1.08); }
 .hbtn:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
 .menu-tip-title { display: block; margin-bottom: 3px; color: var(--gold-bright); font-family: var(--font-head); }
 #tooltip .menu-tip-title + div { color: var(--text); }
@@ -1168,7 +1171,7 @@ body.touch #boss-bar:not(.hidden) ~ #sand-objective { top:var(--healthbar-object
 body.touch #boss-name { font-size: 13px; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.touch #boss-bar.healthbar-boss #boss-name { white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere; }
 body.touch #boss-sub { font-size: 10px; min-height: 11px; }
-body.touch .hbtn { flex-basis: 38px; width: 38px; height: 41px; }
+body.touch .hbtn { flex-basis: 38px; width: 38px; height: 38px; }
 body.touch #area-name { font-size: 15px; }
 body.touch #area-sub { font-size: 12px; }
 body.touch #hero-stats { width: max-content; min-width: 124px; padding: 3px 6px 4px; margin-top: 3px; }
@@ -1235,7 +1238,7 @@ body.touch.portrait #hud-top-right {
 }
 body.touch.portrait #minimap-row, body.touch.portrait #hud-btncol { display: contents; }
 body.touch.portrait #hud-buttons { grid-area: buttons; display: grid; grid-template-columns: repeat(2, 32px); grid-template-rows: repeat(4, 34px); gap: 4px; margin: 0; max-width: none; pointer-events: none; }
-body.touch.portrait .hbtn { flex-basis: 32px; width: 32px; height: 34px; pointer-events: auto; }
+body.touch.portrait .hbtn { flex-basis: 32px; width: 32px; height: 32px; pointer-events: auto; }
 body.touch.portrait #minimap-wrap { grid-area: minimap; flex-basis: 152px; width: 152px; height: 152px; aspect-ratio: 1; margin: 0; pointer-events: none; }
 body.touch.portrait #boss-bar { top:calc(max(168px,calc(env(safe-area-inset-top) + 160px)) + var(--hb-target-offset,0px)); left:50%; width:min(calc(92vw * var(--hb-target-width,1)),420px); height:min(calc(var(--hb-target-base-height) * var(--hb-target-height,1)),18vh); }
 body.touch.portrait #madness { position: absolute; left: calc(100vw - max(5px, env(safe-area-inset-right)) - 21vw); top: calc(max(284px, env(safe-area-inset-top) + 276px) - 100vh + var(--hud-w) * var(--hud-k)); bottom: auto; width: 42vw; }

@@ -65,18 +65,9 @@ import { CharacterPortrait } from './characterportrait.js';
 import { effectRemainingSeconds, formatEffectDuration, potionRegenBuffs } from './buff-state.mjs';
 import { getKeyBinding, keyBindingLabel, keyBindingConflict } from '../core/input.js';
 import { GAME_BUILD_ID } from '../data/build-version.js';
+import { MENU_BUTTONS } from './menu-button-config.js';
 
 const POTIONS = ['hp', 'mp', 'rejuv', 'fury'];
-const MENU_BUTTONS = Object.freeze([
-  { act: 'character', label: 'Character', description: 'View your attributes, defenses, and character details.', shortcutAction: 'character', icon: 'menu_character.webp', alt: 'Armored character portrait', badge: 'stat-badge' },
-  { act: 'inventory', label: 'Inventory', description: 'Manage equipment, items, and consumables.', shortcutAction: 'inventory', icon: 'menu_inventory.webp', alt: 'Leather inventory satchel' },
-  { act: 'skills', label: 'Mastery', description: 'Learn and assign active abilities.', shortcutAction: 'skillTree', icon: 'menu_mastery.webp', alt: 'Enchanted mastery blade', badge: 'sp-badge' },
-  { act: 'talents', label: 'Aptitude', description: 'Develop passive talents and choose your path.', shortcutAction: 'talents', icon: 'menu_aptitude.webp', alt: 'Mystical green growth', badge: 'talent-badge' },
-  { act: 'quest', label: 'Journal', description: 'Review quests, objectives, and discoveries.', shortcutAction: 'questLog', icon: 'menu_journal.webp', alt: 'Sealed quest journal' },
-  { act: 'achievements', label: 'Legacy', description: 'Your legacy and achievements are coming soon.', shortcutAction: 'legacy', icon: 'menu_legacy.webp', alt: 'Antique achievement trophy', id: 'achievements-btn' },
-  { act: 'contact', label: 'Velscour', description: 'Enter a password to travel to a hidden destination.', shortcutAction: 'velscourContact', icon: 'menu_velscour.webp', alt: 'Velscour skull', id: 'velscour-skull' },
-  { act: 'menu', label: 'Menu', description: 'Open options, controls, and return-to-title actions.', shortcut: 'Esc', icon: 'menu_menu.webp', alt: 'Settings cogwheel' },
-]);
 const MENU_PANEL_BY_ACTION = Object.freeze({ character: 'character', inventory: 'inventory', skills: 'tree', talents: 'talents', quest: 'quest' });
 let menuTipTimer = 0;
 function menuTooltip(button, item) {
@@ -188,6 +179,12 @@ export const HUD = {
       if (!button) continue;
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', String(active));
+    }
+    const configuration = root.querySelector('.hbtn[data-act="configuration"]');
+    if (configuration) {
+      const active = !!document.querySelector('.settings-dialog');
+      configuration.classList.toggle('active', active);
+      configuration.setAttribute('aria-pressed', String(active));
     }
   },
   init() {

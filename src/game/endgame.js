@@ -133,7 +133,7 @@ export function canEarnInfernalMarks(world = G.world, c = G.char) {
   if (!endgameUnlocked(c) || !world) return false;
   return !!(world.endgameRun || world.unbound || world.unboundExploration || (world.kind === 'dungeon' && Number(world.depth) > FINAL_DEPTH));
 }
-/** Velscour slain for real: the altar and Infinite Endgame open for every hero. */
+/** Velscour slain for real: record the account-wide victory used by shared features such as the Altar. */
 export function unlockEndgame() {
   const r = endgame();
   if (r.unlocked) return false;

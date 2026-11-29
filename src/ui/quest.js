@@ -174,7 +174,7 @@ export function renderQuest(body) {
     h += step(c.unbound.wins > 0, `Velscour Unbound: <b>${Math.min(3, c.keys)}/3</b> Abyssal Keys${c.unbound.wins ? ` · beaten ${c.unbound.wins}x` : ''}`);
     h += step(false, `Infernal Marks: <b>${marksTotal()}</b> (${marksFree()} free)`);
     h += '</div>';
-  } else if (deepest >= FINAL_DEPTH - 50) h += `<div class="q-sec"><h3>The Endgame</h3>${step(false, `Slay Velscour at Depth ${FINAL_DEPTH}: the Altar of Heresy and Infinite Endgame unlock for every hero.`)}</div>`;
+  } else if (deepest >= FINAL_DEPTH - 50) h += `<div class="q-sec"><h3>The Endgame</h3>${step(false, `Slay Velscour at Depth ${FINAL_DEPTH}: Infinite Endgame unlocks for this hero; the Altar of Heresy unlocks account-wide.`)}</div>`;
   h += `<div class="q-sec"><h3>Boss Rooms Conquered</h3><div class="q-raids">${BOSS_ROOM_DEPTHS.map((d) => {
     const defeated = !!(c.cleared || {})[d];
     const state = defeated ? 'defeated' : 'upcoming';
