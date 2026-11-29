@@ -657,7 +657,6 @@ function rollAct2Town(tileset, seed, isLastTry) {
     portal,
     act1Portal,
     breach,
-    rift,
     altar,
     center: { x: C.x + 0.5, y: C.y + 0.5 },
     start,
