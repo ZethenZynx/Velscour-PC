@@ -109,6 +109,35 @@ test('weapon comparisons use damage ranges and the catalog attack-speed factor',
   assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'green');
 });
 
+test('red selects the worst real downgrade without an arbitrary severity cutoff', () => {
+  const c = character();
+  c.equip.head = gear('head', 100, 100);
+  c.bag = [gear('head', 90, 90), gear('head', 80, 80), gear('head', 100, 99)];
+  const result = inventoryEquipmentRecommendations(c);
+  assert.equal(result.get(1)?.type, 'red', 'the weakest item that loses on both primary measures is selected');
+  assert.match(result.get(1).reason, /Worst Downgrade/);
+  assert.equal(result.has(2), false, 'equal item level is not a double downgrade');
+  assert.equal([...result.values()].filter((entry) => entry.type === 'red').length, 1);
+});
+
+test('beneficial skill affixes keep an item out of the red downgrade category', () => {
+  const c = character();
+  c.equip.weapon = gear('weapon', 100, 0, { base: 'sword', dmg: [100, 120] });
+  c.bag = [gear('weapon', 80, 0, { base: 'sword', dmg: [80, 90], aug: [{ id: 'ignite', sk: 'paladin.0.0', pow: 1 }] })];
+  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'blue');
+});
+
+test('recommendation presentation uses animated starbursts and a removable fade-out layer', async () => {
+  const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
+  const css = await readFile(resolve(root, 'css/style.css'), 'utf8');
+  const inventory = await readFile(resolve(root, 'src/ui/inventory.js'), 'utf8');
+  assert.match(css, /background:\s*conic-gradient[\s\S]*?mask:/);
+  assert.match(css, /equipment-rec-ray-pulse 1\.8s/);
+  assert.match(css, /@keyframes equipment-rec-fade-out/);
+  assert.match(inventory, /appendRecommendationFades\(body, previousRecommendationGlows\)/);
+  assert.match(inventory, /fade\.addEventListener\('animationend', \(\) => fade\.remove\(\)/);
+});
+
 test('the recommendation setting is enabled by default, persistent, and immediately refreshes an open inventory', async () => {
   const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
   const state = await readFile(resolve(root, 'src/state.js'), 'utf8');

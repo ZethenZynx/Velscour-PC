@@ -129,8 +129,10 @@ function downgradeCandidate(item, opportunity, synergy, setMatch) {
   if (!opportunity?.equipped || !opportunity.current || !opportunity.candidate || opportunity.current.kind !== opportunity.candidate.kind || synergy || setMatch) return null;
   const statRatio = opportunity.candidate.value / Math.max(1, opportunity.current.value);
   const levelRatio = opportunity.ilvl / Math.max(1, opportunity.oldIlvl);
-  // Only call out a clear double downgrade; items that trade level for stats are shown in yellow instead.
-  if (statRatio > 0.65 || levelRatio > 0.65) return null;
+  // Red means the item loses on both of its comparable primary measures. Keep
+  // the threshold at an actual downgrade; a large arbitrary ratio hid ordinary
+  // but still genuine worse gear from the player.
+  if (statRatio >= 1 || levelRatio >= 1) return null;
   let propertyValue = (gear) => {
     try { return itemStats(gear).reduce((sum, [, value]) => sum + Math.max(0, Number(value) || 0), 0); }
     catch { return 0; }

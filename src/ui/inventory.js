@@ -326,6 +326,7 @@ function selectSlotEl(d, ref) {
 function bagSlot(idx) {
   const c = G.char, it = c.bag[idx];
   const d = el('div', 'bslot ' + rarityClass(it));
+  d.dataset.bagIndex = String(idx);
   const recommendation = activeEquipmentRecommendations.get(idx);
   if (recommendation) d.classList.add('equipment-recommendation', `equipment-recommendation-${recommendation.type}`);
   const sel = UI.selected;
@@ -343,6 +344,31 @@ function bagSlot(idx) {
   droppable(d, (data) => handleDropOnBag(idx, data), (data) => data.type === 'item' || data.type === 'shop' || data.type === 'stash' || data.type === 'vault' || data.type === 'jewelbox' || data.type === 'codex-heirloom');
   if (it) UI.tip(d, () => bagTip(idx), { key: 'bag:' + idx, identity: () => c.bag[idx] || null });
   return d;
+}
+
+function captureRecommendationFades(body) {
+  if (!body || typeof document === 'undefined' || !body.querySelectorAll || !body.getBoundingClientRect) return [];
+  const bodyRect = body.getBoundingClientRect();
+  return [...body.querySelectorAll('.bslot.equipment-recommendation')].map((slot) => {
+    const index = Number(slot.dataset.bagIndex), type = ['green', 'yellow', 'orange', 'blue', 'purple', 'red'].find((name) => slot.classList.contains(`equipment-recommendation-${name}`));
+    if (!Number.isInteger(index) || !type) return null;
+    const rect = slot.getBoundingClientRect();
+    return { index, item: G.char?.bag?.[index], type, left: rect.left - bodyRect.left + body.scrollLeft, top: rect.top - bodyRect.top + body.scrollTop, width: rect.width, height: rect.height };
+  }).filter(Boolean);
+}
+
+function appendRecommendationFades(body, previous) {
+  if (!previous.length || !body || typeof document === 'undefined') return;
+  for (const old of previous) {
+    const current = activeEquipmentRecommendations.get(old.index);
+    if (current?.type === old.type && G.char?.bag?.[old.index] === old.item) continue;
+    const fade = document.createElement('div');
+    fade.className = `equipment-recommendation-fade equipment-recommendation-${old.type}`;
+    fade.setAttribute('aria-hidden', 'true');
+    Object.assign(fade.style, { left: `${old.left}px`, top: `${old.top}px`, width: `${old.width}px`, height: `${old.height}px` });
+    fade.addEventListener('animationend', () => fade.remove(), { once: true });
+    body.appendChild(fade);
+  }
 }
 
 function bagTip(idx) {
@@ -1063,6 +1089,7 @@ export function toggleCharacter() {
 }
 
 export function renderInventory(body, panel) {
+  const previousRecommendationGlows = captureRecommendationFades(body);
   const c = G.char;
   activeEquipmentRecommendations = inventoryEquipmentRecommendations(c, G.settings.inventoryEquipmentRecommendationGlows !== false);
   if (!Array.isArray(c.gemBag)) c.gemBag = Array(30).fill(null);
@@ -1177,6 +1204,7 @@ export function renderInventory(body, panel) {
   mid.appendChild(info);
   wrap.appendChild(mid);
   body.appendChild(wrap);
+  appendRecommendationFades(body, previousRecommendationGlows);
 }
 
 /** Buy the next bag row: 10 more slots, each row twice the gold of the last (data/bag.js). */

@@ -570,13 +570,41 @@ body.at-sea #levelup { top: 31%; } /* the Pirate Seas: the top band is the scena
 .bag-buy { align-self: stretch; margin-top: 4px; width: 100%; }
 .bag-buy.poor { opacity: .55; }
 .bslot { position: relative; border: 1px solid #3a2a18; background: rgba(0,0,0,.5); border-radius: 2px; cursor: pointer; }
-.bslot.equipment-recommendation::after { content: ""; position: absolute; z-index: 5; inset: 1px; border: 2px solid var(--equipment-rec); border-radius: 2px; box-shadow: inset 0 0 7px color-mix(in srgb, var(--equipment-rec) 34%, transparent); pointer-events: none; }
-.bslot.equipment-recommendation-green { --equipment-rec: #62dc74; }
-.bslot.equipment-recommendation-yellow { --equipment-rec: #f0d15d; }
-.bslot.equipment-recommendation-orange { --equipment-rec: #ef9344; }
-.bslot.equipment-recommendation-blue { --equipment-rec: #65b8f3; }
-.bslot.equipment-recommendation-purple { --equipment-rec: #bd82f1; }
-.bslot.equipment-recommendation-red { --equipment-rec: #eb6262; }
+.bslot.equipment-recommendation { z-index: 3; isolation: isolate; overflow: visible; }
+.bslot.equipment-recommendation::before,
+.equipment-recommendation-fade::before { content: ""; position: absolute; z-index: 6; inset: -7px; border-radius: 8px; pointer-events: none; background: conic-gradient(from 3deg,
+  transparent 0deg 8deg, color-mix(in srgb, var(--equipment-rec) 48%, white) 10deg 12deg, transparent 15deg 27deg,
+  color-mix(in srgb, var(--equipment-rec) 78%, white) 29deg 31deg, transparent 34deg 57deg,
+  color-mix(in srgb, var(--equipment-rec) 56%, white) 59deg 61deg, transparent 64deg 88deg,
+  color-mix(in srgb, var(--equipment-rec) 82%, white) 90deg 92deg, transparent 95deg 117deg,
+  color-mix(in srgb, var(--equipment-rec) 50%, white) 119deg 121deg, transparent 124deg 147deg,
+  color-mix(in srgb, var(--equipment-rec) 76%, white) 149deg 151deg, transparent 154deg 177deg,
+  color-mix(in srgb, var(--equipment-rec) 52%, white) 179deg 181deg, transparent 184deg 207deg,
+  color-mix(in srgb, var(--equipment-rec) 84%, white) 209deg 211deg, transparent 214deg 237deg,
+  color-mix(in srgb, var(--equipment-rec) 50%, white) 239deg 241deg, transparent 244deg 267deg,
+  color-mix(in srgb, var(--equipment-rec) 78%, white) 269deg 271deg, transparent 274deg 297deg,
+  color-mix(in srgb, var(--equipment-rec) 55%, white) 299deg 301deg, transparent 304deg 327deg,
+  color-mix(in srgb, var(--equipment-rec) 82%, white) 329deg 331deg, transparent 334deg 357deg, color-mix(in srgb, var(--equipment-rec) 48%, white) 359deg 360deg);
+  -webkit-mask: radial-gradient(ellipse at center, transparent 43%, #000 54%, #000 68%, transparent 82%);
+  mask: radial-gradient(ellipse at center, transparent 43%, #000 54%, #000 68%, transparent 82%);
+  filter: blur(.8px) drop-shadow(0 0 3px var(--equipment-rec));
+  animation: equipment-rec-arrive .42s cubic-bezier(.18,.85,.24,1) both, equipment-rec-ray-pulse 1.8s .42s ease-in-out infinite alternate;
+}
+.bslot.equipment-recommendation::after,
+.equipment-recommendation-fade::after { content: ""; position: absolute; z-index: 4; inset: -9px; border-radius: 10px; pointer-events: none; background: radial-gradient(ellipse, color-mix(in srgb, var(--equipment-rec) 34%, transparent) 0%, color-mix(in srgb, var(--equipment-rec) 24%, transparent) 48%, transparent 76%); filter: blur(5px); animation: equipment-rec-aura 1.8s ease-in-out infinite alternate; }
+.equipment-recommendation-fade { position: absolute; z-index: 5; isolation: isolate; pointer-events: none; --equipment-rec: #fff; }
+.equipment-recommendation-fade::before { animation: equipment-rec-fade-out .28s ease-out forwards; }
+.equipment-recommendation-fade::after { animation: equipment-rec-fade-out .28s ease-out forwards; }
+@keyframes equipment-rec-arrive { 0% { opacity: 0; transform: scale(.68); } 60% { opacity: 1; transform: scale(1.08); } 100% { opacity: .86; transform: scale(1); } }
+@keyframes equipment-rec-ray-pulse { from { opacity: .58; transform: scale(.96); } to { opacity: .98; transform: scale(1.04); } }
+@keyframes equipment-rec-aura { from { opacity: .43; transform: scale(.96); } to { opacity: .86; transform: scale(1.06); } }
+@keyframes equipment-rec-fade-out { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(.84); } }
+.bslot.equipment-recommendation-green, .equipment-recommendation-fade.equipment-recommendation-green { --equipment-rec: #62dc74; }
+.bslot.equipment-recommendation-yellow, .equipment-recommendation-fade.equipment-recommendation-yellow { --equipment-rec: #f0d15d; }
+.bslot.equipment-recommendation-orange, .equipment-recommendation-fade.equipment-recommendation-orange { --equipment-rec: #ef9344; }
+.bslot.equipment-recommendation-blue, .equipment-recommendation-fade.equipment-recommendation-blue { --equipment-rec: #65b8f3; }
+.bslot.equipment-recommendation-purple, .equipment-recommendation-fade.equipment-recommendation-purple { --equipment-rec: #bd82f1; }
+.bslot.equipment-recommendation-red, .equipment-recommendation-fade.equipment-recommendation-red { --equipment-rec: #eb6262; }
 .equipment-recommendation-legend { display: flex; flex-wrap: wrap; gap: 3px 7px; padding: 2px 1px 5px; color: #c8b797; font: 10px/1.2 var(--font-body); }
 .equipment-rec-key::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 3px 0 1px; border: 1px solid currentColor; border-radius: 1px; vertical-align: 0; }
 .equipment-rec-key.green { color: #62dc74; }
@@ -592,6 +620,7 @@ body.at-sea #levelup { top: 31%; } /* the Pirate Seas: the top band is the scena
 .equipment-recommendation-tooltip-blue { color: #8dcaf4; }
 .equipment-recommendation-tooltip-purple { color: #d5adfa; }
 .equipment-recommendation-tooltip-red { color: #f18a8a; }
+.inventory-panel .panel-body { position: relative; }
 .vanity-row { display: flex; align-items: center; gap: 10px; padding: 8px; background: radial-gradient(circle at top left, #1e1428, #0b0710); border: 1px solid var(--line); border-radius: 4px; box-sizing: border-box; }
 .vanity-grid { display: grid; grid-template-columns: repeat(2, 52px); grid-template-rows: repeat(2, 52px); gap: 6px; }
 .vanity-side { display: flex; flex-direction: column; justify-content: center; gap: 6px; flex: 1; min-width: 0; }
