@@ -7,6 +7,22 @@ import { endgameRunConfig } from '../data/endgame-run-config.js';
 import { findReachableInteractableSpot } from '../core/interactable-hit.js';
 
 const finite = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
+let nextEndgameRunSerial = 0;
+
+/** A completed attempt is a receipt, never a resumable dungeon instance. */
+export function endgameRunResumeCandidate(activeRun, depth, biomeId) {
+  if (activeRun?.version !== 1 || activeRun.depth !== depth || activeRun.biome !== biomeId) return null;
+  const state = activeRun.state && typeof activeRun.state === 'object' ? activeRun.state : activeRun;
+  if (state.version !== 1 || state.complete === true) return null;
+  return activeRun;
+}
+
+function newEndgameRunId(world, now) {
+  const uuid = globalThis.crypto?.randomUUID?.();
+  const unique = uuid || `${Math.floor(finite(now))}-${Math.floor(endgameClockNow()*1000)}-${++nextEndgameRunSerial}-${Math.floor(Math.random()*0x100000000).toString(36)}`;
+  return `ie-${world.depth}-${world.environmentTrapSeed ?? now}-${world.id ?? ''}-${unique}`;
+}
+
 export function endgameEnemyDamageMultiplier(stats, world) {
   return world?.endgameRun ? 1 + Math.max(0, finite(stats?.markEndgameDamage)) / 100 : 1;
 }
@@ -185,7 +201,7 @@ export function createEndgameRun(world, { character = null, now = Date.now(), re
   const forceIds = [...new Set([...forces.keys(), ...defeatedIds])];
   const forceDefeated = defeatedIds.filter((id) => forceIds.includes(id));
   const run = {
-    version: 1, id: state?.id || `ie-${world.depth}-${world.environmentTrapSeed ?? now}-${world.id ?? ''}-${Math.floor(Math.random()*0x100000000).toString(36)}`,
+    version: 1, id: state?.id || newEndgameRunId(world, now),
     depth: Number(world.depth), biome: world.biome.id, variant: world.environmentVariant || null,
     config: cfg, startedAt: 0, lastTickAt: 0, savedAtWall: Date.now(), elapsedMs: restoredElapsed,
     limitMs: cfg.limitMs, expired: !!savedRun?.expired || restoredElapsed >= cfg.limitMs, complete: !!savedRun?.complete,

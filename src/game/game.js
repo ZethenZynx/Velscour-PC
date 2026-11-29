@@ -201,7 +201,7 @@ import { endgameUnlocked, campaignVictoryRecorded, unlockEndgame, endgame, canEa
 import { heresySpawns, heresyWorld, heresyBegin, heresyTick, heresyMonster, heresiesOf, heresyRank, HERESY_MAX_RANK, worldRank, MARKS_RANK, spawnHeresyEncounters } from './heresies.js';
 import { unboundReady, spendKeys, keysOf, canEnterUnbound, spendUnboundKey, unboundWaypoints, MAX_UNBOUND_DEPTH, isUnboundCheckpointFloor, unboundDepth } from './unbound.js';
 import { grantMarksWithBonus, saveMarkXp, prepareCharacterMarkProgress } from './marks.js';
-import { createEndgameRun, tickEndgameRun, endgameRunProgress, serializeEndgameRun, restoreEndgameLootSnapshot, recordEndgameBossDeath, endgameBossRuntimeId, endgameExitPosition, recordEndgameEvent, completeEndgameRun, endgameRewardBonus, evaluateEndgameAwards, isEndgameForce, endgameClockNow, claimEndgameRun, advanceTimedEndgameProgression } from './endgame-run.js';
+import { createEndgameRun, endgameRunResumeCandidate, tickEndgameRun, endgameRunProgress, serializeEndgameRun, restoreEndgameLootSnapshot, recordEndgameBossDeath, endgameBossRuntimeId, endgameExitPosition, recordEndgameEvent, completeEndgameRun, endgameRewardBonus, evaluateEndgameAwards, isEndgameForce, endgameClockNow, claimEndgameRun, advanceTimedEndgameProgression } from './endgame-run.js';
 import { Heresies } from '../ui/heresies.js';
 import { Marks } from '../ui/marks.js';
 import { MacrosUI } from '../ui/macros.js';
@@ -581,9 +581,19 @@ export const game = {
   setWorld(world, start, oldWorld) {
     const transitionStarted = developerRecordingActive() ? profileStart() : 0;
     const p = G.player;
-    if (oldWorld && oldWorld !== world && oldWorld.endgameRun) {
-      if (oldWorld.endgameAbandonRun && G.char) G.char.activeEndgameRun = null;
-      else this.snapshotEndgameRun();
+    if (oldWorld && oldWorld !== world) {
+      // The completion panel owns reveal timers, canvases, and short audio
+      // voices. Tear it down at every area change so it cannot leak into a new
+      // dungeon or town.
+      UI.hideEndgameCompletion?.();
+      if (oldWorld.endgameRun) {
+        // A completed run may be saved/reloaded while still in its dungeon,
+        // but once the player leaves for town it is no longer resumable. A
+        // fresh entry at the same depth must create a new attempt.
+        if (oldWorld.endgameAbandonRun || (oldWorld.endgameRun.complete && world.kind === 'town')) {
+          if (G.char) G.char.activeEndgameRun = null;
+        } else this.snapshotEndgameRun();
+      }
     }
     if (oldWorld && oldWorld !== world && audioDiagnosticsEnabled()) {
       const from = { worldId: oldWorld.id, kind: oldWorld.kind, environment: oldWorld.biome?.name || oldWorld.kind, depth: oldWorld.depth ?? null };
@@ -1798,8 +1808,9 @@ export const game = {
     // the two overworlds that save their progress per depth rebuild the same map after a town trip
     const reg = regionOf(biome);
     const kept = biome.id === 'sea_of_sand' ? c.seaOfSandRuns[depth] : forest ? c.darkForestRuns[depth] : reg && reg.kept ? reg.kept(c, depth) : null;   // (a region may keep its map per depth: the mountains)
-    const resumeCandidate = c.activeEndgameRun?.version === 1 && c.activeEndgameRun.depth === depth && c.activeEndgameRun.biome === biome.id ? c.activeEndgameRun : null;
-    const seed = kept ? kept.seed : resumeCandidate?.layoutSeed ? resumeCandidate.layoutSeed : (Math.random() * 1e9) | 0;
+    const resumeCandidate = endgameRunResumeCandidate(c.activeEndgameRun, depth, biome.id);
+    const resumeSeed = Number(resumeCandidate?.layoutSeed);
+    const seed = kept ? kept.seed : resumeCandidate && Number.isFinite(resumeSeed) ? resumeSeed : (Math.random() * 1e9) | 0;
     const sky = biome.id === 'skyship', sea = !!biome.sea;
     const generateAt = (layoutSeed) => reg ? reg.generate(depth, biome, layoutSeed) : forest ? generateDarkForest(depth, biome, tileset, layoutSeed)
       : sky ? generateSkyship(depth, biome, layoutSeed, castle3dState())
