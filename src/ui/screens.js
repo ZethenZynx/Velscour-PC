@@ -1,6 +1,6 @@
 // Full-screen menus: title, class select, hero save slots, death, victory, settings, help.
 import { G, saveSettings } from '../state.js';
-import { KEY_BINDING_ACTIONS, getKeyBinding, keyBindingLabel, setKeyBinding, resetKeyBindings } from '../core/input.js';
+import { KEY_BINDING_ACTIONS, getKeyBinding, keyBindingLabel, keyBindingConflict, setKeyBinding, resetKeyBindings } from '../core/input.js';
 import { setMacroKey, MACRO_KEYS } from '../game/macros.js';
 import { camera } from '../core/view.js';
 import { el, escapeHtml, fmtInt } from '../core/util.js';
