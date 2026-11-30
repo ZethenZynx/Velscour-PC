@@ -28,7 +28,7 @@ assert.match(hudSource, /\.slice\(0, 5\)/, 'the environment panel shows at most 
 assert.match(hudSource, /af\.replaceChildren\(\)[\s\S]*af\.classList\.toggle\('hidden', !active\.length\)/, 'empty affix lists leave no blank rows and hide the section');
 assert.match(gameSource, /world\.dungeonAffixes \|\| \[\]/, 'the HUD receives the affixes active in the generated world');
 assert.doesNotMatch(gameSource, /greedIconByCategory|greed-affix-icon[^\n]*\?/, 'Greed preview has no placeholder category icons');
-assert.match(styleSource, /\.area-affix-list \{ display: inline-grid/);
+assert.match(styleSource, /\.area-affix-list \{ display: grid; gap: 2px; width: 100%/);
 assert.match(layoutSource, /Environment Information.*\.hud-environment-info/, 'the affix rows remain inside the existing customizable group');
 
 console.log(`Affix icon and environment display checks passed for ${DUNGEON_AFFIXES.length} affixes.`);

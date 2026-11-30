@@ -40,7 +40,7 @@ assert.match(source, /\['statistics', 'damage-meter'\]\.includes\(this\.selected
 assert.doesNotMatch(source, /\['(?:ability-hotbar|experience|experience-value|health-value|mana-value)'/, 'grouped child elements are no longer independently registered');
 assert.match(source, /data-custom-field="anchor"/, 'buff and debuff groups expose their own anchor selector');
 assert.match(source, /data-custom-field="textAlign"/, 'environment information exposes a persisted text alignment selector');
-assert.match(source, /node\.style\.textAlign = entry\?\.textAlign \|\| 'left'/, 'saved environment text alignment is applied to the complete grouped element');
+assert.match(source, /node\.style\.textAlign = alignment;[\s\S]*?setEnvironmentAffixAlignment\(node, node\.querySelector\('\.area-affix-list'\), alignment\)/, 'saved environment alignment updates both text and active affix row direction');
 assert.match(source, /record\.type === 'attributes'/, 'the layout observer continues to restore visibility and class changes');
 assert.match(source, /if \(insertedNodes\.length\) for \(const \[id, , selector\] of DEFINITIONS\)/, 'late-created customizable elements receive their saved layout');
 assert.match(source, /const reinserted = node && insertedNodes\.some\(\(added\) => added === node \|\| \(added\.nodeType === 1 && added\.contains\(node\)\)\)/, 'reused UI elements receive their layout again when moved back into the DOM');

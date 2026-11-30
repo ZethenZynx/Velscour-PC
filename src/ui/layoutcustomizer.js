@@ -1,6 +1,7 @@
 import { G, saveSettings } from '../state.js';
 import { el, escapeHtml } from '../core/util.js';
 import { UI } from './ui.js';
+import { setEnvironmentAffixAlignment } from './environment-affix-alignment.mjs';
 import {
   activeLayoutMap, characterLayoutId, clampUILayoutAnchor, cloneLayoutValue, createDefaultLayoutState, effectiveLayoutEntry, snapUILayoutPosition,
   exportLayoutProfile, importLayoutProfile, layoutEditorRect, layoutParentScale, migrateEnvironmentInfoLayout, migrateGroupedHudLayout, migrateMinimapSquareBounds, migrateHudSizePresets, HUD_SIZE_PRESETS, normalizeLayoutEntry, normalizeLayoutState,
@@ -189,7 +190,11 @@ export const UILayoutCustomizer = {
     this.trackElementNode(id, node);
     nativeStyle(node);
     node.classList.toggle('ui-layout-hidden', !entry.visible);
-    if (id === 'environment-info') node.style.textAlign = entry?.textAlign || 'left';
+    if (id === 'environment-info') {
+      const alignment = entry?.textAlign || 'left';
+      node.style.textAlign = alignment;
+      setEnvironmentAffixAlignment(node, node.querySelector('.area-affix-list'), alignment);
+    }
     if (id === 'buff-icons' || id === 'debuff-icons') {
       const anchor = entry?.anchor || 'left';
       node.dataset.anchor = anchor;

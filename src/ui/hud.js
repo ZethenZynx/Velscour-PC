@@ -25,6 +25,7 @@ import { profileEnd, profileRecord, profileStart } from '../core/perfdiagnostics
 import { BOSS_HEALTH_LAYOUT, HEALTH_BAR_CLASSES, bossFrameTrackBounds, drawHealthBarFrame, healthBarClass, healthBarSettings, healthBarSummaryText, healthBarValueText, healthBarVisible, healthBarAffixText, healthBarStatusText, preloadHealthBarArt } from './healthbars.mjs';
 import { endgameRunProgress } from '../game/endgame-run.js';
 import { syncTargetPanelVisibility } from './hud-visibility.mjs';
+import { setEnvironmentAffixAlignment } from './environment-affix-alignment.mjs';
 
 preloadHealthBarArt();
 function redrawTargetHealthBarFrame() {
@@ -1232,6 +1233,8 @@ export const HUD = {
       if (active.length) {
         af.appendChild(el('div', 'area-affix-heading', 'Active Affixes'));
         const list = el('div', 'area-affix-list');
+        const environment = af.closest('.hud-environment-info');
+        setEnvironmentAffixAlignment(environment, list, environment?.dataset.textAlign || 'left');
         for (const affix of active) {
           const row = el('div', 'area-affix-row');
           const icon = el('img', 'area-affix-icon');
