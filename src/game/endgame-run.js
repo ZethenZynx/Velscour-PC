@@ -512,7 +512,12 @@ export function recordEndgameEvent(world, type, data = {}) {
   if (!run || run.complete) return false;
   const s=run.stats, n=Math.max(0,finite(data.amount ?? data.value));
   switch(type) {
-    case 'damage-dealt': s.damageDealt+=n; s.damageAttempted+=Math.max(n,finite(data.attempted)); if(data.aoe) s.aoeDamage+=n; s.hits++; if(data.critical) s.criticalHits++; break;
+    case 'damage-dealt':
+      s.damageDealt+=n; s.damageAttempted+=Math.max(n,finite(data.attempted)); if(data.aoe) s.aoeDamage+=n;
+      // A supplemental damage type belongs to its originating attack. Count
+      // its damage, but do not inflate hit count or distort critical accuracy.
+      if (!data.elementalComponent) { s.hits++; if(data.critical) s.criticalHits++; }
+      break;
     case 'damage-taken':
       s.damageTaken+=n;
       if (run.bossActivated && run.bossDefeated < run.bossTotal) {

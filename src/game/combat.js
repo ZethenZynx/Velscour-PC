@@ -297,7 +297,7 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
   if (byHero && src && src.isPlayer && o.sk && !o.dot && showFx && !o.noClassHitFx) classHitFx(src, tgt, o.sk, el); // the class's own splash (gfx/classfx.js)
   const actualDamage = Math.min(dmg, Math.max(0, tgt.hp));
   if (world?.endgameRun && actualDamage > 0) {
-    if (byHero) recordEndgameEvent(world, 'damage-dealt', { amount: actualDamage, attempted: dmg, critical: crit, aoe: !!o.aoe });
+    if (byHero) recordEndgameEvent(world, 'damage-dealt', { amount: actualDamage, attempted: dmg, critical: crit, aoe: !!o.aoe, elementalComponent: !!o.elementalComponent });
     else if (tgt.isPlayer) recordEndgameEvent(world, 'damage-taken', { amount: actualDamage, maxHp: tgt.maxHp });
   }
   if (actualDamage > 0 && src && src.team !== tgt.team && (src.team === 'enemy' || tgt.team === 'enemy')) {
@@ -335,14 +335,21 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
       if (!bonusPct || tgt.hp <= 0 || tgt.dead) continue;
       altarBonusDamage += hit(src, tgt, amount * outgoingScale * bonusPct / 100, element, {
         dot: true, crit: false, noArc: true, noVariance: true, elementalComponent: true,
-        worldObjectBonus: true, deferKill: true, proc: true,
+        worldObjectBonus: true, deferKill: true, proc: true, aoe: !!o.aoe,
       });
     }
   }
   if (!tgt.isPlayer && tgt.team === 'enemy' && fromPlayer && !o.dot) {
     if (worldAffixes.has('adaptive_resistance')) {
       tgt.affixAdaptiveRes ||= {};
-      tgt.affixAdaptiveRes[el] = Math.min(0.3, (tgt.affixAdaptiveRes[el] || 0) + 0.04);
+      // Adaptive resistance observes each element in the attack once. A
+      // supplemental component should teach its own element, but an attack
+      // that already uses that element must not count it twice.
+      const bonusElements = Object.entries(addedElementalBonuses || {}).filter(([, value]) => Number(value) > 0).map(([element]) => element);
+      const adaptedElements = new Set([el, ...bonusElements]);
+      for (const adaptedElement of adaptedElements) {
+        tgt.affixAdaptiveRes[adaptedElement] = Math.min(0.3, (tgt.affixAdaptiveRes[adaptedElement] || 0) + 0.04);
+      }
       if (!tgt.affixAdaptiveShown) { tgt.affixAdaptiveShown = true; addEffect(new Ring(tgt.x, tgt.y, 0.35, 0.8, 0.22, '#c080ff', 2)); floatText(tgt.x, tgt.y, 42, 'ADAPTING', '#c080ff', 9); }
     }
     if (worldAffixes.has('thorns') && el === 'phys' && actualDamage > 0 && owner && !owner.dead) {

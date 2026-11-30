@@ -8,6 +8,7 @@ import { LEGACY_SHRINE_DESCRIPTIONS, shrineBuffDescription } from '../../src/gam
 import { SHRINES } from '../../src/game/happenings.js';
 import { CLASSES } from '../../src/data/classes.js';
 import { DUNGEON_AFFIX_CONFIG } from '../../src/data/dungeonaffixes.js';
+import { recordEndgameEvent } from '../../src/game/endgame-run.js';
 globalThis.localStorage ||= { getItem: () => null, setItem: () => {} };
 const { Player } = await import('../../src/game/player.js');
 
@@ -79,6 +80,17 @@ try {
   const critical = enemy();
   assert.equal(hit(hero, critical, 100, 'phys'), 160.5, 'the elemental component scales from a critical attack before separate mitigation');
   assert.equal(events.splice(0).some((event) => event.meta?.data?.critical), true, 'the originating attack remains a critical hit');
+  const endgameStats = { damageDealt: 0, damageAttempted: 0, aoeDamage: 0, hits: 0, criticalHits: 0 };
+  world.endgameRun = { complete: false, stats: endgameStats };
+  const awardTarget = enemy();
+  assert.equal(hit(hero, awardTarget, 100, 'phys', { aoe: true }), 160.5, 'supplemental damage still contributes to Endgame damage totals');
+  assert.equal(endgameStats.hits, 1, 'an elemental component does not count as a second Endgame hit');
+  assert.equal(endgameStats.criticalHits, 1, 'the originating critical hit is counted once for performance awards');
+  assert.equal(endgameStats.damageDealt, 160.5, 'Endgame damage includes the bonus component');
+  assert.equal(endgameStats.aoeDamage, 160.5, 'area damage statistics include the component when the originating attack is AoE');
+  assert.equal(endgameStats.criticalHits / endgameStats.hits, 1, 'Critical Performance accuracy is unchanged by bonus components');
+  world.endgameRun = null;
+  events.length = 0;
   hero.st.critChance = 0; hero.st.critDmg = 0;
 
   let onHitCount = 0; hero.onHit = () => { onHitCount++; };
@@ -115,10 +127,13 @@ try {
   assert.equal(hit(hero, legacy, 100, 'phys', { crit: false }), 130, 'legacy saved additional-damage buffs remain functional during migration');
 
   world.dungeonAffixes = ['adaptive_resistance'];
+  hero.st.addedElementalDamage = { fire: 7 };
   const adaptive = enemy();
   const effectStart = effects.length;
   hit(hero, adaptive, 10, 'phys', { crit: false });
   assert.equal(adaptive.affixAdaptiveShown, true, 'the adaptive-resistance combat branch runs');
+  assert.equal(adaptive.affixAdaptiveRes.phys, 0.04, 'adaptive resistance learns the originating physical attack once');
+  assert.equal(adaptive.affixAdaptiveRes.fire, 0.04, 'adaptive resistance also learns the supplemental element once');
   assert(effects.slice(effectStart).some((effect) => effect instanceof Ring),
     'adaptive resistance creates its intended Ring visual without a missing-symbol error');
 
