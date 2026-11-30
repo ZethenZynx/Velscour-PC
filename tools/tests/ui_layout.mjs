@@ -107,19 +107,28 @@ assert.equal('attachment' in grouped.characterOverrideFields.hero, false, 'legac
 assert.equal(migrateGroupedHudLayout(groupedLegacy), false, 'grouped HUD migration is idempotent');
 
 const legacyHudSizes = normalizeLayoutState({ characterSpecific: true, profiles: { default: {
-  layouts: { statistics: { x: .14, y: .21, width: 214, height: 168, scale: 100 }, 'damage-meter': { x: .2, y: .4, width: 142, height: 42, scale: 100 } },
+  layouts: { statistics: { x: .14, y: .21, width: 214, height: 168, scale: 100 }, 'damage-meter': { x: .2, y: .4, width: 142, height: 42, scale: 100 }, 'current-enemy': { x: .06, y: .3, width: 152, height: 184, scale: 100 } },
   characterOverrides: { hero: { statistics: { x: .31, y: .28, width: 207, height: 163, scale: 100 } } },
 } } });
-assert.equal(migrateHudSizePresets(legacyHudSizes, { statistics: { width: 178, height: 142 }, 'damage-meter': { width: 150, height: 45 } }), true, 'legacy freeform stats and meter dimensions migrate to supported presets');
+assert.equal(migrateHudSizePresets(legacyHudSizes, { statistics: { width: 178, height: 142 }, 'damage-meter': { width: 150, height: 45 }, 'current-enemy': { width: 190, height: 230 } }), true, 'legacy freeform stats, meter, and enemy panel dimensions migrate to supported presets');
 assert.equal(legacyHudSizes.profiles.default.layouts.statistics.scale, 120, 'legacy Character Stats dimensions select the nearest preset');
 assert.equal(legacyHudSizes.profiles.default.layouts['damage-meter'].scale, 100, 'Damage Meter dimensions independently select their nearest preset');
+assert.equal(legacyHudSizes.profiles.default.layouts['current-enemy'].scale, 80, 'Current / Previous Enemy dimensions migrate independently to Small');
 assert.deepEqual([legacyHudSizes.profiles.default.layouts.statistics.x, legacyHudSizes.profiles.default.layouts.statistics.y], [.14, .21], 'legacy Character Stats position is preserved');
 assert.deepEqual([legacyHudSizes.profiles.default.layouts['damage-meter'].x, legacyHudSizes.profiles.default.layouts['damage-meter'].y], [.2, .4], 'legacy Damage Meter position is preserved');
+assert.deepEqual([legacyHudSizes.profiles.default.layouts['current-enemy'].x, legacyHudSizes.profiles.default.layouts['current-enemy'].y], [.06, .3], 'legacy Current / Previous Enemy position is preserved');
 assert.equal(legacyHudSizes.profiles.default.characterOverrides.hero.statistics.scale, 120, 'character-specific size overrides migrate independently');
 assert.deepEqual([legacyHudSizes.profiles.default.characterOverrides.hero.statistics.x, legacyHudSizes.profiles.default.characterOverrides.hero.statistics.y], [.31, .28], 'character-specific position survives size migration');
 assert.ok(!legacyHudSizes.profiles.default.characterOverrideFields.hero.statistics.includes('width') && !legacyHudSizes.profiles.default.characterOverrideFields.hero.statistics.includes('height'), 'character override metadata no longer applies obsolete freeform dimensions');
 assert.equal(legacyHudSizes.profiles.default.layouts.statistics.width, null, 'freeform Character Stats width is removed');
 assert.equal(legacyHudSizes.profiles.default.layouts.statistics.height, null, 'freeform Character Stats height is removed');
+assert.equal(legacyHudSizes.profiles.default.layouts['current-enemy'].width, null, 'freeform Current / Previous Enemy width is removed');
+const savedHudPresetSizes = normalizeLayoutState(JSON.parse(JSON.stringify({
+  profiles: { default: { layouts: {
+    statistics: { scale: 60 }, 'damage-meter': { scale: 120 }, 'current-enemy': { scale: 140 },
+  } } },
+})));
+assert.deepEqual([savedHudPresetSizes.profiles.default.layouts.statistics.scale, savedHudPresetSizes.profiles.default.layouts['damage-meter'].scale, savedHudPresetSizes.profiles.default.layouts['current-enemy'].scale], [60, 120, 140], 'all three panel sizes persist independently across save/load');
 assert.equal(migrateHudSizePresets(legacyHudSizes, {}), false, 'HUD size migration is idempotent');
 assert.deepEqual(HUD_SIZE_PRESETS, [60, 80, 100, 120, 140], 'only the five requested size presets are available');
 

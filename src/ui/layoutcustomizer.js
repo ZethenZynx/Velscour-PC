@@ -16,7 +16,7 @@ const DEFINITIONS = [
   ['special-actions', 'Special ability buttons', '#special-actions', .5, .68],
   ['buff-icons', 'Buff Icons', '#buff-row', .02, .53], ['debuff-icons', 'Debuff Icons', '#debuff-row', .02, .59], ['statistics', 'Character Stats', '#hero-stats', .02, .19, 'dom', false],
   ['damage-meter', 'Damage Meter', '#damage-meter', .02, .32, 'dom', false],
-  ['current-enemy', 'Current / previous enemy', '#target-box', .02, .36], ['minimap', 'Minimap and markers', '#minimap-wrap', .84, .03],
+  ['current-enemy', 'Current / previous enemy', '#target-box', .02, .36, 'dom', false], ['minimap', 'Minimap and markers', '#minimap-wrap', .84, .03],
   ['boss-health', 'Boss health bar', '#boss-bar', .5, .03], ['quest-tracker', 'Objective and event tracker', '#sand-objective', .77, .28],
   ['rift-tracker', 'Endgame objectives', '#rift-bar', .76, .2],
   ['notifications', 'Notifications and event announcements', '#center-msg', .5, .42], ['adventurers-log', "Adventurer's Log", '#game-chat', .02, .58],
@@ -24,6 +24,7 @@ const DEFINITIONS = [
   ['damage-numbers', 'Floating damage numbers', null, .5, .5, 'canvas'],
 ];
 const DEFAULTS = new Map(DEFINITIONS.map(([id, label, selector, x, y, mode, resizable]) => [id, { id, label, selector, x, y, mode, resizable: resizable !== false }]));
+const PRESET_SIZE_ELEMENTS = new Set(['statistics', 'damage-meter', 'current-enemy']);
 const clone = cloneLayoutValue;
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const POSITION_STYLE_PROPS = ['position', 'left', 'top', 'right', 'bottom', 'translate', 'scale', 'width', 'height', 'transform', 'transform-origin', 'margin', 'box-sizing'];
@@ -80,6 +81,7 @@ function layoutState() {
   const migratedHudSizes = migrateHudSizePresets(state, {
     statistics: baseline('#hero-stats', { width: 178, height: 142 }),
     'damage-meter': baseline('#damage-meter', { width: 178, height: 45 }),
+    'current-enemy': baseline('#target-box', { width: 190, height: 230 }),
   });
   if (migratedEnvironment || migratedHud || migratedMinimap || migratedHudSizes) saveSettings();
   return state;
@@ -454,7 +456,7 @@ export const UILayoutCustomizer = {
       <div class="ui-layout-selected">${escapeHtml(selected?.label || this.selected)}</div>
       ${this.selected === 'environment-info' ? `<label>Text alignment<select data-custom-field="textAlign"><option value="left" ${entry.textAlign === 'left' ? 'selected' : ''}>Left aligned</option><option value="center" ${entry.textAlign === 'center' ? 'selected' : ''}>Center aligned</option><option value="right" ${entry.textAlign === 'right' ? 'selected' : ''}>Right aligned</option></select></label>` : ''}
       ${this.selected === 'buff-icons' || this.selected === 'debuff-icons' ? `<label>Icon anchor<select data-custom-field="anchor"><option value="left" ${entry.anchor === 'left' ? 'selected' : ''}>Left — grow right</option><option value="right" ${entry.anchor === 'right' ? 'selected' : ''}>Right — grow left</option><option value="center" ${entry.anchor === 'center' ? 'selected' : ''}>Center — expand outward</option></select></label>` : ''}
-      ${['statistics', 'damage-meter'].includes(this.selected)
+      ${PRESET_SIZE_ELEMENTS.has(this.selected)
         ? `<label>Size<select data-size-preset>${HUD_SIZE_PRESETS.map((size) => `<option value="${size}" ${entry.scale === size ? 'selected' : ''}>${({ 60: 'Extra Small', 80: 'Small', 100: 'Medium (Default)', 120: 'Large', 140: 'Extra Large' })[size]} — ${size}%</option>`).join('')}</select></label>`
         : `<label>Scale <output data-out="scale">${entry.scale}%</output><input type="range" data-field="scale" min="50" max="200" step="5" value="${entry.scale}"></label>`}
       <label>Opacity <output data-out="opacity">${entry.opacity}%</output><input type="range" data-field="opacity" min="10" max="100" step="5" value="${entry.opacity}"></label>
@@ -519,7 +521,7 @@ export const UILayoutCustomizer = {
   redo() { if (!this.redoStack.length) return; this.undoStack.push(clone(this.state)); this.working = this.redoStack.pop(); this.applyAll(); this.renderAll(); this.renderSelection(); },
   resetSelected() {
     const node = this.node(this.selected), map = this.map; this.pushUndo();
-    if (['statistics', 'damage-meter'].includes(this.selected) && this.state.characterSpecific && characterLayoutId(G.char)) {
+    if (PRESET_SIZE_ELEMENTS.has(this.selected) && this.state.characterSpecific && characterLayoutId(G.char)) {
       const profile = this.state.profiles[this.state.activeProfile] || this.state.profiles.default;
       const characterId = characterLayoutId(G.char);
       profile.characterOverrides[characterId] ||= {};
@@ -565,7 +567,7 @@ export const UILayoutCustomizer = {
     try {
       const profile = importLayoutProfile(await file.text());
       const key = stableProfileKey(profile.name, this.state); this.pushUndo(); this.state.profiles[key] = profile;
-      migrateHudSizePresets({ profiles: { [key]: profile } }, { statistics: { width: 178, height: 142 }, 'damage-meter': { width: 178, height: 45 } });
+      migrateHudSizePresets({ profiles: { [key]: profile } }, { statistics: { width: 178, height: 142 }, 'damage-meter': { width: 178, height: 45 }, 'current-enemy': { width: 190, height: 230 } });
       this.state.activeProfile = key; this.applyAll(); this.renderAll(); this.renderSelection();
     } catch (error) { UI.dialog({ title: 'Could not import layout', html: `<p>${escapeHtml(error.message || 'The selected file could not be read.')}</p>`, buttons: [{ label: 'OK' }] }); }
   },

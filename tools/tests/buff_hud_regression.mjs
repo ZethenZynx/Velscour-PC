@@ -25,7 +25,7 @@ assert.match(styles, /#buff-row \{ left: 12px; top: 53vh; \}/, 'buff row has a s
 assert.match(styles, /#debuff-row \{ left: 12px; top: 59vh; \}/, 'debuff row has an independent stable viewport anchor');
 assert.match(styles, /#buff-row, #debuff-row[^\n]*min-height: 32px/, 'empty persistent rows remain measurable for saved position restoration');
 assert.match(styles, /\.buff \.buff-stack \{ top: 1px; bottom: auto;/, 'stack counts occupy a fixed overlay separate from duration');
-assert.match(layout, /node\.style\.textAlign = entry\?\.textAlign \|\| 'left'/, 'the grouped environment text restores its saved alignment');
+assert.match(layout, /const alignment = entry\?\.textAlign \|\| 'left';[\s\S]*?node\.style\.textAlign = alignment;[\s\S]*?setEnvironmentAffixAlignment\(node, node\.querySelector\('\.area-affix-list'\), alignment\)/, 'the grouped environment text restores its saved alignment and synchronizes affix rows');
 assert.match(layout, /visibilityObserver\.observe\(app, \{ childList: true, subtree: true \}\)/, 'late-created customizable UI elements are watched for layout restoration');
 assert.match(layout, /const changed = this\.observedElements\.get\(id\) !== node;[\s\S]*visibilityObserver\?\.observe\(node/, 'elements discovered before observer setup are still registered for future layout changes');
 assert.match(layout, /const changedRows = new Set\(\);[\s\S]*record\.target\?\.id === 'buff-row'[\s\S]*for \(const id of changedRows\) UILayoutCustomizer\.applyElement\(id\)/, 'first and last effects restore position on stable buff/debuff roots');

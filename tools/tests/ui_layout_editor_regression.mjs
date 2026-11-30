@@ -31,12 +31,13 @@ assert.match(source, /migrateGroupedHudLayout\(state\)/, 'legacy HUD layout entr
 assert.match(source, /\['main-action-bar', 'Main Action Bar', '#hud-bar'/, 'the actual action bar is customized as one grouped element');
 assert.match(source, /\['statistics', 'Character Stats', '#hero-stats'[^\n]*false\]/, 'Character Stats uses fixed presets instead of a resize handle');
 assert.match(source, /\['damage-meter', 'Damage Meter', '#damage-meter'[^\n]*false\]/, 'Damage Meter has its own independently positioned fixed-preset element');
+assert.match(source, /\['current-enemy', 'Current \/ previous enemy', '#target-box'[^\n]*false\]/, 'Current / Previous Enemy uses fixed presets and keeps its own persistent layout identifier');
 assert.match(source, /data-size-preset/, 'fixed-preset HUD panels expose a compact size selector');
 assert.match(source, /selected\?\.mode === 'canvas'[\s\S]*?selected\?\.resizable === false \? '<p class="ui-layout-world-note"[\s\S]*?`<div class="ui-layout-dimensions"/, 'fixed-preset panels have no freeform width or height controls');
 assert.match(source, /mode === 'canvas' \|\| resizable === false \? '' : '<i class="ui-layout-resize"/, 'only the two fixed-preset panels lose their resize handles');
 assert.match(source, /entry\.scale = value; entry\.width = null; entry\.height = null/, 'preset changes scale the full panel and clear old freeform dimensions');
 assert.match(source, /migrateHudSizePresets\(state/, 'existing custom dimensions migrate during settings load');
-assert.match(source, /\['statistics', 'damage-meter'\]\.includes\(this\.selected\)[\s\S]*?profile\.characterOverrides\[characterId\]\[this\.selected\] = normalizeLayoutEntry\(\)/, 'resetting either size-preset panel restores default size and placement for the active character');
+assert.match(source, /PRESET_SIZE_ELEMENTS\.has\(this\.selected\)[\s\S]*?profile\.characterOverrides\[characterId\]\[this\.selected\] = normalizeLayoutEntry\(\)/, 'resetting a size-preset panel restores default size and placement for the active character');
 assert.doesNotMatch(source, /\['(?:ability-hotbar|experience|experience-value|health-value|mana-value)'/, 'grouped child elements are no longer independently registered');
 assert.match(source, /data-custom-field="anchor"/, 'buff and debuff groups expose their own anchor selector');
 assert.match(source, /data-custom-field="textAlign"/, 'environment information exposes a persisted text alignment selector');

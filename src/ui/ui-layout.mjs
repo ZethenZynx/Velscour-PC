@@ -123,7 +123,7 @@ export function migrateMinimapSquareBounds(state) {
 export function migrateHudSizePresets(state, baseSizes = {}) {
   let changed = false;
   const migrate = (layouts) => {
-    for (const id of ['statistics', 'damage-meter']) {
+    for (const id of ['statistics', 'damage-meter', 'current-enemy']) {
       const entry = layouts?.[id];
       if (!entry) continue;
       const hasDimensions = entry.width != null || entry.height != null;
@@ -146,7 +146,7 @@ export function migrateHudSizePresets(state, baseSizes = {}) {
     for (const [characterId, layouts] of Object.entries(profile.characterOverrides || {})) {
       migrate(layouts);
       const fields = profile.characterOverrideFields?.[characterId];
-      for (const id of ['statistics', 'damage-meter']) if (fields?.[id]) {
+      for (const id of ['statistics', 'damage-meter', 'current-enemy']) if (fields?.[id]) {
         const next = fields[id].filter((field) => field !== 'width' && field !== 'height');
         if (next.length !== fields[id].length) { fields[id] = next; changed = true; }
       }
