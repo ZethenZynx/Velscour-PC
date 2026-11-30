@@ -35,7 +35,7 @@ for (const variant of PHOBOS_VARIANTS) {
     assert.ok(biomesForDepth(assignedDepth).includes(variant.id), `${variant.id} campaign eligible at assigned depth ${assignedDepth}`);
   }
   assert.equal(campaignActForBiome(CAMPAIGN_PHOBOS_DEPTHS[variant.phobosAct][0] + 1, variant.id), null, `${variant.id} is restricted to assigned Phobos slots`);
-  assert.ok(biomesForDepth(101).includes(variant.id), `${variant.id} Infinite Endgame eligible`);
+  assert.ok(!biomesForDepth(101).includes(variant.id), `${variant.id} remains campaign-only and is excluded from Infinite Endgame`);
   assert.ok(variant.name.includes(variant.phobosDistrictName) && variant.name.includes('Phobos'), `readable level label: ${variant.name}`);
 }
 for (const invalid of ['phobos_sunscorched_wharf', 'phobos_frostbound_cinder', 'phobos_sunscorched_cinder', 'phobos_frostbound_tanners', 'phobos_hellfallen_wharf']) {
@@ -67,10 +67,11 @@ for (const variant of PHOBOS_VARIANTS) {
 assert.equal(tested.size, 38);
 for (const [variant, signatures] of layoutSignatures) assert.ok(signatures.size >= 2, `${variant} layout varies by seed`);
 
-// Family selection is one bag entry regardless of its 38 rendered combinations.
+// Phobos remains fully available in the campaign, but none of its 38 combinations
+// receives a selection token in the Infinite Endgame pool.
 const endgame = biomesForDepth(101), tokens = [...new Set(endgame.map(phobosToken))];
-assert.equal(tokens.filter((token) => token === PHOBOS_SELECTION_TOKEN).length, 1);
-assert.equal(endgame.filter((id) => BIOME_BY_ID[id].phobos).length, 38);
+assert.equal(tokens.filter((token) => token === PHOBOS_SELECTION_TOKEN).length, 0);
+assert.equal(endgame.filter((id) => BIOME_BY_ID[id].phobos).length, 0);
 let phobosCampaignRolls = 0;
 const originalRandom = Math.random;
 try {
@@ -100,7 +101,7 @@ ambushTick(world, 1200);
 assert.equal(world.creatures.length, 0, 'cleared Phobos populations cannot respawn through the ordinary ambush system');
 run.bossDefeated(); run.bossDefeated();
 assert.equal(wins, 1, 'the district Ward Lord completes the existing floor exactly once');
-assert.equal(DEPTH_BIOME_RANGES[24].ids.includes('castle_keep'), true, 'Act I finale unchanged');
+assert.equal(DEPTH_BIOME_RANGES[24].ids.includes('catacombs'), true, 'Act I finale remains on a bone-themed campaign environment');
 assert.equal(DEPTH_BIOME_RANGES[49].ids.includes('scorpion_king_pyramid'), true, 'Act II finale unchanged');
 assert.equal(DEPTH_BIOME_RANGES[74].ids.includes('snowy_summit'), true, 'Act III finale unchanged');
 assert.equal(DEPTH_BIOME_RANGES[99].ids.includes('throne'), true, 'Act IV finale unchanged');

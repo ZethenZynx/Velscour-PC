@@ -1,6 +1,6 @@
 // Timed Infinite Endgame rules. Every selectable base environment resolves to a
 // named family; variant overrides are explicit and inherit the family defaults.
-import { BIOMES, BETA_BIOMES, SCORPION_KING_PYRAMID_BIOME } from './biomes.js';
+import { BIOMES, BETA_BIOMES, SCORPION_KING_PYRAMID_BIOME, CASTLE_VELSCOUR_ENDGAME_BIOMES, CASTLE_KEEP_ENDGAME_BIOMES } from './biomes.js';
 
 export const ENDGAME_RUN_CONFIG_VERSION = 2;
 export const ENDGAME_TIMER_FAMILIES = Object.freeze({
@@ -41,7 +41,7 @@ export const ENDGAME_VARIANT_OVERRIDES = Object.freeze({
 const FAMILY_RULES = [
   ['forsaken_wilds', id => id === 'overworld'],
   ['dark_forest', id => id === 'dark_forest'],
-  ['castle_keep', id => id === 'castle_keep'],
+  ['castle_keep', id => id === 'castle_keep' || id.startsWith('castle_keep_')],
   ['castle', id => id === 'castle'],
   ['sea_of_sand', id => id === 'sea_of_sand'],
   ['scorpion_king_pyramid', id => id === 'scorpion_king_pyramid'],
@@ -62,7 +62,7 @@ const FAMILY_RULES = [
 ];
 
 export const ENDGAME_ENVIRONMENT_CONFIGS = Object.freeze(Object.fromEntries(
-  [...BIOMES, ...BETA_BIOMES, SCORPION_KING_PYRAMID_BIOME].map((biome) => {
+  [...BIOMES, ...BETA_BIOMES, SCORPION_KING_PYRAMID_BIOME, ...CASTLE_VELSCOUR_ENDGAME_BIOMES, ...CASTLE_KEEP_ENDGAME_BIOMES].map((biome) => {
     const family = FAMILY_RULES.find(([, matches]) => matches(biome.id))?.[0] || 'ordinary_dungeon';
     const base = ENDGAME_TIMER_FAMILIES[family];
     return [biome.id, Object.freeze({ id: biome.id, family, minutes: base.minutes, forces: base.forces,

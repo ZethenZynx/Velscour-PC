@@ -37,7 +37,7 @@ for (const variant of PHOBOS_VARIANTS) {
     assert.equal(campaignActForBiome(depth, variant.id), variant.phobosAct);
     assert.ok(biomesForDepth(depth).includes(variant.id));
   }
-  assert.ok(biomesForDepth(101).includes(variant.id), `${variant.id} remains eligible in Infinite Endgame`);
+  assert.ok(!biomesForDepth(101).includes(variant.id), `${variant.id} remains campaign content but is excluded from Infinite Endgame`);
 }
 
 // Supply the same shared town atlas used by the game. The generator must append
@@ -105,7 +105,7 @@ try {
     assert.equal(BIOME_BY_ID[picked]?.phobosAct, env.act, `Act ${env.act} campaign selection remains available`);
   }
 } finally { Math.random = originalRandom; }
-assert.equal(DEPTH_BIOME_RANGES[24].ids.includes('castle_keep'), true, 'Act I finale unchanged');
+assert.equal(DEPTH_BIOME_RANGES[24].ids.includes('catacombs'), true, 'Act I finale remains on a bone-themed campaign environment');
 assert.equal(DEPTH_BIOME_RANGES[49].ids.includes('scorpion_king_pyramid'), true, 'Act II finale unchanged');
 assert.equal(DEPTH_BIOME_RANGES[74].ids.includes('snowy_summit'), true, 'Act III finale unchanged');
 assert.equal(DEPTH_BIOME_RANGES[99].ids.includes('throne'), true, 'Act IV finale unchanged');

@@ -1,5 +1,5 @@
 // Complete campaign assignment, recurring Phobos slots, and shared Infinite Endgame registry.
-import { CAMPAIGN_BOSS_ENVIRONMENTS, CAMPAIGN_ENVIRONMENT_ROTATIONS, CAMPAIGN_PHOBOS_DEPTHS, DEPTH_BIOME_RANGES, DEPTH_DUNGEON_RANGES, ENDGAME_EXCLUDED_BIOME_IDS, ENDGAME_DUNGEON_IDS, BIOME_BY_ID, biomesForDepth, drawBiome, biomeChoices, campaignBiomeForDepth, isCampaignPhobosDepth } from '../../src/data/biomes.js';
+import { CAMPAIGN_BOSS_ENVIRONMENTS, CAMPAIGN_ENVIRONMENT_ROTATIONS, CAMPAIGN_PHOBOS_DEPTHS, CASTLE_KEEP_ENDGAME_BIOMES, CASTLE_VELSCOUR_ENDGAME_BIOMES, DEPTH_BIOME_RANGES, DEPTH_DUNGEON_RANGES, ENDGAME_EXCLUDED_BIOME_IDS, ENDGAME_DUNGEON_IDS, BIOME_BY_ID, biomesForDepth, drawBiome, biomeChoices, campaignBiomeForDepth, isCampaignPhobosDepth } from '../../src/data/biomes.js';
 import { ACTS, FINAL_DEPTH } from '../../src/data/depth.js';
 import { PHOBOS_VARIANTS, phobosToken } from '../../src/data/phobosfamily.js';
 
@@ -35,10 +35,14 @@ const endgame = new Set(DEPTH_DUNGEON_RANGES[0].ids);
 if (!endgame.size || [...ENDGAME_EXCLUDED_BIOME_IDS].some((id) => endgame.has(id))) fail('Excluded campaign, final, town, or challenge environment leaked into Infinite Endgame');
 if (endgame.size !== ENDGAME_DUNGEON_IDS.size || [...endgame].some((id) => !ENDGAME_DUNGEON_IDS.has(id))) fail('Infinite Endgame differs from its explicit approved dungeon registry');
 for (const id of ['overworld', 'dark_forest', 'castle', 'sea_of_sand', 'scorpion_king_pyramid', 'snowy_summit', 'ghost_train', 'endless_siege', 'deep_mines', 'great_hunt', 'castle_velscour', 'castle_keep']) {
-  const expected = id === 'castle_velscour' || id === 'castle_keep';
+  const expected = false;
   if (endgame.has(id) !== expected) fail(`Infinite Endgame eligibility for ${id} should be ${expected}`);
 }
-if (new Set([...endgame].map(phobosToken)).size !== endgame.size - PHOBOS_VARIANTS.length + 1) fail('Phobos districts are not represented as one family weight');
+if (CASTLE_VELSCOUR_ENDGAME_BIOMES.length !== 100 || CASTLE_VELSCOUR_ENDGAME_BIOMES.some((b) => !endgame.has(b.id))) fail('All 100 Castle Velscour floors must be independent Infinite Endgame entries');
+if (!CASTLE_KEEP_ENDGAME_BIOMES.length || CASTLE_KEEP_ENDGAME_BIOMES.some((b) => !endgame.has(b.id))) fail('All Castle Keep layouts must be independent Infinite Endgame entries');
+if (endgame.has('castle_keep') || endgame.has('castle_velscour')) fail('Generic Castle Keep and Castle Velscour entries must not be weighted');
+if (PHOBOS_VARIANTS.some((b) => endgame.has(b.id))) fail('Phobos variants must remain campaign-only');
+if (new Set([...endgame].map(phobosToken)).size !== endgame.size) fail('Infinite Endgame entries must each have an independent selection weight');
 for (const d of [101, 102, 125, 500, 501, Number.MAX_SAFE_INTEGER]) {
   const eligible = biomesForDepth(d);
   if (!eligible.length || eligible.some((id) => !endgame.has(id))) fail(`Invalid endgame registry at depth ${d}`);

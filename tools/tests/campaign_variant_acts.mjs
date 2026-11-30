@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  CAMPAIGN_BOSS_ENVIRONMENTS, CAMPAIGN_ENVIRONMENT_ROTATIONS,
-  CAMPAIGN_VARIANT_ACTS, DEPTH_DUNGEON_RANGES,
+  CAMPAIGN_BOSS_ENVIRONMENTS, CAMPAIGN_ENVIRONMENT_ROTATIONS, CAMPAIGN_PHOBOS_DEPTHS, CASTLE_KEEP_ENDGAME_BIOMES,
+  CAMPAIGN_VARIANT_ACTS, DEPTH_BIOME_RANGES, DEPTH_DUNGEON_RANGES,
   BIOME_BY_ID, campaignActForBiome, campaignBiomeForDepth, chooseCampaignVariant,
   eligibleCampaignVariants,
 } from '../../src/data/biomes.js';
@@ -57,15 +57,26 @@ for (const family of ['great_hunt', 'endless_siege']) {
 G.char = null; G.regionNext = {}; G.regionWant = {};
 
 // The campaign rotation retains every original family and adds only the approved family entries.
-assert.deepEqual(CAMPAIGN_ENVIRONMENT_ROTATIONS[1], ['overworld', 'dark_forest', 'castle', 'castle_keep', 'great_hunt', 'endless_siege']);
+assert.deepEqual(CAMPAIGN_ENVIRONMENT_ROTATIONS[1], ['overworld', 'dark_forest', 'castle', 'great_hunt', 'endless_siege']);
 assert.deepEqual(CAMPAIGN_ENVIRONMENT_ROTATIONS[2], ['sea_of_sand', 'great_hunt', 'serpentine_tower', 'castle', 'scorpion_king_pyramid']);
 assert.deepEqual(CAMPAIGN_ENVIRONMENT_ROTATIONS[3], ['mountainside', 'depths_edge', 'snowy_summit', 'endless_siege', 'castle', 'great_hunt']);
 assert.deepEqual(CAMPAIGN_ENVIRONMENT_ROTATIONS[4], ['pirate_seas', 'skyship', 'ghost_train', 'deep_mines']);
-assert.deepEqual(CAMPAIGN_BOSS_ENVIRONMENTS, { 25: 'castle_keep', 50: 'scorpion_king_pyramid', 75: 'snowy_summit', 100: 'throne' });
-for (const [depth, id] of [[25, 'castle_keep'], [50, 'scorpion_king_pyramid'], [75, 'snowy_summit'], [100, 'throne']]) {
+assert.deepEqual(CAMPAIGN_BOSS_ENVIRONMENTS, { 25: 'catacombs', 50: 'scorpion_king_pyramid', 75: 'snowy_summit', 100: 'throne' });
+for (const [depth, id] of [[25, 'catacombs'], [50, 'scorpion_king_pyramid'], [75, 'snowy_summit'], [100, 'throne']]) {
   assert.equal(campaignBiomeForDepth(depth), id, `Depth ${depth} finale remains unchanged`);
 }
-assert.equal(campaignActForBiome(5, 'great_hunt'), 1);
+assert.ok(Array.from({ length: 25 }, (_, i) => campaignBiomeForDepth(i + 1)).every((id, i) => i === 24 || id !== 'castle_keep'), 'Castle Keep never appears in the Act I campaign schedule');
+const actOneCounts = Object.fromEntries(CAMPAIGN_ENVIRONMENT_ROTATIONS[1].map((id) => [id, 0]));
+for (let depth = 1; depth < 25; depth++) if (!CAMPAIGN_PHOBOS_DEPTHS[1].includes(depth)) actOneCounts[campaignBiomeForDepth(depth)]++;
+assert.deepEqual(Object.values(actOneCounts).sort((a, b) => a - b), [4, 4, 4, 4, 5], 'Act I ordinary environments remain evenly distributed around its fixed Phobos slots');
+assert.ok(CASTLE_KEEP_ENDGAME_BIOMES.every(({ id }) => DEPTH_DUNGEON_RANGES[0].ids.includes(id)), 'all Castle Keep layouts move to Infinite Endgame');
+for (let depth = 1; depth <= 25; depth++) {
+  const migrated = { nextBiome: 'castle_keep', biomeBag: [], lastBiome: null };
+  if (!DEPTH_BIOME_RANGES[depth - 1].ids.includes(migrated.nextBiome)) migrated.nextBiome = campaignBiomeForDepth(depth);
+  assert.notEqual(migrated.nextBiome, 'castle_keep', `saved Castle Keep campaign selection at Depth ${depth} is replaced safely`);
+  if (!CAMPAIGN_PHOBOS_DEPTHS[1].includes(depth)) assert.equal(migrated.nextBiome, campaignBiomeForDepth(depth));
+}
+assert.equal(campaignActForBiome(4, 'great_hunt'), 1);
 assert.equal(campaignActForBiome(29, 'castle'), 2);
 assert.equal(campaignActForBiome(54, 'endless_siege'), 3);
 assert.equal(campaignActForBiome(1, 'castle'), null, 'an unscheduled region portal entry remains unrestricted');

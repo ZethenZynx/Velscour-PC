@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { BIOME_BY_ID, BIOMES, BETA_BIOMES, ENDGAME_DUNGEON_IDS, CAMPAIGN_ENVIRONMENT_ROTATIONS, ENDGAME_POOL_VERSION, biomesForDepth, biomeChoices, drawBiome, takeBiome, DEPTH_DUNGEON_RANGES, syncSavedEndgamePool } from '../../src/data/biomes.js';
+import { BIOME_BY_ID, BIOMES, BETA_BIOMES, CASTLE_KEEP_ENDGAME_BIOMES, CASTLE_VELSCOUR_ENDGAME_BIOMES, ENDGAME_DUNGEON_IDS, CAMPAIGN_ENVIRONMENT_ROTATIONS, ENDGAME_POOL_VERSION, biomesForDepth, biomeChoices, drawBiome, takeBiome, DEPTH_DUNGEON_RANGES, syncSavedEndgamePool } from '../../src/data/biomes.js';
 import { PHOBOS_VARIANTS, PHOBOS_SELECTION_TOKEN, phobosToken } from '../../src/data/phobosfamily.js';
 import { SHEER } from '../../src/data/sheer.js';
 import { generateDungeon } from '../../src/world/dungeon.js';
@@ -14,7 +14,7 @@ const sheerIds = SHEER.map(({ id }) => id);
 const pool = biomesForDepth(depth);
 const tokens = [...new Set(pool.map(phobosToken))];
 const currentSnapshot = tokens.slice().sort();
-const total = 10_000;
+const total = 100_000;
 const tileset = {
   bases: [0], features: [], floors: [{ name: 'test stone', lum: 0.5 }], families: ['test'],
   scatter: [], k: 1, pack: 'catacombs', arches: [], archSpan: {}, doors: [],
@@ -23,9 +23,14 @@ const tileset = {
 assert.equal(sheerIds.length, 10);
 assert.equal(PHOBOS_VARIANTS.length, 38);
 assert.ok(sheerIds.every((id) => pool.includes(id)), 'all Sheer Drops are in Infinite Endgame');
-assert.ok(PHOBOS_VARIANTS.every(({ id }) => pool.includes(id)), 'all 38 Phobos combinations are in Infinite Endgame');
+assert.ok(PHOBOS_VARIANTS.every(({ id }) => !pool.includes(id)), 'all 38 Phobos combinations remain campaign-only');
 assert.deepEqual(new Set(pool), ENDGAME_DUNGEON_IDS, 'the actual pool is exactly the explicit approved dungeon registry');
-assert.equal(pool.length, 81, 'only actual and approved dungeons are eligible');
+assert.equal(pool.length, 164, 'pool removes Phobos and both generic Castle entries, adding 100 Castle Velscour floors and all Castle Keep layouts');
+assert.equal(new Set(pool).size, pool.length, 'every pool entry has a unique selection identity');
+assert.equal(CASTLE_VELSCOUR_ENDGAME_BIOMES.length, 100);
+assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.every(({ id }) => pool.includes(id)), 'all 100 Castle Velscour floors are independently selectable');
+assert.ok(CASTLE_KEEP_ENDGAME_BIOMES.length > 0 && CASTLE_KEEP_ENDGAME_BIOMES.every(({ id }) => pool.includes(id)), 'all Castle Keep layouts are independently selectable');
+assert.ok(!pool.includes('castle_keep'), 'the generic Castle Keep entry has no selection weight');
 for (const biome of [...BIOMES, ...BETA_BIOMES]) {
   assert.equal(pool.includes(biome.id), ENDGAME_DUNGEON_IDS.has(biome.id), `${biome.id}: registration alone cannot grant Endgame eligibility`);
 }
@@ -33,8 +38,8 @@ for (const id of ['overworld','castle','sea_of_sand','dark_forest','skyship','pi
   assert.ok(!pool.includes(id), `${id} is a campaign/general environment, not an Infinite Endgame dungeon`);
 }
 assert.ok(CAMPAIGN_ENVIRONMENT_ROTATIONS[1].includes('great_hunt'), 'excluding Great Hunt from Endgame preserves its Act I campaign placement');
-assert.equal(pool.filter((id) => id === 'castle_velscour').length, 1, 'Castle Velscour configurations use one family weight');
-assert.equal(new Set(pool.map(phobosToken)).size, tokens.length, 'Phobos districts are one family weight');
+assert.equal(pool.includes('castle_velscour'), false, 'the generic Castle Velscour entry has no selection weight');
+assert.equal(new Set(pool.map(phobosToken)).size, tokens.length, 'every eligible dungeon has its own weight');
 
 const fresh = { biomeBag: [], lastBiome: null };
 assert.ok(pool.includes(drawBiome(fresh, depth)));
@@ -52,10 +57,12 @@ const legacy = {
 };
 biomeChoices(legacy, depth, 3);
 assert.ok(legacy.biomeBag.includes('catacombs'), 'valid old unspent destinations are preserved');
-assert.ok(legacy.biomeBag.includes(PHOBOS_SELECTION_TOKEN), 'the old Phobos family is preserved');
+assert.ok(!legacy.biomeBag.includes(PHOBOS_SELECTION_TOKEN), 'the obsolete Phobos family is removed');
 assert.ok(!legacy.biomeBag.includes('removed-old-biome'), 'obsolete destinations are removed');
-assert.ok(!legacy.biomeBag.includes('overworld') && legacy.biomeBag.includes('castle_keep'), 'general zones are removed while approved dungeons remain');
-assert.ok(legacy.biomeBag.includes('castle_velscour'), 'the existing Castle family remains available');
+assert.ok(!legacy.biomeBag.includes('overworld') && !legacy.biomeBag.includes('castle_keep'), 'general zones and the generic Castle Keep entry are removed');
+assert.ok(CASTLE_KEEP_ENDGAME_BIOMES.every(({ id }) => legacy.biomeBag.includes(id)), 'all Castle Keep layouts are migrated into old saved rotations');
+assert.ok(!legacy.biomeBag.includes('castle_velscour'), 'the obsolete generic Castle entry is removed');
+assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.every(({ id }) => legacy.biomeBag.includes(id)), 'all individual Castle floors are migrated into old saved rotations');
 assert.ok(!legacy.biomeBag.includes('frozen'), 'migration does not re-add a previously spent old-family token');
 assert.deepEqual(legacy.biomeBagRegistryTokens, currentSnapshot, 'the current registry snapshot is saved');
 assert.equal(legacy.endgamePoolVersion, ENDGAME_POOL_VERSION);
@@ -63,7 +70,11 @@ assert.equal(legacy.depth, 164); assert.equal(legacy.deepest, 163); assert.deepE
 const broadV6Save = { depth:207, deepest:206, keys:14, endgamePoolVersion:6,
   biomeBag:['great_hunt','overworld','catacombs','castle_velscour','phobos-city-family'], lastBiome:'great_hunt' };
 syncSavedEndgamePool(broadV6Save,pool);
-assert.deepEqual(broadV6Save.biomeBag,['catacombs','castle_velscour','phobos-city-family'], 'v6 migration removes outdoor entries while preserving valid unspent dungeon families');
+assert.equal(broadV6Save.biomeBag.includes('catacombs'),true, 'v6 migration retains valid unspent dungeon entries');
+assert.equal(broadV6Save.biomeBag.includes('castle_velscour'),false, 'v6 migration removes the generic Castle entry');
+assert.equal(broadV6Save.biomeBag.includes('phobos-city-family'),false, 'v6 migration removes Phobos');
+assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.every(({ id }) => broadV6Save.biomeBag.includes(id)), 'v6 migration adds each independently weighted Castle floor');
+assert.ok(CASTLE_KEEP_ENDGAME_BIOMES.every(({ id }) => broadV6Save.biomeBag.includes(id)), 'v6 migration adds every Castle Keep layout');
 assert.equal(broadV6Save.depth,207); assert.equal(broadV6Save.deepest,206); assert.equal(broadV6Save.keys,14, 'v6 migration preserves all progression fields');
 const migratedBag = legacy.biomeBag.slice();
 drawBiome(legacy, depth);
@@ -90,7 +101,7 @@ takeBiome(exhaustedBag, 'frozen', depth);
 assert.equal(exhaustedBag.biomeBag.length, tokens.length - 1, 'choosing from an exhausted bag opens the next cycle and spends the selected family');
 assert.ok(!exhaustedBag.biomeBag.includes('frozen'));
 
-// Reproducible 10,000-draw tests exercise the actual shared town and exit selectors.
+// Reproducible 100,000-draw tests exercise the actual shared town and exit selectors.
 const originalRandom = Math.random;
 let randomState = 0x5eed1234;
 Math.random = () => { randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0; return randomState / 0x1_0000_0000; };
@@ -137,6 +148,8 @@ for (const token of tokens) {
   assert.ok(townFamilies[token] > 0, `${token} has town selection weight`);
   assert.ok(exitFamilies[token] > 0, `${token} has exit selection weight`);
 }
+const townSpread = Math.max(...Object.values(townCounts)) - Math.min(...Object.values(townCounts));
+assert.ok(townSpread <= 15, `100,000 town selections give each individual pool entry equivalent weight (spread ${townSpread})`);
 
 // Force every registered destination through both production selectors. For Phobos, each
 // environment/district ID is chosen as the nested variant of its single weighted family.
@@ -184,8 +197,9 @@ function verifyGeneratedRun(gen, biome, seed, label) {
   const initialBossIds = new Map(bosses.map((boss)=>[boss,run.bossIds.find((id)=>id===endgameBossRuntimeId(boss))]));
   for (const actor of requiredActors) { actor.dead=true; actor.hp=0; assert.equal(recordEndgameForceDeath(world,actor),true,`${label}: generated actor advances forces`); }
   assert.ok(bosses.every((boss) => boss.endgameBossActive && !boss.endgameBossDormant && boss.awake && boss.targetable !== false), `${label}: force target activates all required bosses immediately`);
-  const farPlayer = { x:gen.start[0] + 10000, y:gen.start[1] + 10000, dead:false };
-  assert.equal(Monster.prototype.pickTarget.call({ endgameBossActive:true, team:'enemy', world:{ player:farPlayer }, x:0, y:0 }), farPlayer, `${label}: active boss target selection ignores ordinary aggro distance`);
+  const farPlayer = { x:gen.start[0] + 10000, y:gen.start[1] + 10000, dead:false, world };
+  world.nearestHostile = () => farPlayer;
+  assert.equal(Monster.prototype.pickTarget.call({ endgameBossActive:true, team:'enemy', world, x:0, y:0, curses:{} }), farPlayer, `${label}: active boss target selection ignores ordinary aggro distance`);
   for (const boss of bosses) { boss.x += 0.2; boss.dead=true; boss.hp=0; assert.equal(endgameBossRuntimeId(boss),initialBossIds.get(boss),`${label}: moving guardian keeps its spawn identity`); assert.equal(recordEndgameBossDeath(world,boss),true,`${label}: generated guardian advances boss objective after movement`); }
   const lastBoss = bosses[bosses.length - 1], portalSpot = endgameExitPosition(world, run);
   assert.ok(portalSpot, `${label}: boss death yields a reachable exit portal location`);
@@ -203,6 +217,7 @@ function verifyGeneratedRun(gen, biome, seed, label) {
 let generatedCompletionRuns = 0, generatedEligibleActors = 0;
 for (let index = 0; index < pool.length; index++) {
   const id = pool[index], token = phobosToken(id);
+  if (id.startsWith('castle_velscour_floor_')) continue; // The authored Castle generator is tested floor-by-floor in castle_velscour_generation.mjs.
   let phobosIndex = PHOBOS_VARIANTS.findIndex((variant) => variant.id === id);
   const forceRandom = () => phobosIndex >= 0 ? Math.min(0.999999, (phobosIndex + 0.25) / PHOBOS_VARIANTS.length) : 0;
   Math.random = forceRandom;
@@ -251,7 +266,8 @@ const worldSource = await readFile(new URL('../../src/game/world.js', import.met
 const combatSource = await readFile(new URL('../../src/game/combat.js', import.meta.url), 'utf8');
 const creatureSource = await readFile(new URL('../../src/game/creature.js', import.meta.url), 'utf8');
 assert.match(gameSource, /biomeChoices\(c,\s*next,\s*3\)/, 'exit uses the tested candidate selector');
-assert.match(gameSource, /c\.nextBiome\s*=\s*cd\.id;\s*takeBiome\(c,\s*cd\.id,\s*next\)/, 'selected portal destination is persisted and spent');
+assert.match(gameSource, /c\.nextBiome\s*=\s*cd\.id\s*===\s*['"]eternal_breach['"]/, 'the chosen portal destination is persisted, with the existing Eternal Breach host exception');
+assert.match(gameSource, /if\s*\(cd\.id\s*!==\s*['"]eternal_breach['"]\)\s*takeBiome\(c,\s*cd\.id,\s*next\)/, 'ordinary selected portal destinations are spent from the saved rotation');
 assert.match(gameSource, /const biome = BIOME_BY_ID\[destination\.id\];\s*if \(!biome\)/, 'unknown destinations fail visibly instead of substituting Catacombs');
 assert.match(gameSource, /let activeDungeonWorld = null;[\s\S]*activeDungeonWorld = w;[\s\S]*this\.startEndgameRunClock\(activeDungeonWorld\)/, 'loading completion retains the entered world for the timer handoff');
 assert.match(gameSource, /!w\.endgameRun\.startedAt[\s\S]*this\.startEndgameRunClock\(w\)/, 'the first playable frame starts any missed timer handoff');

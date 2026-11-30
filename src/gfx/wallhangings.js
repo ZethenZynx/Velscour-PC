@@ -38,7 +38,7 @@ function fetchAtlas(sheet) {
 /** Preload the catalog once before placing its wall-mounted views. */
 export function preloadWallHangings(biome = null) {
   const jobs = [0, 1, 2, 3, 4].map(fetchAtlas);
-  if ((typeof biome === 'string' ? biome : biome?.id) === 'castle_keep')
+  if ((typeof biome === 'string' ? biome : biome?.id) === 'castle_keep' || biome?.castleKeep)
     jobs.push(fetchCastleKeepAtlas());
   return Promise.all(jobs);
 }
@@ -65,7 +65,7 @@ function fetchCastleKeepAtlas() {
 
 /** Number of designs available to the wall placer for a biome. */
 export function wallHangingCount(biome) {
-  return (typeof biome === 'string' ? biome : biome?.id) === 'castle_keep' ? 16 : 50;
+  return (typeof biome === 'string' ? biome : biome?.id) === 'castle_keep' || biome?.castleKeep ? 16 : 50;
 }
 
 export function preloadCastleKeepWallHangings() {
@@ -95,7 +95,7 @@ export function wallHangingAtBuilding(building, sx, design) {
 }
 
 export function wallHangingRect(item, biome = null) {
-  const castleKeep = (typeof biome === 'string' ? biome : biome?.id) === 'castle_keep';
+  const castleKeep = (typeof biome === 'string' ? biome : biome?.id) === 'castle_keep' || biome?.castleKeep;
   // Castle Keep supplies the two front-facing wall planes only. Use those
   // views for either depth side so its authored art is always player-facing.
   // every view is drawn flat on its wall plane (tools/build_wall_hangings.py), centred on the mount
@@ -121,7 +121,7 @@ function tintedAtlas(img, sheet, hue) {
 }
 
 export function drawWallHanging(ctx, item, biome, alpha = 1) {
-  const castleKeep = biome?.id === 'castle_keep';
+  const castleKeep = biome?.id === 'castle_keep' || biome?.castleKeep;
   const count = castleKeep ? 16 : 50;
   if (!item || !Number.isInteger(item.design) || item.design < 0 || item.design >= count) return;
   if (castleKeep) {

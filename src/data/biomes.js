@@ -5,6 +5,7 @@ import { BREACH_ARCHS } from './breach.js';
 import { ACTS, FINAL_DEPTH } from './depth.js';
 import { SHEER } from './sheer.js';
 import { PHOBOS_VARIANTS, PHOBOS_SELECTION_TOKEN, phobosToken, choosePhobosVariant, phobosEligibleForAct } from './phobosfamily.js';
+import { CASTLE_KEEP_LAYOUTS } from './castlekeeplayouts.js';
 export const BIOMES = [
   {
     id: 'catacombs', name: 'Skull-Lined Catacombs', palette: null, dark: 0.82, light: 7.5,
@@ -608,6 +609,32 @@ export const SCORPION_KING_PYRAMID_BIOME = {
 };
 export const BIOME_BY_ID = Object.fromEntries([...BIOMES, ...BETA_BIOMES, BREACH_BIOME, SCORPION_KING_PYRAMID_BIOME].map((b) => [b.id, b]));
 
+// Each authored Castle Velscour floor is an independent Infinite Endgame destination.
+// Keep the original base biome for campaign/debug travel, but do not weight that generic
+// entry in the Endgame pool. The selected floor is metadata; it never changes run depth.
+export const CASTLE_VELSCOUR_ENDGAME_FLOORS = 100;
+const castleVelscourBase = BETA_BIOMES.find((b) => b.id === 'castle_velscour');
+export const CASTLE_VELSCOUR_ENDGAME_BIOMES = Object.freeze(Array.from({ length: CASTLE_VELSCOUR_ENDGAME_FLOORS }, (_, index) => {
+  const floor = index + 1;
+  return Object.freeze({ ...castleVelscourBase,
+    id: `castle_velscour_floor_${String(floor).padStart(3, '0')}`,
+    name: `Castle Velscour — Floor ${floor}`,
+    regionId: 'castle_velscour', castleFloorSelection: floor,
+  });
+}));
+for (const biome of CASTLE_VELSCOUR_ENDGAME_BIOMES) BIOME_BY_ID[biome.id] = biome;
+
+// Castle Keep's authored layouts are distinct dungeons in Infinite Endgame.
+// They share the existing environment systems while retaining their own stable IDs.
+const castleKeepBase = BIOME_BY_ID.castle_keep;
+export const CASTLE_KEEP_ENDGAME_BIOMES = Object.freeze(CASTLE_KEEP_LAYOUTS.map((layout) => Object.freeze({
+  ...castleKeepBase,
+  id: `castle_keep_${layout.id.replace(/^castle_keep_/, '')}`,
+  name: `Castle Keep — ${layout.name}`,
+  base: 'castle_keep', castleKeep: true, castleKin: true, castleKeepLayoutId: layout.id, trapProfileId: 'castle_keep',
+})));
+for (const biome of CASTLE_KEEP_ENDGAME_BIOMES) BIOME_BY_ID[biome.id] = biome;
+
 /** Registered overworld biomes; campaign eligibility is limited by DEPTH_BIOME_RANGES below. */
 export const OVERWORLD_BIOME_IDS = BIOMES.filter((b) => b.overworld).map((b) => b.id);
 
@@ -615,7 +642,7 @@ export const OVERWORLD_BIOME_IDS = BIOMES.filter((b) => b.overworld).map((b) => 
 export const CAMPAIGN_ENVIRONMENT_ROTATIONS = {
   // The non-finale depths cycle through these environments; finale depths are fixed below.
   // The added families are shared across Acts, with variant pools filtered by the authoritative assignments.
-  1: ['overworld', 'dark_forest', 'castle', 'castle_keep', 'great_hunt', 'endless_siege'],
+  1: ['overworld', 'dark_forest', 'castle', 'great_hunt', 'endless_siege'],
   2: ['sea_of_sand', 'great_hunt', 'serpentine_tower', 'castle', 'scorpion_king_pyramid'],
   3: ['mountainside', 'depths_edge', 'snowy_summit', 'endless_siege', 'castle', 'great_hunt'],
   4: ['pirate_seas', 'skyship', 'ghost_train', 'deep_mines'],
@@ -669,7 +696,7 @@ export function chooseCampaignVariant(family, act, variants, { lastId = null, re
 
 /** Keep act finales in the environments suited to their signature boss encounters. */
 export const CAMPAIGN_BOSS_ENVIRONMENTS = {
-  25: 'castle_keep',       // Ossuarch, the Bone Colossus
+  25: 'catacombs',         // Ossuarch, the Bone Colossus
   50: 'scorpion_king_pyramid', // Pharaoh Sekhmun
   75: 'snowy_summit',      // Hollowmere
   [FINAL_DEPTH]: 'throne', // Velscour; never part of the rotation or endgame pool
@@ -694,7 +721,13 @@ export function campaignBiomeForDepth(depth) {
   if (CAMPAIGN_PHOBOS_DEPTHS[act.act]?.includes(depth)) return phobosEligibleForAct(act.act)[0]?.id || 'throne';
   const rotation = CAMPAIGN_ENVIRONMENT_ROTATIONS[act.act];
   if (!rotation?.length) return 'throne';
-  return rotation[(depth - act.start) % rotation.length];
+  // Act I's three fixed Phobos visits replace ordinary rotation slots. Advance
+  // the five-environment cycle only on ordinary campaign depths so the removal
+  // of Castle Keep does not leave one environment underrepresented.
+  const skippedActOneSlots = act.act === 1
+    ? CAMPAIGN_PHOBOS_DEPTHS[1].filter((scheduledDepth) => scheduledDepth < depth).length
+    : 0;
+  return rotation[(depth - act.start - skippedActOneSlots) % rotation.length];
 }
 
 /** Point ranges preserve the existing range API while making the campaign schedule deterministic per depth. */
@@ -710,29 +743,16 @@ export const DEPTH_BIOME_RANGES = Array.from({ length: FINAL_DEPTH }, (_, i) => 
 const CAMPAIGN_ENVIRONMENTS = new Set(DEPTH_BIOME_RANGES.flatMap((range) => range.ids));
 // Infinite Endgame is a dungeon progression mode. Keep this list explicit so
 // adding a campaign zone or a new biome cannot silently make it selectable.
-// The Phobos districts are approved dungeon configurations; Castle Velscour's
-// Broken Spires is a layout within its approved family, not a separate biome.
+// Phobos remains campaign-only; Castle Velscour floors are individually weighted.
 export const ENDGAME_DUNGEON_IDS = Object.freeze(new Set([
-  'catacombs', 'sheer_ossuary', 'castle_keep', 'frozen', 'sheer_rime', 'ice_temple',
+  'catacombs', 'sheer_ossuary', 'frozen', 'sheer_rime', 'ice_temple',
   'molten', 'sheer_cinder', 'fungal', 'sunken', 'sheer_drowned', 'blood', 'ashen',
   'void', 'sheer_starless', 'gilded', 'sheer_gilded', 'plague', 'crystal', 'sheer_crystal',
   'desert', 'sheer_canyon', 'shadow', 'forge', 'abyss', 'thorn', 'storm', 'obsidian',
   'flesh', 'serpent', 'shattered', 'sheer_storm', 'library', 'sewers', 'necropolis',
   'cathedral', 'sheer_cloister', 'amber', 'desert_temple', 'hell', 'astral_plane', 'heavenly',
-  'phobos_city_barbican', 'phobos_city_rookeries', 'phobos_city_chainmarket', 'phobos_city_wharf',
-  'phobos_city_tanners', 'phobos_city_boneyards', 'phobos_city_barracks', 'phobos_city_mages',
-  'phobos_city_dukes', 'phobos_city_approach',
-  'phobos_sunscorched_barbican', 'phobos_sunscorched_rookeries', 'phobos_sunscorched_chainmarket',
-  'phobos_sunscorched_tanners', 'phobos_sunscorched_boneyards', 'phobos_sunscorched_barracks',
-  'phobos_sunscorched_mages', 'phobos_sunscorched_dukes', 'phobos_sunscorched_approach',
-  'phobos_frostbound_barbican', 'phobos_frostbound_rookeries', 'phobos_frostbound_chainmarket',
-  'phobos_frostbound_wharf', 'phobos_frostbound_boneyards', 'phobos_frostbound_barracks',
-  'phobos_frostbound_mages', 'phobos_frostbound_dukes', 'phobos_frostbound_approach',
-  'phobos_hellfallen_barbican', 'phobos_hellfallen_cinder', 'phobos_hellfallen_rookeries',
-  'phobos_hellfallen_chainmarket', 'phobos_hellfallen_tanners', 'phobos_hellfallen_boneyards',
-  'phobos_hellfallen_barracks', 'phobos_hellfallen_mages', 'phobos_hellfallen_dukes',
-  'phobos_hellfallen_approach',
-  'castle_velscour',
+  ...CASTLE_VELSCOUR_ENDGAME_BIOMES.map((biome) => biome.id),
+  ...CASTLE_KEEP_ENDGAME_BIOMES.map((biome) => biome.id),
 ]));
 const ENDGAME_DUNGEON_IDS_MISSING = [...ENDGAME_DUNGEON_IDS].filter((id) => !BIOME_BY_ID[id]);
 if (ENDGAME_DUNGEON_IDS_MISSING.length) {
@@ -757,7 +777,7 @@ export const DEPTH_DUNGEON_RANGES = [{
   end: Number.MAX_SAFE_INTEGER,
   ids: [...ENDGAME_DUNGEON_IDS],
 }];
-export const ENDGAME_POOL_VERSION = 7;
+export const ENDGAME_POOL_VERSION = 9;
 
 /** Campaign depths use exactly one scheduled environment; endgame depths share the open dungeon pool. */
 export function biomesForDepth(depth) {

@@ -1776,7 +1776,7 @@ export const game = {
       c.dungeonAffixes = [];
       c.nextAffixes = [];
     }
-    if (depth !== FINAL_DEPTH && (!c.nextBiome || !biomesForDepth(depth).includes(c.nextBiome) || (depth > FINAL_DEPTH && regionNeeds(BIOME_BY_ID[c.nextBiome], c.level)))) {
+    if (!contactTravel && (!c.nextBiome || !biomesForDepth(depth).includes(c.nextBiome) || (depth > FINAL_DEPTH && regionNeeds(BIOME_BY_ID[c.nextBiome], c.level)))) {
       c.nextBiome = drawBiome(c, depth);
       destination = resolveDepthDestination(depth, c, c.nextBiome);
     }
@@ -1897,7 +1897,7 @@ export const game = {
       : biome.overworld ? generateOverworld(depth, biome, layoutSeed, biome.id === 'castle' ? G.castleNext : null) : generateDungeon(depth, biome, tileset, layoutSeed, {
         practiceVelscour: practiceFinalBoss, unbound: contactTravel ? false : !!G.unboundNext,
         raid: contactTravel && biome.id === 'castle_keep' && G.castleKeepLayout ? false : undefined,
-        castleKeepLayoutId: contactTravel ? G.castleKeepLayout : undefined,
+        castleKeepLayoutId: biome.castleKeepLayoutId || (contactTravel ? G.castleKeepLayout : undefined),
       });
     let gen, accessibilityError = null, generationSeed = seed;
     for (let attempt = 0; attempt <= 4; attempt++) {

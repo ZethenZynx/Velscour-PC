@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { BIOME_BY_ID, ENDGAME_POOL_VERSION, biomesForDepth, biomeChoices, drawBiome, takeBiome } from '../../src/data/biomes.js';
 import { phobosToken } from '../../src/data/phobosfamily.js';
 import { WINGS, placeLayout } from '../../src/data/phobos.js';
-import { REGIONS } from '../../src/game/regions.js';
+import { REGIONS, regionOf } from '../../src/game/regions.js';
 import { castleFloorAtDepth } from '../../src/game/regions/castle_velscour.js';
 import { WING_RAIDS, VELSCOUR_RAIDS } from '../../src/game/phobosraids.js';
 import { SIGS, SIG_NAMES, PASSIVES } from '../../src/game/raidsigs.js';
@@ -22,7 +22,8 @@ assert.ok(region, 'Castle Velscour is registered in the production region regist
 assert.equal(castleFloorAtDepth(101), 1);
 assert.equal(castleFloorAtDepth(200), 100);
 assert.equal(castleFloorAtDepth(201), 1, 'Castle configurations cycle on Infinite Endgame depth without adding a new progression track');
-assert.ok(biomesForDepth(depth).includes(biome.id), 'Castle Velscour is in the actual Infinite Endgame destination pool');
+assert.ok(!biomesForDepth(depth).includes(biome.id), 'the generic Castle Velscour entry is not weighted in Infinite Endgame');
+assert.ok(biomesForDepth(depth).filter((id) => id.startsWith('castle_velscour_floor_')).length === 100, 'all 100 individually identified Castle floors are in the actual pool');
 assert.ok(!biomesForDepth(100).includes(biome.id), 'Castle Velscour is not in campaign progression');
 
 function reachableWithLinks(gen) {
@@ -45,16 +46,17 @@ function reachableWithLinks(gen) {
 
 const layouts = new Set(), wings = new Set(), generated = [];
 const familyTokens = [...new Set(biomesForDepth(depth).map(phobosToken))].sort();
-const forcedCastle = () => ({ biomeBag: ['castle_velscour'], biomeBagRegistryTokens: familyTokens, endgamePoolVersion: ENDGAME_POOL_VERSION, sheerEndgamePoolVersion: ENDGAME_POOL_VERSION, lastBiome: 'catacombs' });
+const forcedCastle = (id) => ({ biomeBag: [id], biomeBagRegistryTokens: familyTokens, endgamePoolVersion: ENDGAME_POOL_VERSION, sheerEndgamePoolVersion: ENDGAME_POOL_VERSION, lastBiome: familyTokens.find((token) => token !== id) || null });
 for (let floor = 1; floor <= 100; floor++) {
-  const floorDepth = depth + floor - 1;
-  const autoCharacter = forcedCastle();
-  assert.equal(drawBiome(autoCharacter, floorDepth), biome.id, `Castle configuration ${floor} is selectable from town`);
-  const exitCharacter = forcedCastle();
-  const cards = biomeChoices(exitCharacter, floorDepth, 3);
-  assert.ok(cards.includes(biome.id), `Castle configuration ${floor} appears in the exit selection`);
-  takeBiome(exitCharacter, biome.id, floorDepth);
-  const gen = region.generate(floorDepth, biome, (floor * 0x9e3779b1) >>> 0, tileset);
+  const id = `castle_velscour_floor_${String(floor).padStart(3, '0')}`, floorBiome = BIOME_BY_ID[id];
+  assert.ok(floorBiome && regionOf(floorBiome) === region, `Castle floor ${floor} resolves to the existing production region`);
+  const autoCharacter = forcedCastle(id);
+  assert.equal(drawBiome(autoCharacter, depth), id, `Castle configuration ${floor} is selectable from town`);
+  const exitCharacter = forcedCastle(id);
+  const cards = biomeChoices(exitCharacter, depth, 3);
+  assert.ok(cards.includes(id), `Castle configuration ${floor} appears in the exit selection`);
+  takeBiome(exitCharacter, id, depth);
+  const gen = region.generate(depth, floorBiome, (floor * 0x9e3779b1) >>> 0, tileset);
   assert.equal(gen.castleFloor, floor, `floor ${floor} retains its authored configuration identity`);
   assert.ok(gen.castleWing && WINGS.some((w) => w.id === gen.castleWing), `floor ${floor} maps to a registered wing`);
   const bosses = gen.spawns.filter((s) => s.rank === 'boss' || s.rank === 'raid');
@@ -107,15 +109,15 @@ try {
   for (let i = 0; i < total; i++) {
     const id = drawBiome(town, depth);
     assert.ok(pool.includes(id));
-    if (id === biome.id) townHits++;
+    if (id.startsWith('castle_velscour_floor_')) townHits++;
     const choices = biomeChoices(exits, depth, 3);
-    if (choices.includes(biome.id)) exitCards++;
+    if (choices.some((choice) => choice.startsWith('castle_velscour_floor_'))) exitCards++;
     const chosen = choices[Math.floor(Math.random() * choices.length)];
-    if (chosen === biome.id) exitSelections++;
+    if (chosen.startsWith('castle_velscour_floor_')) exitSelections++;
     takeBiome(exits, chosen, depth);
   }
-  assert.ok(townHits > 0, 'Castle Velscour is selectable from town');
-  assert.ok(exitCards > 0, 'Castle Velscour appears in exit destination choices');
-  assert.ok(exitSelections > 0, 'Castle Velscour can be selected from exit destination choices');
-  console.log(`PASS: 100/100 Castle floors; ${wings.size} wings; ${layouts.size} authored layouts; seeded movement and floor-art checks. 10,000 town draws: ${townHits}; 10,000 exit windows: ${exitCards} card appearances, ${exitSelections} selections.`);
+  assert.ok(townHits > 0, 'Castle Velscour floors are selectable from town');
+  assert.ok(exitCards > 0, 'Castle Velscour floors appear in exit destination choices');
+  assert.ok(exitSelections > 0, 'Castle Velscour floors can be selected from exit destination choices');
+  console.log(`PASS: 100/100 independently selectable Castle floors; ${wings.size} wings; ${layouts.size} authored layouts; seeded movement and floor-art checks. 10,000 town draws: ${townHits}; 10,000 exit windows: ${exitCards} card appearances, ${exitSelections} selections.`);
 } finally { Math.random = originalRandom; }

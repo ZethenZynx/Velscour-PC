@@ -105,7 +105,7 @@ export function wallMounts(map, rng, biome, torchRate, hangRate, count, shrineRo
     for (const s of map.segments) if (inside(s) && midRun(s) && clearOfGaps(s)) groups.get(sideOf(s))?.push(s);
     const ordinaryArt = [7, 3, 13, 21, 19, 35, 42, 43, 44, 8];
     const keepArt = [15, 0, 1, 2, 3, 8, 9, 10, 11, 12, 13, 14];
-    const devotionalDesigns = biome?.id === 'castle_keep' ? keepArt : ordinaryArt;
+    const devotionalDesigns = biome?.id === 'castle_keep' || biome?.castleKeep ? keepArt : ordinaryArt;
     let artIndex = rng.int(0, devotionalDesigns.length - 1);
     for (const [side, group] of groups) {
       const span = side === 'north' || side === 'south' ? shrineRoom.w : shrineRoom.h;
@@ -277,8 +277,8 @@ function generateCastleKeepLayout(depth, biome, tileset, seed, layout) {
 function generateDungeonRaw(depth, biome, tileset, seed, opts = {}) {
   if (!opts.rift && (depth === FINAL_DEPTH || biome.id === 'throne')) return generateThrone(biome, tileset, seed, depth, !!opts.practiceVelscour, !!opts.unbound);
   const raid = opts.raid ?? isRaidDepth(depth);
-  if (biome.id === 'castle_keep' && !raid) {
-    const forcedLayout = opts.castleKeepLayoutId && CASTLE_KEEP_LAYOUTS.find((candidate) => candidate.id === opts.castleKeepLayoutId);
+  if ((biome.id === 'castle_keep' || biome.castleKeep) && !raid) {
+    const forcedLayout = (opts.castleKeepLayoutId || biome.castleKeepLayoutId) && CASTLE_KEEP_LAYOUTS.find((candidate) => candidate.id === (opts.castleKeepLayoutId || biome.castleKeepLayoutId));
     const layout = forcedLayout || CASTLE_KEEP_LAYOUTS[Math.abs((depth - 1) % CASTLE_KEEP_LAYOUTS.length)];
     return generateCastleKeepLayout(depth, biome, tileset, seed, layout);
   }

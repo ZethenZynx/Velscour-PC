@@ -117,7 +117,10 @@ assign(['endless_siege'], ['swingingBlade','spikeTrap','explosiveRune','flameJet
 assign(['deep_mines'], ['rollingBoulder','collapsingFloor','poisonVent','explosiveRune','destructible','dartTrap']);
 
 export const ENVIRONMENT_TRAP_PROFILES = Object.freeze(profiles);
-export const trapProfileFor = (biomeId) => ENVIRONMENT_TRAP_PROFILES[biomeId] || ENVIRONMENT_TRAP_PROFILES.catacombs;
+export const trapProfileFor = (biome) => {
+  const biomeId = typeof biome === 'string' ? biome : biome?.trapProfileId || biome?.id;
+  return ENVIRONMENT_TRAP_PROFILES[biomeId] || ENVIRONMENT_TRAP_PROFILES.catacombs;
+};
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const hash = (n) => { n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return (n ^ (n >>> 16)) >>> 0; };
@@ -416,7 +419,7 @@ function detonateObstacle(world, site, obstacle) {
 export function setupEnvironmentalTraps(world, start) {
   if (!world || world.kind === 'town' || world.environmentTrapsInitialized) return 0;
   world.environmentTrapsInitialized = true;
-  const profile = trapProfileFor(world.biome?.id);
+  const profile = trapProfileFor(world.biome);
   if (profile.includes('dartTrap') && !A.environmentTrapAtlases?.['dart-wall']?.naturalWidth) {
     world.environmentTrapsInitialized = false;
     if (world.environmentTrapDiagnostics) world.environmentTrapDiagnostics.dartAtlasUnavailable = true;

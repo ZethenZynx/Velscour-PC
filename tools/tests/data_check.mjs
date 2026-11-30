@@ -35,7 +35,7 @@ const { BESTIARY, SUMMON_ART, FAMILIAR_ART, ART_BY_ID, artPool, rollLooks } = aw
 const { ARCH } = await import(new URL('../../src/data/enemies.js', import.meta.url));
 const { HEAVENLY_MONSTERS } = await import(new URL('../../src/data/heavenly.js', import.meta.url));
 if (HEAVENLY_MONSTERS.length !== 60 || new Set(HEAVENLY_MONSTERS.map(m=>m.id)).size !== 60) bad.push('Expected 60 distinct Heavenly monsters');
-const { BIOMES, BIOME_BY_ID, CAMPAIGN_BOSS_ENVIRONMENTS, CAMPAIGN_ENVIRONMENT_ROTATIONS, campaignActForBiome, drawBiome, biomeChoices, biomesForDepth, mixPartner } = await import(new URL('../../src/data/biomes.js', import.meta.url));
+const { BIOMES, BIOME_BY_ID, CAMPAIGN_BOSS_ENVIRONMENTS, CAMPAIGN_ENVIRONMENT_ROTATIONS, campaignActForBiome, campaignBiomeForDepth, drawBiome, biomeChoices, biomesForDepth, mixPartner } = await import(new URL('../../src/data/biomes.js', import.meta.url));
 const { ACTS } = await import(new URL('../../src/data/depth.js', import.meta.url));
 const { SET3 } = await import(new URL('../../src/data/bestiary3.js', import.meta.url));
 if (SET3.length !== 260) bad.push('Expected the 260 monsters of enemy set 3');
@@ -172,7 +172,7 @@ for (let depth = 1; depth <= 500; depth++) {
   if (!eligible.includes(id)) bad.push(`depth ${depth}: drew ineligible biome ${id}`);
   if (!choices.length || choices.some((x) => !eligible.includes(x))) bad.push(`depth ${depth}: portal offered an ineligible biome`);
   const act = ACTS.find((entry) => depth >= entry.start && depth <= entry.end);
-  const expected = act && (CAMPAIGN_BOSS_ENVIRONMENTS[depth] || CAMPAIGN_ENVIRONMENT_ROTATIONS[act.act][(depth - act.start) % CAMPAIGN_ENVIRONMENT_ROTATIONS[act.act].length]);
+  const expected = act && campaignBiomeForDepth(depth);
   const validCampaignPick = id === expected || (BIOME_BY_ID[id]?.phobos && campaignActForBiome(depth, id) === act?.act);
   const validCampaignChoices = choices.length > 0 && choices.every((choice) => eligible.includes(choice)
     && (choice === expected || (BIOME_BY_ID[choice]?.phobos && campaignActForBiome(depth, choice) === act?.act)));

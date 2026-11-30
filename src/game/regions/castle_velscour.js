@@ -21,6 +21,10 @@ import { VELSCOUR_RAIDS, WING_RAIDS } from '../phobosraids.js';
 
 export const CASTLE_VELSCOUR_FLOORS = 100;
 export const castleFloorAtDepth = (depth) => ((Math.max(0, Math.floor(Number(depth) || 101) - 101) % CASTLE_VELSCOUR_FLOORS) + CASTLE_VELSCOUR_FLOORS) % CASTLE_VELSCOUR_FLOORS + 1;
+const selectedCastleFloor = (biome, depth) => {
+  const selected = Math.floor(Number(biome?.castleFloorSelection));
+  return selected >= 1 && selected <= CASTLE_VELSCOUR_FLOORS ? selected : castleFloorAtDepth(depth);
+};
 
 const artById = new Map(PHOBOS_ART.map((a) => [a.id, a]));
 const validArt = (a) => a && a.id && a.arch && a.cat !== 'gray' && a.cat !== 'good';
@@ -95,7 +99,7 @@ registerRegion({
   townLine: 'An endgame route to Castle Velscour has opened beyond the campaign depths.',
   castleArt: true,
   async load(biome) {
-    const floor = castleFloorAtDepth(G.char?.depth || 101), wing = wingOf(floor), layout = layoutFor(floor);
+    const floor = selectedCastleFloor(biome, G.char?.depth || 101), wing = wingOf(floor), layout = layoutFor(floor);
     const list = artFor(wing, floor);
     const promises = [loadBiomeArt(biome), loadPhobosTex(), loadArtFor(list.map((a) => a.id))];
     if (SHEER_LAYOUTS.has(layout)) {
@@ -107,7 +111,7 @@ registerRegion({
   },
   ready: () => true,
   generate(depth, biome, seed, tileset) {
-    const floor = castleFloorAtDepth(depth), wing = wingOf(floor), layout = layoutFor(floor), pool = artFor(wing, floor);
+    const floor = selectedCastleFloor(biome, depth), wing = wingOf(floor), layout = layoutFor(floor), pool = artFor(wing, floor);
     const rng = new RNG((Number(seed) || 1) >>> 0), byArch = new Map();
     for (const a of pool) { const q = byArch.get(a.arch) || []; q.push(a.id); byArch.set(a.arch, q); }
     const pickArt = (random = rng) => pool[random.int(0, pool.length - 1)];
