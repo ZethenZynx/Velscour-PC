@@ -125,7 +125,7 @@ const leave = (world, n, after = 6) => {
   n.onTick = (dt) => { if ((t -= dt) < 1.5) n.alpha = Math.max(0, t / 1.5); if (t <= 0) { const i = world.npcs.indexOf(n); if (i >= 0) world.npcs.splice(i, 1); n.onTick = null; } };
 };
 const buff = (p, id, name, el, stats, t, msg, color) => {
-  if (typeof p?.addBuff === 'function') p.addBuff({ id, name, iconKey: `encounter:${id}`, el, stats, t, max: t });
+  if (typeof p?.addBuff === 'function') p.addBuff({ id, name, iconKey: `encounter:${id}`, el, stats, t, max: t, ...(id === 'mage_aid' ? { description: msg } : {}) });
   addEffect(new Ring(p.x, p.y, 0.2, 4, 0.7, color, 6));
   floatText(p.x, p.y, 90, name.toUpperCase(), color, 16, { life: 2 });
   UI.log(`<b style="color:${color}">${name}</b>: ${msg} for ${t} s.`, color);
@@ -358,7 +358,7 @@ const BUILD = {
     n.use = () => {
       if (e.used) { n.say('The ward will hold for a while.', 2.5); return; }
       choices(n, 'Injured Mage', 'Help me stabilize this spell and I can lend you one of its effects.', [
-        { label: 'Arcane force', run: () => { e.used = true; buff(world.player, 'mage_aid', 'Mage’s Force', 'arcane', { elemental: { arcane: 18 }, dmg: 8 }, 25, '+18% Arcane damage and +8% damage', '#c890ff'); n.say('Let the current carry you.', 2.5); } },
+        { label: 'Arcane force', run: () => { e.used = true; buff(world.player, 'mage_aid', 'Mage’s Force', 'arcane', { addedElementalDamage: { arcane: 4.5 }, dmg: 8 }, 25, '+4.5% additional Arcane damage and +8% damage', '#c890ff'); n.say('Let the current carry you.', 2.5); } },
         { label: 'Steady ward', run: () => { e.used = true; buff(world.player, 'mage_mana', 'Mage’s Reserve', 'arcane', { res: 8, cdr: 8 }, 45, '+8 all resistances and +8% cooldown reduction', '#80d8ff'); n.say('A steadier rhythm. That should help.', 2.5); } },
       ]);
     };

@@ -107,6 +107,12 @@ export function rollReliquaryEquipment(world) {
 function level(world) { return depthLevel(world.depth || G.char?.depth || 1); }
 function addBuff(p, o, name, color, stats, duration = 45, extra = {}) {
   const s = rewardScale(o), scaled = Object.fromEntries(Object.entries(stats).map(([k,v]) => [k, v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([a,n]) => [a, Math.round(n*s*10)/10])) : Math.round(v*s*10)/10]));
+  // Match the old Shrine of the Elements effective value exactly: it first
+  // rounded +28 elemental power to one decimal, then the skill formula weighted
+  // that value by 25%. Keep that rarity scaling while storing a direct bonus.
+  if (o.id === 'elements' && scaled.addedElementalDamage) {
+    for (const element of Object.keys(scaled.addedElementalDamage)) scaled.addedElementalDamage[element] = Math.round(28 * s * 10) / 10 * 0.25;
+  }
   const buff = { id: `world_${o.id}`, name, iconKey: `world:${o.id}`, el: 'arcane', color, stats: scaled, t: duration, max: duration, floorOnly: true, worldObject: true, worldObjectId: o.id, ...extra };
   buff.description = shrineBuffDescription(buff, o.id);
   p.addBuff(buff);
@@ -138,7 +144,7 @@ function activationMessage(o, result) {
   if (result?.stats) return shrineFloatingMessage(o.id, result);
   const messages = {
     blood: '-20% Health; +42% Damage, treasure cache, 25s', greed: 'Nearby enemies empowered; 2 treasure caches',
-    torment: '-18% Movement, -12% Damage; cache, 30s', shadows: '+8% Shadow hit damage; +12% damage taken, 30s',
+    torment: '-18% Movement, -12% Damage; cache, 30s', shadows: '+8% additional Shadow damage; +12% damage taken, 30s',
     chaos: 'Randomized boon and curse granted', damned: 'Champion summoned; 2 caches on victory',
     decay: '-1.5% Health/s; +38% Damage, 25s', corruption: 'Enemies empowered; 2 treasure caches',
     life: 'Health restored (+55% maximum Health)', mana: 'Mana restored (+65% maximum Mana)', rejuvenation: 'Health and mana restored',
@@ -200,12 +206,15 @@ function applyBlessing(world,o) {
   if(o.id==='phoenix')extra.phoenixCharges=1;
   if(o.id==='colossus')extra.transform=true;
   if(o.id==='elements'){
-    const element=pick(['fire','cold','light','poison','arcane']); stats={elemental:{[element]:28}}; title=`the Elements (${element})`;
+    // Preserve the previous effective strength: the old +28 elemental-power
+    // buff yielded +7% skill damage before skill-specific multipliers.
+    const element=pick(['fire','cold','light','poison','arcane']); stats={addedElementalDamage:{[element]:7}}; title=`the Elements (${element})`;
   }
   const buff=addBuff(p,o,`Shrine of ${title}`,o.color,stats,duration,extra);
   used(world,o,shrineFloatingMessage(o.id,buff));
   if(o.id==='fortitude')p.heal(p.maxHp*.12);
-  UI.log(`<b style="color:${o.color}">${esc(o.name)}</b><br><b>Effect Granted:</b> ${esc(title)}<br>${esc(buff.description)}<br><b>Duration:</b> ${Math.ceil(buff.t)} seconds, or until you leave the floor.`,o.color,{category:'dungeon.shrine',important:true});
+  const durationInDescription = /(?:lasts|duration)\s+\d+/i.test(buff.description || '');
+  UI.log(`<b style="color:${o.color}">${esc(o.name)}</b><br><b>Effect Granted:</b> ${esc(title)}<br>${esc(buff.description)}${durationInDescription ? '' : `<br><b>Duration:</b> ${Math.ceil(buff.t)} seconds, or until you leave the floor.`}`,o.color,{category:'dungeon.shrine',important:true});
   UI.event({ category: 'debug.shrine', text: `${o.name}: applied ${title} for ${Math.ceil(buff.t)} seconds.` });
 }
 
@@ -216,10 +225,11 @@ function useObject(world,o) {
     case 'blood': return ask(world,o,o.name,'Sacrifice 20% of your current health for a strong damage blessing and a depth-scaled treasure cache?',()=>{p.hp=Math.max(1,p.hp-p.hp*.2);addBuff(p,o,'Blood Price','#e85060',{dmg:42},25);rewardChest(world,o,1);return '-20% Health; +42% Damage and cache, 25s';});
     case 'greed': return ask(world,o,o.name,'Strengthen nearby enemies for better treasure? The choice cannot be undone this floor.',()=>{let count=0;for(const m of world.creatures)if(m.team==='enemy'&&!m.dead&&dist(m.x,m.y,o.x,o.y)<9){m.maxHp*=1.35;m.hp=m.maxHp;m.dmg*=1.18;count++;}rewardChest(world,o,2);return `${count} nearby enemies empowered (+35% Health, +18% Damage); 2 caches`;});
     case 'torment': return ask(world,o,o.name,'Accept a 30-second weakening curse for a depth-appropriate equipment reward?',()=>{addBuff(p,o,'Torment','#a72848',{speed:-18,dmg:-12},30,{curse:true});rewardChest(world,o,1);return '-18% Movement, -12% Damage; cache, 30s';});
-    case 'shadows': return ask(world,o,o.name,'Trade defense for added Shadow damage for 30 seconds? Each direct attack hit gains Shadow damage even if it normally deals no Shadow damage.',()=>{
-      const buff=addBuff(p,o,'Shadow Pact','#8d61c9',{addedDamage:{shadow:8},damageTakenPct:12},30);
-      UI.log(`<b style="color:${o.color}">${esc(o.name)}</b><br>${esc(buff.description)}<br><b>Duration:</b> ${Math.ceil(buff.t)} seconds, or until you leave the floor.`,o.color,{category:'dungeon.altar',important:true});
-      return '+8% Shadow hit damage; +12% damage taken, 30s';
+    case 'shadows': return ask(world,o,o.name,'Trade defense for additional Shadow damage for 30 seconds? Your attacks and damaging skills gain Shadow damage even when their original type is different.',()=>{
+      const buff=addBuff(p,o,'Shadow Pact','#8d61c9',{addedElementalDamage:{shadow:8},damageTakenPct:12},30);
+      const durationLine = /(?:lasts|duration)\s+\d+/i.test(buff.description || '') ? '' : `<br><b>Duration:</b> ${Math.ceil(buff.t)} seconds, or until you leave the floor.`;
+      UI.log(`<b style="color:${o.color}">${esc(o.name)}</b><br>${esc(buff.description)}${durationLine}`,o.color,{category:'dungeon.altar',important:true});
+      return '+8% additional Shadow damage; +12% damage taken, 30s';
     });
     case 'chaos': return ask(world,o,o.name,'Accept a randomized blessing and curse?',()=>{const a=pick([{good:{dmg:28},bad:{reduce:-10},message:'+28% Damage; -10% Damage Reduction, 25s'},{good:{as:26},bad:{speed:-14},message:'+26% Attack/Cast Speed; -14% Movement, 25s'},{good:{mf:55},bad:{armor:-18},message:'+55% Magic Find; -18% Armor, 60s'}]);addBuff(p,o,'Chaotic Boon',o.color,a.good,a.good.mf?60:25);addBuff(p,{...o,id:'chaos_curse'},'Chaotic Price','#b44adc',a.bad,30,{curse:true});return a.message;});
     case 'damned': return ask(world,o,o.name,'Summon a dangerous champion. Defeat it for a bonus hoard?',()=>{const m=randomEnemy(world,o.x,o.y,'champion',2.5);if(m){m.name='Warden of the Damned';m.onDeath=()=>rewardChest(world,o,2);return 'Warden of the Damned summoned; 2 caches on victory';}rewardChest(world,o,1);return 'Champion unavailable; cache granted';});

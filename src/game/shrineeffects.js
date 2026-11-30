@@ -37,8 +37,9 @@ export function shrineFloatingMessage(id, buff = {}) {
     case 'echoes': return `+${pct(s.echoChance)} Skill Echo Chance`;
     case 'colossus': return `+${pct(skillDamage)} Skill Damage · +${pct(s.areaPct)} Area`;
     case 'elements': {
-      const [element, value] = Object.entries(s.elemental || {})[0] || ['elemental', 0];
-      return `+${pct((Number(value) || 0) * 0.25)} ${elementName(element)} Skill Damage`;
+      const [element, value] = Object.entries(s.addedElementalDamage || {})[0] || Object.entries(s.elemental || {})[0] || ['elemental', 0];
+      const effective = s.addedElementalDamage ? Number(value) || 0 : (Number(value) || 0) * 0.25;
+      return `+${pct(effective)} additional ${elementName(element)} damage`;
     }
     default: return buff?.name || 'Shrine Effect Granted';
   }
@@ -69,13 +70,14 @@ export function shrineBuffDescription(buff, objectId = '') {
     case 'echoes': return `Skills that are not movement, summon, or buff skills have a ${pct(s.echoChance)} chance to be cast a second time for free.${seconds}`;
     case 'colossus': return `Skill damage power +${pct((s.dmg || 0) * 0.35)} (from +${pct(s.dmg)} damage power), area of effect +${pct(s.areaPct)}, and your character appears 22% larger.${seconds}`;
     case 'elements': {
-      const [element, value] = Object.entries(s.elemental || {})[0] || ['elemental', 0];
+      const [element, value] = Object.entries(s.addedElementalDamage || {})[0] || Object.entries(s.elemental || {})[0] || ['elemental', 0];
       const label = elementName(element);
-      return `Your ${label} skill damage power increases by +${pct(value)} (about +${pct(value * 0.25)} skill damage before skill-specific multipliers). This strengthens attacks that already deal ${label} damage; it does not convert other damage types.${seconds}`;
+      const effective = s.addedElementalDamage ? Number(value) || 0 : (Number(value) || 0) * 0.25;
+      return `Your attacks and damaging skills deal +${pct(effective)} additional ${label} damage. The original damage type and amount are preserved; the added ${label} damage is mitigated separately.${seconds}`;
     }
     case 'shadows': {
-      const value = s.addedDamage?.shadow || 0, penalty = s.damageTakenPct || 0;
-      return `Bonus: each direct attack hit deals additional Shadow damage equal to ${pct(value)} of that hit, after Shadow resistance is applied. Damage-over-time ticks do not repeat this bonus. Penalty: you take ${pct(penalty)} more damage from all sources.${seconds}`;
+      const value = s.addedElementalDamage?.shadow ?? s.addedDamage?.shadow ?? 0, penalty = s.damageTakenPct || 0;
+      return `Your attacks and damaging skills deal +${pct(value)} additional Shadow damage, mitigated separately. You take ${pct(penalty)} more damage from all sources.${seconds}`;
     }
     default: {
       const parts = [];

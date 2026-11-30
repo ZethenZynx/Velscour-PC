@@ -6,11 +6,16 @@ import { aoe, hit } from '../../src/game/combat.js';
 import { effects, Ring } from '../../src/gfx/vfx.js';
 import { LEGACY_SHRINE_DESCRIPTIONS, shrineBuffDescription } from '../../src/game/shrineeffects.js';
 import { SHRINES } from '../../src/game/happenings.js';
+import { CLASSES } from '../../src/data/classes.js';
+import { DUNGEON_AFFIX_CONFIG } from '../../src/data/dungeonaffixes.js';
+globalThis.localStorage ||= { getItem: () => null, setItem: () => {} };
+const { Player } = await import('../../src/game/player.js');
 
 const world = { dungeonAffixes: [], time: 0, affixSurgeUntil: 0, creatures: [], hostiles: () => [], query: () => [] };
 const events = [];
 G.world = world; G.char = { madT: 0 }; G.godMode = false;
 G.settings.gore = 0; G.settings.shake = false;
+G.settings.healthBars = { classes: { normal: false, champion: false, unique: false, boss: false, nemesis: false, imp: false, companion: false, player: false } };
 G.ui = { event: (event) => events.push(event) };
 const originalRandom = Math.random;
 Math.random = () => 0.5;
@@ -21,33 +26,93 @@ function enemy(shadowRes = 0) {
 }
 
 try {
-  const hero = { isPlayer: true, team: 'player', buffs: [{ id: 'world_shadows', worldObject: true, t: 150,
-    stats: { addedDamage: { shadow: 8 }, damageTakenPct: 12 } }],
-    st: { critChance: 0, critDmg: 0, bossDmg: 0, legendary: {}, lifeSteal: 0, manaSteal: 0, procs: [], addedDamage: { shadow: 8 } } };
+  const hero = { isPlayer: true, team: 'player', maxHp: 1000, heal: () => {}, buffs: [{ id: 'world_shadows', worldObject: true, t: 150,
+    stats: { addedElementalDamage: { shadow: 8 }, damageTakenPct: 12 } }],
+    st: { critChance: 0, critDmg: 0, bossDmg: 0, legendary: {}, lifeSteal: 0, manaSteal: 0, procs: [], addedDamage: {}, addedElementalDamage: { shadow: 8 } } };
 
   const resistant = enemy(0.5);
   assert.equal(hit(hero, resistant, 100, 'phys', { crit: false }), 104,
-    'the direct physical hit receives an 8% Shadow hit, mitigated by 50% Shadow resistance');
-  assert.equal(100000 - resistant.hp, 104, 'both damage types reduce target health exactly once');
-  assert.deepEqual(events.splice(0).map((event) => event.meta?.data?.type), ['phys', 'shadow'],
-    'the combat log reports one base hit and one distinct elemental hit');
+    'a physical hit gains an independent 8% Shadow component mitigated by Shadow resistance');
+  assert.equal(100000 - resistant.hp, 104, 'both damage components reduce target health exactly once');
+  assert.deepEqual(events.splice(0).map((event) => event.meta?.data?.type), ['phys', 'shadow'], 'combat log identifies both damage types');
 
+  // Every shrine element supplements, rather than replaces, physical and elemental attacks.
+  const testElements = ['fire', 'cold', 'light', 'poison', 'arcane', 'holy', 'shadow', 'blood', 'acid'];
+  for (const element of testElements) {
+    hero.st.addedElementalDamage = { [element]: 7 };
+    for (const attackType of ['phys', 'fire', 'cold', 'light', 'poison', 'arcane', 'holy', 'shadow', 'blood', 'acid']) {
+      const target = enemy();
+      assert.equal(hit(hero, target, 100, attackType, { crit: false }), 107,
+        `${element} bonus supplements ${attackType} damage without replacing it`);
+    }
+  }
+  hero.st.addedElementalDamage = { fire: 7 };
+  for (const classId of Object.keys(CLASSES)) {
+    hero.classId = classId;
+    assert.equal(hit(hero, enemy(), 100, 'phys', { crit: false }), 107,
+      `the shared elemental component pipeline works for the ${classId} class`);
+  }
+  assert(Object.keys(CLASSES).length >= 19, 'the regression loop covers the complete class roster');
+
+  hero.st.addedElementalDamage = { fire: 7 };
+  const splitResist = enemy(); splitResist.res.phys = 0.5; splitResist.res.fire = 0.5;
+  assert.equal(hit(hero, splitResist, 100, 'phys', { crit: false }), 53.5,
+    'physical and added Fire components each use their own resistance');
+  const sameElementResist = enemy(); sameElementResist.res.fire = 0.5;
+  assert.equal(hit(hero, sameElementResist, 100, 'fire', { crit: false }), 53.5,
+    'an attack of the bonus element also retains its original damage and adds a separately mitigated component');
+
+  world.dungeonAffixes = ['weakness', 'glass_cannon'];
+  hero.st.addedElementalDamage = { fire: 7 };
+  const affixed = enemy(); affixed.res.fire = 0.5;
+  const outgoingAffixScale = DUNGEON_AFFIX_CONFIG.weakness.playerDamageMultiplier * 1.5;
+  assert(Math.abs(hit(hero, affixed, 100, 'phys', { crit: false }) - (100 * outgoingAffixScale + 100 * outgoingAffixScale * 0.07 * 0.5)) < 1e-9,
+    'the originating attack’s offensive modifiers are applied once, then Fire resistance mitigates only its component');
+  world.dungeonAffixes = [];
+
+  hero.st.addedElementalDamage = { fire: 7, cold: 4.5 };
+  const stacked = enemy();
+  assert.equal(hit(hero, stacked, 100, 'phys', { crit: false }), 111.5, 'different active elemental effects stack additively');
+
+  hero.st.addedElementalDamage = { fire: 7 };
+  hero.st.critChance = 100; hero.st.critDmg = 50;
+  const critical = enemy();
+  assert.equal(hit(hero, critical, 100, 'phys'), 160.5, 'the elemental component scales from a critical attack before separate mitigation');
+  assert.equal(events.splice(0).some((event) => event.meta?.data?.critical), true, 'the originating attack remains a critical hit');
+  hero.st.critChance = 0; hero.st.critDmg = 0;
+
+  let onHitCount = 0; hero.onHit = () => { onHitCount++; };
+  const procTarget = enemy();
+  hit(hero, procTarget, 100, 'phys', { crit: false });
+  assert.equal(onHitCount, 1, 'the added component does not run player on-hit effects a second time');
+  assert.equal(events.length, 2, 'one base event and one elemental event are reported');
+  events.length = 0;
   const dot = enemy();
   hit(hero, dot, 100, 'phys', { dot: true, crit: false });
-  assert.equal(100000 - dot.hp, 100, 'damage-over-time ticks do not repeat the altar bonus');
-  assert.equal(events.length, 1, 'a DoT tick emits no duplicate bonus event');
+  assert.equal(100000 - dot.hp, 107, 'damage-over-time ticks receive the active elemental component');
+  assert.equal(onHitCount, 2, 'the DoT hit follows its existing hook path once; its added component does not trigger another hook');
+  assert.equal(events.length, 2, 'DoT damage and its elemental component are each reported once');
   events.length = 0;
+
+  const summon = { team: 'player', summon: true, owner: hero, partyBuff: { stats: { dmg: 20 } } };
+  const summonTarget = enemy();
+  assert.equal(hit(summon, summonTarget, 100, 'phys', { crit: false }), 128.4,
+    'player-owned summons carry their party damage scaling into the separate elemental component');
+  hero.onHit = null;
+
+  hero.st.addedElementalDamage = {};
+  const expired = enemy();
+  assert.equal(hit(hero, expired, 100, 'phys', { crit: false }), 100, 'an expired effect contributes no damage after stats are recomputed');
+  assert.equal(100000 - expired.hp, 100, 'expired elemental damage leaves target health unchanged beyond the base hit');
 
   hero.buffs[0].t = 0;
   hero.st.addedDamage = {};
-  const expired = enemy();
-  assert.equal(hit(hero, expired, 100, 'phys', { crit: false }), 100, 'an expired buff adds no damage');
-  assert.equal(100000 - expired.hp, 100, 'an expired buff does not affect target health');
+  hero.st.addedElementalDamage = {};
 
   hero.buffs = [20, 20].map((value, i) => ({ id: `test_${i}`, worldObject: true, t: 20, stats: { addedDamage: { shadow: value } } }));
   hero.st.addedDamage = { shadow: 40 };
-  const capped = enemy();
-  assert.equal(hit(hero, capped, 100, 'phys', { crit: false }), 130, 'same-element altar bonuses have a 30% cap');
+  const legacy = enemy();
+  assert.equal(hit(hero, legacy, 100, 'phys', { crit: false }), 130, 'legacy saved additional-damage buffs remain functional during migration');
 
   world.dungeonAffixes = ['adaptive_resistance'];
   const adaptive = enemy();
@@ -82,12 +147,34 @@ try {
   const phoenix = shrineBuffDescription({ t: 30, phoenixCharges: 1 }, 'phoenix');
   assert.match(phoenix, /35% of maximum health.*1\.5 seconds of invulnerability/i,
     'Phoenix text matches its implemented single-charge resurrection');
+  assert.match(shrineBuffDescription({ t: 30, stats: { addedElementalDamage: { fire: 7 } } }, 'elements'),
+    /attacks and damaging skills deal \+7% additional Fire damage.*mitigated separately/i, 'Elements tooltip states the additional component behavior');
   assert.match(shrineBuffDescription({ t: 30, stats: { elemental: { fire: 28 } } }, 'elements'),
-    /Fire.*does not convert/i, 'Elements explains it strengthens existing fire attacks instead of converting damage');
-  assert.match(shrineBuffDescription({ t: 150, stats: { addedDamage: { shadow: 16 }, damageTakenPct: 24 } }, 'shadows'),
-    /direct attack hit.*16%.*take 24% more damage/i, 'Shadow Pact explains its actual scaled bonus and penalty');
+    /\+7% additional Fire damage/i, 'a saved legacy Elements buff retains its prior effective strength under the new behavior');
+  assert.match(shrineBuffDescription({ t: 150, stats: { addedElementalDamage: { shadow: 16 }, damageTakenPct: 24 } }, 'shadows'),
+    /attacks and damaging skills deal \+16% additional Shadow damage.*take 24% more damage/i, 'Shadow Pact tooltip explains independent Shadow damage and its penalty');
 
-  console.log('PASS: altar/shrine checks and 128-target adaptive-resistance AoE; AoE elapsed ' + aoeElapsedMs.toFixed(1) + ' ms.');
+  const emptyEquip = Object.fromEntries(['weapon', 'offhand', 'head', 'body', 'hands', 'legs', 'feet', 'ring1', 'ring2', 'ring3', 'ring4'].map((slot) => [slot, null]));
+  const migrated = new Player({ id: 'shrine-migration-test', classId: 'paladin', level: 1, xp: 0,
+    attrs: { str: 10, dex: 10, vit: 10, int: 10 }, equip: emptyEquip, talents: {}, skills: {}, cleared: {}, depth: 1, deepest: 1 });
+  migrated.buffs = [
+    { id: 'world_elements', worldObject: true, worldObjectId: 'elements', stats: { elemental: { fire: 28 } } },
+    { id: 'another_elemental_blessing', stats: { addedElementalDamage: { fire: 2 } } },
+    { id: 'mage_aid', stats: { elemental: { arcane: 18 }, dmg: 8 } },
+    { id: 'world_shadows', worldObject: true, worldObjectId: 'shadows', stats: { addedDamage: { shadow: 8 }, damageTakenPct: 12 } },
+  ];
+  migrated.recompute();
+  assert.deepEqual(migrated.st.addedElementalDamage, { fire: 9, arcane: 4.5, shadow: 8 },
+    'active legacy temporary bonuses migrate at their previous strengths and stack with current buffs');
+  assert.equal(migrated.st.elemPct.fire, 10, 'legacy temporary elemental power no longer strengthens only same-element attacks');
+  assert.match(migrated.buffs[0].description, /additional Fire damage.*original damage type is preserved/i,
+    'an active saved Elements buff receives corrected tooltip text');
+  assert.match(migrated.buffs[2].description, /additional Arcane damage.*general damage is also increased by 8%/i,
+    'an active saved Mage’s Force buff receives corrected tooltip text');
+  assert.match(migrated.buffs[3].description, /additional Shadow damage.*take 12% more damage/i,
+    'an active saved Shadow Pact buff receives corrected tooltip text');
+
+  console.log('PASS: elemental shrine, temporary-buff migration, damage-component checks and 128-target adaptive-resistance AoE; AoE elapsed ' + aoeElapsedMs.toFixed(1) + ' ms.');
 } finally {
   Math.random = originalRandom;
 }

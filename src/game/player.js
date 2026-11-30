@@ -71,6 +71,11 @@ export function classTune(cls, level) {
 export { CRIT_OVER };
 
 const ELEM_KEYS = ['fire', 'cold', 'light', 'poison', 'arcane', 'holy', 'shadow', 'blood', 'acid'];
+const ELEMENT_NAMES = { fire: 'Fire', cold: 'Cold', light: 'Lightning', poison: 'Poison', arcane: 'Arcane', holy: 'Holy', shadow: 'Shadow', blood: 'Blood', acid: 'Acid' };
+const formatPercent = (value) => `${Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
+const temporaryBuffDurationText = (buff) => buff.floorOnly
+  ? Number(buff.t) > 0 ? ` Lasts ${Math.ceil(buff.t)} seconds or until you leave the floor.` : ' This effect ends when you leave the floor.'
+  : Number(buff.t) > 0 ? ` Lasts ${Math.ceil(buff.t)} seconds.` : '';
 
 export class Player extends Creature {
   constructor(char) {
@@ -144,7 +149,7 @@ export class Player extends Creature {
     // buffs
     let buffDmg = 0, buffAs = 0, buffArmor = 0, buffRes = 0, buffRegen = 0, buffSpeed = 0, buffCrit = 0, buffThorns = 0, buffLeech = 0, buffBlock = 0, buffLife = 0, buffCdr = 0, buffProj = 0;
     let buffReduce = 0, buffDamageTaken = 0, buffMf = 0, buffGf = 0, buffXp = 0, buffCritDmg = 0, buffArea = 0, buffEcho = 0, buffManaRegenPct = 0;
-    const buffElemental = {}, buffAddedDamage = {};
+    const buffElemental = {}, buffAddedDamage = {}, buffAddedElementalDamage = {};
     for (const b of this.buffs) {
       const s = b.stats;
       buffDmg += s.dmg || 0; buffAs += s.as || 0; buffArmor += s.armor || 0; buffRes += s.res || 0; buffRegen += s.regen || 0;
@@ -153,8 +158,27 @@ export class Player extends Creature {
       buffReduce += s.reduce || 0; buffDamageTaken += s.damageTakenPct || 0; buffMf += s.mf || 0; buffGf += s.gf || 0; buffXp += s.xp || 0;
       buffCritDmg += s.critDmg || 0; buffArea += s.areaPct || 0; buffEcho += s.echoChance || 0;
       buffManaRegenPct += s.manaRegenPct || 0;
-      for (const [el, value] of Object.entries(s.elemental || {})) buffElemental[el] = (buffElemental[el] || 0) + value;
-      for (const [el, value] of Object.entries(s.addedDamage || {})) buffAddedDamage[el] = (buffAddedDamage[el] || 0) + value;
+      const legacyAddedElementBuff = b.worldObjectId === 'elements' || b.id === 'world_elements' || b.id === 'mage_aid';
+      for (const [el, value] of Object.entries(s.elemental || {})) {
+        if (legacyAddedElementBuff) {
+          buffAddedElementalDamage[el] = (buffAddedElementalDamage[el] || 0) + value * 0.25;
+          const name = ELEMENT_NAMES[el] || el;
+          const detail = b.id === 'mage_aid' ? ` Your attacks and damaging skills deal +${formatPercent(value * 0.25)} additional ${name} damage; damage is mitigated separately. Your general damage is also increased by ${formatPercent(s.dmg)}.`
+            : ` Your attacks and damaging skills deal +${formatPercent(value * 0.25)} additional ${name} damage. Their original damage type is preserved, and the added damage is mitigated separately.`;
+          b.description = `${detail.trim()}${temporaryBuffDurationText(b)}`;
+        }
+        else buffElemental[el] = (buffElemental[el] || 0) + value;
+      }
+      for (const [el, value] of Object.entries(s.addedDamage || {})) {
+        // Shadow Pact used this legacy channel before elemental components were
+        // generalized; keep an already-active saved blessing on the new path.
+        if (b.worldObjectId === 'shadows' || b.id === 'world_shadows') {
+          buffAddedElementalDamage[el] = (buffAddedElementalDamage[el] || 0) + value;
+          b.description = `Your attacks and damaging skills deal +${formatPercent(value)} additional ${ELEMENT_NAMES[el] || el} damage, mitigated separately. You take ${formatPercent(s.damageTakenPct)} more damage from all sources.${temporaryBuffDurationText(b)}`;
+        }
+        else buffAddedDamage[el] = (buffAddedDamage[el] || 0) + value;
+      }
+      for (const [el, value] of Object.entries(s.addedElementalDamage || {})) buffAddedElementalDamage[el] = (buffAddedElementalDamage[el] || 0) + value;
     }
     // Defiance (deaths in this five-depth block) and the town's blessing (game/defiance.js)
     const hb = heroBonus(c);
@@ -206,6 +230,7 @@ export class Player extends Creature {
       reduce: Math.min(60, (add.reduce || 0) + buffReduce + mk.reduce),
       damageTakenPct: buffDamageTaken,
       addedDamage: buffAddedDamage,
+      addedElementalDamage: buffAddedElementalDamage,
       fortitude: fortitude(c.level),
       cdr: Math.min(60, (add.cdr || 0) + buffCdr / 2 + mk.cdr),
       areaPct: (add.areaPct || 0) + buffArea + mk.area,

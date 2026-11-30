@@ -89,25 +89,39 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
   const world = tgt.world || G.world;
   const worldAffixes = new Set(Array.isArray(world && world.dungeonAffixes) ? world.dungeonAffixes : []);
   let dmg = amount;
+  // Keep the source-side multiplier separate from target defenses. Secondary
+  // elemental components reuse this scale, then pass through their own element
+  // resistance/mitigation without replaying offensive modifiers or procs.
+  let outgoingScale = 1;
+  const scaleOutgoing = (factor) => {
+    dmg *= factor;
+    if (!o.elementalComponent) outgoingScale *= factor;
+  };
+  const owner = src && src.owner ? src.owner : src;
+  const fromPlayer = owner && owner.isPlayer;
   const leaderBuff = src?.enemyLeaderBuff?.until > (world?.time || 0) ? src.enemyLeaderBuff : null;
-  if (leaderBuff) {
+  if (leaderBuff && !o.elementalComponent) {
     dmg *= 1 + (leaderBuff.damage || 0);
     if (leaderBuff.element) el = leaderBuff.element;
     if (leaderBuff.status === 'slow') o = { ...o, slow: true };
     else if (leaderBuff.status === 'burn') o = { ...o, burn: true };
   }
   let crit = false;
-  if (src && src.summon && src.partyBuff && src.partyBuff.stats.dmg) dmg *= 1 + src.partyBuff.stats.dmg / 100; // banners, party buffs
-  const owner = src && src.owner ? src.owner : src;
-  const fromPlayer = owner && owner.isPlayer;
-  const altarElementBonuses = !o.dot && !o.worldObjectBonus && fromPlayer && !tgt.isPlayer
+  if (!o.elementalComponent && src && src.summon && src.partyBuff && src.partyBuff.stats.dmg) {
+    const factor = 1 + src.partyBuff.stats.dmg / 100;
+    dmg *= factor; if (fromPlayer && !o.elementalComponent) outgoingScale *= factor; // banners, party buffs
+  }
+  const legacyHitElementBonuses = !o.dot && !o.worldObjectBonus && !o.elementalComponent && fromPlayer && !tgt.isPlayer
     ? owner.st?.addedDamage
     : null;
-  if (fromPlayer && !tgt.isPlayer && G.char && G.char.madT > 0) dmg *= 2; // MADNESS (game/mayhem.js)
-  if (fromPlayer && world && world.dungeonAffixes && world.dungeonAffixes.includes('weakness')) dmg *= DUNGEON_AFFIX_CONFIG.weakness.playerDamageMultiplier;
-  if (fromPlayer && worldAffixes.has('glass_cannon')) dmg *= 1.5;
-  if (fromPlayer && worldAffixes.has('blood_sacrifice')) dmg *= 1.25;
-  if (fromPlayer && (owner?.affixDamageDownT > 0 || owner?.packLeaderDamageDownUntil > (world?.time || 0))) dmg *= 0.85;
+  const addedElementalBonuses = !o.elementalComponent && !o.worldObjectBonus && fromPlayer && !tgt.isPlayer
+    ? owner.st?.addedElementalDamage
+    : null;
+  if (!o.elementalComponent && fromPlayer && !tgt.isPlayer && G.char && G.char.madT > 0) scaleOutgoing(2); // MADNESS
+  if (!o.elementalComponent && fromPlayer && world && world.dungeonAffixes && world.dungeonAffixes.includes('weakness')) scaleOutgoing(DUNGEON_AFFIX_CONFIG.weakness.playerDamageMultiplier);
+  if (!o.elementalComponent && fromPlayer && worldAffixes.has('glass_cannon')) scaleOutgoing(1.5);
+  if (!o.elementalComponent && fromPlayer && worldAffixes.has('blood_sacrifice')) scaleOutgoing(1.25);
+  if (!o.elementalComponent && fromPlayer && (owner?.affixDamageDownT > 0 || owner?.packLeaderDamageDownUntil > (world?.time || 0))) scaleOutgoing(0.85);
   if (tgt.isPlayer && worldAffixes.has('glass_cannon')) dmg *= 1.5;
   if (tgt.isPlayer && worldAffixes.has('mana_surge') && el !== 'phys') dmg *= 1.2;
   if (tgt.isPlayer && (tgt.affixSunderT || 0) > 0) dmg *= 1.15;
@@ -239,23 +253,23 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
       floatText(tgt.x, tgt.y, 90, 'RIPOSTE', '#e0f0ff', 13);
       return 0;
     }
-    if (fromPlayer && owner.raidDmgMul) dmg *= owner.raidDmgMul;
-      if (owner.status?.disarm?.t > 0) dmg *= 0.5;
-    if (fromPlayer) {
+    if (!o.elementalComponent && fromPlayer && owner.raidDmgMul) scaleOutgoing(owner.raidDmgMul);
+      if (!o.elementalComponent && owner.status?.disarm?.t > 0) scaleOutgoing(0.5);
+    if (fromPlayer && !o.elementalComponent) {
       const st = owner.st;
-      if (['elite', 'champion', 'unique'].includes(tgt.rank) && tgt.rank !== 'boss') dmg *= 1 + Math.max(0, st.markEliteDamage || 0) / 100;
-      if (tgt.hp >= tgt.maxHp - 1e-8) dmg *= 1 + Math.max(0, st.markFullHealthDamage || 0) / 100;
-      if (tgt.hp <= tgt.maxHp * 0.3) dmg *= 1 + Math.max(0, st.markExecution || 0) / 100;
-      dmg *= endgameEnemyDamageMultiplier(st, world);
-      if (world?.unbound || world?.unboundExploration || tgt.isVelscour) dmg *= 1 + Math.max(0, st.markUnboundDamage || 0) / 100;
-      if (tgt.impVariant) dmg *= 1 + Math.max(0, st.markImpDamage || 0) / 100;
-      if (tgt.rank === 'boss' && st.bossDmg) dmg *= 1 + st.bossDmg / 100;
-      if (worldAffixes.has('cursed_fortune')) dmg *= 1.15;
+      if (['elite', 'champion', 'unique'].includes(tgt.rank) && tgt.rank !== 'boss') scaleOutgoing(1 + Math.max(0, st.markEliteDamage || 0) / 100);
+      if (tgt.hp >= tgt.maxHp - 1e-8) scaleOutgoing(1 + Math.max(0, st.markFullHealthDamage || 0) / 100);
+      if (tgt.hp <= tgt.maxHp * 0.3) scaleOutgoing(1 + Math.max(0, st.markExecution || 0) / 100);
+      scaleOutgoing(endgameEnemyDamageMultiplier(st, world));
+      if (world?.unbound || world?.unboundExploration || tgt.isVelscour) scaleOutgoing(1 + Math.max(0, st.markUnboundDamage || 0) / 100);
+      if (tgt.impVariant) scaleOutgoing(1 + Math.max(0, st.markImpDamage || 0) / 100);
+      if (tgt.rank === 'boss' && st.bossDmg) scaleOutgoing(1 + st.bossDmg / 100);
+      if (worldAffixes.has('cursed_fortune')) scaleOutgoing(1.15);
       if (src.isPlayer && !o.dot && o.crit !== false && chance(st.critChance / 100)) {
         crit = true;
-        dmg *= 1 + st.critDmg / 100;
+        scaleOutgoing(1 + st.critDmg / 100);
       }
-      if (crit && worldAffixes.has('legendary_resistance') && tgt.rank === 'boss') dmg *= 0.7;
+      if (crit && worldAffixes.has('legendary_resistance') && tgt.rank === 'boss') scaleOutgoing(0.7);
     }
     if (tgt.rank === 'boss' && (o.freeze || o.stun)) { o = { ...o, freeze: false, stun: o.stun && chance(0.15) }; }
   }
@@ -268,7 +282,9 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
     if (Number.isFinite(o.damageCap)) dmg = Math.min(dmg, Math.max(0, o.damageCap));
   const rust = tgt.status?.rust;
   if (rust?.t > 0) dmg *= 1 + Math.max(0, Number(rust.amt) || 0);
-    dmg = tgt.isPlayer && G.godMode ? 0 : Math.max(o.noVariance ? 0 : 1, dmg * (o.noVariance ? 1 : rand(0.92, 1.08)));
+    const variance = o.noVariance ? 1 : rand(0.92, 1.08);
+    if (!o.elementalComponent) outgoingScale *= variance;
+    dmg = tgt.isPlayer && G.godMode ? 0 : Math.max(o.noVariance ? 0 : 1, dmg * variance);
   if (tgt.vel) dmg = tgt.vel.absorb(dmg); // Velscour's life gates and damage cap (game/velscour.js)
 
   const byHero = !tgt.isPlayer && tgt.team !== 'player' && (fromPlayer || (src && src.team === 'player'));
@@ -306,12 +322,22 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
   }
   tgt.hp -= dmg;
   let altarBonusDamage = 0;
-  if (altarElementBonuses && actualDamage > 0 && tgt.hp > 0 && !tgt.dead) for (const [element, value] of Object.entries(altarElementBonuses)) {
+  if (legacyHitElementBonuses && actualDamage > 0 && tgt.hp > 0 && !tgt.dead) for (const [element, value] of Object.entries(legacyHitElementBonuses)) {
     if (tgt.hp <= 0 || tgt.dead) break;
     const bonusPct = Math.min(30, value);
     if (bonusPct > 0) altarBonusDamage += hit(src, tgt, amount * bonusPct / 100, element, {
       dot: true, crit: false, noArc: true, worldObjectBonus: true, deferKill: true, proc: true,
     });
+  }
+  if (addedElementalBonuses && Object.keys(addedElementalBonuses).length && actualDamage > 0 && !tgt.dead) {
+    for (const [element, value] of Object.entries(addedElementalBonuses)) {
+      const bonusPct = Math.max(0, Number(value) || 0);
+      if (!bonusPct || tgt.hp <= 0 || tgt.dead) continue;
+      altarBonusDamage += hit(src, tgt, amount * outgoingScale * bonusPct / 100, element, {
+        dot: true, crit: false, noArc: true, noVariance: true, elementalComponent: true,
+        worldObjectBonus: true, deferKill: true, proc: true,
+      });
+    }
   }
   if (!tgt.isPlayer && tgt.team === 'enemy' && fromPlayer && !o.dot) {
     if (worldAffixes.has('adaptive_resistance')) {

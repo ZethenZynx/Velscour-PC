@@ -29,10 +29,10 @@ const worldObjectExpected = {
   phoenix: 'Phoenix Charge Granted',
   echoes: '+18% Skill Echo Chance',
   colossus: '+7.7% Skill Damage · +18% Area',
-  elements: '+7% Lightning Skill Damage',
+  elements: '+7% additional Lightning damage',
 };
 for (const [key, message] of Object.entries(worldObjectExpected)) {
-  const stats = key === 'elements' ? { elemental: { light: 28 } }
+  const stats = key === 'elements' ? { addedElementalDamage: { light: 7 } }
     : key === 'phoenix' ? {}
       : key === 'might' || key === 'sorcery' || key === 'colossus' ? { dmg: key === 'might' ? 24 : key === 'sorcery' ? 16 : 22, regen: 24, areaPct: 18 }
         : key === 'fortitude' ? { life: 25, armor: 20, reduce: 9 }
