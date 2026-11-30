@@ -7,58 +7,82 @@ import { SHEET_PRICE } from './tabs.js';
 import { CLASS_FOCUS } from './held.js';
 import { MAX_LEVEL, weaponRef } from './depth.js';
 
-// The 20 qualities unlock by campaign depth. Their power rises continuously; the final fifteen share the
-// original Mythic drop budget, redistributed across whichever qualities are currently unlocked.
-export const RARITY_COMMON = 0, RARITY_UNCOMMON = 1, RARITY_RARE = 2, RARITY_EPIC = 3, RARITY_LEGENDARY = 4, RARITY_MYTHIC = 5;
-export const RARITY = [
+// The 20 equipment tiers unlock by depth. Each tier has its own drop weight;
+// unlocking a new tier never divides or drains a shared probability pool.
+// The one equipment progression is Tier 1–20. The legacy export name is kept
+// as a save/API compatibility alias; there are no rarity groups in the tier
+// roll or its probability model.
+export const EQUIPMENT_TIERS = [
   { id: 0, name: 'Tier 1', color: '#ff8040', weight: 32, lv: 0, perks: 0, sockets: 1, ringSockets: 0, bonus: 0, minIlvl: 1, fullIlvl: 1, minDepth: 1, value: 1 },
   { id: 1, name: 'Tier 2', color: '#80c8ff', weight: 10, lv: 2, perks: 0, sockets: 2, ringSockets: 0, bonus: 1, minIlvl: 1, fullIlvl: 1, minDepth: 24, value: 2.5 },
   { id: 2, name: 'Tier 3', color: '#fff080', weight: 6, lv: 4, perks: 1, sockets: 3, ringSockets: 1, bonus: 1.6, minIlvl: 3, fullIlvl: 8, minDepth: 48, value: 6 },
   { id: 3, name: 'Tier 4', color: '#80e060', weight: 1, lv: 6, perks: 1, sockets: 3, ringSockets: 1, bonus: 2.2, minIlvl: 15, fullIlvl: 25, minDepth: 72, value: 15 },
   { id: 4, name: 'Tier 5', color: '#c8c0b0', weight: 0.14, lv: 9, perks: 1, sockets: 4, ringSockets: 2, bonus: 2.8, minIlvl: 30, fullIlvl: 45, minDepth: 96, value: 40 },
-  { id: 5, name: 'Tier 6', color: '#e05040', weight: 0.012, lv: 12, perks: 2, sockets: 4, ringSockets: 2, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 120, value: 100, dropGroup: 'mythic' },
-  { id: 6, name: 'Tier 7', color: '#a08060', weight: 0.012, lv: 12.286, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 144, value: 106.764, dropGroup: 'mythic' },
-  { id: 7, name: 'Tier 8', color: '#ffb060', weight: 0.012, lv: 12.571, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 168, value: 113.985, dropGroup: 'mythic' },
-  { id: 8, name: 'Tier 9', color: '#c090ff', weight: 0.012, lv: 12.857, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 192, value: 121.695, dropGroup: 'mythic' },
-  { id: 9, name: 'Tier 10', color: '#f0f0f0', weight: 0.012, lv: 13.143, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 216, value: 129.926, dropGroup: 'mythic' },
-  { id: 10, name: 'Tier 11', color: '#ffc040', weight: 0.012, lv: 13.429, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 240, value: 138.714, dropGroup: 'mythic' },
-  { id: 11, name: 'Tier 12', color: '#fff4c0', weight: 0.012, lv: 13.714, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 264, value: 148.097, dropGroup: 'mythic' },
-  { id: 12, name: 'Tier 13', color: '#9060c0', weight: 0.012, lv: 14, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 288, value: 158.114, dropGroup: 'mythic' },
-  { id: 13, name: 'Tier 14', color: '#80a0ff', weight: 0.012, lv: 14.286, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 312, value: 168.808, dropGroup: 'mythic' },
-  { id: 14, name: 'Tier 15', color: '#c02030', weight: 0.012, lv: 14.571, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 336, value: 180.226, dropGroup: 'mythic' },
-  { id: 15, name: 'Tier 16', color: '#20e0ff', weight: 0.012, lv: 14.857, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 360, value: 192.417, dropGroup: 'mythic' },
-  { id: 16, name: 'Tier 17', color: '#ff6060', weight: 0.012, lv: 15.143, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 384, value: 205.432, dropGroup: 'mythic' },
-  { id: 17, name: 'Tier 18', color: '#e0c080', weight: 0.012, lv: 15.429, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 408, value: 219.327, dropGroup: 'mythic' },
-  { id: 18, name: 'Tier 19', color: '#ffe0f0', weight: 0.012, lv: 15.714, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 432, value: 234.162, dropGroup: 'mythic' },
-  { id: 19, name: 'Tier 20', color: '#ffd700', weight: 0.012, lv: 16, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 456, value: 250, dropGroup: 'mythic' }
+  { id: 5, name: 'Tier 6', color: '#e05040', weight: 0.0008, mfBonus: 0.9, lv: 12, perks: 2, sockets: 4, ringSockets: 2, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 120, value: 100 },
+  { id: 6, name: 'Tier 7', color: '#a08060', weight: 0.0008, mfBonus: 0.9, lv: 12.286, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 144, value: 106.764 },
+  { id: 7, name: 'Tier 8', color: '#ffb060', weight: 0.0008, mfBonus: 0.9, lv: 12.571, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 168, value: 113.985 },
+  { id: 8, name: 'Tier 9', color: '#c090ff', weight: 0.0008, mfBonus: 0.9, lv: 12.857, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 192, value: 121.695 },
+  { id: 9, name: 'Tier 10', color: '#f0f0f0', weight: 0.0008, mfBonus: 0.9, lv: 13.143, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 216, value: 129.926 },
+  { id: 10, name: 'Tier 11', color: '#ffc040', weight: 0.0008, mfBonus: 0.9, lv: 13.429, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 240, value: 138.714 },
+  { id: 11, name: 'Tier 12', color: '#fff4c0', weight: 0.0008, mfBonus: 0.9, lv: 13.714, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 264, value: 148.097 },
+  { id: 12, name: 'Tier 13', color: '#9060c0', weight: 0.0008, mfBonus: 0.9, lv: 14, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 288, value: 158.114 },
+  { id: 13, name: 'Tier 14', color: '#80a0ff', weight: 0.0008, mfBonus: 0.9, lv: 14.286, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 312, value: 168.808 },
+  { id: 14, name: 'Tier 15', color: '#c02030', weight: 0.0008, mfBonus: 0.9, lv: 14.571, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 336, value: 180.226 },
+  { id: 15, name: 'Tier 16', color: '#20e0ff', weight: 0.0008, mfBonus: 0.9, lv: 14.857, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 360, value: 192.417 },
+  { id: 16, name: 'Tier 17', color: '#ff6060', weight: 0.0008, mfBonus: 0.9, lv: 15.143, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 384, value: 205.432 },
+  { id: 17, name: 'Tier 18', color: '#e0c080', weight: 0.0008, mfBonus: 0.9, lv: 15.429, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 408, value: 219.327 },
+  { id: 18, name: 'Tier 19', color: '#ffe0f0', weight: 0.0008, mfBonus: 0.9, lv: 15.714, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 432, value: 234.162 },
+  { id: 19, name: 'Tier 20', color: '#ffd700', weight: 0.0008, mfBonus: 0.9, lv: 16, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 456, value: 250 }
 ];
-// Quality ranks unlock on the campaign/endgame's 25-depth cadence: rank 1 at Depth 1,
-// rank 20 at Depth 476. Existing rarity identities and weights are retained.
-RARITY.forEach((r, i) => { r.minDepth = 1 + i * 25; });
-export const ABYSSAL = RARITY.length - 1;
-/** Set equipment uses the final quality band and follows its existing depth unlock. */
-export const RARITY_TIER_20 = RARITY.length - 1;
-export const TIER_20_MIN_DEPTH = RARITY[RARITY_TIER_20].minDepth;
+// In Unbound, all fifteen upper tiers are eligible and fully unlocked. A fixed
+// 0.0008 weight per tier preserves the old .012 aggregate odds without a shared
+// pool; Campaign ends at Tier 5 and keeps its existing five-tier distribution.
+EQUIPMENT_TIERS[0].mfBonus = 0;
+EQUIPMENT_TIERS[1].mfBonus = 0.6;
+EQUIPMENT_TIERS[2].mfBonus = 0.8;
+EQUIPMENT_TIERS[3].mfBonus = 0.9;
+EQUIPMENT_TIERS[4].mfBonus = 0.9;
+export const RARITY = EQUIPMENT_TIERS; // deprecated compatibility alias for external integrations
+export const EQUIPMENT_TIER_1 = 0, EQUIPMENT_TIER_2 = 1, EQUIPMENT_TIER_3 = 2, EQUIPMENT_TIER_4 = 3, EQUIPMENT_TIER_5 = 4;
+export const EQUIPMENT_TIER_6 = 5;
+export const equipmentTierOf = (item) => {
+  const value = Number(item?.equipmentTier ?? item?.rarity);
+  return Number.isInteger(value) ? clamp(value, 0, EQUIPMENT_TIERS.length - 1) : 0;
+};
+// Equipment tiers unlock on a 25-depth cadence: Tier 1 at Depth 1 and Tier 20 at Depth 476.
+EQUIPMENT_TIERS.forEach((r, i) => { r.minDepth = 1 + i * 25; });
+export const MAX_EQUIPMENT_TIER_ID = EQUIPMENT_TIERS.length - 1;
+export const EQUIPMENT_TIER_20 = MAX_EQUIPMENT_TIER_ID;
+export const TIER_20_MIN_DEPTH = EQUIPMENT_TIERS[EQUIPMENT_TIER_20].minDepth;
+// Compatibility names for older saved-data integrations.
+export const ABYSSAL = MAX_EQUIPMENT_TIER_ID;
+export const RARITY_TIER_20 = EQUIPMENT_TIER_20;
 /** Highest quality available at a campaign depth. */
-export function qualityAtDepth(depth) {
+export function equipmentTierAtDepth(depth) {
   let cap = 0;
-  for (const r of RARITY) { if (depth >= r.minDepth) cap = r.id; else break; }
+  for (const r of EQUIPMENT_TIERS) { if (depth >= r.minDepth) cap = r.id; else break; }
   return cap;
 }
+export const qualityAtDepth = equipmentTierAtDepth;
 /** How much of a quality's drop odds item level ilvl has unlocked: 0 below minIlvl, ramping to 1 at fullIlvl. */
-export const rarityUnlock = (r, ilvl) => clamp((ilvl - RARITY[r].minIlvl + 1) / (RARITY[r].fullIlvl - RARITY[r].minIlvl + 1), 0, 1);
+export const equipmentTierUnlock = (r, ilvl) => clamp((ilvl - EQUIPMENT_TIERS[r].minIlvl + 1) / (EQUIPMENT_TIERS[r].fullIlvl - EQUIPMENT_TIERS[r].minIlvl + 1), 0, 1);
 /** The best quality up to r that item level ilvl allows for an item-level-gated reward. */
-export function rarityAt(ilvl, r) {
-  while (r > 0 && ilvl < RARITY[r].minIlvl) r--;
+export function equipmentTierAtIlvl(ilvl, r) {
+  while (r > 0 && ilvl < EQUIPMENT_TIERS[r].minIlvl) r--;
   return r;
 }
+// Deprecated helper aliases keep older embedded integrations and saved-code
+// consumers working; current game code uses the equipment-tier names above.
+export const rarityUnlock = equipmentTierUnlock;
+export const rarityAt = equipmentTierAtIlvl;
 /** Stat lines every item rolls (quality adds perk lines on top), and each line's multiplier on its affix's range. */
 export const CORE_LINES = 2, LINE_MULT = 1.5, PERK_MULT = 0.7;
-for (const R of RARITY) R.affixes = [CORE_LINES + R.perks, CORE_LINES + R.perks];
+for (const R of EQUIPMENT_TIERS) R.affixes = [CORE_LINES + R.perks, CORE_LINES + R.perks];
 /** An item's power level: its item level plus its quality's worth in levels. */
-export const powerLevel = (ilvl, rarity) => ilvl + RARITY[rarity].lv;
+export const powerLevel = (ilvl, equipmentTier) => ilvl + EQUIPMENT_TIERS[equipmentTier].lv;
 /** Display colour per quality id (also used for icon and staff tints). */
-export const RARITY_COLORS = RARITY.map((r) => r.color);
+export const RARITY_COLORS = EQUIPMENT_TIERS.map((r) => r.color);
+export const EQUIPMENT_TIER_COLORS = RARITY_COLORS;
 
 export const MATERIALS = [
   { name: 'Rusted', color: '#8a6a50' }, { name: 'Iron', color: '#9aa0a8' }, { name: 'Steel', color: '#c4ccd4' },
@@ -477,7 +501,7 @@ const WHOLE = new Set(['extraProj', 'chainPlus', 'pierce']);
 export function legendaryStats(item) {
   const L = item.legendary && LEGENDARY[item.legendary];
   if (!L || !L.stats) return [];
-  const k = legendaryScale(powerLevel(item.ilvl, item.rarity));
+  const k = legendaryScale(powerLevel(item.ilvl, equipmentTierOf(item)));
   return L.stats.map(([st, v]) => [st, WHOLE.has(st) ? v : Math.round(v * k)]);
 }
 /** The power's text with its scaled numbers. */
@@ -503,8 +527,10 @@ export function catalogBase(name) {
 }
 export function setClassItems(cls, meta) {
   if (!meta) { classPool = null; return; }
-  const legacy = { Common: 0, Uncommon: 1, Rare: 2, Epic: 3, Legendary: 4, Mythic: RARITY_MYTHIC, Abyssal: RARITY_MYTHIC };
-  const rar = (r) => legacy[r] ?? RARITY_COMMON;
+  // Imported class art catalogs still use their historical six art-band labels;
+  // these map to artwork only and do not participate in equipment drop logic.
+  const catalogBands = { Common: 0, Uncommon: 1, Rare: 2, Epic: 3, Legendary: 4, Mythic: EQUIPMENT_TIER_6, Abyssal: EQUIPMENT_TIER_6 };
+  const rar = (r) => catalogBands[r] ?? EQUIPMENT_TIER_1;
   classPool = { weapon: [], offhand: [] };
   for (const [id, e] of Object.entries(meta.items)) {
     if (e.kind !== 'weapon' && e.kind !== 'shield') continue;
@@ -515,7 +541,7 @@ export function setClassItems(cls, meta) {
 function classItem(slot, rarity, base) {
   const list = classPool && classPool[slot];
   if (!list) return null;
-  const band = Math.min(RARITY_MYTHIC, rarity);
+  const band = Math.min(EQUIPMENT_TIER_6, rarity);
   const fits = list.filter((e) => e.rarity === band && (!base || e.base === base));
   if (fits.length) return pick(fits);
   const nearby = list.filter((e) => (!base || e.base === base)).sort((a, b) => Math.abs(a.rarity - band) - Math.abs(b.rarity - band));
@@ -671,33 +697,36 @@ export function affixValue(a, ilvl, rarity, roll = Math.random()) {
 /** Roll `count` stat lines onto an item: core lines, or perk lines (perk). */
 function rollAffixes(item, count, perk = false) {
   const letter = SLOT_LETTER[item.slot];
-  const pl = powerLevel(item.ilvl, item.rarity);
+  const pl = powerLevel(item.ilvl, equipmentTierOf(item));
   const pool = AFFIXES.filter((a) => a.slots.includes(letter) && !a.perk === !perk && (a.minPl || 0) <= pl && !item.affixes.some((x) => x.s === a.s));
   for (let i = 0; i < count && pool.length; i++) {
     const a = weighted(pool.map((p) => [p, p.w ?? 1]));
     pool.splice(pool.indexOf(a), 1);
-    item.affixes.push({ s: a.s, v: affixValue(a, item.ilvl, item.rarity), ...(perk ? { perk: true } : {}) });
+    item.affixes.push({ s: a.s, v: affixValue(a, item.ilvl, equipmentTierOf(item)), ...(perk ? { perk: true } : {}) });
   }
 }
 
 /**
  * A drop's rarity. mf: magic find (%). bonus: a guardian's, chest's or event's better odds (0 = a plain kill).
- * ilvl: the item's level (rarities unlock with it; rarityUnlock).
+ * ilvl: the item's level (rarities unlock with it; equipmentTierUnlock).
  */
-export function rollRarity(mf = 0, bonus = 0, ilvl = 999, maxRarity = RARITY.length - 1, minRarity = 0, lowerQualityBias = 1) {
-  const cap = clamp(Math.floor(Number(maxRarity) || 0), 0, RARITY.length - 1);
-  const floor = clamp(Math.floor(Number(minRarity) || 0), 0, cap);
+export function equipmentTierDropWeights(mf = 0, bonus = 0, ilvl = 999, maxEquipmentTier = EQUIPMENT_TIERS.length - 1, minEquipmentTier = 0, lowerQualityBias = 1, tierWeights = null) {
+  const cap = clamp(Math.floor(Number(maxEquipmentTier) || 0), 0, EQUIPMENT_TIERS.length - 1);
+  const floor = clamp(Math.floor(Number(minEquipmentTier) || 0), 0, cap);
   const bias = clamp(Number(lowerQualityBias) || 1, 0.01, 1);
-  const mythicCount = RARITY.filter((r) => r.id >= Math.max(RARITY_MYTHIC, floor) && r.id <= cap && rarityUnlock(r.id, ilvl) > 0).length;
-  return weighted(RARITY.map((r) => {
+  return EQUIPMENT_TIERS.map((r) => {
     if (r.id < floor || r.id > cap) return [r.id, 0];
-    const weight = r.dropGroup === 'mythic' ? (mythicCount ? 0.012 / mythicCount : 0) : r.weight;
+    const weight = Number.isFinite(tierWeights?.[r.id]) ? Math.max(0, tierWeights[r.id]) : r.weight;
     const progressionBias = Math.pow(bias, r.id - floor);
-    return [r.id, (r.id === 0 ? weight / (1 + bonus) : weight * (1 + bonus * r.bonus) * mfMul(mf, r.id) * rarityUnlock(r.id, ilvl)) * progressionBias];
-  }));
+    return [r.id, (r.id === 0 ? weight / (1 + bonus) : weight * (1 + bonus * r.bonus) * mfMul(mf, r.id) * equipmentTierUnlock(r.id, ilvl)) * progressionBias];
+  });
 }
+export function rollEquipmentTier(mf = 0, bonus = 0, ilvl = 999, maxEquipmentTier = EQUIPMENT_TIERS.length - 1, minEquipmentTier = 0, lowerQualityBias = 1, tierWeights = null) {
+  return weighted(equipmentTierDropWeights(mf, bonus, ilvl, maxEquipmentTier, minEquipmentTier, lowerQualityBias, tierWeights));
+}
+export const rollRarity = rollEquipmentTier;
 /** Magic find's multiplier on quality weights (at 100% it raises the share of Epic and above ~1.6x). */
-export const mfMul = (mf, id) => 1 + Math.max(0, mf) / 100 * (id === 0 ? 0 : id === 1 ? 0.6 : id === 2 ? 0.8 : 0.9);
+export const mfMul = (mf, id) => 1 + Math.max(0, mf) / 100 * (EQUIPMENT_TIERS[id]?.mfBonus || 0);
 
 const EPIC_A = ['Doom', 'Soul', 'Blood', 'Grim', 'Storm', 'Night', 'Wrath', 'Bone', 'Dread', 'Ember', 'Frost', 'Shadow', 'Hell', 'Star', 'Void', 'Rune', 'Gore', 'Plague', 'Dawn', 'Ash'];
 const EPIC_B = ['bringer', 'reaver', 'fang', 'song', 'ward', 'call', 'bane', 'shard', 'heart', 'grasp', 'veil', 'brand', 'mourn', 'fall', 'spire', 'maw', 'crest', 'thorn', 'whisper', 'edge'];
@@ -708,23 +737,26 @@ export const HOLLOW = { weapon: 6, body: 6, offhand: 4, head: 4, legs: 4, hands:
 export function rollItem(ilvl, opts = {}) {
   ilvl = Math.max(1, Math.round(ilvl));
   const slot = opts.slot || pick(['weapon', 'weapon', 'offhand', 'head', 'head', 'body', 'body', 'body', 'hands', 'legs', 'feet', 'ring', 'ring']);
-  const maxRarity = clamp(Math.floor(Number(opts.maxRarity ?? RARITY.length - 1) || 0), 0, RARITY.length - 1);
-  const minRarity = clamp(Math.floor(Number(opts.minRarity) || 0), 0, maxRarity);
-  const rolledRarity = opts.rarity ?? rollRarity(opts.mf || 0, opts.bonus || 0, ilvl, maxRarity, minRarity, opts.lowerQualityBias ?? 1);
-  const rarity = clamp(Math.floor(Number(rolledRarity) || 0), minRarity, maxRarity);
+  // Accept the old option keys at this boundary for save/data compatibility;
+  // all current production callers use equipmentTier/maxEquipmentTier.
+  const maxEquipmentTier = clamp(Math.floor(Number(opts.maxEquipmentTier ?? opts.maxRarity ?? EQUIPMENT_TIERS.length - 1) || 0), 0, EQUIPMENT_TIERS.length - 1);
+  const minEquipmentTier = clamp(Math.floor(Number(opts.minEquipmentTier ?? opts.minRarity) || 0), 0, maxEquipmentTier);
+  const selectedTier = opts.equipmentTier ?? opts.rarity ?? rollEquipmentTier(opts.mf || 0, opts.bonus || 0, ilvl, maxEquipmentTier, minEquipmentTier, opts.lowerQualityBias ?? 1, opts.tierWeights);
+  const equipmentTier = clamp(Math.floor(Number(selectedTier) || 0), minEquipmentTier, maxEquipmentTier);
+  const rarity = equipmentTier;
   // Most items derive material tier from item level. A deliberately supplied
   // tier is used only by Completion Chest reward weighting; combat power and
   // item-level requirements remain based on ilvl.
   const tier = Number.isFinite(Number(opts.tier))
     ? clamp(Math.floor(Number(opts.tier)), 0, MATERIALS.length - 1)
     : tierOf(ilvl);
-  const pl = powerLevel(ilvl, rarity);
+  const pl = powerLevel(ilvl, equipmentTier);
   // Choose a class-weighted base before class catalog art is selected. Explicit bases
   // (unique/set/quest rewards and class-default stock) remain authoritative.
   if (slot === 'weapon' && !opts.base && ringCtx.classId) opts = { ...opts, base: smartLootWeaponBase(ringCtx.classId) };
   if (slot === 'offhand' && !opts.base && ringCtx.classId) opts = { ...opts, base: smartLootOffhandBase(ringCtx.classId) };
-  const item = { uid: newUid(), type: 'gear', slot, rarity, ilvl, tier, upg: 0, affixes: [], gems: [], sockets: 0 };
-  const art = opts.generic || slot === 'ring' ? null : classItem(slot, rarity, opts.base);
+  const item = { uid: newUid(), type: 'gear', slot, equipmentTier, rarity:equipmentTier, ilvl, tier, upg: 0, affixes: [], gems: [], sockets: 0 };
+  const art = opts.generic || slot === 'ring' ? null : classItem(slot, equipmentTier, opts.base);
   if (art) opts = { ...opts, base: art.base };
   if (slot === 'weapon') {
     item.base = opts.base || (ringCtx.classId ? smartLootWeaponBase(ringCtx.classId) : pick(ACTIVE_WEAPONS));
@@ -770,20 +802,20 @@ export function rollItem(ilvl, opts = {}) {
     item.icon = A.icon;
     item.baseName = A.names[Math.min(4, Math.floor(tier / 2))];
   }
-  const R = RARITY[rarity];
+  const R = EQUIPMENT_TIERS[equipmentTier];
   rollAffixes(item, CORE_LINES);
   rollAffixes(item, R.perks, true);
-  item.maxSockets = slot === 'ring' ? R.ringSockets : rarity === RARITY_COMMON ? HOLLOW[slot] : R.sockets;
+  item.maxSockets = slot === 'ring' ? R.ringSockets : rarity === EQUIPMENT_TIER_1 ? HOLLOW[slot] : R.sockets;
   item.sockets = Math.min(item.maxSockets, chance(0.45) ? randi(0, Math.ceil(item.maxSockets / 2)) : 0);
-  if (rarity >= RARITY_LEGENDARY) item.legendary = pick(Object.keys(LEGENDARY));
-  if (rarity >= RARITY_EPIC) item.title = pick(EPIC_A) + pick(EPIC_B);
+  if (rarity >= EQUIPMENT_TIER_5) item.legendary = pick(Object.keys(LEGENDARY));
+  if (rarity >= EQUIPMENT_TIER_4) item.title = pick(EPIC_A) + pick(EPIC_B);
   if (art) Object.assign(item, { art: art.id, artCls: art.cls, uname: art.name });
   else if (slot === 'ring') item.rname = ringName(item);
-  else if (rarity >= RARITY_UNCOMMON) {
+  else if (rarity >= EQUIPMENT_TIER_2) {
     const pre = item.affixes.find((a) => !a.implicit && AFFIX_BY_STAT[a.s].pre);
     const suf = item.affixes.find((a) => !a.implicit && AFFIX_BY_STAT[a.s].suf);
     item.pre = pre ? AFFIX_BY_STAT[pre.s].pre : null;
-    item.suf = rarity >= RARITY_RARE && suf ? AFFIX_BY_STAT[suf.s].suf : (suf && !pre ? AFFIX_BY_STAT[suf.s].suf : null);
+    item.suf = rarity >= EQUIPMENT_TIER_3 && suf ? AFFIX_BY_STAT[suf.s].suf : (suf && !pre ? AFFIX_BY_STAT[suf.s].suf : null);
   }
   item.req = Math.min(ilvl, MAX_LEVEL); // a level N item needs a level N hero (never past the cap): each level up opens the next step of gear
   const reqStat = itemReqStat(item);
@@ -826,7 +858,7 @@ export function itemName(item) {
   if (item.uname) return item.uname + (item.upg ? ` +${item.upg}` : '');
   const base = `${MATERIALS[item.tier].name} ${item.baseName}`;
   const upg = item.upg ? ` +${item.upg}` : '';
-  if (item.rarity >= RARITY_EPIC) return `${item.title}${upg}`;
+  if (equipmentTierOf(item) >= EQUIPMENT_TIER_4) return `${item.title}${upg}`;
   return `${item.pre ? item.pre + ' ' : ''}${base}${item.suf ? ' ' + item.suf : ''}${upg}`;
 }
 export function itemBaseLine(item) {
@@ -841,7 +873,7 @@ export function itemColor(item) {
   if (item.type === 'banner_kit') return '#ffd860';
   if (item.relic) return RELIC_COLORS[item.relic];
   if (item.type === 'gear' && RELIC_HOOK.glyph && RELIC_HOOK.glyph(item)) return RELIC_COLORS.glyph;
-  return RARITY[item.rarity].color;
+  return EQUIPMENT_TIERS[equipmentTierOf(item)].color;
 }
 
 export const upgMult = (item) => 1 + (item.upg || 0) * 0.1;
@@ -869,7 +901,7 @@ export function itemValue(item) {
   if (item.type === 'sheet') return SHEET_PRICE;
   if (item.type === 'banner_kit') return BANNER_KIT_PRICE;
   if (item.type === 'gem') return GEMS[item.gem].sigil ? Math.round(goldPile(depthLevelOf(item.tier * 24 + 12)) * 8) : Math.round((GEMS[item.gem].special ? 400 : 60) * Math.pow(2.6, item.tier));
-  const base = 12 * Math.pow(1.06, goldLvl(item.ilvl)) * RARITY[item.rarity].value * (item.relic ? { heir: 2.5, cov: 2 }[item.relic] : RELIC_HOOK.glyph && RELIC_HOOK.glyph(item) ? 60 : 1);
+  const base = 12 * Math.pow(1.06, goldLvl(item.ilvl)) * EQUIPMENT_TIERS[equipmentTierOf(item)].value * (item.relic ? { heir: 2.5, cov: 2 }[item.relic] : RELIC_HOOK.glyph && RELIC_HOOK.glyph(item) ? 60 : 1);
   return Math.round(base * (1 + item.affixes.length * 0.15) * (1 + item.sockets * 0.2) * (1 + (item.upg || 0) * 0.3) * Math.max(1, Number(item.vendorValueMult) || 1));
 }
 
@@ -877,9 +909,9 @@ export function itemValue(item) {
 export const itemSellValue = (item) => item?.type === 'gear' && item.relic === 'heir' ? 0 : Math.max(1, Math.floor(itemValue(item) / 4));
 
 const EQUIPMENT_SLOT_ORDER = Object.freeze({ weapon: 0, offhand: 1, head: 2, body: 3, hands: 4, legs: 5, feet: 6, ring: 7 });
-function equipmentRarityRank(item) {
-  const rarity = Number(item?.rarity);
-  return Number.isInteger(rarity) && RARITY[rarity] ? RARITY[rarity].id : -1;
+function equipmentTierRank(item) {
+  const tier = equipmentTierOf(item);
+  return EQUIPMENT_TIERS[tier] ? EQUIPMENT_TIERS[tier].id : -1;
 }
 function equipmentTypeCompare(a, b) {
   const aSlot = EQUIPMENT_SLOT_ORDER[a?.slot] ?? 99, bSlot = EQUIPMENT_SLOT_ORDER[b?.slot] ?? 99;
@@ -892,9 +924,9 @@ function safeEquipmentSellValue(item) {
   try { return itemSellValue(item); } catch { return 0; }
 }
 
-/** Shared Backpack/Storage Chest gear ordering: rarity, type, item level, armor, then actual vendor payout. */
+/** Shared Backpack/Storage Chest gear ordering: equipment tier, type, item level, armor, then actual vendor payout. */
 export function compareEquipmentForStorage(a, b) {
-  return equipmentRarityRank(b) - equipmentRarityRank(a) ||
+  return equipmentTierRank(b) - equipmentTierRank(a) ||
     equipmentTypeCompare(a, b) ||
     (Number(b?.ilvl) || 0) - (Number(a?.ilvl) || 0) ||
     itemArmor(b) - itemArmor(a) ||
@@ -910,9 +942,9 @@ export const goldPile = (lvl) => Math.max(3 + lvl * 2.2, 1.5 * Math.pow(1.06, go
 export function goldLvl(lvl) { return lvl <= 600 ? lvl : 600 + 40 * Math.log(1 + (lvl - 600) / 40); }
 export const goldScale = (lvl) => goldPile(lvl) / (3 + lvl * 2.2);
 
-export function upgradeCost(item) { return Math.round(60 * Math.pow(1.06, goldLvl(item.ilvl)) * Math.pow(1.7, item.upg || 0) * (1 + item.rarity * 0.5)); }
-export function socketCost(item) { return Math.round(150 * Math.pow(1.05, goldLvl(item.ilvl)) * Math.pow(2, item.sockets) * (1 + item.rarity * 0.3)); }
-export function enchantCost(item, add) { return Math.round((add ? 400 : 180) * Math.pow(1.055, goldLvl(item.ilvl)) * (1 + item.rarity * 0.6)); }
+export function upgradeCost(item) { return Math.round(60 * Math.pow(1.06, goldLvl(item.ilvl)) * Math.pow(1.7, item.upg || 0) * (1 + equipmentTierOf(item) * 0.5)); }
+export function socketCost(item) { return Math.round(150 * Math.pow(1.05, goldLvl(item.ilvl)) * Math.pow(2, item.sockets) * (1 + equipmentTierOf(item) * 0.3)); }
+export function enchantCost(item, add) { return Math.round((add ? 400 : 180) * Math.pow(1.055, goldLvl(item.ilvl)) * (1 + equipmentTierOf(item) * 0.6)); }
 export function unsocketCost(item) { return Math.round(50 * Math.pow(1.04, goldLvl(item.ilvl))); }
 
 export function rerollAffixes(item) {
@@ -925,7 +957,7 @@ export function rerollAffixes(item) {
   rollAffixes(item, perks, true);
 }
 export function addAffix(item) {
-  const R = RARITY[item.rarity];
+  const R = EQUIPMENT_TIERS[equipmentTierOf(item)];
   if (!Array.isArray(item.affixes)) item.affixes = [];
   const n = item.affixes.filter((a) => a && !a.implicit).length;
   if (n >= R.affixes[1] + 1) return false;

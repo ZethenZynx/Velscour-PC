@@ -1,5 +1,5 @@
 import { CLASSES } from '../data/classes.js';
-import { RING_SLOTS, SLOTS, WEAPONS, canEquipItem, fitsSlot, itemArmor, itemDmg, itemStats } from '../data/items.js';
+import { RING_SLOTS, SLOTS, WEAPONS, canEquipItem, equipmentTierOf, fitsSlot, itemArmor, itemDmg, itemStats } from '../data/items.js';
 import { COVENANT_BY_ID, PIECE_BY_ID } from '../data/relics.js';
 import { SKILLS } from '../data/skills.js';
 
@@ -18,7 +18,7 @@ export function invalidateEquipmentRecommendations() { dirty = true; }
 
 function itemSnapshot(item) {
   if (!item) return null;
-  return [item.type, item.slot, item.base, item.ilvl, item.tier, item.req, item.rarity, item.upg, item.armor, item.dmg,
+  return [item.type, item.slot, item.base, item.ilvl, equipmentTierOf(item), item.tier, item.req, item.upg, item.armor, item.dmg,
     item.unid, item.cset, item.relic, item.rid, item.affixes, item.gems, item.aug, item.legendary];
 }
 
@@ -43,7 +43,7 @@ function weaponDps(item) {
 function isRing(item) { return item?.slot === 'ring'; }
 
 function equipmentGroup(slot) { return RING_SLOTS.includes(slot) ? 'rings' : slot; }
-function equipmentTier(item) { const tier = Number(item?.tier); return Number.isFinite(tier) ? Math.max(0, tier) : 0; }
+function equipmentTier(item) { return equipmentTierOf(item); }
 
 // Accessory value is a marginal utility over the character's actual equipped
 // stat pool. Formula caps and class/skill relevance mirror Player.stat setup;

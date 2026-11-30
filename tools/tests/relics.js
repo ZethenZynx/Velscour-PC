@@ -28,7 +28,7 @@ const { openGame, report } = require('./harness');
     const savedRandom = Math.random;
     const heirloom = R.makeHeirloom(999, { id: 'verdict' });
     const covenant = R.makeCovenant(15, { pieceId: 'templar_wpn', rarity: 1, maxRarity: 1 });
-    const heirloomRules = heirloom?.ilvl === 1 && heirloom.req === 1 && heirloom.rarity === I.RARITY_COMMON && R.relicItemStats(heirloom).length === 0 && I.itemSellValue(heirloom) === 0;
+    const heirloomRules = heirloom?.ilvl === 1 && heirloom.req === 1 && heirloom.rarity === I.EQUIPMENT_TIER_1 && R.relicItemStats(heirloom).length === 0 && I.itemSellValue(heirloom) === 0;
     const covenantTier = covenant?.ilvl === 15 && covenant.tier === I.tierOf(15) && covenant.rarity === 1;
     Math.random = () => 0;
     const lowTierCovenant = R.maybeRelic(I.rollItem(1, { slot: 'weapon', rarity: 0, base: 'mace', generic: true }), 1, []);

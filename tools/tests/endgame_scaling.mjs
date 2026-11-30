@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { depthLevel, endgameBaseLevel, endgameScaling, FINAL_DEPTH } from '../../src/data/depth.js';
 import { BIOME_BY_ID } from '../../src/data/biomes.js';
 import { ARCH } from '../../src/data/enemies.js';
-import { qualityAtDepth, RARITY_TIER_20 } from '../../src/data/items.js';
+import { qualityAtDepth, EQUIPMENT_TIER_20 } from '../../src/data/items.js';
 import { makeMonster, monsterBase } from '../../src/game/monster.js';
 import { makeRaidBoss, RAID_BOSSES } from '../../src/game/raid.js';
 
@@ -23,8 +23,8 @@ for (let depth = 101; depth <= 10000; depth++) {
   priorHealthMultiplier = current.health;
   priorDamageMultiplier = current.damage;
 }
-assert.equal(qualityAtDepth(476), RARITY_TIER_20, 'Tier 20 equipment is eligible at its existing depth gate');
-assert.equal(qualityAtDepth(1000), RARITY_TIER_20, 'infinite difficulty does not unlock equipment above Tier 20');
+assert.equal(qualityAtDepth(476), EQUIPMENT_TIER_20, 'Tier 20 equipment is eligible at its existing depth gate');
+assert.equal(qualityAtDepth(1000), EQUIPMENT_TIER_20, 'infinite difficulty does not unlock equipment above Tier 20');
 const depths = [
   ...Array.from({ length: 16 }, (_, i) => 95 + i),
   150, 200, 300, 476, 500, 750, 1000,

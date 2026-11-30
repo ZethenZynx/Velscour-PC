@@ -29,7 +29,7 @@ export const METRICS = {
   kill: 'monsters slain', elite: 'champions or uniques slain', unique: 'uniques slain', guardian: 'guardians slain',
   raid: 'BOSS ROOM lords slain', clear: 'depths cleared', clearBoss: 'BOSS ROOMs cleared', region: 'overworld trials won',
   breach: 'Eternal Breach floors won', endgame: 'timed Infinite Endgame dungeons completed', heresyClear: 'depths cleared under a Heresy',
-  gold: 'gold gathered', epic: 'Epic or better items found', legendary: 'Legendary or better items found', mythic: 'Mythic or better items found',
+  gold: 'gold gathered', epic: 'Tier 4 or higher equipment found', legendary: 'Tier 5 or higher equipment found', mythic: 'Tier 6 or higher equipment found',
   potion: 'potions drunk', socket: 'gems socketed', upgrade: 'items upgraded', death: 'deaths',
   cleanClear: 'depths cleared without a potion', fastClear: 'depths cleared in under 90 seconds', blitzClear: 'depths cleared in under 45 seconds',
   raidFast: 'BOSS ROOMs cleared in under 2 minutes', raidClean: 'BOSS ROOMs cleared without a potion', velscour: 'Velscours slain',
@@ -120,17 +120,16 @@ export const renownRank = (pts) => { let r = 0; while (r < RENOWN_MAX && pts >= 
 export const renownBonus = (r) => ({ gf: r, mf: r, xp: r * 0.5 });
 export const RENOWN_TITLES = ['Pilgrim', 'Pilgrim', 'Lamplighter', 'Lamplighter', 'Acolyte of the Flame', 'Acolyte of the Flame', 'Ember-Sworn', 'Ember-Sworn', 'Warden', 'Warden',
   'Warden of the Hall', 'Warden of the Hall', 'Knight of the Flame', 'Knight of the Flame', 'Knight-Captain', 'Knight-Captain', 'Champion of the Keep', 'Champion of the Keep', 'Hand of Tessariel', 'Hand of Tessariel', 'Ember Eternal'];
-// The Castellan's trade: armour of the hero's own level (data/items.js rollItem), Rare to Legendary; a Legendary may
-// come out of the forge Mythic. Prices in Embers.
+// The Castellan's trade: armor at the hero's level, with explicit Tier 3-5 offers and a Tier 6 bonus chance.
 export const TRADE_SLOTS = ['head', 'body', 'hands', 'legs', 'feet'];
 export const TRADE = [
-  { rarity: 2, cost: 18 },
-  { rarity: 3, cost: 55 },
-  { rarity: 4, cost: 150, mythic: 0.1 },
+  { equipmentTier: 2, cost: 18 },
+  { equipmentTier: 3, cost: 55 },
+  { equipmentTier: 4, cost: 150, bonusTierChance: 0.1 },
 ];
 // The Vault of the Flame: once a week, a choice of Legendary gear by how many of the keep's tasks were done that week.
 export const VAULT_STEPS = [3, 7, 12];
-export const VAULT_MYTHIC = 0.15;
+export const VAULT_TIER_6_CHANCE = 0.15;
 // The Sacred Flame's blessing: kneel at it for "Kindled" (XP, gold and magic find) for a while; once an hour.
 export const KINDLE = { minutes: 30, cooldownMin: 60, xp: 10, gf: 15, mf: 15, rekindle: 30 };   // rekindle: Embers fed to the Flame to kneel again before the hour is up
 // The War Table: your other heroes go on errands of the keep in real time (minutes) and bring back Embers and spoils.
@@ -236,9 +235,9 @@ export const SAGAS = [
   { id: 'hearth_hall', name: 'Hearth and Hall', giver: 'Brother Cael', min: 3, color: '#ffd890',
     pitch: 'A keep runs on bread, iron and gold as much as on faith. Bring home what the deep gives up.',
     ch: [
-      C('gold', 5000, 'Gather 5,000 gold.'), C('epic', 3, 'Find 3 Epic or better items.'), C('socket', 5, 'Socket 5 gems.'), C('upgrade', 5, 'Have 5 upgrades done.', { decor: ['rug', 'heraldic'] }),
-      C('legendary', 1, 'Find a Legendary item.'), C('gold', 100000, 'Gather 100,000 gold.'), C('legendary', 5, 'Find 5 Legendary or better items.', { decor: ['rug', 'red_gothic'] }),
-      C('socket', 25, 'Socket 25 gems.'), C('mythic', 1, 'Find a Mythic item.', { trophy: 'gem_skull' }), C('gold', 5e6, 'Gather 5,000,000 gold.', { trophy: 'lion_shield', decor: ['banner', 'holy_harvest'] }),
+      C('gold', 5000, 'Gather 5,000 gold.'), C('epic', 3, 'Find 3 Tier 4 or higher equipment pieces.'), C('socket', 5, 'Socket 5 gems.'), C('upgrade', 5, 'Have 5 upgrades done.', { decor: ['rug', 'heraldic'] }),
+      C('legendary', 1, 'Find a Tier 5 or higher equipment piece.'), C('gold', 100000, 'Gather 100,000 gold.'), C('legendary', 5, 'Find 5 Tier 5 or higher equipment pieces.', { decor: ['rug', 'red_gothic'] }),
+      C('socket', 25, 'Socket 25 gems.'), C('mythic', 1, 'Find a Tier 6 or higher equipment piece.', { trophy: 'gem_skull' }), C('gold', 5e6, 'Gather 5,000,000 gold.', { trophy: 'lion_shield', decor: ['banner', 'holy_harvest'] }),
     ] },
   // ---- for heroes on the way up: Armsmaster Brenna's three, each a stretch of levels. Their level chapters read the
   // hero's level as it stands, so a hero who is already past one is paid for it when the Saga is taken up.
@@ -280,7 +279,7 @@ export const BOUNTIES = [];
   B('wardens', 'guardian', 3, 'Slay {n} guardians.'); B('crowns', 'raid', 1, 'Break a BOSS ROOM\'s lord.');
   B('descent', 'clear', 4, 'Clear {n} depths.'); B('trial', 'region', 1, 'Win an overworld trial.'); B('trials', 'region', 2, 'Win {n} overworld trials.');
   B('pure', 'cleanClear', 2, 'Clear {n} depths without drinking a potion.'); B('swift', 'fastClear', 2, 'Clear {n} depths in under 90 seconds.');
-  B('tithe', 'gold', 0, 'Gather {n} gold for the keep\'s tithe.'); B('jewels', 'socket', 2, 'Socket {n} gems.'); B('finds', 'epic', 2, 'Find {n} Epic or better items.');
+  B('tithe', 'gold', 0, 'Gather {n} gold for the keep\'s tithe.'); B('jewels', 'socket', 2, 'Socket {n} gems.'); B('finds', 'epic', 2, 'Find {n} Tier 4 or higher equipment pieces.');
   for (const b of DUNGEON_IDS) B('pilgrim_' + b, 'clear:' + b, 1, 'A pilgrimage: clear a depth of {biome}.');
   for (const r of REGION_IDS) B('errand_' + r, 'region:' + r, 1, 'An errand: win ' + REGION_NAMES[r] + '.');
   B('breach', 'breach', 1, 'Win a floor of the Eternal Breach.'); B('endgame', 'endgame', 1, 'Complete a timed Infinite Endgame dungeon.');
@@ -329,9 +328,9 @@ tiers('Endgame', 'velscour', 'velscour', [1, 3, 10], 'Fiendslayer', 'Slay Velsco
 tiers('Endgame', 'unbound', 'unboundWins', [1, 5, 20], 'Unbinder', 'Defeat Velscour Unbound {n} time(s).', { 0: { trophy: 'ivory_shield' } });
 // hearth and hall
 tiers('Hearth', 'gold', 'gold', [1e4, 1e5, 1e6, 1e7, 1e8], 'Tithe-Bearer', 'Gather {n} gold.', { 2: { decor: ['rug', 'gold_wool'] } });
-tiers('Hearth', 'legend', 'legendary', [1, 10, 40, 120], 'Legend-Finder', 'Find {n} Legendary or better items.', { 1: { decor: ['rug', 'geometric_rug'] } });
-tiers('Hearth', 'mythic', 'mythic', [1, 5, 20], 'Mythmaker', 'Find {n} Mythic or better items.', { 1: { decor: ['rug', 'plum_wool'] } });
-tiers('Hearth', 'epic', 'epic', [10, 50, 200], 'Treasure-Seeker', 'Find {n} Epic or better items.');
+tiers('Hearth', 'legend', 'legendary', [1, 10, 40, 120], 'Tier-Finder', 'Find {n} Tier 5 or higher equipment pieces.', { 1: { decor: ['rug', 'geometric_rug'] } });
+tiers('Hearth', 'mythic', 'mythic', [1, 5, 20], 'High-Tier Seeker', 'Find {n} Tier 6 or higher equipment pieces.', { 1: { decor: ['rug', 'plum_wool'] } });
+tiers('Hearth', 'epic', 'epic', [10, 50, 200], 'Treasure-Seeker', 'Find {n} Tier 4 or higher equipment pieces.');
 tiers('Hearth', 'socket', 'socket', [10, 50, 200], 'Lapidary', 'Socket {n} gems.', { 2: { decor: ['rug', 'green_floral'] } });
 tiers('Hearth', 'upgrade', 'upgrade', [10, 50, 150], 'Forge-Friend', 'Have {n} upgrades done.', { 2: { decor: ['rug', 'wine_wool'] } });
 tiers('Hearth', 'potions', 'potion', [50, 300, 1500], 'Steady Hand', 'Drink {n} potions (no shame in it).', { 2: { decor: ['rug', 'red_floral'] } });

@@ -15,7 +15,7 @@ import { heroCanvas, excitable, preloadPortraits } from './heroanim.js';
 import { savedGearPreview } from '../core/gearart.js';
 import { attachTitleFx } from './titlefx.js';
 import { creditsScreen } from './credits.js';
-import { RARITY, shownEquip } from '../data/items.js';
+import { EQUIPMENT_TIERS, shownEquip } from '../data/items.js';
 import { RECENT_CHANGES } from '../data/recent-changes.js';
 import { FILTER_ROWS, lootFilter, lootLabelFilter, saveLootFilterSettings } from '../game/lootfilter.js';
 import { validateCharName } from '../core/profanity.js';
@@ -1186,9 +1186,9 @@ export function settingsDialog() {
   d.box.querySelector('[data-portrait-reset]').onclick = () => { CharacterPortrait.resetPosition(); };
 }
 
-/** Shared item type and rarity controls for pickup and ground-label filters. */
+/** Shared item type and equipment-tier controls for pickup and ground-label filters. */
 function itemFilterDialog(title, f, enabledLabel, help, onDone, extraControls = '') {
-  const opts = `<option value="-1">None</option>` + RARITY.map((r, i) => `<option value="${i}" style="color:${r.color}">${r.name}${i < RARITY.length - 1 ? ' or better' : ''}</option>`).join('');
+  const opts = `<option value="-1">None</option>` + EQUIPMENT_TIERS.map((r, i) => `<option value="${i}" style="color:${r.color}">${r.name}${i < EQUIPMENT_TIERS.length - 1 ? ' or better' : ''}</option>`).join('');
   const gemGradeNames = ['Chipped', 'Flawed', 'Standard', 'Flawless', 'Perfect', 'Royal', 'Imperial', 'Celestial', 'Abyssal', 'Eternal'];
   const gemOpts = `<option value="-1">None</option>` + gemGradeNames.map((name, i) => `<option value="${i}">${name}${i < gemGradeNames.length - 1 ? ' or better' : ''}</option>`).join('');
   const html = `<div class="settings-grid">
@@ -1205,7 +1205,7 @@ function itemFilterDialog(title, f, enabledLabel, help, onDone, extraControls = 
   return d;
 }
 
-/** Settings > Loot filter: the lowest rarity auto-pickup accepts for each item type. */
+/** Settings > Loot filter: the lowest equipment tier auto-pickup accepts for each item type. */
 export function lootFilterDialog(onDone) {
   return itemFilterDialog(
     'Loot Filter',
@@ -1245,7 +1245,7 @@ export function helpDialog() {
     <div><kbd>G</kbd> MADNESS · <kbd>F</kbd> CLASS ULTIMATE (Smite, Cataclysm, Supernova, etc.), then click where it should strike (both fill as you fight) · <kbd>H</kbd> HEARTHSTONE (two-way town portal) · <kbd>F12</kbd> How to Play</div>
     <div><b style="color:#ffe2a0">While the hero plays</b></div>
     <div>Click or tap <b style="color:#ffd040">gilded critters</b> before they get away (follow the red arrows): each is worth a big sum of experience (a Golden Scarab, a pile of gold). </div>
-    <div><b>Loot filter</b> (Configuration): pick which weapons, off-hands, armor and rings (by rarity) and whether gems get picked up, by auto-pickup and by walking over them.</div>
+    <div><b>Loot filter</b> (Configuration): choose the minimum equipment tier for weapons, off-hands, armor and rings, plus whether gems get picked up automatically or by walking over them.</div>
     <div>After defeating Velscour, configure <b style="color:#ffc040">Greed</b> at the Portal to the Depths. Each level adds one endgame affix and increases enemy populations, champion leaders, gold, experience, and loot rewards. Your selection does not reset on death.</div>
     <div><b style="color:#ffe2a0">Goal</b></div>
     <div>Enter the portal in town. Find the exit of each depth — it is sealed until its guardian falls.</div>

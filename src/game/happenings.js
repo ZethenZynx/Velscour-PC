@@ -16,7 +16,7 @@ import { hit, aoe } from './combat.js';
 import { makeMonster, makeElite, monsterBase } from './monster.js';
 import { ambush } from './mayhem.js';
 import { GroundItem, dropChest, groundRewardDepth, rollGroundItem, rollGroundGem, rollGroundSigil, rollOrbKind } from './loot.js';
-import { rollItem, rollGem, potionItem, itemName, itemColor, rarityAt, qualityAtDepth, goldScale } from '../data/items.js';
+import { rollItem, rollGem, potionItem, itemName, itemColor, equipmentTierAtIlvl, equipmentTierAtDepth, goldScale } from '../data/items.js';
 import { depthLevel, FINAL_DEPTH } from '../data/depth.js';
 import { addToBag } from './player.js';
 import { UI } from '../ui/ui.js';
@@ -301,7 +301,7 @@ export function addCursed(world, [x, y]) {
           this.done = true;
           dropChest(world, { x, y, rare: true }, depth);
           dropChest(world, { x, y, rare: true }, depth);
-          if (chance(0.5)) world.addLoot(new GroundItem(x, y + 0.3, 'item', { item: rollGroundItem(depthLevel(depth) + 2, { world, rarity: rarityAt(depthLevel(depth) + 2, chance(0.03) ? 5 : chance(0.3) ? 4 : 3), mf: p.st.magicFind }) }));
+          if (chance(0.5)) world.addLoot(new GroundItem(x, y + 0.3, 'item', { item: rollGroundItem(depthLevel(depth) + 2, { world, equipmentTier: equipmentTierAtIlvl(depthLevel(depth) + 2, chance(0.03) ? 5 : chance(0.3) ? 4 : 3), mf: p.st.magicFind }) }));
           explosionFx(x, y, 2, 'holy', 'eruption');
           sfx('gate'); UI.centerMsg('CURSE BROKEN', 'The hoard is yours', 2.2);
           world.happen.cursed = null;
@@ -485,7 +485,7 @@ function grantImpReward(world, m, variant, options = {}) {
       for (let i = 0; i < impQuantity(1, qty); i++) {
         const rewardDepth = groundRewardDepth(world, world.depth || 1);
         const itemLevel = Math.max(1, Math.min(G.char?.level || lvl, lvl));
-        const item = makeCovenant(itemLevel, { maxRarity: qualityAtDepth(rewardDepth) });
+        const item = makeCovenant(itemLevel, { maxEquipmentTier: equipmentTierAtDepth(rewardDepth) });
         if (item) impDrop(world, m, 'item', { item });
       }
       break;
@@ -903,7 +903,7 @@ export function recordDepth(world, depth) {
   if (depth % 10 !== 0) return;
   const p = G.player;
   UI.centerMsg(`DEPTH ${depth} CONQUERED`, 'A new record descent', 3);
-  world.addLoot(new GroundItem(p.x, p.y, 'item', { item: rollGroundItem(depthLevel(depth) + 2, { world, rarity: rarityAt(depthLevel(depth) + 2, chance(0.12) ? 4 : 3), mf: p.st.magicFind }) }));
+  world.addLoot(new GroundItem(p.x, p.y, 'item', { item: rollGroundItem(depthLevel(depth) + 2, { world, equipmentTier: equipmentTierAtIlvl(depthLevel(depth) + 2, chance(0.12) ? 4 : 3), mf: p.st.magicFind }) }));
 }
 
 function firework(x, y) {
@@ -929,7 +929,7 @@ export const TOWN_EVENTS = {
     const it = pick(list); it.upg = (it.upg || 0) + 1; return `${itemName(it)} is now +${it.upg}.`;
   } },
   peddler: { name: 'A Wandering Peddler', color: '#ff9a2a', text: 'Gifts you a treasure from the deep roads, made for your level.', fn: (c) => {
-    const it = rollGroundItem(c.level, { rarity: rarityAt(c.level, chance(0.02) ? 5 : chance(0.15) ? 4 : chance(0.6) ? 3 : 2) });
+    const it = rollGroundItem(c.level, { equipmentTier: equipmentTierAtIlvl(c.level, chance(0.02) ? 5 : chance(0.15) ? 4 : chance(0.6) ? 3 : 2) });
     return addToBag(c, it) ? `Received <span style="color:${itemColor(it)}">${itemName(it)}</span>.` : 'Your bag was full, so the peddler shrugged and left.';
   } },
   lottery: { name: 'The Town Lottery', color: '#ffd040', text: 'Your ticket wins!', fn: (c) => { const g = Math.round(randi(30, 90) * (5 + depthLevel(c.depth || 1)) * (1 + Math.max(0, c.level - 60) * 0.04)); c.gold += g; return `Won ${g} gold.`; } },

@@ -5,7 +5,7 @@ import { escapeHtml } from '../core/util.js';
 import { UI } from './ui.js';
 import { CLASSES } from '../data/classes.js';
 import { SKILLS } from '../data/skills.js';
-import { RARITY, SLOTS, SLOT_NAMES, sigilCap } from '../data/items.js';
+import { EQUIPMENT_TIERS, SLOTS, SLOT_NAMES, sigilCap } from '../data/items.js';
 import { RIFT_QUOTA, riftLevel, fmtTime, normalizeRiftTier, riftQualityRange, riftRewardProgressionDepth, riftHpMul, riftDmgMul, riftReward } from '../data/rifts.js';
 import { depthLevel } from '../data/depth.js';
 import { riftOpen, riftTime } from '../game/rifts.js';
@@ -23,7 +23,7 @@ function buildHtml(e) {
   const b = e.build && typeof e.build === 'object' ? e.build : {}, gear = b.gear && typeof b.gear === 'object' ? b.gear : {};
   const skills = (Array.isArray(b.bar) ? b.bar : []).slice(0, 15).map((id) => `<span>${escapeHtml(SKILLS[id] ? SKILLS[id].name : String(id))}</span>`).join('');
   const rows = [...SLOTS, ...Object.keys(gear).filter((s) => !SLOTS.includes(s))].filter((s) => gear[s] && typeof gear[s] === 'object').map((s) => {
-    const g = gear[s], R = RARITY[Math.max(0, Math.min(RARITY.length - 1, num(g.rarity) | 0))];
+    const g = gear[s], R = EQUIPMENT_TIERS[Math.max(0, Math.min(EQUIPMENT_TIERS.length - 1, num(g.rarity) | 0))];
     return `<div><span class="dim">${escapeHtml(SLOT_NAMES[s] || s)}</span><b style="color:${R.color}">${escapeHtml(String(g.name || '?'))}${num(g.upg) > 0 ? ` +${num(g.upg) | 0}` : ''}</b><i class="dim">${R.name} · ilvl ${num(g.ilvl) | 0}</i></div>`;
   }).join('');
   const at = num(e.at) ? new Date(num(e.at)).toLocaleDateString() : '';
@@ -69,7 +69,7 @@ export const Rifts = {
       const latest = refreshTiers();
       const n = unlockedTier(sel.value, latest); sel.value = String(n);
       const range = riftQualityRange(n, c), rewardDepth = riftRewardProgressionDepth(n, c), reward = riftReward(n, !r.cleared[n]);
-      const nextQualityDepth = RARITY[range.progressionMax]?.minDepth;
+      const nextQualityDepth = EQUIPMENT_TIERS[range.progressionMax]?.minDepth;
       const markBonus = Math.max(0, Number(G.player?.st?.markRiftRewards) || 0);
       const markRemainder = Number(endgame().marks.rewardRemainder) || 0;
       const potentialMarks = Math.floor(reward.marks * (1 + markBonus / 100) + markRemainder);
@@ -91,7 +91,7 @@ export const Rifts = {
     return UI.dialog({
       title: `Rift Tier ${R.tier} Closed`, cls: 'rift-dialog rift-results',
       html: `<div class="rr-time"><b>${fmtTime(time)}</b><span>of ${fmtTime(R.limit)} · ${Math.round((time / R.limit) * 100)}% of the clock</span></div>
-        <ul class="rr-list"><li>+${jump} tier${jump > 1 ? 's' : ''} opened: <b>Tier ${o.next}</b> next</li><li>+${marks} Infernal Mark${marks === 1 ? '' : 's'}</li>${r.rarity !== undefined ? `<li>The Guardian's hoard: ${/^[AEIOU]/.test(RARITY[r.rarity].name) ? 'an' : 'a'} <b style="color:${RARITY[r.rarity].color}">${RARITY[r.rarity].name}</b> prize${r.first ? ' (first clear of the tier)' : ''}</li>` : ''}${r.best ? '<li><b style="color:#ffd860">A new best</b> for your class on this account' + (board ? `: ${board}` : '') + '</li>' : r.personal ? '<li>A new best time for this tier</li>' : ''}${r.board === 'barred' ? '<li class="dim">This hero took Velscour\'s gift: it is never listed on the Honour Board</li>' : ''}</ul>`,
+        <ul class="rr-list"><li>+${jump} tier${jump > 1 ? 's' : ''} opened: <b>Tier ${o.next}</b> next</li><li>+${marks} Infernal Mark${marks === 1 ? '' : 's'}</li>${r.rarity !== undefined ? `<li>The Guardian's hoard: ${/^[AEIOU]/.test(EQUIPMENT_TIERS[r.rarity].name) ? 'an' : 'a'} <b style="color:${EQUIPMENT_TIERS[r.rarity].color}">${EQUIPMENT_TIERS[r.rarity].name}</b> prize${r.first ? ' (first clear of the tier)' : ''}</li>` : ''}${r.best ? '<li><b style="color:#ffd860">A new best</b> for your class on this account' + (board ? `: ${board}` : '') + '</li>' : r.personal ? '<li>A new best time for this tier</li>' : ''}${r.board === 'barred' ? '<li class="dim">This hero took Velscour\'s gift: it is never listed on the Honour Board</li>' : ''}</ul>`,
       buttons: [{ label: 'Cancel' }, { label: 'Return to Town', fn: o.onTown }, { label: `On to Tier ${o.next}`, cls: 'red', fn: o.onNext }],
     });
   },

@@ -9,7 +9,7 @@ import { SKILLS } from '../../src/data/skills.js';
 import { G, loadSettings, saveSettings, SETTINGS_KEY } from '../../src/state.js';
 
 const gear = (slot, ilvl, armor, extra = {}) => ({
-  type: 'gear', slot, base: slot, ilvl, req: 1, tier: 0, rarity: 0, upg: 0, armor,
+  type: 'gear', slot, base: slot, ilvl, req: 1, tier: 0, equipmentTier: 0, rarity: 0, upg: 0, armor,
   affixes: [], gems: [], aug: [], sockets: 0, ...extra,
 });
 
@@ -112,28 +112,28 @@ test('weapon comparisons use damage ranges and the catalog attack-speed factor',
 
 test('direct and stat upgrades compare stored equipment tier separately from item level and rarity', () => {
   const c = character();
-  c.equip.head = gear('head', 100, 100, { tier: 9, rarity: 4 });
-  c.bag = [gear('head', 100, 250, { tier: 8, rarity: 4 })];
+  c.equip.head = gear('head', 100, 100, { tier: 9, equipmentTier: 4, rarity: 4 });
+  c.bag = [gear('head', 100, 250, { tier: 8, equipmentTier: 3, rarity: 3 })];
   assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'yellow', 'higher armor cannot be green when tier is lower');
   assert.match(inventoryEquipmentRecommendations(c).get(0).reason, /\+0 item level, -1 equipment tier/);
 
-  c.bag = [gear('head', 99, 250, { tier: 9, rarity: 4 })];
+  c.bag = [gear('head', 99, 250, { tier: 9, equipmentTier: 4, rarity: 4 })];
   assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'yellow', 'higher armor with a lower item level is a stat trade-off');
 
-  c.bag = [gear('head', 100, 250, { tier: 9, rarity: 3 })];
+  c.bag = [gear('head', 100, 250, { tier: 9, equipmentTier: 4, rarity: 4 })];
   assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'green', 'rarity does not substitute for equal or higher equipment tier');
 });
 
 test('progression glows account for either higher item level or higher stored equipment tier', () => {
   const c = character();
-  c.equip.head = gear('head', 100, 100, { tier: 8 });
-  c.bag = [gear('head', 100, 90, { tier: 9 })];
+  c.equip.head = gear('head', 100, 100, { tier: 8, equipmentTier: 8 });
+  c.bag = [gear('head', 100, 90, { tier: 9, equipmentTier: 9 })];
   let result = inventoryEquipmentRecommendations(c);
   assert.equal(result.get(0)?.type, 'orange', 'higher equipment tier qualifies despite equal item level');
   assert.match(result.get(0).reason, /Progression Upgrade/);
   assert.match(result.get(0).reason, /\+0 item level, \+1 equipment tier/);
 
-  c.bag = [gear('head', 101, 90, { tier: 8 })];
+  c.bag = [gear('head', 101, 90, { tier: 8, equipmentTier: 8 })];
   result = inventoryEquipmentRecommendations(c);
   assert.equal(result.get(0)?.type, 'orange', 'higher item level qualifies with equal equipment tier');
   assert.match(result.get(0).reason, /\+1 item level, \+0 equipment tier/);
@@ -141,15 +141,15 @@ test('progression glows account for either higher item level or higher stored eq
 
 test('tier alone is not a red downgrade, and a lower-tier ring with stronger effectiveness is yellow', () => {
   const c = character();
-  c.equip.head = gear('head', 100, 100, { tier: 9 });
-  c.bag = [gear('head', 100, 100, { tier: 8 })];
+  c.equip.head = gear('head', 100, 100, { tier: 9, equipmentTier: 9 });
+  c.bag = [gear('head', 100, 100, { tier: 8, equipmentTier: 8 })];
   assert.equal(inventoryEquipmentRecommendations(c).size, 0, 'a tier difference alone is not a downgrade');
 
-  c.equip.ring1 = gear('ring', 100, 0, { tier: 9, affixes: [{ s: 'dmgPct', v: 4 }] });
-  c.equip.ring2 = gear('ring', 100, 0, { tier: 9, affixes: [{ s: 'dmgPct', v: 4 }] });
-  c.equip.ring3 = gear('ring', 100, 0, { tier: 9, affixes: [{ s: 'dmgPct', v: 4 }] });
-  c.equip.ring4 = gear('ring', 100, 0, { tier: 9, affixes: [{ s: 'dmgPct', v: 4 }] });
-  c.bag = [gear('ring', 100, 0, { tier: 8, affixes: [{ s: 'dmgPct', v: 12 }] })];
+  c.equip.ring1 = gear('ring', 100, 0, { tier: 9, equipmentTier: 9, affixes: [{ s: 'dmgPct', v: 4 }] });
+  c.equip.ring2 = gear('ring', 100, 0, { tier: 9, equipmentTier: 9, affixes: [{ s: 'dmgPct', v: 4 }] });
+  c.equip.ring3 = gear('ring', 100, 0, { tier: 9, equipmentTier: 9, affixes: [{ s: 'dmgPct', v: 4 }] });
+  c.equip.ring4 = gear('ring', 100, 0, { tier: 9, equipmentTier: 9, affixes: [{ s: 'dmgPct', v: 4 }] });
+  c.bag = [gear('ring', 100, 0, { tier: 8, equipmentTier: 8, affixes: [{ s: 'dmgPct', v: 12 }] })];
   const ring = inventoryEquipmentRecommendations(c).get(0);
   assert.equal(ring?.type, 'yellow');
   assert.match(ring.reason, /-1 equipment tier/);

@@ -2,7 +2,7 @@
 // (three sets), a column per class and a row per design (each design has a rarity). Built by tools/nocturnegear.py.
 import { makeCanvas, hexToRgb, clamp, pick, chance } from './util.js';
 import { G } from '../state.js';
-import { RARITY, shownEquip } from '../data/items.js';
+import { EQUIPMENT_TIERS, shownEquip, equipmentTierOf } from '../data/items.js';
 import { PALETTES, GEAR_FX, FX_CHANCE } from '../data/gear.js';
 import { resolveHelmetFit } from './helmetfit.js';
 
@@ -199,15 +199,16 @@ export function itemLook(item, src = S) {
     if (!item.look || item.look[3] !== lookGen || item.look[0] > designs.length) {
       // a design of the helm's rarity (three sets each). Sets 02/03 have Mythic in Legendary's place, so a Legendary helm
       // also rolls those Mythics: three designs, while Mythic keeps its own two.
-      const artTier = Math.min(5, item.rarity), top = Math.max(...designs.map((d) => d.rarity)), r = Math.min(artTier, top);
+      const artTier = Math.min(5, equipmentTierOf(item)), top = Math.max(...designs.map((d) => d.rarity)), r = Math.min(artTier, top);
       const ok = designs.filter((d) => d.rarity === r || (r === 4 && d.rarity === 5));
-      item.look = [pick(ok.length ? ok : designs).id, finishFor(item.rarity, true), -1, lookGen];
+      item.look = [pick(ok.length ? ok : designs).id, finishFor(equipmentTierOf(item), true), -1, lookGen];
     }
   } else {
     const lib = src.meta.armor;
     if (!item.look || item.look[3] !== lookGen || item.look[0] > lib.n) {
-      const band = lib.bands[rarityName(item.rarity)] || lib.bands.common; // new qualities reuse the nearest existing class-art band
-      item.look = [pick(band), finishFor(item.rarity), item.look?.[2] ?? fxFor(item.rarity), lookGen];
+      const equipmentTier = equipmentTierOf(item);
+      const band = lib.bands[rarityName(equipmentTier)] || lib.bands.common; // six-band artwork is retained; tier controls the art band only
+      item.look = [pick(band), finishFor(equipmentTier), item.look?.[2] ?? fxFor(equipmentTier), lookGen];
     }
   }
   return item.look;

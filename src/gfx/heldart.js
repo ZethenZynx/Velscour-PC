@@ -9,7 +9,7 @@ import { G } from '../state.js';
 import { makeCanvas, hexToRgb, randi, chance, pick, clamp } from '../core/util.js';
 import { HELD_PER, HELD_START, heldTierForRarity, heldSetOf, heldElement } from '../data/held.js';
 import { PALETTES } from '../data/gear.js';
-import { GEMS, RARITY, shownEquip } from '../data/items.js';
+import { GEMS, EQUIPMENT_TIERS, shownEquip, equipmentTierOf } from '../data/items.js';
 import { paletteLuts, itemLook, finishOf, gearMeta } from '../core/gearart.js';
 import { fxColor, drawHeldFx, drawGearSparkle } from './heldfx.js';
 import { addLight } from './vfx.js';
@@ -59,7 +59,7 @@ function finishFor(R) {
 /** A weapon's or off-hand's look: [design within its rarity, finish, -1, gen], rolled on first use and kept on the item. */
 export function heldLook(item) {
   if (!item || item.type !== 'gear' || (item.slot !== 'weapon' && item.slot !== 'offhand')) return null;
-  const R = clamp(item.rarity | 0, 0, 5);
+  const R = clamp(equipmentTierOf(item), 0, 5);
   if (!item.look || item.look[3] !== LOOK_GEN || !(item.look[0] < HELD_PER[R])) item.look = [randi(0, HELD_PER[R] - 1), finishFor(R), -1, LOOK_GEN];
   return item.look;
 }
@@ -67,7 +67,7 @@ export function heldLook(item) {
 function pieceOf(item, slot, cls) {
   const set = heldSetOf(item.base, slot, cls), S = ensureSet(set);
   if (!S) return null;
-  const look = heldLook(item), R = heldTierForRarity(item.rarity), i = HELD_START[R] + look[0], d = S.meta.designs[i];
+  const look = heldLook(item), R = heldTierForRarity(equipmentTierOf(item)), i = HELD_START[R] + look[0], d = S.meta.designs[i];
   return d ? { set, S, d, i, finish: look[1] | 0, element: heldElement(item) || d.element, rarity: R, hand: S.meta.hand, item } : null;
 }
 
@@ -269,7 +269,7 @@ function sparkleSpots(base, cls) {
   spots.set(base, s);
   return s;
 }
-const gearCol = (it) => { const f = finishOf(it); return hexToRgb(f?.glow || RARITY[it.rarity]?.color || '#ffffff'); };
+const gearCol = (it) => { const f = finishOf(it); return hexToRgb(f?.glow || EQUIPMENT_TIERS[equipmentTierOf(it)]?.color || '#ffffff'); };
 /**
  * Draw the hero's gear effects over his image: gem dots and rarity particles on what he holds, sparkles on rare armor
  * and helmets. `where` is Creature.drawArt's { x, y, dx, dy, k, sq, flip }, `base` the hero image without the gear.

@@ -9,7 +9,7 @@ import { changed, renderInventory } from './inventory.js';
 import { addToBag } from '../game/player.js';
 import { reliquary, saveReliquary, openTabs, codexProgress, codexEntries, MILESTONES, VAULT_TABS, codexTitle, noteFind, MAX_RELIQUARY_GOLD, transferReliquaryGold } from '../game/reliquary.js';
 import { writeSave } from '../game/save.js';
-import { RELIC_COLORS, SIGILS, SLOT_NAMES, makeGem, itemName, sigilMinDepth } from '../data/items.js';
+import { RELIC_COLORS, SIGILS, SLOT_NAMES, makeGem, itemName, sigilMinDepth, equipmentTierOf } from '../data/items.js';
 import { COVENANT_BY_ID, makeHeirloom, makeCovenant, heirloomPreview, GLYPHWORDS } from '../data/relics.js';
 import { itemIconURL } from './icons.js';
 import { reliquaryTabRows, nextReliquaryRowCost, canBuyReliquaryRow, buyReliquaryRow, storageExpansionUnlocked, RELIQUARY_MAX_ROWS } from '../data/bag.js';
@@ -35,7 +35,7 @@ export function sortVault(tab, by = 'type') {
   const TYPE_ORDER = ['helm', 'chest', 'gloves', 'boots', 'weapon', 'shield', 'ring', 'amulet', 'belt'];
   const kind = (it) => (it.type === 'gear' ? TYPE_ORDER.indexOf(it.slot) + 1 || 9 : it.type === 'gem' ? 10 : 11);
   const items = t.filter(Boolean).sort((a, b) => {
-    const k = kind(a) - kind(b), r = (b.rarity || 0) - (a.rarity || 0);
+    const k = kind(a) - kind(b), r = equipmentTierOf(b) - equipmentTierOf(a);
     return (by === 'rarity' ? r || k : k || r) || (a.gem || '').localeCompare(b.gem || '') || (b.tier || 0) - (a.tier || 0) || (b.ilvl || 0) - (a.ilvl || 0);
   });
   r.tabs[tab] = t.map((_, i) => items[i] || null);
@@ -97,7 +97,7 @@ export const Reliquary = {
     const c = G.char, key = 'h:' + id;
     if (!c || !reliquary().codex[key]) return false;
     const item = makeHeirloom(1, { id });
-    if (!item || item.req !== 1 || item.ilvl !== 1 || item.rarity !== 0) return false;
+    if (!item || item.req !== 1 || item.ilvl !== 1 || equipmentTierOf(item) !== 0) return false;
     if (Number.isInteger(bagIndex)) {
       if (!Array.isArray(c.bag) || c.bag[bagIndex]) return false;
       c.bag[bagIndex] = item;
@@ -239,7 +239,7 @@ export const Reliquary = {
     withdrawAllBtn.onclick = () => { sfx('ui'); this.withdrawAll(); };
     headActions.appendChild(withdrawAllBtn);
 
-    for (const [by, label] of [['type', 'Sort by type'], ['rarity', 'Sort by rarity']]) {
+    for (const [by, label] of [['type', 'Sort by type'], ['rarity', 'Sort by equipment tier']]) {
       const b = el('button', 'btn small', label);
       b.onclick = () => { sortVault(this.tab, by); this.selected = null; sfx('ui'); UI.selected = null; this.refresh(); };
       headActions.appendChild(b);

@@ -25,7 +25,7 @@ import { GroundItem, dropChest, rollGroundItem } from './loot.js';
 import { addEffect, addLight, Ring, Telegraph, smoke, burst, sparkle, floatText, spawn, glowSprite } from '../gfx/vfx.js';
 import { enemyImage } from '../core/enemyart.js';
 import { depthLevel } from '../data/depth.js';
-import { rollItem, rarityAt } from '../data/items.js';
+import { rollItem, equipmentTierAtIlvl } from '../data/items.js';
 import { TOWNSFOLK } from '../data/townsfolk.js';
 import { AIR_CREW, AIR_CAPTAIN } from '../data/airpirates.js';
 import { SEA_VARIANT, SEA_VARIANTS, SEA_WAVES, BRASK, PIP, SEA_CRIES } from '../data/seabattle.js';
@@ -771,7 +771,7 @@ export function createSeaBattle(world, gen, biome, depth, opts, onSuccess) {
         dropChest(world, this, depth);
         const st0 = G.player ? G.player.st : { magicFind: 0 }, il = lvl + 2;
         world.addLoot(new GroundItem(this.x, this.y + 0.3, 'item', { item: rollGroundItem(il, { world, mf: st0.magicFind, bonus: 1.6 * run.rewardK }) }));
-        if (run.rewardK > 0.75 && chance(0.35)) world.addLoot(new GroundItem(this.x + 0.3, this.y + 0.2, 'item', { item: rollGroundItem(il, { world, rarity: rarityAt(il, chance(0.2) ? 4 : 3) }) }));
+        if (run.rewardK > 0.75 && chance(0.35)) world.addLoot(new GroundItem(this.x + 0.3, this.y + 0.2, 'item', { item: rollGroundItem(il, { world, equipmentTier: equipmentTierAtIlvl(il, chance(0.2) ? 4 : 3) }) }));
         sparkle(this.x, this.y, 20, '#ffd060', 30, 0.6);
       },
     };

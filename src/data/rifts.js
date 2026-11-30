@@ -1,6 +1,6 @@
 // Abyssal Rifts (docs/ENDGAME.md, docs/ENDGAME_OVERHAUL.md): the true endgame dungeon experience.
 import { FINAL_DEPTH } from './depth.js';
-import { qualityAtDepth, RARITY } from './items.js';
+import { equipmentTierAtDepth, EQUIPMENT_TIERS } from './items.js';
 import { clamp } from '../core/util.js';
 
 // Rift progression is unbounded by game design. Use safe Number integers rather
@@ -35,16 +35,16 @@ export const riftHpMul = (tier) => stableMultiplier(1.10, tier, hpLogCap);
 export const riftDmgMul = (tier) => stableMultiplier(1.06, tier, damageLogCap);
 
 /** Displayed equipment-quality bounds for the selected Rift tier (1-based). */
-export const riftMaxQuality = (tier) => Math.min(RARITY.length, 5 + Math.floor((normalizeRiftTier(tier) - 1) / 5));
-export const riftMinQuality = (tier) => Math.min(RARITY.length, 1 + Math.floor((normalizeRiftTier(tier) - 1) / 5));
-/** Highest quality unlocked through normal progression; qualityAtDepth is the authoritative threshold table. */
+export const riftMaxQuality = (tier) => Math.min(EQUIPMENT_TIERS.length, 5 + Math.floor((normalizeRiftTier(tier) - 1) / 5));
+export const riftMinQuality = (tier) => Math.min(EQUIPMENT_TIERS.length, 1 + Math.floor((normalizeRiftTier(tier) - 1) / 5));
+/** Highest quality unlocked through normal progression; equipmentTierAtDepth is the authoritative threshold table. */
 export function normalProgressionDepth(character) {
   const current = Number(character?.depth);
   const deepest = Number(character?.deepest);
   const unlockedByClear = Number.isFinite(deepest) ? deepest + 1 : 1;
   return Math.max(1, Number.isFinite(current) ? current : 1, unlockedByClear);
 }
-export const normalProgressionMaxQuality = (character) => qualityAtDepth(normalProgressionDepth(character)) + 1;
+export const normalProgressionMaxQuality = (character) => equipmentTierAtDepth(normalProgressionDepth(character)) + 1;
 /** Effective quality interval after applying both Rift-tier and normal-depth limits. */
 export function riftQualityRange(tier, character) {
   const progressionMax = normalProgressionMaxQuality(character);

@@ -10,7 +10,7 @@ import { itemCell, itemTooltip } from './itemui.js';
 import { changed } from './inventory.js';
 import { addToBag } from '../game/player.js';
 import { CLASSES } from '../data/classes.js';
-import { RARITY, SLOT_NAMES } from '../data/items.js';
+import { EQUIPMENT_TIERS, SLOT_NAMES, equipmentTierOf } from '../data/items.js';
 import {
   SAGAS, CHALLENGES, CHALLENGE_GROUPS, TROPHIES, TROPHY_BY_ID, DECOR, TRADE, TRADE_SLOTS, VAULT_STEPS, EXPEDITIONS, KINDLE,
   RENOWN_MAX, RENOWN_TITLES, sagaReward, WATCH_MIN_DEPTH, MARCHES, renownNeed, renownRank, renownBonus, EMBER_COLOR, decorSources, trophySources, questCount,
@@ -182,30 +182,31 @@ export const KeepUI = {
   },
   trade(page, c, k) {
     const il = tradeLevel(c);
-    page.appendChild(el('div', 'kp-note', `The keep's smiths forge armour of your own level (item level <b>${il}</b>) for Embers. A Legendary may come out of the fire <b style="color:${RARITY[5].color}">Mythic</b> (1 in 10, from item level ${RARITY[5].minIlvl}). Rarities unlock by item level as they do in the deep.`));
+    page.appendChild(el('div', 'kp-note', `The keep's smiths forge armour of your own level (item level <b>${il}</b>) for Embers. A Tier 5 piece may emerge as Tier 6 (1 in 10, from item level ${EQUIPMENT_TIERS[5].minIlvl}). Equipment tiers unlock by depth and item level as they do in the deep.`));
     const grid = el('div', 'kp-trade');
     for (let i = 0; i < TRADE.length; i++) {
-      const T = TRADE[i], R = RARITY[T.rarity], row = el('div', 'kp-trow');
+      const T = TRADE[i], R = EQUIPMENT_TIERS[T.equipmentTier], row = el('div', 'kp-trow');
       const open = tradeOpen(i, c);
       row.innerHTML = `<div class="kp-tname" style="color:${R.color}">${R.name}</div><div class="kp-tcost">${ember(T.cost)}</div>${open ? '' : `<span class="dim">opens at item level ${R.minIlvl} (yours: ${il})</span>`}`;
       for (const slot of open ? TRADE_SLOTS : []) {
-        const worn = c.equip && c.equip[slot], wr = worn ? RARITY[worn.rarity] : null;
+        const worn = c.equip && c.equip[slot], wornTier = worn ? equipmentTierOf(worn) : -1, wr = worn ? EQUIPMENT_TIERS[wornTier] : null;
         const bt = el('button', 'btn small kp-tbtn', `${SLOT_NAMES[slot]}<small style="color:${wr ? wr.color : '#807868'}">${worn ? `worn · ilvl ${worn.ilvl || '?'}` : 'bare'}</small>`);
         bt.disabled = k.embers < T.cost;
-        const better = !worn || worn.rarity < T.rarity || (worn.rarity === T.rarity && (worn.ilvl || 0) < il);
+        const better = !worn || wornTier < T.equipmentTier || (wornTier === T.equipmentTier && (worn.ilvl || 0) < il);
         if (better && !bt.disabled) bt.classList.add('up');
         if (worn) UI.tip(bt, () => itemTooltip(worn));
         const buy = () => {
           const it = buyArmor(i, slot, c, addToBag);
           if (!it) { UI.log(k.embers < T.cost ? 'Not enough Embers.' : 'Inventory full.', '#ff8080'); sfx('error'); return; }
           sfx('gold'); changed();
-          UI.log(`The smiths hand you <b style="color:${RARITY[it.rarity].color}">${escapeHtml(it.title || it.uname || it.baseName || SLOT_NAMES[slot])}</b> (${RARITY[it.rarity].name}, item level ${it.ilvl}).${it.rarity === 5 ? ' It came out of the fire <b>Mythic</b>!' : ''}`, RARITY[it.rarity].color);
+          const tier = equipmentTierOf(it);
+          UI.log(`The smiths hand you <b style="color:${EQUIPMENT_TIERS[tier].color}">${escapeHtml(it.title || it.uname || it.baseName || SLOT_NAMES[slot])}</b> (${EQUIPMENT_TIERS[tier].name}, item level ${it.ilvl}).${tier === 5 ? ' It emerged as Tier 6.' : ''}`, EQUIPMENT_TIERS[tier].color);
           G.game?.autosave?.(); this.refresh();
         };
         // the smiths ask first: what it costs, what it will be, what the hero wears there now
         bt.onclick = () => UI.dialog({
           title: `${R.name} ${SLOT_NAMES[slot]}`,
-          html: `<p>The smiths will forge a <b style="color:${R.color}">${R.name}</b> piece for your <b>${SLOT_NAMES[slot].toLowerCase()}</b> at item level <b>${il}</b> for ${ember(T.cost)} Embers (you have ${ember(k.embers)}).${T.mythic ? ` It may come out <b style="color:${RARITY[5].color}">Mythic</b>.` : ''}</p>
+          html: `<p>The smiths will forge a <b style="color:${R.color}">${R.name}</b> piece for your <b>${SLOT_NAMES[slot].toLowerCase()}</b> at item level <b>${il}</b> for ${ember(T.cost)} Embers (you have ${ember(k.embers)}).${T.bonusTierChance ? ` It may emerge as <b style="color:${EQUIPMENT_TIERS[5].color}">Tier 6</b>.` : ''}</p>
             <p class="dim">${worn ? `You wear <b style="color:${wr.color}">${escapeHtml(worn.title || worn.uname || worn.baseName || SLOT_NAMES[slot])}</b> there (${wr.name}, item level ${worn.ilvl || '?'}).${better ? '' : ' <b style="color:#ffb060">What you wear is already as good or better.</b>'}` : 'You wear nothing there.'} Its affixes are rolled in the fire: no two come out alike.</p>`,
           buttons: [{ label: 'Not now' }, { label: `Forge it · ${T.cost}`, cls: 'red', fn: buy }],
         });
@@ -218,7 +219,7 @@ export const KeepUI = {
   },
   vault(page, c, k) {
     const v = vaultState(c);
-    page.appendChild(el('div', 'kp-note', `The Vault of the Flame opens once a week. Every reward you claim this week is a mark on its door: ${VAULT_STEPS.map((s, i) => `<b>${s}</b> marks for ${i + 1} choice${i ? 's' : ''}`).join(', ')}. Take one piece of your level: Legendary once your item level forges it (30), sometimes Mythic (50); below that, the best your level allows.`));
+    page.appendChild(el('div', 'kp-note', `The Vault of the Flame opens once a week. Every reward you claim this week is a mark on its door: ${VAULT_STEPS.map((s, i) => `<b>${s}</b> marks for ${i + 1} choice${i ? 's' : ''}`).join(', ')}. Take one piece of your level: Tier 5 once your item level forges it (30), sometimes Tier 6 (50); below that, the highest tier your level allows.`));
     page.appendChild(el('div', 'kp-row', `<div class="kp-title"><b>${v.marks} mark${v.marks === 1 ? '' : 's'}</b> this week${v.claimed ? ' · <span class="dim">claimed: it opens again next week</span>' : v.next ? ` · <span class="dim">${v.next - v.marks} more for the next choice</span>` : ''}</div>${bar(Math.min(v.marks, VAULT_STEPS[2]), VAULT_STEPS[2], '#e8c870')}`));
     if (!v.claimed && v.picks) {
       const grid = el('div', 'kp-vault');

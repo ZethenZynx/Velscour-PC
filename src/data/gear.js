@@ -1,6 +1,6 @@
 // Gear looks: palette swaps ("finishes") for the armor and helm art, and the effects high rarity body armor
 // shows on the hero. How they're applied: src/core/gearart.js (palettes) and src/gfx/gearfx.js (effects).
-import { RARITY } from './items.js';
+import { EQUIPMENT_TIERS } from './items.js';
 
 // Gradient ramps, dark -> light. A palette recolours four materials, told apart per pixel by colour (gearart.js
 // recolorPx): neutral metal, dyed cloth (cool hues and reds), bright warm trim (gold, brass, parchment) and the dark
@@ -122,10 +122,10 @@ export const GEAR_FX = [
   { name: 'Glacial Throne', tier: 5, glow: 0.85, col: '#a0e8ff', ring: true, orbs: { n: 4, r: 0.75, speed: 2.2, size: 3.4, pattern: 'ring', trail: true }, parts: [{ kind: 'frost', rate: 26 }, { kind: 'spark', rate: 5 }] },
 ];
 
-/** Chance a body armor of each rarity rolls an effect (at its own tier, or one below now and then). */
-export const FX_CHANCE = RARITY.map((r) => r.id < 2 ? 0 : r.id === 2 ? 0.45 : 1);
+/** Chance body armor at each equipment tier rolls an effect (at its own art tier, or one below now and then). */
+export const FX_CHANCE = EQUIPMENT_TIERS.map((r) => r.id < 2 ? 0 : r.id === 2 ? 0.45 : 1);
 
-/** Glow colour of a look: the effect's own, else the finish's, else the rarity colour. */
-export function fxColor(fx, pal, rarity) {
-  return (fx && fx.col) || (pal && pal.glow) || RARITY[rarity].color;
+/** Glow colour of a look: the effect's own, else the finish's, else its equipment tier color. */
+export function fxColor(fx, pal, equipmentTier) {
+  return (fx && fx.col) || (pal && pal.glow) || EQUIPMENT_TIERS[equipmentTier].color;
 }

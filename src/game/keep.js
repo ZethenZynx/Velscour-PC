@@ -7,12 +7,12 @@ import { pick, fmtInt, escapeHtml } from '../core/util.js';
 import { sfx } from '../core/audio.js';
 import {
   METRICS, ABS, SAGAS, SAGA_BY_ID, sagaReward, BOUNTIES, BOUNTY_REWARD, BOUNTIES_A_DAY, CHALLENGES, TROPHY_BY_ID, DECOR,
-  defaultDecor, renownRank, renownBonus, TRADE, TRADE_SLOTS, VAULT_STEPS, VAULT_MYTHIC, KINDLE, EXPEDITIONS, EMBER_COLOR,
+  defaultDecor, renownRank, renownBonus, TRADE, TRADE_SLOTS, VAULT_STEPS, VAULT_TIER_6_CHANCE, KINDLE, EXPEDITIONS, EMBER_COLOR,
   warSeats, WAR_EMBERS_A_DAY, WATCHES, WATCH_MIN_DEPTH, MARCHES, CASTELLAN,
 } from '../data/keep.js';
 import { BIOME_BY_ID, CAMPAIGN_ENVIRONMENT_ROTATIONS } from '../data/biomes.js';
 import { depthLevel, MAX_LEVEL, isRaidDepth, ACTS, getActForDepth, FINAL_DEPTH } from '../data/depth.js';
-import { rollItem, rarityAt, RARITY, itemName, itemColor, goldPile, rollGem } from '../data/items.js';
+import { rollItem, equipmentTierAtIlvl, EQUIPMENT_TIERS, itemName, itemColor, goldPile, rollGem, equipmentTierOf } from '../data/items.js';
 
 const DAY = 86400000, WEEK = DAY * 7;
 export const today = (t = Date.now()) => Math.floor(t / DAY);
@@ -25,9 +25,10 @@ export function keepState(c = G.char) {
   k.v ||= 1;
   k.embers ??= 0; k.renown ??= 0; k.st ||= {}; k.rec ||= {}; k.sagas ||= {}; k.done ||= {}; k.owed ||= [];
   k.bounty ||= { day: -1, list: [] };
-  if (Array.isArray(k.bounty.list)) k.bounty.list = k.bounty.list.map((entry) => entry?.m === 'rift'
-    ? { ...entry, id:'endgame', m:'endgame', n:1, base:Math.max(0, Number(k.st.endgame)||0) }
-    : entry);
+  if (Array.isArray(k.bounty.list) && k.bounty.list.some((entry) => entry?.m === 'rift'))
+    k.bounty.list = k.bounty.list.map((entry) => entry?.m === 'rift'
+      ? { ...entry, id:'endgame', m:'endgame', n:1, base:Math.max(0, Number(k.st.endgame)||0) }
+      : entry);
   k.vault ||= { week: -1, marks: 0, claimed: false, offer: null };
   k.have ||= {};
   for (const kind of ['banner', 'glass', 'rug', 'trophy']) if (!Array.isArray(k.have[kind])) k.have[kind] = [];
@@ -127,9 +128,10 @@ export function keepGold(n) { if (n > 0 && G.char) keepEvent('gold', Math.round(
 export function keepItem(it) {
   if (!it || it.type !== 'gear' || !G.char) return;
   const list = [];
-  if (it.rarity >= 3) list.push(['epic', 1]);
-  if (it.rarity >= 4) list.push(['legendary', 1]);
-  if (it.rarity >= 5) list.push(['mythic', 1]);
+  const tier = equipmentTierOf(it);
+  if (tier >= 3) list.push(['epic', 1]);
+  if (tier >= 4) list.push(['legendary', 1]);
+  if (tier >= 5) list.push(['mythic', 1]);
   if (list.length) bumpMany(G.char, list);
 }
 export function keepPotion() { const w = G.world; if (w && w.kind === 'dungeon') w.keepPotions = (w.keepPotions || 0) + 1; keepEvent('potion', 1); }
@@ -398,16 +400,16 @@ export function tradeLevel(c = G.char) {
   return Math.max(1, Math.min(c.level || 1, deep + 2, ILVL_CAP));
 }
 const ILVL_CAP = MAX_LEVEL + 20;   // the deepest item level the deep makes (data/depth.js depthLevel)
-/** Buy armour (rarity of TRADE[i], slot) for Embers: the item, or null. */
-/** Can the smiths forge TRADE[i] yet? A rarity opens at the item level it opens at in the deep (data/items.js). */
-export const tradeOpen = (i, c = G.char) => !!TRADE[i] && rarityAt(tradeLevel(c), TRADE[i].rarity) === TRADE[i].rarity;
+/** Buy armor at the explicit equipment tier of TRADE[i], or null. */
+/** Can the smiths forge TRADE[i] yet? Tier requirements follow the depth's equipment progression. */
+export const tradeOpen = (i, c = G.char) => !!TRADE[i] && equipmentTierAtIlvl(tradeLevel(c), TRADE[i].equipmentTier) === TRADE[i].equipmentTier;
 export function buyArmor(i, slot, c = G.char, addToBag = null) {
   const T = TRADE[i], k = keepState(c);
   if (!T || !TRADE_SLOTS.includes(slot) || k.embers < T.cost || !tradeOpen(i, c)) return null;
   const il = tradeLevel(c);
-  let rar = rarityAt(il, T.rarity);
-  if (T.mythic && rar === 4 && rarityAt(il, 5) === 5 && Math.random() < T.mythic) rar = 5;
-  const it = rollItem(il, { slot, rarity: rar });
+  let equipmentTier = equipmentTierAtIlvl(il, T.equipmentTier);
+  if (T.bonusTierChance && equipmentTier === 4 && equipmentTierAtIlvl(il, 5) === 5 && Math.random() < T.bonusTierChance) equipmentTier = 5;
+  const it = rollItem(il, { slot, equipmentTier });
   if (addToBag && !addToBag(c, it)) return null;
   k.embers -= T.cost;
   return it;
@@ -420,17 +422,17 @@ export function vaultState(c = G.char) {
   const picks = VAULT_STEPS.filter((s) => v.marks >= s).length;
   return { ...v, picks, next: VAULT_STEPS.find((s) => v.marks < s) || null };
 }
-/** The week's offer (rolled once, when first opened with a choice earned): Legendary gear of the hero's level. */
+/** The week's offer (rolled once, when first opened with a choice earned): high-tier gear of the hero's level. */
 export function vaultOffer(c = G.char) {
   const v = keepState(c).vault, s = vaultState(c);
   if (!s.picks || v.claimed) return [];
   v.offer ||= [];
   const il = Math.min(tradeLevel(c) + 2, ILVL_CAP);
   while (v.offer.length < s.picks) {
-    let rar = rarityAt(il, 4);
-    if (rar === 4 && rarityAt(il, 5) === 5 && Math.random() < VAULT_MYTHIC) rar = 5;
+    let equipmentTier = equipmentTierAtIlvl(il, 4);
+    if (equipmentTier === 4 && equipmentTierAtIlvl(il, 5) === 5 && Math.random() < VAULT_TIER_6_CHANCE) equipmentTier = 5;
     const slot = pick(['weapon', 'offhand', 'head', 'body', 'hands', 'legs', 'feet', 'ring']);
-    v.offer.push(rollItem(il, { slot, rarity: rar }));
+    v.offer.push(rollItem(il, { slot, equipmentTier }));
   }
   return v.offer;
 }

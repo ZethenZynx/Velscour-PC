@@ -6,14 +6,14 @@ import { G } from '../state.js';
 import { sfx, levelUpFanfare } from '../core/audio.js';
 import { CLASSES } from '../data/classes.js';
 import { CLASS_SKILLS, MAX_SKILL_LEVEL } from '../data/skills.js';
-import { RARITY, CORE_LINES, AFFIX_BY_STAT, RING_SLOTS, MAX_GEM_TIER, rollItem, affixValue, augTarget, powerLevel, BASE_REQ_STAT, charEffectiveStat } from '../data/items.js';
+import { EQUIPMENT_TIERS, CORE_LINES, AFFIX_BY_STAT, RING_SLOTS, MAX_GEM_TIER, rollItem, affixValue, augTarget, powerLevel, BASE_REQ_STAT, charEffectiveStat } from '../data/items.js';
 import { AUGMENTS, SCOPE_MUL, augPower } from '../data/rings.js';
 import { FINAL_DEPTH, MAX_LEVEL } from '../data/depth.js';
 import { MAX_MASTERY } from './augments.js';
 import { addToBag } from './player.js';
 import { setPotionCounts } from './potionpurchase.js';
 
-const GIFT_LEVEL = MAX_LEVEL, MYTHIC = 5;
+const GIFT_LEVEL = MAX_LEVEL, GIFT_EQUIPMENT_TIER = 5;
 const SLOT_LETTER = { weapon: 'W', offhand: 'O', head: 'H', body: 'B', hands: 'G', legs: 'L', feet: 'F', ring: 'R' };
 const LEGEND = { weapon: 'crit', offhand: 'echo', head: 'nova', body: 'phoenix', hands: 'vamp', legs: 'giant', feet: 'wraith' };
 const RING_LEGEND = ['thunder', 'hammer', 'orbit', 'bloodbath'];
@@ -30,7 +30,7 @@ function coreWish(C) {
 
 /** The best item of a slot: Mythic, +10, a full enchant of the affixes worth having, every socket filled. */
 export function bestItem(C, slot, base, ilvl, legend, gems) {
-  const it = rollItem(ilvl, { slot, rarity: MYTHIC, base });
+  const it = rollItem(ilvl, { slot, equipmentTier: GIFT_EQUIPMENT_TIER, base });
   const letter = SLOT_LETTER[slot], pl = powerLevel(ilvl, MYTHIC);
   it.affixes = it.affixes.filter((a) => a.implicit);
   const take = (wish, n, perk) => {
@@ -43,7 +43,7 @@ export function bestItem(C, slot, base, ilvl, legend, gems) {
     }
   };
   take(coreWish(C), CORE_LINES + 1, false); // the core lines plus the enchanter's extra one
-  take(PERK_WISH, RARITY[MYTHIC].perks, true);
+  take(PERK_WISH, EQUIPMENT_TIERS[MYTHIC].perks, true);
   it.upg = 10;
   it.sockets = it.maxSockets;
   it.gems = gems.slice(0, it.sockets).map((gem) => ({ gem, tier: MAX_GEM_TIER }));

@@ -127,7 +127,7 @@ const FAMILIES = BREACH_BOSSES.length / 6;
 export const finalBossIndex = (floor) => ((floor - 1) % FAMILIES) * 6 + Math.min(5, Math.floor((floor - 1) / FAMILIES));
 
 /**
- * What the final boss of floor `floor` drops (the user's table): a rarity id (data/items.js RARITY: 2 Rare, 3 Epic,
+ * What the final boss of floor `floor` drops (the user's table): a rarity id (data/items.js EQUIPMENT_TIERS: 2 Rare, 3 Epic,
  * 4 Legendary, 5 Mythic). `first`: the first time this floor is beaten.
  * - floors 1-3: a Rare, every time
  * - floors 4-10: an Epic the first time; after that a Rare, with a very low chance of a Legendary

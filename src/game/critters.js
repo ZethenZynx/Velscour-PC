@@ -15,7 +15,7 @@ import { sfx } from '../core/audio.js';
 import { camera, isoX, isoY } from '../core/view.js';
 import { addEffect, Ring, glowSprite, sparkle, spawn, floatText, addLight } from '../gfx/vfx.js';
 import { xpToNext } from './player.js';
-import { goldPile, RARITY } from '../data/items.js';
+import { goldPile, EQUIPMENT_TIERS } from '../data/items.js';
 import { ARCH } from '../data/enemies.js';
 import { pixelSprite } from '../gfx/pixelart.js';
 import { GroundItem, rollGroundGem, rollOrbKind } from './loot.js';
@@ -59,7 +59,7 @@ export const CRITTER_REWARDS = Object.freeze([
   { id: 'jackpot', weight: 3, label: 'a gold jackpot', color: '#ffcf40' },
   { id: 'shrine', weight: 2, label: 'a temporary shrine blessing', color: '#70e8c0' },
 ]);
-const TIER_COLORS = RARITY.map((r) => r.color);
+const TIER_COLORS = EQUIPMENT_TIERS.map((r) => r.color);
 const TINT = { canvas: null, ctx: null };
 const SPRITE_CACHE = new Map();
 
@@ -71,10 +71,7 @@ function weightedChoice(list) {
 function rollCritterTier() {
   // Every critter tier is available at every depth. Keep T6's existing first-unlock odds,
   // then make each higher color progressively rarer.
-  const tiers = RARITY.map((r) => ({
-    weight: r.dropGroup === 'mythic' ? 0.012 * Math.pow(0.9, r.id - 5) : r.weight,
-    id: r.id,
-  }));
+  const tiers = EQUIPMENT_TIERS.map((r) => ({ weight:r.id < 5 ? r.weight : 0.012 * Math.pow(0.9, r.id - 5), id:r.id }));
   let roll = rand(tiers.reduce((sum, t) => sum + t.weight, 0));
   for (const tier of tiers) if ((roll -= tier.weight) <= 0) return tier.id;
   return 0;

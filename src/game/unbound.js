@@ -16,7 +16,7 @@ import { addEffect, Telegraph, Ring, Bolt, burst, floatText, smoke } from '../gf
 import { explosionFx } from '../gfx/shapes.js';
 import { ART_BY_ID } from '../data/bestiary.js';
 import { makeAccountHeirloom } from './reliquary.js';
-import { rollItem, rarityAt, ABYSSAL, RARITY, itemName } from '../data/items.js';
+import { rollItem, equipmentTierAtIlvl, MAX_EQUIPMENT_TIER_ID, EQUIPMENT_TIERS, itemName } from '../data/items.js';
 import { grantMarks } from './marks.js';
 import { UI } from '../ui/ui.js';
 import { KEYS_RANK, worldRank } from './heresies.js';
@@ -209,10 +209,10 @@ export function unboundSpoils(V, lvl, drop) {
   drop(heir);
   const crown = (first || chance(UNBOUND.crown)) ? makeAccountHeirloom(lvl, { id: 'crown_demon' }) : null;
   if (crown) drop(crown);
-  const rar = rarityAt(lvl, ABYSSAL);
-  for (let i = 0; i < UNBOUND.abyssal; i++) drop(rollGroundItem(lvl, { rarity: rar, maxRarity: ABYSSAL, mf: p ? p.st.magicFind : 0 }));
+  const tier = equipmentTierAtIlvl(lvl, MAX_EQUIPMENT_TIER_ID);
+  for (let i = 0; i < UNBOUND.abyssal; i++) drop(rollGroundItem(lvl, { equipmentTier: tier, maxEquipmentTier: MAX_EQUIPMENT_TIER_ID, mf: p ? p.st.magicFind : 0 }));
   grantMarks(UNBOUND.marks, 'for Velscour Unbound');
-  UI.log(`<b style="color:#20e0ff">Velscour Unbound's spoils</b>: ${heir ? `<b>${itemName(heir)}</b>, ` : ''}${crown ? `<b>${itemName(crown)}</b>, ` : ''}${UNBOUND.abyssal} <b style="color:${RARITY[rar].color}">${RARITY[rar].name}</b> items, a Covenant piece, two Sigil Stones and ${UNBOUND.marks} Infernal Marks.`, '#a0f0ff');
+  UI.log(`<b style="color:#20e0ff">Velscour Unbound's spoils</b>: ${heir ? `<b>${itemName(heir)}</b>, ` : ''}${crown ? `<b>${itemName(crown)}</b>, ` : ''}${UNBOUND.abyssal} <b style="color:${EQUIPMENT_TIERS[tier].color}">${EQUIPMENT_TIERS[tier].name}</b> items, a Covenant piece, two Sigil Stones and ${UNBOUND.marks} Infernal Marks.`, '#a0f0ff');
   const E = endgame(); E.unboundWins++; saveEndgame();
   const secs = Math.round(V.t);
   c.unbound.best = c.unbound.best ? Math.min(c.unbound.best, secs) : secs;

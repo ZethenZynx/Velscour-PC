@@ -2,8 +2,9 @@
 // separately saved filter, initially copied from this one to preserve existing behavior. Clicking an item always picks it up.
 import { G, saveSettings } from '../state.js';
 import { potionLabelCanCollect } from './potionpurchase.js';
+import { equipmentTierOf } from '../data/items.js';
 
-/** Filter rows: what each covers. Rarity rows hold the lowest rarity to keep (-1: none of them). */
+/** Filter rows: what each covers. Gear rows hold the minimum equipment tier to keep (-1: none of them). */
 export const FILTER_ROWS = [
   { k: 'weapon', name: 'Weapons', test: (it) => it.slot === 'weapon' },
   { k: 'offhand', name: 'Off-hands', test: (it) => it.slot === 'offhand' },
@@ -79,7 +80,7 @@ function passesFilter(it, f) {
   if (it.type !== 'gear') return true;
   const row = (FILTER_ROWS || []).find((r) => r.test && r.test(it));
   const min = row ? (f[row.k] ?? 0) : 0;
-  return min >= 0 && (it.rarity || 0) >= min;
+  return min >= 0 && equipmentTierOf(it) >= min;
 }
 
 /** Does item `it` pass the auto-pickup filter? (Everything passes while it is off.) */

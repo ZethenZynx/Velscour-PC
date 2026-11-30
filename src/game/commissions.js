@@ -10,7 +10,7 @@ import { rand, chance, pick, escapeHtml, fmtInt } from '../core/util.js';
 import { sfx } from '../core/audio.js';
 import { addEffect, Ring, glowSprite, sparkle, floatText } from '../gfx/vfx.js';
 import { isoX, isoY } from '../core/view.js';
-import { goldPile, itemName, itemColor, qualityAtDepth } from '../data/items.js';
+import { goldPile, itemName, itemColor, equipmentTierAtDepth } from '../data/items.js';
 import { makeCovenant } from '../data/relics.js';
 import { depthLevel, FINAL_DEPTH } from '../data/depth.js';
 import { BIOME_BY_ID } from '../data/biomes.js';
@@ -174,11 +174,11 @@ function progress(e, k, what) {
   const gold = Math.round(goldPile(lvl) * 25);
   c.gold += gold;
   const gifts = [rollGroundSigil(G.world, depth, 1), rollGroundSigil(G.world, depth, 1)];
-  if (chance(0.4) || e.ch === L.chapters.length - 1) { const cov = makeCovenant(gearLvl + 1, { maxRarity: qualityAtDepth(depth) }); if (cov) gifts.push(cov); }
+  if (chance(0.4) || e.ch === L.chapters.length - 1) { const cov = makeCovenant(gearLvl + 1, { maxEquipmentTier: equipmentTierAtDepth(depth) }); if (cov) gifts.push(cov); }
   e.ch++; e.n = 0;
   const last = e.ch >= L.chapters.length;
   if (last) {
-    const h = makeAccountHeirloom(gearLvl + 2) || makeCovenant(gearLvl + 2, { maxRarity: qualityAtDepth(depth) });
+    const h = makeAccountHeirloom(gearLvl + 2) || makeCovenant(gearLvl + 2, { maxEquipmentTier: equipmentTierAtDepth(depth) });
     if (h) gifts.push(h);
     const s = commState(c);
     s.open = s.open.filter((x) => x !== e);

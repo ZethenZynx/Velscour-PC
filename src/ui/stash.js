@@ -6,7 +6,7 @@ import { UI, draggable, droppable } from './ui.js';
 import { itemCell, itemTooltip, itemGearTip, rarityClass } from './itemui.js';
 import { changed, renderInventory } from './inventory.js';
 import { addToBag } from '../game/player.js';
-import { itemName, compareEquipmentForStorage } from '../data/items.js';
+import { itemName, compareEquipmentForStorage, equipmentTierOf } from '../data/items.js';
 import { stashRows, nextStashRowCost, canBuyStashRow, buyStashRow, storageExpansionUnlocked, STASH_MAX_ROWS } from '../data/bag.js';
 
 export const STASH_SIZE = 300;
@@ -25,7 +25,7 @@ export function addToStash(c, item) {
 }
 
 const TYPE_ORDER = ['weapon', 'offhand', 'head', 'body', 'hands', 'legs', 'feet', 'ring'];
-/** Chest order: by type (weapons, off-hands, armor head to feet, rings, then gems by kind), or by rarity first. */
+/** Chest order: by type (weapons, off-hands, armor head to feet, rings, then gems by kind), or by equipment tier first. */
 export function sortStash(c, by = 'type') {
   if (!c) return;
   if (!Array.isArray(c.stash)) c.stash = Array(STASH_SIZE).fill(null);
@@ -33,7 +33,7 @@ export function sortStash(c, by = 'type') {
   const items = (c.stash || []).filter(Boolean);
   const gear = items.filter((item) => item.type === 'gear').sort(compareEquipmentForStorage);
   const other = items.filter((item) => item.type !== 'gear').sort((a, b) => {
-    const k = kind(a) - kind(b), r = (b.rarity || 0) - (a.rarity || 0);
+    const k = kind(a) - kind(b), r = equipmentTierOf(b) - equipmentTierOf(a);
     return (by === 'rarity' ? r || k : k || r) || (a.gem || '').localeCompare(b.gem || '') || (b.tier || 0) - (a.tier || 0) || (b.ilvl || 0) - (a.ilvl || 0);
   });
   const sorted = [...gear, ...other];
@@ -172,11 +172,11 @@ export const Stash = {
     withdrawAllBtn.title = 'Move all items that fit from the storage chest into your inventory';
     withdrawAllBtn.onclick = () => { sfx('ui'); self.withdrawAll(); };
     head.appendChild(withdrawAllBtn);
-    for (const [by, label] of [['type', 'Sort by type'], ['rarity', 'Sort by rarity']]) {
+    for (const [by, label] of [['type', 'Sort by type'], ['rarity', 'Sort by equipment tier']]) {
       const b = el('button', 'btn small', label);
       b.title = by === 'type'
-        ? 'Equipment: rarity, type, item level, armor and sell value. Other items: type.'
-        : 'Equipment: rarity, type, item level, armor and sell value. Other items: rarity.';
+        ? 'Equipment: equipment tier, type, item level, armor and sell value. Other items: type.'
+        : 'Equipment: equipment tier, type, item level, armor and sell value. Other items: rarity.';
       b.onclick = () => { sortStash(c, by); self.selected = null; sfx('ui'); UI.selected = null; changed(); };
       head.appendChild(b);
     }

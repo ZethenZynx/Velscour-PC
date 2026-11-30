@@ -8,7 +8,7 @@ import { itemCell, itemTooltip, itemGearTip, rarityClass } from './itemui.js';
 import {
   SLOTS, SLOT_NAMES, VANITY_SLOTS, shownEquip, itemName, itemColor, GEMS, gemName,
   itemValue, fitsSlot, slotFor, unsocketCost, makeGem, canWearVanity, itemBaseDisplayName, compareEquipmentForStorage,
-  itemReqStat, charEffectiveStat, canEquipItem, armsReason, BASE_REQ_STAT, STAT_NAMES,
+  itemReqStat, charEffectiveStat, canEquipItem, armsReason, BASE_REQ_STAT, STAT_NAMES, equipmentTierOf,
   legendaryDesc, augTarget, powerLevel,
 } from '../data/items.js';
 import { AUGMENTS } from '../data/rings.js';
@@ -1106,7 +1106,7 @@ export function renderInventory(body, panel) {
   const actions = el('div', 'inv-title-actions');
 
   const sortBtn = el('button', 'btn small', 'Sort');
-  sortBtn.title = 'Sort gear by rarity, equipment type, item level, armor and sell value';
+  sortBtn.title = 'Sort gear by equipment tier, equipment type, item level, armor and sell value';
   sortBtn.onclick = () => { sortBag(); sfx('ui'); };
   actions.appendChild(sortBtn);
 
@@ -1289,7 +1289,7 @@ export function sortBag() {
     const kind = rank(a) - rank(b);
     if (kind) return kind;
     if (a.type === 'gear' && b.type === 'gear') return compareEquipmentForStorage(a, b);
-    return (b.rarity || 0) - (a.rarity || 0) || (a.slot || '').localeCompare(b.slot || '') || (b.ilvl || 0) - (a.ilvl || 0);
+    return equipmentTierOf(b) - equipmentTierOf(a) || (a.slot || '').localeCompare(b.slot || '') || (b.ilvl || 0) - (a.ilvl || 0);
   });
   const bagLen = Math.max(60, c.bag.length, items.length);
   c.bag = Array.from({ length: bagLen }, (_, i) => items[i] || null);

@@ -4,6 +4,7 @@ import { G, saveSettings } from '../state.js';
 import { fmtInt } from '../core/util.js';
 import { heroPortrait } from '../core/gearart.js';
 import { UILayoutCustomizer } from './layoutcustomizer.js';
+import { equipmentTierOf } from '../data/items.js';
 
 const BASE_W = 190, BASE_H = 112;
 const HEAD_CROP_H = 100;
@@ -14,9 +15,10 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 function artKey(item) {
   if (!item) return '';
   const previous = EQUIPMENT_ART_KEYS.get(item);
-  if (previous && previous.base === item.base && previous.look === item.look && previous.rarity === item.rarity && previous.appearance === item.appearance && previous.setId === item.setId) return previous.key;
-  const key = `${item.base ?? ''}|${item.look ?? ''}|${item.rarity ?? ''}|${item.appearance ?? ''}|${item.setId ?? ''}`;
-  EQUIPMENT_ART_KEYS.set(item, { base: item.base, look: item.look, rarity: item.rarity, appearance: item.appearance, setId: item.setId, key });
+  const tier = equipmentTierOf(item);
+  if (previous && previous.base === item.base && previous.look === item.look && previous.equipmentTier === tier && previous.appearance === item.appearance && previous.setId === item.setId) return previous.key;
+  const key = `${item.base ?? ''}|${item.look ?? ''}|${tier}|${item.appearance ?? ''}|${item.setId ?? ''}`;
+  EQUIPMENT_ART_KEYS.set(item, { base: item.base, look: item.look, equipmentTier: tier, appearance: item.appearance, setId: item.setId, key });
   return key;
 }
 

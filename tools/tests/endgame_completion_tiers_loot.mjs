@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs';
 import { G } from '../../src/state.js';
 import { rollItem, tierOf } from '../../src/data/items.js';
 import { depthLevel } from '../../src/data/depth.js';
-import { completionChestPortalHitboxesSeparate, completionChestPosition, dropEndgameCompletionRewards, endgameCompletionChestCurrentTierChance, endgameCompletionChestLowerTierWeights, endgameCompletionChestMaxTier, endgameCompletionChestPlan, ensureEndgameCompletionChest } from '../../src/game/loot.js';
+import { completionChestPortalHitboxesSeparate, completionChestPosition, dropEndgameCompletionRewards, endgameCompletionChestCurrentTierChance, endgameCompletionChestLowerTierWeights, endgameCompletionChestMaxMaterialTier, endgameCompletionChestMaxEquipmentTier, endgameCompletionChestPlan, ensureEndgameCompletionChest } from '../../src/game/loot.js';
 import { GroundItem } from '../../src/game/loot.js';
 import { finalizeEndgameWorld, finishEndgameLootMagnetAccounting, recordEndgameLootAccounting, restoreEndgameLootSnapshot, serializeEndgameRun } from '../../src/game/endgame-run.js';
 
 const oldChar=G.char, oldPlayer=G.player, oldWorld=G.world;
 const simulationResults=[];
 const completionUi = readFileSync(new URL('../../src/ui/ui.js', import.meta.url), 'utf8');
-assert.match(completionUi,/The Completion Chest contains[\s\S]*at most one piece\./,
+assert.match(completionUi,/chest-wide chance to include exactly one current-tier equipment item; it can never contain more than one/,
   'completion rewards explain chest items, gold, and the single current-tier limit');
 assert.match(completionUi,/completionChestGold[\s\S]*in Completion Chest/,'completion summary identifies gold stored in the chest');
 assert.match(completionUi,/Open your Completion Chest, then use the exit portal when ready\./);
@@ -20,19 +20,19 @@ try {
     { depth:101, level:100 }, { depth:184, level:100 }, { depth:500, level:100 }, { depth:184, level:50 },
   ]) {
     const expected=tierOf(Math.min(depthLevel(progression.depth)+2,progression.level));
-    assert.equal(endgameCompletionChestMaxTier(progression.depth,progression.level),expected,
+    assert.equal(endgameCompletionChestMaxMaterialTier(progression.depth,progression.level),expected,
       'eligible material tier follows the completed depth item-level curve and character level cap');
   }
-  assert.ok(endgameCompletionChestMaxTier(120,100) <= endgameCompletionChestMaxTier(500,100),
+  assert.ok(endgameCompletionChestMaxMaterialTier(120,100) <= endgameCompletionChestMaxMaterialTier(500,100),
     'a lower-depth replay cannot produce a tier unavailable at that depth');
-  assert.equal(endgameCompletionChestMaxTier(500,100),9,'actual material tier cap remains the item system maximum');
+  assert.equal(endgameCompletionChestMaxMaterialTier(500,100),9,'actual material tier cap remains the item system maximum');
   assert.equal(endgameCompletionChestCurrentTierChance(0),0);
-  for (let count=1;count<=8;count++) assert.equal(endgameCompletionChestCurrentTierChance(count),Math.min(0.6,count*0.1));
+  for (let count=1;count<=10;count++) assert.ok(Math.abs(endgameCompletionChestCurrentTierChance(count)-count*0.1)<1e-12);
   const full=endgameCompletionChestLowerTierWeights(6,9);
   assert.deepEqual(full.map((entry)=>entry.category),['one-below','two-below','older']);
-  assert.ok(Math.abs(full[0].probability-40/75)<1e-12);
-  assert.ok(Math.abs(full[1].probability-28/75)<1e-12);
-  assert.ok(Math.abs(full[2].probability-7/75)<1e-12);
+  assert.ok(Math.abs(full[0].probability-0.8)<1e-12);
+  assert.ok(Math.abs(full[1].probability-0.16)<1e-12);
+  assert.ok(Math.abs(full[2].probability-0.04)<1e-12);
   assert.deepEqual(endgameCompletionChestLowerTierWeights(6,1).flatMap((entry)=>entry.tiers),[0],
     'unavailable lower categories are removed and remaining weights normalize');
   assert.deepEqual(endgameCompletionChestLowerTierWeights(6,0),[],
@@ -40,17 +40,17 @@ try {
 
   // 100,000 complete chest plans for each supported reward count validate the
   // single chest-wide roll, exact quantity, one-current-tier cap and lower mix.
-  for(let earned=1;earned<=8;earned++) {
+  for(let earned=1;earned<=10;earned++) {
     const n=100_000, currentTier=8, lowerCounts={ 'one-below':0, 'two-below':0, older:0 };
     let successful=0, maxCurrent=0, state=0x5eed + earned;
     const random=()=>{ state=(Math.imul(state,1664525)+1013904223)>>>0; return state/0x100000000; };
     for(let i=0;i<n;i++) {
       const plan=endgameCompletionChestPlan(earned,currentTier,random);
       assert.equal(plan.length,earned,'every plan preserves earned item quantity');
-      const current=plan.filter((entry)=>entry.tier===currentTier).length;
+      const current=plan.filter((entry)=>entry.currentTier && entry.equipmentTier===currentTier).length;
       successful+=current>0?1:0; maxCurrent=Math.max(maxCurrent,current);
       assert.ok(current<=1,'no chest can contain more than one current-tier gear item');
-      assert.ok(plan.every((entry)=>entry.tier==null || entry.tier<=currentTier),'no item exceeds completed-depth tier cap');
+      assert.ok(plan.every((entry)=>entry.equipmentTier==null || entry.equipmentTier<=currentTier),'no item exceeds completed-depth equipment-tier cap');
       for(const item of plan) if(item.category) lowerCounts[item.category]++;
     }
     const expectedChance=endgameCompletionChestCurrentTierChance(earned);
@@ -65,12 +65,13 @@ try {
   }
   const lowTierPlan=endgameCompletionChestPlan(6,0,()=>0.99);
   assert.equal(lowTierPlan.length,6,'early progression fallback preserves exact quantity');
-  assert.ok(lowTierPlan.every((entry)=>entry.tier===null&&entry.fallback==='gem'),'no below-tier gear is fabricated below the first equipment tier');
+  assert.ok(lowTierPlan.every((entry)=>entry.equipmentTier===null&&entry.fallback==='gem'),'no below-tier gear is fabricated below the first equipment tier');
 
-  const explicitlyLowerTier=rollItem(100,{slot:'weapon',base:'sword',rarity:0,tier:4});
+  const explicitlyLowerTier=rollItem(100,{slot:'weapon',base:'sword',equipmentTier:0,tier:4});
   assert.equal(explicitlyLowerTier.ilvl,100,'tier weighting leaves the normal item-level roll intact');
   assert.equal(explicitlyLowerTier.tier,4,'equipment material tier is independent of item level and rarity');
-  assert.equal(explicitlyLowerTier.rarity,0,'tier selection does not alter rarity');
+    assert.equal(explicitlyLowerTier.rarity,0,'legacy serialized rarity mirrors equipment tier for compatibility');
+    assert.equal(explicitlyLowerTier.equipmentTier,0,'the authoritative equipment tier is saved separately from material tier');
   assert.equal(JSON.parse(JSON.stringify(explicitlyLowerTier)).tier,4,'the selected equipment tier survives save serialization');
 
   G.char={level:100,endgameHighestUnlockedDepth:500};
@@ -82,11 +83,14 @@ try {
     world.relicMul=0;
     dropEndgameCompletionRewards(world,{bonusChestItems:6});
     assert.equal(world.endgameRun.completionChest.items.length,6,'each earned chest item is generated exactly once');
-    const cap=endgameCompletionChestMaxTier(run.depth, G.char.level);
-    assert.ok(world.endgameRun.completionChest.items.filter(item=>item.type==='gear').every(item=>item.tier<=cap),
-      'lower-depth run tier cap uses run depth even if world/current unlocked depth is higher');
-    assert.ok(world.endgameRun.completionChest.items.filter(item=>item.type==='gear').filter(item=>item.tier===cap).length<=1,
-      'actual serialized chest rewards contain at most one current-tier piece');
+    const materialCap=endgameCompletionChestMaxMaterialTier(run.depth, G.char.level);
+    const equipmentCap=endgameCompletionChestMaxEquipmentTier(run.depth, G.char.level);
+    assert.ok(world.endgameRun.completionChest.items.filter(item=>item.type==='gear').every(item=>item.tier<=materialCap),
+      'material tier cap uses completed run depth even if current world depth is higher');
+    assert.ok(world.endgameRun.completionChest.items.filter(item=>item.type==='gear').every(item=>item.equipmentTier<=equipmentCap),
+      'equipment quality tier cap uses completed run depth even if current unlocked depth is higher');
+    assert.ok(world.endgameRun.completionChest.items.filter(item=>item.type==='gear').filter(item=>item.equipmentTier===equipmentCap).length<=1,
+      'actual chest rewards contain at most one current equipment-tier item');
     chestItems.push(...world.endgameRun.completionChest.items);
   }
   assert.ok(chestItems.every(item=>item && typeof item==='object'),'all planned rewards resolve to valid generated items');
@@ -118,10 +122,10 @@ try {
   };
   const legacyChest={completionChestId:'legacy:chest',x:10,y:10,opened:false};
   const legacyItems=[
-    {type:'gear',uid:'keep-current',tier:9,ilvl:100},
-    {type:'gear',uid:'downgrade-current',tier:9,ilvl:100},
-    {type:'gear',uid:'downgrade-overcap',tier:10,ilvl:100},
-    {type:'gear',uid:'keep-lower',tier:8,ilvl:100},
+    {type:'gear',uid:'keep-current',rarity:4,tier:9,ilvl:100},
+    {type:'gear',uid:'downgrade-current',rarity:4,tier:9,ilvl:100},
+    {type:'gear',uid:'downgrade-overcap',rarity:10,tier:10,ilvl:100},
+    {type:'gear',uid:'keep-lower',rarity:3,tier:8,ilvl:100},
   ];
   const legacyWorld={map:legacyMap,player:{x:9,y:10},portals:[{type:'exit',x:10,y:10}],chests:[legacyChest],
     depth:500,endgameRun:{id:'legacy-run',depth:101,completionChest:{id:'legacy:chest',x:10,y:10,count:4,opened:false,released:false,items:legacyItems}}};
@@ -130,10 +134,11 @@ try {
   assert.ok(completionChestPortalHitboxesSeparate([legacyChest.x,legacyChest.y],legacyWorld.portals[0]));
   const migrated=legacyWorld.endgameRun.completionChest.items;
   assert.equal(migrated.length,4,'legacy tier normalization preserves earned quantity');
-  assert.equal(migrated.filter((item)=>item.type==='gear'&&item.tier===9).length,1,'legacy chest is corrected to at most one current-tier gear');
-  assert.ok(migrated.filter((item)=>item.type==='gear').every((item)=>item.tier<=9),'legacy over-cap gear is corrected');
+  const migratedEquipmentCap=endgameCompletionChestMaxEquipmentTier(legacyWorld.endgameRun.depth,G.char?.level);
+  assert.equal(migrated.filter((item)=>item.type==='gear'&&item.equipmentTier===migratedEquipmentCap).length,1,'legacy chest is corrected to at most one current equipment-tier item');
+  assert.ok(migrated.filter((item)=>item.type==='gear').every((item)=>item.equipmentTier<=migratedEquipmentCap),'legacy over-cap equipment tier is corrected');
   assert.equal(migrated.find((item)=>item.uid==='keep-current').ilvl,100,'legacy normalization preserves existing rolled stats');
-  assert.equal(legacyWorld.endgameRun.completionChest.tierRulesVersion,1,'normalization is marked one-time');
+  assert.equal(legacyWorld.endgameRun.completionChest.tierRulesVersion,2,'normalization is marked one-time');
 
   // All ground loot kinds and item subtypes survive the run snapshot, including
   // categories that were not listed by the old hard-coded serializer filter.
@@ -172,7 +177,7 @@ try {
     completionChest:legacyWorld.endgameRun.completionChest,
     stats:{skillsUsed:[],_enemyKinds:[],_enemyKindsDefeated:[],_deadPacks:[],_knownPacks:[]} });
   assert.equal(serialRun.lootMagnetAccounting.selected['gem:ruby'],1,'accounting persists in a run save');
-assert.equal(serialRun.completionChest.tierRulesVersion,1,'legacy tier normalization persists across save/reload');
+assert.equal(serialRun.completionChest.tierRulesVersion,2,'legacy tier normalization persists across save/reload');
 
   const oldSettings=G.settings; G.settings={...(G.settings||{}),autoLoot:true};
   const magnetRun={id:'all-ground-kinds',complete:true,lootMagnetAccounting:null};

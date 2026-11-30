@@ -9,7 +9,7 @@ import { floatText, addEffect, Column, Ring, Sigil, SigilFlames, SkyBolts, spark
 import { Creature } from './creature.js';
 import { CLASSES, DMG_TUNE, DMG_TUNE_AT } from '../data/classes.js';
 import { SKILLS, CLASS_SKILLS, effLevel, skillBaseDamage, manaCost, rageCost, whirlwindRageCost, cooldown, useTime, weaponCoef, skillRange, isMovementSkill } from '../data/skills.js';
-import { SLOTS, RING_SLOTS, itemStats, itemDmg, itemArmor, GEMS, RARITY_LEGENDARY, shownEquip, DUAL_WIELD, POTION_INFO } from '../data/items.js';
+import { SLOTS, RING_SLOTS, itemStats, itemDmg, itemArmor, GEMS, shownEquip, DUAL_WIELD, POTION_INFO, equipmentTierOf } from '../data/items.js';
 import { augHits, augmentable } from '../data/rings.js';
 import { depthLevel, fortitude, logCurve, MAX_LEVEL } from '../data/depth.js';
 import { heroBonus } from './defiance.js';
@@ -554,7 +554,7 @@ export class Player extends Creature {
         }
         keepItem(g.item);
         sfx('pickup');
-        if (G.ui) { G.ui.log(`${slot ? 'Equipped' : 'Picked up'} <span style="color:${g.color}">${g.label}</span>`, g.color, { category: g.item.type === 'gem' ? 'loot.gem' : 'loot.equipment', important: g.item.type === 'gear' && g.item.rarity >= RARITY_LEGENDARY, data: { rarity: g.item.rarity } }); G.ui.refresh(); }
+        if (G.ui) { G.ui.log(`${slot ? 'Equipped' : 'Picked up'} <span style="color:${g.color}">${g.label}</span>`, g.color, { category: g.item.type === 'gem' ? 'loot.gem' : 'loot.equipment', important: g.item.type === 'gear' && equipmentTierOf(g.item) >= 4, data: { rarity: equipmentTierOf(g.item), equipmentTier: equipmentTierOf(g.item) } }); G.ui.refresh(); }
         return true;
       }
     }
@@ -749,7 +749,7 @@ export class Player extends Creature {
   /** The body armor's effect and its colour (null below Rare, and for most Rares). */
   gearFx() {
     const b = shownEquip(this.char).body, fx = b && gearFxOf(b);
-    return fx ? { fx, col: fxColor(fx, finishOf(b), b.rarity) } : null;
+    return fx ? { fx, col: fxColor(fx, finishOf(b), equipmentTierOf(b)) } : null;
   }
   /** Called by Creature.drawArt around the hero image: 'back' before it, 'front' after. */
   drawArtLayer(ctx, layer, art) {

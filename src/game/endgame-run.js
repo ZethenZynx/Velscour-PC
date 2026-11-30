@@ -591,8 +591,18 @@ export function endgameRewardBonus(awards, { upgradePct = 0 } = {}) {
   const secretBonus=Math.min(10,secret*2.5);
   const upgrade = Math.max(0, Math.min(12.5, finite(upgradePct)));
   const awardPct = Math.max(0, Math.round(base+extra+secretBonus));
-  const rolls = Math.max(0,best-1)+Math.floor(Math.max(0,ranked.length-1)/2);
-  return Object.freeze({ goldPct:Math.min(150,Math.round(awardPct+upgrade)), xpPct:Math.min(150,Math.round(awardPct+upgrade)), bonusChestItems:Math.min(8,rolls+Math.min(2,Math.floor(upgrade/5))) });
+  // The established award families remain nine ranks. Completion Chest
+  // performance is a separate ten-rank ladder earned from the breadth and
+  // quality of those awards. Triangular point gates make each added rank
+  // harder; Rank 10 requires 64 award points before any Marks bonus.
+  const performancePoints = ranked.reduce((sum, award) => sum + Math.max(0, Math.min(9, Math.floor(award.rank))), 0);
+  const rewardRankGates = [1,4,8,13,19,26,34,43,53,64];
+  let performanceRewardRank = 0;
+  for (let i=0;i<rewardRankGates.length;i++) if (performancePoints >= rewardRankGates[i]) performanceRewardRank=i+1;
+  performanceRewardRank = Math.min(10, performanceRewardRank + Math.min(2,Math.floor(upgrade/5)));
+  const bonusChestItems = performanceRewardRank;
+  return Object.freeze({ goldPct:Math.min(150,Math.round(awardPct+upgrade)), xpPct:Math.min(150,Math.round(awardPct+upgrade)),
+    performancePoints, performanceRewardRank, bonusChestItems });
 }
 
 export function serializeEndgameRun(run) {

@@ -3,9 +3,9 @@
 import { createOverworldScenario, WILD_SCENARIOS, wildScenario } from './overworld.js';
 import { makeMonster } from './monster.js';
 import { SAND_BOSSES } from '../data/seaofsand.js';
-import { GroundItem, groundDropRarityCap } from './loot.js';
+import { GroundItem, groundDropEquipmentTierCap } from './loot.js';
 import { rollSandScenarioRewards } from './sandrewards.js';
-import { RARITY } from '../data/items.js';
+import { EQUIPMENT_TIERS } from '../data/items.js';
 import { depthLevel } from '../data/depth.js';
 import { G } from '../state.js';
 import { UI } from '../ui/ui.js';
@@ -57,14 +57,14 @@ export function createSeaOfSandScenario(world, gen, biome, onSuccess) {
   };
   const reward=(index)=>{
     if(index<record.rewarded)return;
-    const {items,mythicChance}=rollSandScenarioRewards(index,depthLevel(world.depth)+2,Math.random,c?.level??depthLevel(world.depth)+2,groundDropRarityCap(world.depth));
+    const {items,bonusTier6Chance}=rollSandScenarioRewards(index,depthLevel(world.depth)+2,Math.random,c?.level??depthLevel(world.depth)+2,groundDropEquipmentTierCap(world.depth));
     world.addLoot(new GroundItem(sites[index][0],sites[index][1], 'item',{item:items[0]}));
     if(items[1]){
       world.addLoot(new GroundItem(sites[index][0]+.45,sites[index][1], 'item',{item:items[1]}));
-      UI.log(`The route yielded a Mythic weapon (${Math.round(mythicChance*100)}% scenario chance).`,'#ff536e');
+      UI.log(`The route yielded a Tier 6 weapon (${Math.round(bonusTier6Chance*100)}% scenario chance).`,'#ff536e');
     }
     record.rewarded=index+1;
-    UI.log(`Sea of Sand reward ${index+1}/${total}: guaranteed ${RARITY[items[0].rarity].name} gear.`,'#ffb044');
+    UI.log(`Sea of Sand reward ${index+1}/${total}: guaranteed ${EQUIPMENT_TIERS[items[0].equipmentTier].name} gear.`,'#ffb044');
   };
   const beginBeat=(index,chained=false)=>{
     if(index>=total){finishRun();return;}

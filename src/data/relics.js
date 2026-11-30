@@ -7,19 +7,19 @@
 //   (glyphOf), so prying the stones out makes it plain again.
 // Powers use the legendary flags the engine already runs (game/player.js, game/combat.js) and procs (game/relicprocs.js).
 import { chance, pick, clamp } from '../core/util.js';
-import { rollItem, affixValue, AFFIX_BY_STAT, GEMS, SIGILS, RELIC_HOOK, powerLevel, legendaryScale, LEGENDARY, RARITY_COMMON, RARITY_MYTHIC, WEAPONS, OFFHANDS, ARMORS, qualityAtDepth } from './items.js';
+import { rollItem, affixValue, AFFIX_BY_STAT, GEMS, SIGILS, RELIC_HOOK, powerLevel, legendaryScale, LEGENDARY, EQUIPMENT_TIER_1, EQUIPMENT_TIER_6, WEAPONS, OFFHANDS, ARMORS, equipmentTierAtDepth, equipmentTierOf } from './items.js';
 import { G } from '../state.js';
 
 // ---------------------------------------------------------------- line values
-const MYTHIC = RARITY_MYTHIC;
+const DEFAULT_RELIC_EQUIPMENT_TIER = EQUIPMENT_TIER_6;
 /** Line strength per kind; Covenant lines use the piece's actual rarity and item-level curve. */
 export const TUNE = { heir: 0.45, cov: 0.9, set: 0.9, glyph: 0.55 };
 /** A stat line of k core lines' worth at item level ilvl using the requested quality's affix curve. */
-export function lineValue(s, ilvl, k, rarity = MYTHIC) {
+export function lineValue(s, ilvl, k, equipmentTier = DEFAULT_RELIC_EQUIPMENT_TIER) {
   const a = AFFIX_BY_STAT[s];
   if (!a) return k;
   if (a.sc === 0) return Math.max(1, Math.round(a.max * Math.min(1, k)));
-  const v = affixValue(a, ilvl, rarity, 0.7) * k;
+  const v = affixValue(a, ilvl, equipmentTier, 0.7) * k;
   return v >= 10 ? Math.round(v) : Math.round(v * 10) / 10;
 }
 /** A power's fixed stats grow with the item's power level like a legendary power's (15% early, full at 90). */
@@ -257,7 +257,7 @@ export const GLYPH_BY_ID = Object.fromEntries(GLYPHWORDS.map((g) => [g.id, g]));
 
 /** The Glyphword an item spells right now (a plain item, sockets all filled with Sigils in a recipe's order), or null. */
 export function glyphOf(it) {
-  if (!it || it.type !== 'gear' || it.rarity !== 0 || it.relic === 'heir' || it.relic === 'cov' || !it.sockets || it.gems.length !== it.sockets) return null;
+  if (!it || it.type !== 'gear' || equipmentTierOf(it) !== EQUIPMENT_TIER_1 || it.relic === 'heir' || it.relic === 'cov' || !it.sockets || it.gems.length !== it.sockets) return null;
   if (!it.gems.every((g) => GEMS[g.gem] && GEMS[g.gem].sigil)) return null;
   const key = it.gems.map((g) => g.tier).join(',');
   return GLYPHWORDS.find((w) => w.slots.includes(it.slot) && w.sig.length === it.sockets && w.sig.join(',') === key) || null;
@@ -268,8 +268,8 @@ const nameFor = (base) => base;
 function shapeRelic(it, kind, id, name, lines, maxSock) {
   if (kind === 'cov') {
     it.affixes = (it.affixes || []).filter((a) => a && a.implicit);
-    const lineRarity = it.rarity;
-    for (const [s, k] of lines) it.affixes.push({ s, v: lineValue(s, it.ilvl, k * TUNE[kind], lineRarity), relic: true });
+    const tier = equipmentTierOf(it);
+    for (const [s, k] of lines) it.affixes.push({ s, v: lineValue(s, it.ilvl, k * TUNE[kind], tier), relic: true });
   }
   delete it.legendary; delete it.title; delete it.pre; delete it.suf; delete it.rname; delete it.art; delete it.artCls;
   it.relic = kind; it.rid = id; it.uname = nameFor(name);
@@ -286,10 +286,10 @@ export function makeHeirloom(ilvl, opts = {}) {
   if (!pool.length) return null;
   const H = pick(pool);
   const icon = H.slot === 'weapon' ? WEAPONS[H.base || 'sword']?.icon || 'sword' : H.slot === 'offhand' ? OFFHANDS[H.base || 'shield']?.icon || 'shield' : H.slot === 'ring' ? 'ring' : ARMORS[H.slot]?.icon || H.slot;
-  const it = rollItem(1, { slot: H.slot, rarity: RARITY_COMMON, base: H.base, generic: true });
+  const it = rollItem(1, { slot: H.slot, equipmentTier: EQUIPMENT_TIER_1, base: H.base, generic: true });
   it.req = 1;
   it.tier = 0;
-  it.rarity = RARITY_COMMON;
+  it.rarity = it.equipmentTier = EQUIPMENT_TIER_1;
   it.icon = icon;
   return shapeRelic(it, 'heir', H.id, H.name, [], it.maxSockets);
 }
@@ -298,7 +298,7 @@ export function heirloomPreview(id) {
   const H = HEIRLOOM_BY_ID[id];
   if (!H) return null;
   const icon = H.slot === 'weapon' ? WEAPONS[H.base || 'sword']?.icon || 'sword' : H.slot === 'offhand' ? OFFHANDS[H.base || 'shield']?.icon || 'shield' : H.slot === 'ring' ? 'ring' : ARMORS[H.slot]?.icon || H.slot;
-  return { type: 'gear', relic: 'heir', rid: H.id, uname: H.name, slot: H.slot, base: H.base || H.slot, icon, tier: 0, rarity: RARITY_COMMON, sockets: 0, maxSockets: 0, gems: [], aug: [] };
+  return { type: 'gear', relic: 'heir', rid: H.id, uname: H.name, slot: H.slot, base: H.base || H.slot, icon, tier: 0, equipmentTier: EQUIPMENT_TIER_1, rarity: EQUIPMENT_TIER_1, sockets: 0, maxSockets: 0, gems: [], aug: [] };
 }
 /** A repeatable Covenant piece rolled at the supplied drop level and eligible rarity. */
 export function makeCovenant(ilvl, opts = {}) {
@@ -307,11 +307,11 @@ export function makeCovenant(ilvl, opts = {}) {
   const P = pick(pool);
   const world = opts.world || G.world;
   const activityDepth = Number.isFinite(opts.depth) ? opts.depth : Number(world?.depth) || ilvl;
-  const progressionCap = qualityAtDepth(activityDepth);
-  const maxRarity = Number.isFinite(opts.maxRarity) ? Math.min(progressionCap, opts.maxRarity) : progressionCap;
-  const minRarity = 0;
-  const rarity = Number.isFinite(opts.rarity) && opts.rarity >= minRarity && opts.rarity <= maxRarity ? opts.rarity : undefined;
-  const it = rollItem(ilvl, { slot: P.slot, ...(rarity === undefined ? {} : { rarity }), maxRarity, minRarity, base: P.base, generic: true });
+  const progressionCap = equipmentTierAtDepth(activityDepth);
+  const maxEquipmentTier = Number.isFinite(opts.maxEquipmentTier ?? opts.maxRarity) ? Math.min(progressionCap, opts.maxEquipmentTier ?? opts.maxRarity) : progressionCap;
+  const minEquipmentTier = 0;
+  const equipmentTier = Number.isFinite(opts.equipmentTier ?? opts.rarity) && (opts.equipmentTier ?? opts.rarity) >= minEquipmentTier && (opts.equipmentTier ?? opts.rarity) <= maxEquipmentTier ? (opts.equipmentTier ?? opts.rarity) : undefined;
+  const it = rollItem(ilvl, { slot: P.slot, ...(equipmentTier === undefined ? {} : { equipmentTier }), maxEquipmentTier, minEquipmentTier, base: P.base, generic: true });
   it.cset = P.set;
   return shapeRelic(it, 'cov', P.id, P.name, P.lines, P.slot === 'ring' ? 1 : 3);
 }
@@ -327,13 +327,14 @@ export function maybeRelic(it, boost = 1, eligibleHeirloomIds = [], world = G.wo
   if (!it || it.type !== 'gear' || it.relic) return it;
   const knownSet = new Set(eligibleHeirloomIds || []);
   const heirloomAvailable = HEIRLOOMS.some((h) => knownSet.has(h.id) && h.slot === it.slot);
-  if (heirloomAvailable && chance(it.rarity >= 4 ? 0.25 : 0.12)) {
+  if (heirloomAvailable && chance(equipmentTierOf(it) >= 4 ? 0.25 : 0.12)) {
     const pool = HEIRLOOMS.filter((h) => h.slot === it.slot && knownSet.has(h.id));
     const h = pool.length ? makeHeirloom(1, { id: pick(pool).id, includeSpecial: true }) : null;
     if (h) return h;
   }
   if (chance(0.04 * boost)) {
-    const c = makeCovenant(it.ilvl, { slot: it.slot, rarity: it.rarity, maxRarity: it.rarity, world });
+    const tier = equipmentTierOf(it);
+    const c = makeCovenant(it.ilvl, { slot: it.slot, equipmentTier:tier, maxEquipmentTier:tier, world });
     if (c) return c;
   }
   return it;
@@ -378,7 +379,7 @@ export function relicBonuses(equip) {
     if (!it) continue;
     power(POW(it));
     const gw = glyphOf(it);
-    if (gw && gw.power) { power(POWERS[gw.power]); itemPowers.push({ slot, glyph: gw.name, power: gw.power, ilvl: it.ilvl, rarity: it.rarity }); }
+    if (gw && gw.power) { power(POWERS[gw.power]); itemPowers.push({ slot, glyph: gw.name, power: gw.power, ilvl: it.ilvl, equipmentTier: equipmentTierOf(it) }); }
   }
   for (const [id, w] of Object.entries(wornSets(equip))) {
     const C = COVENANT_BY_ID[id];

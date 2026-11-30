@@ -171,7 +171,7 @@ import { hit, kill } from './combat.js';
 import { makeRaidBoss, RAID_BOSSES } from './raid.js';
 import { ART_BY_ID } from '../data/bestiary.js';
 import { applyBossMechanics } from './phobosbosses.js';
-import { dropChest, GroundItem, dropEndgameCompletionRewards, ensureEndgameCompletionChest } from './loot.js';
+import { dropChest, GroundItem, dropEndgameCompletionRewards, ensureEndgameCompletionChest, endgameCompletionChestCurrentTierChance } from './loot.js';
 import { initializeCharacterLootFilters } from './lootfilter.js';
 import { renderWorld, drawMinimap, preloadTownSheets, releaseTownSheets, propReach } from './render.js';
 import { controls } from './controls.js';
@@ -577,12 +577,15 @@ export const game = {
     const run = world?.endgameRun, result = world?.endgameCompletionResult || run?.result;
     if (!run) return null;
     const progress = endgameRunProgress(run);
+    const rewardBonus = result?.timed ? endgameRewardBonus(result.awards, { upgradePct:G.player?.st?.markEndgameRewards || 0 }) : { goldPct:0,xpPct:0,performancePoints:0,performanceRewardRank:0,bonusChestItems:0 };
     return { runId: run.id, biome: run.biome, name: world.biome?.name || run.biome, variant: run.variant,
       depth: run.depth, timed: !!run.timed, expired: !!run.expired, elapsedMs: run.elapsedMs,
       limitMs: run.limitMs, remainingMs: Math.max(0, run.limitMs-run.elapsedMs),
       forcesDefeated: run.forcesDefeated, forcesTotal: run.forcesTotal, forcePct: Math.floor(progress.forces*100), requiredForces: Math.round(run.requiredForces*100),
       bossDefeated: run.bossDefeated, bossTotal: run.bossTotal, deaths: run.stats?.deaths||0,
-      awards: result?.awards || [], rewardBonus: result?.timed ? endgameRewardBonus(result.awards, { upgradePct:G.player?.st?.markEndgameRewards || 0 }) : { goldPct:0,xpPct:0,bonusChestItems:0 },
+      awards: result?.awards || [], rewardBonus,
+      performanceRewardRank:run.timed ? Number((world?.endgameRewardPayout || run.rewardPayout)?.performanceRewardRank ?? rewardBonus.performanceRewardRank) || 0 : 0,
+      currentTierChance:run.timed ? endgameCompletionChestCurrentTierChance((world?.endgameRewardPayout || run.rewardPayout)?.performanceRewardRank ?? rewardBonus.performanceRewardRank) : 0,
       bonusChestItems:run.timed ? Math.max(0, Number((world?.endgameRewardPayout || run.rewardPayout)?.bonusChestItems ?? run.completionChest?.count) || 0) : 0,
       completionChestGold:run.timed ? Math.max(0, Math.floor(Number(run.completionChest?.gold) || 0)) : 0,
       keys: run.timed ? 1 : 0, nextDepth: world.endgameNextDepthUnlocked || null,

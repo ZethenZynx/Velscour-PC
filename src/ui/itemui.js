@@ -3,7 +3,7 @@ import { G } from '../state.js';
 import { el, escapeHtml, fmtInt, fmtDmg } from '../core/util.js';
 import { shownWeapon, shownDmg, heroDmgLevel } from '../data/depth.js';
 import { SKILLS, effLevel } from '../data/skills.js';
-import { itemName, itemBaseLine, itemColor, itemStats, itemDmg, itemArmor, statLabel, RARITY, GEMS, gemStats, gemName, LEGENDARY, legendaryDesc, powerLevel, itemSellValue, SLOT_NAMES, POTION_INFO, MAX_GEM_TIER, augTarget, itemReqStat, charEffectiveStat, STAT_NAMES, slotFor, RING_SLOTS, equipmentClassIds } from '../data/items.js';
+import { itemName, itemBaseLine, itemColor, itemStats, itemDmg, itemArmor, statLabel, EQUIPMENT_TIERS, equipmentTierOf, GEMS, gemStats, gemName, LEGENDARY, legendaryDesc, powerLevel, itemSellValue, SLOT_NAMES, POTION_INFO, MAX_GEM_TIER, augTarget, itemReqStat, charEffectiveStat, STAT_NAMES, slotFor, RING_SLOTS, equipmentClassIds } from '../data/items.js';
 import { AUGMENTS } from '../data/rings.js';
 import { elem } from '../gfx/vfx.js';
 import { CLASSES } from '../data/classes.js';
@@ -49,10 +49,10 @@ export function itemCell(item) {
   }
   if (item.unid) d.appendChild(el('span', 'upg', '?'));
   if (item.type === 'gear') {
-    const tier = Math.max(1, Math.min(RARITY.length, Number(item.rarity) + 1 || 1));
+    const tier = equipmentTierOf(item) + 1;
     const badge = el('span', 'quality-tier', 'T' + tier);
     badge.title = `Tier ${tier}`;
-    badge.style.color = RARITY[tier - 1]?.color || '#fff';
+    badge.style.color = EQUIPMENT_TIERS[tier - 1]?.color || '#fff';
     d.appendChild(badge);
   }
   if (item.locked) { const k = el('span', 'lockb', '🔒'); k.title = 'Locked'; d.appendChild(k); }
@@ -64,7 +64,7 @@ export function rarityClass(item) {
   if (item.type === 'gem') return GEMS[item.gem].sigil ? 'rsig' : ''; // Gems keep their own artwork; gear quality tiers do not tint their slots.
   if (item.type !== 'gear') return 'r0';
   if (item.relic) return 'r' + item.relic;
-  return glyphOf(item) ? 'rglyph' : 'r' + item.rarity;
+  return glyphOf(item) ? 'rglyph' : 'r' + equipmentTierOf(item);
 }
 
 export function itemTooltip(item, opts = {}) {
@@ -108,9 +108,9 @@ export function itemTooltip(item, opts = {}) {
       // hard-coded Tier 20 label made correctly scaled low-Rift pieces look like
       // max-tier drops even though their actual rarity was lower.
       const qualityLabel = item.relic === 'cov'
-        ? `<b style="color:${RELIC_COLORS.cov}">Covenant Set · ${RARITY[item.rarity]?.name || 'Tier 1'}</b>`
-        : kind ? `<b style="color:${RELIC_COLORS[kind]}">${RELIC_NAMES[kind]}</b>` : RARITY[item.rarity].name;
-      h += `<div class="tt-base">${escapeHtml(itemBaseLine(item))} · ${qualityLabel} ${SLOT_NAMES[item.slot]} · iLvl ${item.ilvl} · <span title="Item level + the rarity's worth in levels: what the item's numbers are rolled at">Power ${powerLevel(item.ilvl, item.rarity)}</span></div>`;
+        ? `<b style="color:${RELIC_COLORS.cov}">Covenant Set · ${EQUIPMENT_TIERS[equipmentTierOf(item)]?.name || 'Tier 1'}</b>`
+        : kind ? `<b style="color:${RELIC_COLORS[kind]}">${RELIC_NAMES[kind]}</b>` : EQUIPMENT_TIERS[equipmentTierOf(item)].name;
+      h += `<div class="tt-base">${escapeHtml(itemBaseLine(item))} · ${qualityLabel} ${SLOT_NAMES[item.slot]} · iLvl ${item.ilvl} · <span title="Item level plus its equipment tier's power contribution">Power ${powerLevel(item.ilvl, equipmentTierOf(item))}</span></div>`;
       if (item.slot === 'weapon' || item.slot === 'offhand') {
         const equipClasses = equipmentClassIds(item).filter((id) => CLASSES[id]);
         if (equipClasses.length) {

@@ -9,7 +9,7 @@ import { ambush } from './mayhem.js';
 import { makeMonster } from './monster.js';
 import { pickMonsterArchetype } from './monsterroster.js';
 import { GroundItem, dropChest, rollGroundItem, rollGroundGem } from './loot.js';
-import { GEMS, goldPile, goldScale, itemName, rarityAt } from '../data/items.js';
+import { GEMS, goldPile, goldScale, itemName, equipmentTierAtIlvl } from '../data/items.js';
 import { depthLevel } from '../data/depth.js';
 import { UI } from '../ui/ui.js';
 import { shrineBuffDescription, shrineFloatingMessage, showShrineActivationMessage } from './shrineeffects.js';
@@ -90,6 +90,10 @@ function makeClaimKey(world) {
   return `${world.biome?.id || 'special'}:${area}`;
 }
 function rewardScale(o) { return rar(o.rarity).scale; }
+// Shrine/reliquary quality is its own six-step event rating. Convert it to a
+// minimum equipment tier numerically; equipment drop selection never depends
+// on the event's legacy rarity label.
+function reliquaryMinEquipmentTier(o) { return Math.max(3, Math.min(5, Number(o?.rarity) || 0)); }
 export function reliquaryEquipmentChance(rarity) {
   return rarity >= 4 ? 1 : Math.min(1, 0.65 * (RARITIES[rarity]?.scale || 1));
 }
@@ -111,7 +115,7 @@ function addBuff(p, o, name, color, stats, duration = 45, extra = {}) {
 function rewardChest(world, o, count = 1, rarity = null) {
   const p = G.player, depth = world.depth || G.char?.depth || 1;
   for (let i=0;i<count;i++) dropChest(world,{x:o.x+rand(-.35,.35),y:o.y+rand(-.35,.35),rare:true,chestRarity:rarity},depth);
-  if (chance(0.16*rewardScale(o))) world.addLoot(new GroundItem(o.x,o.y+0.3,'item',{item:rollGroundItem(level(world)+2,{world,rarity:rarityAt(level(world)+2,rar(o.rarity).name==='Mythic'?5:rar(o.rarity).name==='Legendary'?4:3),mf:G.player?.st.magicFind||0})}));
+  if (chance(0.16*rewardScale(o))) world.addLoot(new GroundItem(o.x,o.y+0.3,'item',{item:rollGroundItem(level(world)+2,{world,equipmentTier:equipmentTierAtIlvl(level(world)+2,reliquaryMinEquipmentTier(o)),mf:G.player?.st.magicFind||0})}));
 }
 function goldReward(world,o,mult=1) {
   const d=level(world), amount=Math.max(1,Math.round(goldPile(d)*goldScale(d)*mult*rewardScale(o)));
@@ -282,7 +286,7 @@ function sacrificeEquipment(world,o) {
     if(o.opened||!c.bag[index])return;
     UI.confirm('Confirm sacrifice',`Destroy ${itemName(item)} and receive a randomized replacement?`,()=>{
       if(G.world!==world||o.opened||!c.bag[index])return;c.bag[index]=null;
-      const replacement=rollGroundItem(level(world)+2,{world,rarity:rarityAt(level(world)+2,rar(o.rarity).name==='Mythic'?5:rar(o.rarity).name==='Legendary'?4:3),mf:G.player.st.magicFind});
+      const replacement=rollGroundItem(level(world)+2,{world,equipmentTier:equipmentTierAtIlvl(level(world)+2,reliquaryMinEquipmentTier(o)),mf:G.player.st.magicFind});
       world.addLoot(new GroundItem(o.x,o.y+.3,'item',{item:replacement}));used(world,o,`Equipment transmuted; ${itemName(replacement)} granted`);UI.log(`The stone consumes the offering and shapes ${itemName(replacement)}.`,o.color);
     },'Sacrifice','Keep item');
   }})),{label:'Leave'}]});

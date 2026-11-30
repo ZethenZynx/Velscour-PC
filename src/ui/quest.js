@@ -108,7 +108,7 @@ export function renderQuest(body) {
           h += step(beat.completed, `${escapeHtml(beat.title)} — ${escapeHtml(progress)}${timer}`);
         }
         h += step(sc.phase === 'guardian' || sc.completed, 'Defeat the final guardian.');
-        h += step(sc.completed, sc.completed ? 'The exit is open - descend or return to town.' : 'Clear each scenario shrine, then defeat the final guardian to open the exit. Every area grants fine gear (Epic or better once deep enough).');
+        h += step(sc.completed, sc.completed ? 'The exit is open - descend or return to town.' : 'Clear each scenario shrine, then defeat the final guardian to open the exit. Every area grants fine gear (Tier 4 or better once deep enough).');
       } else {
       h += step(sc.active || sc.completed, `Activate the glowing scenario shrine: <b>${escapeHtml(sc.title)}</b>.`);
       let progress = sc.description;

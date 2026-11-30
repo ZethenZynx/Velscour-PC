@@ -2,7 +2,7 @@
 import { CLASSES } from '../data/classes.js';
 import { chooseDungeonAffix, normalizeDungeonAffixIds } from '../data/dungeonaffixes.js';
 import { MAX_LEVEL, MAX_DEPTH, FINAL_DEPTH } from '../data/depth.js';
-import { rollItem, HOLLOW, WEAPONS, OFFHANDS, ARMORS, MATERIALS, AFFIX_BY_STAT, affixValue, powerLevel, tierOf, itemReqStat, charEffectiveStat, armsReason, augTarget, affixScale, flatDmgValue, LINE_MULT, PERK_MULT } from '../data/items.js';
+import { rollItem, HOLLOW, WEAPONS, OFFHANDS, ARMORS, MATERIALS, EQUIPMENT_TIERS, equipmentTierOf, AFFIX_BY_STAT, affixValue, powerLevel, tierOf, itemReqStat, charEffectiveStat, armsReason, augTarget, affixScale, flatDmgValue, LINE_MULT, PERK_MULT } from '../data/items.js';
 import { SCOPE_MUL, augPower, augmentable, AUGMENTS } from '../data/rings.js';
 import { SKILLS, CLASS_SKILLS, MAX_SKILL_LEVEL } from '../data/skills.js';
 import { TALENTS, isTalentLockedByChoice, isTalentPrereqMet } from '../data/talents.js';
@@ -371,14 +371,14 @@ export function newCharData(classId, name) {
     heresy: { on: [] }, heresyEncounterContext: null, rifts: { open: 1, best: 0, cleared: {}, bestTime: {}, runs: 0, fails: 0, deaths: 0 }, keys: 0, unbound: { wins: 0, best: 0 }, unboundExploration: { depth: 1, deepest: 1, cleared: {} }, sigilDropLevels: [], experienceMarks: { earned: 0, xp: 0 }, infernalMarkReconciliationV1: true, // new heroes use current rules without a retroactive award
     kills: 0, deaths: 0, created: Date.now(), lastPlayed: Date.now(), tips: {}, critterTutorialSeen: false, critterArrowEncounters: 0, wdmg: 1,
   };
-  c.equip.weapon = rollItem(1, { slot: 'weapon', base: C.weapon, rarity: 0 });
+  c.equip.weapon = rollItem(1, { slot: 'weapon', base: C.weapon, equipmentTier: 0 });
   c.equip.weapon.affixes = c.equip.weapon.affixes.filter((a) => a.implicit);
-  if (C.offhand) { c.equip.offhand = rollItem(1, { slot: 'offhand', base: C.offhand, rarity: 0 }); }
+  if (C.offhand) { c.equip.offhand = rollItem(1, { slot: 'offhand', base: C.offhand, equipmentTier: 0 }); }
   else if (classId === 'rogue') {
-    c.equip.offhand = rollItem(1, { slot: 'weapon', base: 'dagger', rarity: 0 });
+    c.equip.offhand = rollItem(1, { slot: 'weapon', base: 'dagger', equipmentTier: 0 });
     c.equip.offhand.affixes = c.equip.offhand.affixes.filter((a) => a.implicit);
   }
-  c.equip.body = rollItem(1, { slot: 'body', rarity: 0 });
+  c.equip.body = rollItem(1, { slot: 'body', equipmentTier: 0 });
   c.equip.body.affixes = [];
   if (['monk', 'rogue', 'ninja'].includes(classId)) c.equip.body.look = [1, 0, -1, 2];
   c.equip.weapon.sockets = 1;
@@ -402,7 +402,12 @@ function migrateLegacyGearItem(it) {
   it.tier = !convertedLegacyLevel && Number.isInteger(savedTier) && savedTier >= 0 && savedTier < MATERIALS.length
     ? savedTier : tierOf(it.ilvl);
   it.req = Math.min(it.ilvl, MAX_LEVEL);
-  const rar = it.rarity || 0;
+  // Tier 1–20 is authoritative. `rarity` remains a synchronized compatibility
+  // field for existing saves and imports from older game builds.
+  const savedEquipmentTier = Number(it.equipmentTier ?? it.rarity);
+  it.equipmentTier = Number.isInteger(savedEquipmentTier) ? Math.max(0, Math.min(EQUIPMENT_TIERS.length - 1, savedEquipmentTier)) : 0;
+  it.rarity = it.equipmentTier;
+  const rar = it.equipmentTier;
   const pl = powerLevel(it.ilvl, rar);
   if (it.slot === 'weapon') {
     const W = WEAPONS[it.base] || WEAPONS.sword;
@@ -510,7 +515,7 @@ function eachGear(o, fn, depth = 0) {
   for (const k in o) if (o[k] && typeof o[k] === 'object') eachGear(o[k], fn, depth + 1);
 }
 function rescaleFlatDmg(it, a) {
-  const pl = powerLevel(it.ilvl || 1, it.rarity || 0), A = AFFIX_BY_STAT.flatDmg;
+  const pl = powerLevel(it.ilvl || 1, equipmentTierOf(it)), A = AFFIX_BY_STAT.flatDmg;
   const roll = Math.max(0, Math.min(1, ((a.v || 1) / (affixScale(A.sc, pl) * (a.perk ? PERK_MULT : LINE_MULT)) - A.min) / (A.max - A.min)));
   a.v = flatDmgValue(roll, pl, a.perk);
 }
@@ -791,7 +796,7 @@ export function migrate(c) {
   // "+N Weapon Damage" moved onto the weapon damage curve: old lines keep their roll, at the new scale
   if (!c.wdmg) { eachGear(c, (it) => { for (const a of it.affixes || []) if (a.s === 'flatDmg') rescaleFlatDmg(it, a); }); c.wdmg = 1; }
   // plain (Common) gear takes more sockets now, as Glyphword bases (data/items.js HOLLOW)
-  for (const it of [...Object.values(c.equip || {}), ...(c.bag || []), ...(c.stash || [])]) if (it && it.type === 'gear' && it.rarity === 0 && !it.relic && HOLLOW[it.slot] > (it.maxSockets || 0)) it.maxSockets = HOLLOW[it.slot];
+  for (const it of [...Object.values(c.equip || {}), ...(c.bag || []), ...(c.stash || [])]) if (it && it.type === 'gear' && equipmentTierOf(it) === 0 && !it.relic && HOLLOW[it.slot] > (it.maxSockets || 0)) it.maxSockets = HOLLOW[it.slot];
   // Sky Battle cut scenes watched ('<story or base>:<scene>'): seen ones play at 20x. A hero who fought one before this
   // was kept has seen the weathers' scenes.
   if (!c.skySeen) c.skySeen = c.lastSkyVariant ? Object.fromEntries(['intro', 'mid', 'parley', 'hooks', 'victory'].map((n) => [`base:${n}`, 1])) : {};

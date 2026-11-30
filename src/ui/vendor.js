@@ -9,8 +9,8 @@ import { addToBag } from '../game/player.js';
 import { emptyEquipSlot } from '../game/autoequip.js';
 import { noteFind } from '../game/reliquary.js';
 import {
-  rollItem, rollGem, rollRarity, makeGem, itemValue, itemSellValue, itemName, itemColor, upgradeCost, socketCost, enchantCost, unsocketCost,
-  rerollAffixes, addAffix, RARITY, RARITY_EPIC, rarityAt, qualityAtDepth, POTION_PRICE, POTION_INFO, GEMS, gemName, SLOT_NAMES, WEAPONS, MAX_GEM_TIER, gemFuseCost, gemRefineCost, slotFor, gemMaxTier, sigilFuseCost,
+  rollItem, rollGem, rollEquipmentTier, makeGem, itemValue, itemSellValue, itemName, itemColor, upgradeCost, socketCost, enchantCost, unsocketCost,
+  rerollAffixes, addAffix, EQUIPMENT_TIERS, equipmentTierAtIlvl, equipmentTierAtDepth, POTION_PRICE, POTION_INFO, GEMS, gemName, SLOT_NAMES, WEAPONS, MAX_GEM_TIER, gemFuseCost, gemRefineCost, slotFor, gemMaxTier, sigilFuseCost, equipmentTierOf,
 } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { potionIcon } from '../core/assets.js';
@@ -36,20 +36,20 @@ export const Vendor = {
     // stock is level-appropriate and follows the campaign depth's quality unlocks
     const lvl = Math.max(1, c.level);
     const cls = CLASSES[c.classId];
-    const qualityCap = qualityAtDepth(c.depth || 1);
-    const shopRarity = () => rarityAt(lvl, rollRarity(0, 0, lvl, qualityCap));
+    const qualityCap = equipmentTierAtDepth(c.depth || 1);
+    const shopRarity = () => equipmentTierAtIlvl(lvl, rollEquipmentTier(0, 0, lvl, qualityCap));
     const weapons = [];
     for (let i = 0; i < 16; i++) {
       const slot = i < 12 ? 'weapon' : 'offhand';
       const base = slot === 'weapon' && i < 4 ? cls.weapon : slot === 'offhand' && i === 12 && cls.offhand ? cls.offhand : undefined;
-      weapons.push(rollItem(Math.max(1, lvl + randi(-2, 0)), { slot, rarity: rarityAt(lvl, shopRarity()), base: base && (slot === 'weapon' ? WEAPONS[base] && base : base) }));
+      weapons.push(rollItem(Math.max(1, lvl + randi(-2, 0)), { slot, equipmentTier: equipmentTierAtIlvl(lvl, shopRarity()), base: base && (slot === 'weapon' ? WEAPONS[base] && base : base) }));
     }
     const armor = [];
-    for (let i = 0; i < 18; i++) armor.push(rollItem(Math.max(1, lvl + randi(-2, 0)), { slot: ['head', 'body', 'hands', 'legs', 'feet', 'offhand'][i % 6], rarity: rarityAt(lvl, shopRarity()), base: i % 6 === 5 ? 'shield' : undefined }));
+    for (let i = 0; i < 18; i++) armor.push(rollItem(Math.max(1, lvl + randi(-2, 0)), { slot: ['head', 'body', 'hands', 'legs', 'feet', 'offhand'][i % 6], equipmentTier: equipmentTierAtIlvl(lvl, shopRarity()), base: i % 6 === 5 ? 'shield' : undefined }));
     const gems = [];
     for (let i = 0; i < 14; i++) gems.push(rollGem(Math.max(1, Math.max(c.level, depthLevel(c.depth || 1)) - 5)));
     const rings = [];
-    for (let i = 0; i < 10; i++) rings.push(rollItem(Math.max(1, lvl + randi(-2, 0)), { slot: 'ring', rarity: rarityAt(lvl, Math.max(1, shopRarity())) }));
+    for (let i = 0; i < 10; i++) rings.push(rollItem(Math.max(1, lvl + randi(-2, 0)), { slot: 'ring', equipmentTier: equipmentTierAtIlvl(lvl, Math.max(1, shopRarity())) }));
     this.stock = { weapons, armor, gems, rings };
   },
 
@@ -192,7 +192,7 @@ export const Vendor = {
       if (UI.selected && UI.selected.where === ref.where && UI.selected.idx === ref.idx && !curSlot) UI.selected = null;
       changed();
     };
-    if ((it.type === 'gear' && it.rarity >= RARITY_EPIC) || (it.type === 'sheet' && it.inked)) UI.confirm('Sell item?', `Sell <span style="color:${itemColor(it)}">${escapeHtml(itemName(it))}</span> for ${fmtInt(price)} gold?`, sellIt, 'Sell');
+    if ((it.type === 'gear' && equipmentTierOf(it) >= 3) || (it.type === 'sheet' && it.inked)) UI.confirm('Sell item?', `Sell <span style="color:${itemColor(it)}">${escapeHtml(itemName(it))}</span> for ${fmtInt(price)} gold?`, sellIt, 'Sell');
     else sellIt();
     return true;
   },
@@ -205,7 +205,7 @@ export const Vendor = {
     const price = (it) => sellPrice(itemSellValue(it));
     const total = sold.reduce((a, { it }) => a + price(it), 0);
     const gems = sold.reduce((a, { it }) => a + it.gems.length, 0);
-    const kinds = RARITY.map((r) => ({ r, n: sold.filter(({ it }) => it.rarity === r.id).length })).filter((k) => k.n).reverse()
+    const kinds = EQUIPMENT_TIERS.map((r) => ({ r, n: sold.filter(({ it }) => equipmentTierOf(it) === r.id).length })).filter((k) => k.n).reverse()
       .map((k) => `<span style="color:${k.r.color}">${k.n} ${k.r.name}</span>`).join(' · ');
     UI.confirm('Sell all gear?', `Sell <b>${sold.length}</b> piece${sold.length > 1 ? 's' : ''} of gear for <span class="gold-text">${fmtInt(total)} gold</span>?<br>${kinds}` +
       `<br><span class="dim">Gems in your Gem Bag are kept${gems ? `; ${gems} socketed gem${gems > 1 ? 's go' : ' goes'} with ${gems > 1 ? 'their' : 'its'} gear` : ''}. Equipped gear and locked items are not sold.</span>`, () => {
@@ -365,7 +365,7 @@ export const Vendor = {
     }, (data) => data.type === 'item' && (data.where === 'bag' || data.where === 'equip'));
     const head = el('div', 'row');
     head.appendChild(slot);
-    head.appendChild(el('div', '', it && it.type === 'gear' ? `<b style="color:${itemColor(it)}">${escapeHtml(itemName(it))}</b><div class="dim">${RARITY[it.rarity].name} · iLvl ${it.ilvl}${it.upg ? ` · +${it.upg}` : ''} · Sockets ${it.sockets}/${it.maxSockets}</div>` : '<span class="dim">Select or drag an item (bag or equipped) here.</span>'));
+    head.appendChild(el('div', '', it && it.type === 'gear' ? `<b style="color:${itemColor(it)}">${escapeHtml(itemName(it))}</b><div class="dim">${EQUIPMENT_TIERS[equipmentTierOf(it)].name} · iLvl ${it.ilvl}${it.upg ? ` · +${it.upg}` : ''} · Sockets ${it.sockets}/${it.maxSockets}</div>` : '<span class="dim">Select or drag an item (bag or equipped) here.</span>'));
     box.appendChild(head);
     const btn = (label, cost, can, fn) => {
       cost = buyPrice(cost);
@@ -384,8 +384,8 @@ export const Vendor = {
         const affs = Array.isArray(it.affixes) ? it.affixes : (it.affixes = []);
         btn('Reroll all affixes', enchantCost(it, false), affs.some((a) => !a.implicit), () => { rerollAffixes(it); sfx('arcane'); });
         const n = affs.filter((a) => !a.implicit).length;
-        btn('Add an affix', enchantCost(it, true), n < RARITY[it.rarity].affixes[1] + 1, () => { if (addAffix(it)) sfx('arcane'); });
-        box.appendChild(el('div', 'dim', `Max affixes for ${RARITY[it.rarity].name}: ${RARITY[it.rarity].affixes[1] + 1}.`));
+        btn('Add an affix', enchantCost(it, true), n < EQUIPMENT_TIERS[equipmentTierOf(it)].affixes[1] + 1, () => { if (addAffix(it)) sfx('arcane'); });
+        box.appendChild(el('div', 'dim', `Max affixes for ${EQUIPMENT_TIERS[equipmentTierOf(it)].name}: ${EQUIPMENT_TIERS[equipmentTierOf(it)].affixes[1] + 1}.`));
       } else if (kind === 'socket') {
         btn(`Add socket (${it.sockets}/${it.maxSockets})`, socketCost(it), it.sockets < it.maxSockets, () => { it.sockets++; sfx('thud'); });
         btn('Remove all gems', unsocketCost(it), it.gems.length > 0, () => {
@@ -393,7 +393,7 @@ export const Vendor = {
           it.gems = [];
           sfx('gold');
         });
-        box.appendChild(el('div', 'dim', `Sockets by tier: ${RARITY.map((r) => `${r.name} ${r.sockets}`).join(', ')}. Tier 1 items take up to 6 (weapons, body armor), 4 (helms, off-hands, legs) or 3 (hands, feet): bases for Glyphwords.`));
+        box.appendChild(el('div', 'dim', `Sockets by tier: ${EQUIPMENT_TIERS.map((r) => `${r.name} ${r.sockets}`).join(', ')}. Tier 1 items take up to 6 (weapons, body armor), 4 (helms, off-hands, legs) or 3 (hands, feet): bases for Glyphwords.`));
       }
     }
     body.appendChild(box);
@@ -418,11 +418,11 @@ export const Vendor = {
             slot,
             mf: G.player.st.magicFind + 120,
             bonus: 0.5,
-            maxRarity: Math.min(qualityAtDepth(c.depth || 1) + (chance(0.05) ? 1 : 0), RARITY.length - 1),
+            maxEquipmentTier: Math.min(equipmentTierAtDepth(c.depth || 1) + (chance(0.05) ? 1 : 0), EQUIPMENT_TIERS.length - 1),
           });
         if (!addToBag(c, it)) { UI.log('Inventory full.', '#ff8080'); sfx('error'); return; }
         c.gold -= cost;
-        sfx(it.rarity >= RARITY_EPIC ? 'levelup' : 'gold');
+        sfx(equipmentTierOf(it) >= 3 ? 'levelup' : 'gold');
         UI.log(`The gamble reveals: <span style="color:${itemColor(it)}">${escapeHtml(itemName(it))}</span>!`);
         changed();
       };

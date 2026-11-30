@@ -11,7 +11,7 @@
 // State: p._ninjaGear (the blade's angle and the sticks' points); nothing else is kept.
 import { G } from '../state.js';
 import { isoX, isoY } from '../core/view.js';
-import { shownEquip } from '../data/items.js';
+import { shownEquip, equipmentTierOf } from '../data/items.js';
 import { heldSetOf, heldElement } from '../data/held.js';
 import { heldFree, heldFists, setHeldLive } from './heldart.js';
 import { drawHeldModel3D, heldModel3DReady } from './heldmodel3d.js';
@@ -169,7 +169,7 @@ export function ninjaGearLayer(ctx, p, layer, art) {
   // the katana in his right fist
   const it = eq.weapon, pose = stance(p, S, dt);
   if (katanaOf(it) && heldModel3DReady(it, 'ninja')) {
-    const [gx, gy] = local(F.R[0], F.R[1]), unit = s * N.scale, el = heldElement(it) || heldFree(it, 'ninja')?.element || 'shadow', R = it.rarity | 0;
+    const [gx, gy] = local(F.R[0], F.R[1]), unit = s * N.scale, el = heldElement(it) || heldFree(it, 'ninja')?.element || 'shadow', R = equipmentTierOf(it);
     ctx.save();
     if (p.alpha !== undefined) ctx.globalAlpha = p.alpha;
     ctx.translate(art.x, art.y); if (art.flip) ctx.scale(-1, 1); ctx.rotate(rot); ctx.scale(sx, sy);

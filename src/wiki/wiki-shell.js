@@ -207,7 +207,7 @@ export async function ensureOmniIndex() {
     for (const [id, power] of Object.entries(itemsMod.LEGENDARY || {})) {
       entries.push({ cat: 'Gear & Relics', badge: 'Legendary Power', title: power.name || id, sub: power.desc || '', keywords: `${power.name || id} ${power.desc || ''} legendary power`.toLowerCase(), href: `gear.html?tab=arsenal&q=${encodeURIComponent(power.name || id)}` });
     }
-    for (const tier of itemsMod.RARITY || []) {
+    for (const tier of itemsMod.EQUIPMENT_TIERS || []) {
       entries.push({ cat: 'Equipment', badge: 'Tier', title: tier.name, sub: `Unlocks at Depth ${tier.minDepth}`, keywords: `${tier.name} equipment tier depth ${tier.minDepth}`.toLowerCase(), href: `gear.html?tab=arsenal&q=${encodeURIComponent(tier.name)}` });
     }
     for (const affix of itemsMod.AFFIXES || []) {

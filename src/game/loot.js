@@ -6,7 +6,7 @@ import { sfx } from '../core/audio.js';
 import { spawn, glowSprite, floatText, addLight, elem } from '../gfx/vfx.js';
 import { replacementIcon } from '../core/replacementart.js';
 import { pixelSprite, gemIcon, goldIcon, ringIcon } from '../gfx/pixelart.js';
-import { rollItem, rollGem, itemName, itemColor, goldPile, goldScale, MATERIALS, GEMS, potionItem, RARITY_COLORS, RARITY_RARE, RARITY_EPIC, RARITY_LEGENDARY, qualityAtDepth, rarityAt, tierOf } from '../data/items.js';
+import { rollItem, rollGem, itemName, itemColor, goldPile, goldScale, MATERIALS, GEMS, potionItem, EQUIPMENT_TIERS, EQUIPMENT_TIER_COLORS, equipmentTierOf, equipmentTierAtDepth, equipmentTierAtIlvl, equipmentTierUnlock, tierOf } from '../data/items.js';
 import { potionIcon } from '../core/assets.js';
 import { artIcon } from '../core/classart.js';
 import { gearIcon } from '../core/gearart.js';
@@ -26,8 +26,9 @@ import { canDropNaturalSigil, naturalSigilDropChance, recordNaturalSigilDrop } f
 import { findReachableInteractableSpot } from '../core/interactable-hit.js';
 import { recordEndgameLootAccounting } from './endgame-run.js';
 
-/** Highest quality unlocked for ground drops at this campaign depth. */
-export function groundDropRarityCap(depth) { return qualityAtDepth(Math.max(1, depth || 1)); }
+/** Highest equipment tier unlocked for ground drops at this depth. */
+export function groundDropEquipmentTierCap(depth) { return equipmentTierAtDepth(Math.max(1, depth || 1)); }
+export const groundDropRarityCap = groundDropEquipmentTierCap; // compatibility alias for external integrations
 
 /** Progression depth for a ground reward. */
 export function groundRewardDepth(world = G.world, fallbackDepth = 1) {
@@ -55,7 +56,7 @@ export function rollOrbKind(rejuvenationChance = 0.05, furyChance = 0.02, health
   return chance(healthChance) ? 'orb_hp' : 'orb_mp';
 }
 
-/** Roll gear drops at the character's level and current depth's quality cap. Keep vendor rolls on rollItem. */
+/** Roll gear drops at the character's level and current depth's equipment-tier cap. Keep vendor rolls on rollItem. */
 export function rollGroundItem(ilvl, opts = {}) {
   // Use the world that owns the reward, not an unrelated/stale global world.
   // Always use the owning world so queued rewards cannot inherit a stale depth.
@@ -63,12 +64,44 @@ export function rollGroundItem(ilvl, opts = {}) {
   const level = G.char?.level;
   const depth = world?.depth > 0 ? world.depth : G.char?.depth ?? 1;
   const progressionDepth = groundRewardDepth(world, depth);
-  const depthCap = groundDropRarityCap(progressionDepth);
-  const requestedCap = Number.isFinite(rollOpts.maxRarity) ? rollOpts.maxRarity : depthCap;
-  const rarityCap = Math.max(0, Math.min(depthCap, requestedCap));
-  const rarityFloor = Math.min(rarityCap, Number.isFinite(rollOpts.minRarity) ? rollOpts.minRarity : 0);
-  const finalOpts = { ...rollOpts, maxRarity: rarityCap, minRarity: rarityFloor };
-  return rollItem(level == null ? ilvl : Math.min(ilvl, level), finalOpts);
+  const depthCap = groundDropEquipmentTierCap(progressionDepth);
+  const requestedCap = Number.isFinite(rollOpts.maxEquipmentTier) ? rollOpts.maxEquipmentTier : Number.isFinite(rollOpts.maxRarity) ? rollOpts.maxRarity : depthCap;
+  let tierCap = Math.max(0, Math.min(depthCap, requestedCap));
+  const tierFloor = Math.min(tierCap, Number.isFinite(rollOpts.minEquipmentTier) ? rollOpts.minEquipmentTier : Number.isFinite(rollOpts.minRarity) ? rollOpts.minRarity : 0);
+  const itemIlvl = level == null ? ilvl : Math.min(ilvl, level);
+  const explicitTierRequest = Number.isFinite(rollOpts.equipmentTier) || Number.isFinite(rollOpts.rarity) || Number.isFinite(rollOpts.maxEquipmentTier) || Number.isFinite(rollOpts.minEquipmentTier) || Number.isFinite(rollOpts.maxRarity) || Number.isFinite(rollOpts.minRarity);
+  const infiniteRun = world?.kind === 'dungeon' && progressionDepth > 100 && world.endgameRun?.timed && !explicitTierRequest && !rollOpts.skipEndgameTierRebalance;
+  let finalOpts = { ...rollOpts, maxEquipmentTier: tierCap, minEquipmentTier: tierFloor };
+  if (infiniteRun) {
+    // Infinite Endgame treats each of the 20 equipment tiers independently.
+    // About 6–14% of eligible equipment rolls select the current tier, ramping
+    // across its 25-depth bracket; all other rolls select only eligible lower
+    // tiers with an exponentially receding proximity weight. This yields a
+    // 10% mean current-tier share before loot quantity/MF modifiers.
+    let eligibleCap = -1;
+    for (let index = 0; index <= tierCap; index++) if (equipmentTierUnlock(index, itemIlvl) > 0) eligibleCap = index;
+    if (eligibleCap >= 0) {
+      const chanceCurrent = endgameCurrentTierChance(progressionDepth, eligibleCap);
+      if (Math.random() < chanceCurrent) finalOpts = { ...finalOpts, equipmentTier:eligibleCap, maxEquipmentTier:eligibleCap };
+      else {
+        const proximityWeights = Array(EQUIPMENT_TIERS.length).fill(0);
+        for (let index = 0; index < eligibleCap; index++) proximityWeights[index] = Math.pow(0.62, eligibleCap - index - 1);
+        finalOpts = { ...finalOpts, maxEquipmentTier:eligibleCap - 1, minEquipmentTier:0, tierWeights:proximityWeights };
+      }
+    }
+  }
+  return rollItem(itemIlvl, finalOpts);
+}
+
+export function endgameCurrentTierChance(depth, currentTier = equipmentTierAtDepth(depth)) {
+  const tier = Math.max(0, Math.min(EQUIPMENT_TIERS.length - 1, Math.floor(Number(currentTier) || 0)));
+  const start = EQUIPMENT_TIERS[tier].minDepth, next = EQUIPMENT_TIERS[tier + 1]?.minDepth || start + 25;
+  const progress = Math.max(0, Math.min(1, (Number(depth) - start) / Math.max(1, next - start)));
+  return 0.06 + progress * 0.08;
+}
+
+export function endgameLowerTierWeight(currentTier, lowerTier) {
+  return lowerTier >= currentTier ? 0 : Math.pow(0.62, currentTier - lowerTier - 1);
 }
 
 /** Roll ground gems at a tier available to the character's current level. */
@@ -158,7 +191,7 @@ export function sigilIcon(rank, size = 48) {
 // Seconds a monster's lesser drop waits on the ground (Orange, Light Blue, Yellow; a gem). A long fight drops hundreds that
 // keys, what the hero dropped, chest and quest rewards don't fade. 0: never.
 const FADE = [45, 60, 120];
-export const fadeOf = (it) => (it.relic ? 0 : it.type === 'gem' ? (GEMS[it.gem].sigil ? 0 : 180) : it.type === 'gear' ? FADE[it.rarity] || 0 : 0);
+export const fadeOf = (it) => (it.relic ? 0 : it.type === 'gem' ? (GEMS[it.gem].sigil ? 0 : 180) : it.type === 'gear' ? FADE[equipmentTierOf(it)] || 0 : 0);
 
 export class GroundItem {
   constructor(x, y, kind, data = {}) {
@@ -199,7 +232,7 @@ export class GroundItem {
       if (progress >= 1) {
         this.z = 0;
         this._lootLandingArc = null;
-        if (this.kind === 'item' && this.item?.type === 'gear' && this.item.rarity >= RARITY_EPIC) sfx('pickup');
+        if (this.kind === 'item' && this.item?.type === 'gear' && equipmentTierOf(this.item) >= 3) sfx('pickup');
       }
     } else if (this.z > 0 || this.vz > 0) {
       this.vz -= 420 * dt; this.z += this.vz * dt;
@@ -208,7 +241,7 @@ export class GroundItem {
         ? world.map.circleFree(nx, ny, Math.min((this.r || 0.35) * 0.8, 0.42))
         : world.map.walkable(nx, ny);
       if (canLand) { this.x = nx; this.y = ny; }
-      if (this.z <= 0) { this.z = 0; this.vz = this.vz < -60 ? -this.vz * 0.3 : 0; if (this.kind === 'item' && this.item.type === 'gear' && this.item.rarity >= RARITY_EPIC) sfx('pickup'); }
+      if (this.z <= 0) { this.z = 0; this.vz = this.vz < -60 ? -this.vz * 0.3 : 0; if (this.kind === 'item' && this.item.type === 'gear' && equipmentTierOf(this.item) >= 3) sfx('pickup'); }
     }
     const p = world.player;
     if (!p || p.dead) return true;
@@ -372,16 +405,18 @@ export function itemIcon(item, size = 48) {
   if (item.type === 'potion') return potionIcon(item.color || item.kind, size);
   if (item.type === 'sheet') return sheetIcon(item, size);
   if (item.type === 'banner_kit') return bannerKitIcon(size);
-  if (item.slot === 'ring') return ringIcon(MATERIALS[item.tier].color, elem((AUGMENTS[(item.aug && item.aug[0] || {}).id] || {}).el || 'arcane').glow, item.rarity, size);
+  const equipmentTier = equipmentTierOf(item);
+  if (item.slot === 'ring') return ringIcon(MATERIALS[item.tier].color, elem((AUGMENTS[(item.aug && item.aug[0] || {}).id] || {}).el || 'arcane').glow, equipmentTier, size);
   if (item.art) { const a = artIcon(item, size); if (a) return a; }
   { const g = gearIcon(item, size) || heldIcon(item, size); if (g) return g; } // body/head gear art, the held weapon designs
-  const key = `${item.icon}|${item.tier}|${item.rarity}|${item.base}|${size}`;
+  const key = `${item.icon}|${item.tier}|${equipmentTier}|${item.base}|${size}`;
   let c = iconCache.get(key);
   if (c) return c;
   const mat = MATERIALS[item.tier].color;
-  const pal = { m: mat, w: '#ffffff', b: item.icon === 'shield' ? '#5a2a1a' : '#5a3a20', g: item.rarity >= RARITY_LEGENDARY ? '#ffd040' : '#b08a3a', c: item.rarity >= RARITY_RARE ? RARITY_COLORS[item.rarity] : '#8a6a40', e: '#ff4040', k: '#101010' };
+  const gearTier = equipmentTier;
+  const pal = { m: mat, w: '#ffffff', b: item.icon === 'shield' ? '#5a2a1a' : '#5a3a20', g: gearTier >= 4 ? '#ffd040' : '#b08a3a', c: gearTier >= 2 ? EQUIPMENT_TIER_COLORS[gearTier] : '#8a6a40', e: '#ff4040', k: '#101010' };
   if (item.icon === 'orb') { pal.c = mat; pal.e = '#c060ff'; }
-  if (item.icon === 'staff' || item.icon === 'wand') { pal.c = RARITY_COLORS[item.rarity] || '#ffffff'; pal.b = '#6a4a2a'; pal.e = '#ffffff'; }
+  if (item.icon === 'staff' || item.icon === 'wand') { pal.c = EQUIPMENT_TIER_COLORS[equipmentTier] || '#ffffff'; pal.b = '#6a4a2a'; pal.e = '#ffffff'; }
   c = replacementIcon('item_' + item.icon, size, mat) || pixelSprite(item.icon, pal, 4);
   iconCache.set(key, c);
   return c;
@@ -644,34 +679,34 @@ export function dropEndgameCompletionRewards(world, bonus = {}) {
   player.gainXp(xp);
   // Accept the legacy field only for callers built against an older serialized
   // reward object; new calculations and all presentation use Bonus Chest Items.
-  const bonusChestItems = Math.max(0, Math.min(8, Math.floor(Number(bonus.bonusChestItems ?? bonus.lootRolls) || 0)));
+  const bonusChestItems = Math.max(0, Math.min(10, Math.floor(Number(bonus.bonusChestItems ?? bonus.lootRolls) || 0)));
+  const performanceRank = Math.max(0, Math.min(10, Math.floor(Number(bonus.performanceRewardRank) || bonusChestItems)));
   if (bonusChestItems > 0) {
     const contents = [];
-    const maxTier = endgameCompletionChestMaxTier(completedDepth, G.char?.level);
-    const rewardPlan = endgameCompletionChestPlan(bonusChestItems, maxTier);
+    const currentTier = endgameCompletionChestMaxEquipmentTier(completedDepth, G.char?.level);
+    const rewardPlan = endgameCompletionChestPlan(performanceRank, currentTier);
     for (const entry of rewardPlan) {
-      if (entry.tier == null) {
-        // At the very start of the equipment-tier ladder, retain the exact
-        // earned item quantity without inventing a negative/above-cap gear tier.
+      if (entry.equipmentTier == null) {
+        // At the first tier, retain the exact earned reward quantity without
+        // inventing a negative equipment tier.
         contents.push(rollGroundGem(level + 2, world));
         continue;
       }
-      const item = maybeAccountRelic(rollGroundItem(level + 2, {
-        world, mf:(st.magicFind || 0) + (world.mfAdd || 0), bonus:0.35, tier:entry.tier,
-      }), (1 + (st.markCollector || 0) / 100) * (world.relicMul || 1), world);
-      // Account relic conversion may replace gear, but cannot change its tier.
-      if (item?.type === 'gear') item.tier = entry.tier;
+      const item = rollGroundItem(level + 2, {
+        world, mf:(st.magicFind || 0) + (world.mfAdd || 0), bonus:0.35,
+        equipmentTier:entry.equipmentTier, maxEquipmentTier:currentTier, skipEndgameTierRebalance:true,
+      });
       contents.push(item);
     }
     const [cx,cy] = completionChestPosition(world, player);
-    run.completionChest = { id:`${run.id}:completion-chest`, x:cx, y:cy, count:contents.length, gold, opened:false, released:false, tierRulesVersion:1, items:contents };
+    run.completionChest = { id:`${run.id}:completion-chest`, x:cx, y:cy, count:contents.length, gold, opened:false, released:false, tierRulesVersion:2, performanceRank, currentTierChance:endgameCompletionChestCurrentTierChance(performanceRank), items:contents };
     ensureEndgameCompletionChest(world);
   } else {
     // Preserve the original direct-drop reward when this clear earned no chest.
     world.addLoot(new GroundItem(x, y, 'gold', { amount:gold, endgameCompletionReward:true }));
   }
   run.rewardsGranted = true;
-  const payout = { gold, xp, bonusChestItems };
+  const payout = { gold, xp, performanceRewardRank:performanceRank, bonusChestItems };
   run.rewardPayout = payout;
   G.ui?.event?.({ category:'loot.reward', text:`Infinite Endgame completion rewards: ${gold} gold, ${xp} experience and ${bonusChestItems} guaranteed Bonus Chest Item${bonusChestItems===1?'':'s'}.`, meta:{ important:true, data:payout } });
   return payout;
@@ -680,30 +715,42 @@ export function dropEndgameCompletionRewards(world, bonus = {}) {
 /** Highest material tier a chest may award, based only on the just-completed
  * dungeon's established depth-to-item-level curve and the character's item
  * level eligibility. Account-wide/unlocked depth is deliberately irrelevant. */
-export function endgameCompletionChestMaxTier(completedDepth, characterLevel) {
+export function endgameCompletionChestMaxMaterialTier(completedDepth, characterLevel) {
   const depth = Math.max(101, Math.floor(Number(completedDepth) || 101));
   const depthIlvl = depthLevel(depth) + 2;
   const levelCap = Math.max(1, Math.floor(Number(characterLevel) || depthIlvl));
   return Math.min(tierOf(depthIlvl), tierOf(Math.min(depthIlvl, levelCap)));
 }
+export const endgameCompletionChestMaxTier = endgameCompletionChestMaxMaterialTier; // compatibility alias
 
-export function endgameCompletionChestCurrentTierChance(bonusChestItems) {
-  const count = Math.max(0, Math.min(8, Math.floor(Number(bonusChestItems) || 0)));
-  return count ? Math.min(0.6, count * 0.1) : 0;
+/** Highest equipment tier in the authoritative Tier 1-20 ladder eligible
+ * from the completed depth and the character's item-level eligibility. */
+export function endgameCompletionChestMaxEquipmentTier(completedDepth, characterLevel) {
+  const depth = Math.max(101, Math.floor(Number(completedDepth) || 101));
+  const depthCap = equipmentTierAtDepth(depth);
+  const itemLevel = Math.max(1, Math.min(depthLevel(depth) + 2, Math.floor(Number(characterLevel) || depthLevel(depth) + 2)));
+  let cap = -1;
+  for (let id = 0; id <= depthCap; id++) if (equipmentTierUnlock(id, itemLevel) > 0) cap = id;
+  return Math.max(0, cap);
+}
+export const endgameCompletionChestMaxRarity = endgameCompletionChestMaxEquipmentTier; // compatibility alias
+
+export function endgameCompletionChestCurrentTierChance(performanceRank) {
+  const rank = Math.max(0, Math.min(10, Math.floor(Number(performanceRank) || 0)));
+  return rank ? rank / 10 : 0;
 }
 
-const COMPLETION_CHEST_LOWER_WEIGHTS = [
-  null,
-  [25, 40, 30], [30, 37, 25], [33, 35, 20],
-  [36, 33, 15], [40, 30, 10], [40, 28, 7],
+const COMPLETION_CHEST_LOWER_PROBABILITIES = [null,
+  [55,30,15],[60,28,12],[65,25,10],[70,22,8],[75,20,5],
+  [80,16,4],[82,14,4],[85,12,3],[88,10,2],[90,9,1],
 ];
 
 /** Lower-tier equipment categories are weighted per item; older tiers share
  * their category weight evenly, preserving the previous relative weighting. */
 export function endgameCompletionChestLowerTierWeights(bonusChestItems, maxTier) {
-  const count = Math.max(1, Math.min(8, Math.floor(Number(bonusChestItems) || 1)));
-  const highest = Math.max(0, Math.min(9, Math.floor(Number(maxTier) || 0)));
-  const [oneBelowWeight, twoBelowWeight, olderWeight] = COMPLETION_CHEST_LOWER_WEIGHTS[Math.min(count, 6)];
+  const count = Math.max(1, Math.min(10, Math.floor(Number(bonusChestItems) || 1)));
+  const highest = Math.max(0, Math.min(EQUIPMENT_TIERS.length - 1, Math.floor(Number(maxTier) || 0)));
+  const [oneBelowWeight, twoBelowWeight, olderWeight] = COMPLETION_CHEST_LOWER_PROBABILITIES[count];
   const categories = [];
   if (highest >= 1) categories.push({ category:'one-below', tiers:[highest - 1], weight:oneBelowWeight });
   if (highest >= 2) categories.push({ category:'two-below', tiers:[highest - 2], weight:twoBelowWeight });
@@ -726,20 +773,20 @@ export function chooseEndgameCompletionChestLowerTier(bonusChestItems, maxTier, 
  * lower-tier reward. A null tier denotes the valid non-gear fallback used only
  * when no lower equipment tier exists. */
 export function endgameCompletionChestPlan(bonusChestItems, maxTier, random = Math.random) {
-  const count = Math.max(0, Math.min(8, Math.floor(Number(bonusChestItems) || 0)));
+  const count = Math.max(0, Math.min(10, Math.floor(Number(bonusChestItems) || 0)));
   if (!count) return [];
-  const highest = Math.max(0, Math.min(9, Math.floor(Number(maxTier) || 0)));
+  const highest = Math.max(0, Math.min(EQUIPMENT_TIERS.length - 1, Math.floor(Number(maxTier) || 0)));
   const plan = [];
-  if (random() < endgameCompletionChestCurrentTierChance(count)) plan.push({ tier:highest, currentTier:true });
+  if (random() < endgameCompletionChestCurrentTierChance(count)) plan.push({ equipmentTier:highest, currentTier:true });
   const lowerWeights = endgameCompletionChestLowerTierWeights(count, highest);
   while (plan.length < count) {
-    if (!lowerWeights.length) { plan.push({ tier:null, currentTier:false, fallback:'gem' }); continue; }
+    if (!lowerWeights.length) { plan.push({ equipmentTier:null, currentTier:false, fallback:'gem' }); continue; }
     let roll = Math.max(0, Math.min(0.9999999999999999, Number(random()) || 0));
     let category = lowerWeights.at(-1);
     for (const entry of lowerWeights) { roll -= entry.probability; if (roll < 0) { category = entry; break; } }
     const tiers = category.tiers;
-    const tier = tiers[Math.min(tiers.length - 1, Math.floor(Math.max(0, Math.min(0.9999999999999999, Number(random()) || 0)) * tiers.length))];
-    plan.push({ tier, currentTier:false, category:category.category });
+    const equipmentTier = tiers[Math.min(tiers.length - 1, Math.floor(Math.max(0, Math.min(0.9999999999999999, Number(random()) || 0)) * tiers.length))];
+    plan.push({ equipmentTier, currentTier:false, category:category.category });
   }
   return plan;
 }
@@ -759,26 +806,31 @@ function seededChestMigrationRandom(seedText) {
 /** One-time in-place normalization for unopened chests generated by the former
  * per-item weighting system. It preserves item count and their rolled stats. */
 function normalizeLegacyCompletionChest(world, state) {
-  if (Number(state.tierRulesVersion) >= 1) return false;
+  if (Number(state.tierRulesVersion) >= 2) return false;
   const items = Array.isArray(state.items) ? state.items : [];
   const run = world.endgameRun;
   const depth = Math.max(101, Math.floor(Number(run.depth || world.depth || G.char?.depth) || 101));
-  const maxTier = endgameCompletionChestMaxTier(depth, G.char?.level);
+  const maxTier = endgameCompletionChestMaxEquipmentTier(depth, G.char?.level);
   const count = Math.max(1, Math.floor(Number(state.count) || items.length || 1));
   let keptCurrentTier = false;
   for (let index = 0; index < items.length; index++) {
     const item = items[index];
     if (item?.type !== 'gear') continue;
-    const itemTier = Math.max(0, Math.floor(Number(item.tier) || 0));
+    // Older chest records used `tier` for equipment quality before material
+    // tier and equipment tier were separated. Read that legacy value only
+    // during this versioned migration; live gear uses equipmentTier.
+    const itemTier = Math.max(0, Math.floor(Number(item.equipmentTier ?? item.rarity ?? item.tier) || 0));
+    item.equipmentTier = itemTier;
+    item.rarity = itemTier; // serialized compatibility mirror for older clients
     if (itemTier === maxTier && !keptCurrentTier) { keptCurrentTier = true; continue; }
     if (itemTier >= maxTier) {
       const tier = chooseEndgameCompletionChestLowerTier(count, maxTier,
         seededChestMigrationRandom(`${run.id || state.id || 'run'}:${item.uid || index}:${index}`));
       if (tier == null) items[index] = rollGroundGem(depthLevel(depth) + 2, world);
-      else item.tier = tier;
+      else { item.equipmentTier = tier; item.rarity = tier; }
     }
   }
-  state.tierRulesVersion = 1;
+  state.tierRulesVersion = 2;
   return true;
 }
 
@@ -801,11 +853,11 @@ export function dropChest(world, chest, depth) {
   if (chest.heretical && !goldOnly && !gemsOnly) gearCount = Math.max(chest.heresyPool === 'retribution' ? 3 : 2, gearCount);
   gearCount = breachCount(gearCount);
   if (!goldOnly && !gemsOnly && (chest.chestType === 'explosive' || chest.chestType === 'mimic')) gearCount++;
-  const rarityBonus = chest.heretical ? 2.1 : rarity ? [0.35, 0.65, 1.2, 1.5, 1.8, 2.1][rarity.id] : chest.rare ? 1.2 : 0.35;
+    const chestQualityBonus = chest.heretical ? 2.1 : rarity ? [0.35, 0.65, 1.2, 1.5, 1.8, 2.1][rarity.id] : chest.rare ? 1.2 : 0.35;
   for (let i = 0; i < gearCount; i++) {
     const itemDepth = depthLevel(depth) + 1;
-    const item = rollGroundItem(itemDepth, { world, mf: st.magicFind + (world.mfAdd || 0), bonus: rarityBonus,
-      ...(chest.heretical ? { rarity: rarityAt(itemDepth, Math.min(4, groundDropRarityCap(groundRewardDepth(world, depth)))) } : {}) });
+    const item = rollGroundItem(itemDepth, { world, mf: st.magicFind + (world.mfAdd || 0), bonus: chestQualityBonus,
+      ...(chest.heretical ? { equipmentTier: equipmentTierAtIlvl(itemDepth, Math.min(4, groundDropEquipmentTierCap(groundRewardDepth(world, depth)))) } : {}) });
     add('item', { item: maybeAccountRelic(item, (1 + (st.markCollector || 0) / 100) * (world.relicMul || 1), world) });
   }
   const sigilChance = rarity ? rarity.sigilChance : chest.rare ? 0.25 : 0.06;
@@ -862,7 +914,7 @@ const labelRank = (l) => {
   const it = l.item;
   if (it.type === 'gem') return labelFilterPasses(it) ? 3 : -1;
   if (it.type !== 'gear') return 3; // sheets
-  return labelFilterPasses(it) ? it.rarity || 0 : -1; // the ground-label filter controls unprompted names
+  return labelFilterPasses(it) ? equipmentTierOf(it) : -1; // the ground-label filter controls unprompted names
 };
 const labelReach = (r) => (r < 0 ? 0 : r < 2 ? 5 : r === 2 ? 9 : 14);
 export const labelBudget = (screenH) => clamp(Math.floor(screenH / 48), 8, 20);
