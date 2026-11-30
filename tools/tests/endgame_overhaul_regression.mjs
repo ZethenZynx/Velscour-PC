@@ -169,7 +169,8 @@ const released = bountyMax.loot.filter((loot) => loot.endgameCompletionChestItem
 assert.equal(released.length, 2, 'opening releases all and only the guaranteed chest items');
 assert.ok(released.every((loot)=>bountyMax.world.map.walkable(loot.x,loot.y)&&bountyMax.world.map.circleFree(loot.x,loot.y,0.18)),
   'opened Completion Chest rewards are deposited on reachable, unobstructed ground');
-assert.ok(released.every((loot) => loot.suppressAutoPickup && !loot.endgameDungeonMagnet), 'the dungeon magnet and auto-loot do not collect chest contents');
+assert.ok(released.every((loot) => !loot.suppressAutoPickup && !loot.endgameDungeonMagnet), 'opened chest rewards use normal auto-loot without the dungeon-wide magnet');
+assert.ok(released.every((loot) => Math.hypot(loot.x - bountyMax.world.player.x, loot.y - bountyMax.world.player.y) <= 0.55), 'opened chest rewards spawn within the ordinary auto-pickup radius');
 const beforeDuplicatePayout = bountyMax.loot.length;
 assert.deepEqual(dropEndgameCompletionRewards(bountyMax.world, { bonusChestItems:8 }), bountyMax.payout, 'repeated reward grant returns the saved receipt');
 assert.equal(bountyMax.loot.length, beforeDuplicatePayout, 'repeated reward grant does not duplicate gold or items');

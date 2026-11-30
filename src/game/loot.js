@@ -239,7 +239,10 @@ export class GroundItem {
       if (world.cave) world.map.move(this, dx * k, dy * k);
       else { this.x += dx * k; this.y += dy * k; }
     }
-    const auto = !this.dropped && !this.suppressAutoPickup && (this.kind !== 'item' || ((G.touch || G.settings.autoLoot) && filterPasses(this.item))); // the loot filter (game/lootfilter.js); never what the hero dropped or chest contents
+    // Completion Chest rewards use the same auto-loot rules as ordinary drops.
+    // Keep the exception for legacy chest rewards that were saved with the old
+    // suppression flag, but never make that flag override the gear filter.
+    const auto = !this.dropped && (!this.suppressAutoPickup || this.endgameCompletionChestItem) && (this.kind !== 'item' || ((G.touch || G.settings.autoLoot) && filterPasses(this.item)));
     const pickupRadius = 0.55 + (p.st?.markPickupRadius || 0), targetPickupRadius = 1.2 + (p.st?.markPickupRadius || 0);
     if (!this._lootLandingArc && this.t > 0.35 && (d2 < pickupRadius * pickupRadius || (p.lootTarget === this && d2 < targetPickupRadius * targetPickupRadius)) && (auto || p.lootTarget === this)) {
       if (p.pickup(this)) {
@@ -524,10 +527,12 @@ export function completionChestPosition(world, player, ignoreChest = null) {
 function completionRewardPosition(world, player, index, count) {
   const x = Number(player?.x) || 0, y = Number(player?.y) || 0, map = world?.map;
   const angle = count === 1 ? 0 : TAU * index / count;
-  const radius = 1.35 + (index % 3) * 0.18;
+  // Put contents within the ordinary ground auto-pickup radius. The player
+  // should not need to walk away and back after opening the chest.
+  const radius = 0.34 + (index % 3) * 0.055;
   const wantedX = x + Math.cos(angle) * radius, wantedY = y + Math.sin(angle) * radius;
   if (map && typeof map.walkable === 'function' && typeof map.circleFree === 'function' && typeof map.findPath === 'function') {
-    const point = findReachableInteractableSpot(map, [x,y], wantedX, wantedY, 2.2, 0.25, 0.18);
+    const point = findReachableInteractableSpot(map, [x,y], wantedX, wantedY, 0.5, 0.1, 0.18);
     if (point) return point;
     if (map.walkable(x,y) && map.circleFree(x,y,0.18)) return [x,y];
   }
@@ -571,10 +576,14 @@ export function ensureEndgameCompletionChest(world) {
       for (let i=0;i<items.length;i++) {
         const item = items[i];
         const [ix, iy] = completionRewardPosition(world, { x:px, y:py }, i, items.length);
-        world.addLoot(new GroundItem(ix, iy, 'item', {
+        const loot = new GroundItem(ix, iy, 'item', {
           item, fades:fadeOf(item), endgameCompletionReward:true, endgameCompletionChestItem:true,
-          suppressAutoPickup:true,
-        }));
+        });
+        // Preserve the normal GroundItem update, filter, capacity and pickup
+        // path while preventing the constructor's random toss from carrying a
+        // nearby reward outside the pickup radius before that path runs.
+        loot.vx = 0; loot.vy = 0;
+        world.addLoot(loot);
       }
       G.game?.snapshotEndgameRun?.(G.char);
       G.game?.autosave?.();
