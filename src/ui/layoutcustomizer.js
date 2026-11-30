@@ -25,6 +25,7 @@ const DEFINITIONS = [
 ];
 const DEFAULTS = new Map(DEFINITIONS.map(([id, label, selector, x, y, mode, resizable]) => [id, { id, label, selector, x, y, mode, resizable: resizable !== false }]));
 const PRESET_SIZE_ELEMENTS = new Set(['statistics', 'damage-meter', 'current-enemy']);
+const PREVIEW_ELEMENTS = new Set(['boss-health', 'quest-tracker', 'rift-tracker', 'notifications']);
 const clone = cloneLayoutValue;
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const POSITION_STYLE_PROPS = ['position', 'left', 'top', 'right', 'bottom', 'translate', 'scale', 'width', 'height', 'transform', 'transform-origin', 'margin', 'box-sizing'];
@@ -97,6 +98,7 @@ function fileName(name) { return String(name || 'velscour-ui-layout').toLowerCas
 
 export const UILayoutCustomizer = {
   dialog: null, stage: null, toolbox: null, working: null, original: null, selected: 'character-portrait', visibilityObserver: null,
+  previewing: false, previewSnapshots: new Map(),
   undoStack: [], redoStack: [], overlayNodes: new Map(), observedElements: new Map(), guides: null, pointer: null, toolboxDrag: null, pauseScreen: null,
   get state() { return this.working || layoutState(); },
   get map() { return activeLayoutMap(this.state, characterLayoutId(G.char)); },
@@ -191,7 +193,7 @@ export const UILayoutCustomizer = {
     if (!node) return;
     this.trackElementNode(id, node);
     nativeStyle(node);
-    node.classList.toggle('ui-layout-hidden', !entry.visible);
+    node.classList.toggle('ui-layout-hidden', !entry.visible && !(this.previewing && PREVIEW_ELEMENTS.has(id)));
     if (id === 'environment-info') {
       const alignment = entry?.textAlign || 'left';
       node.style.textAlign = alignment;
@@ -239,13 +241,107 @@ export const UILayoutCustomizer = {
     setManagedStyle(node, 'margin', '0', positioned);
     setManagedStyle(node, 'box-sizing', 'border-box', positioned && !!(entry.width || entry.height));
     setManagedStyle(node, 'scale', String(k), entry.scale !== 100);
-    setManagedStyle(node, 'opacity', String(entry.opacity / 100), entry.opacity !== 100);
+    const preview = this.previewing && PREVIEW_ELEMENTS.has(id);
+    setManagedStyle(node, 'opacity', String(entry.opacity / 100), entry.opacity !== 100 || preview);
     const sized = id === 'main-action-bar' ? !!(entry.width || entry.height) : id === 'minimap';
     setManagedStyle(node, 'width', `${w}px`, !!entry.width || sized);
     setManagedStyle(node, 'height', `${h}px`, !!entry.height || sized);
     appliedStyleText.set(node, layoutStyleSnapshot(node));
   },
   applyAll() { for (const [id] of DEFINITIONS) this.applyElement(id); },
+
+  beginPreviews() {
+    this.previewSnapshots.clear();
+    for (const id of PREVIEW_ELEMENTS) {
+      const node = this.node(id);
+      if (!node) continue;
+      this.previewSnapshots.set(id, {
+        attributes: [...node.attributes].map((attribute) => [attribute.name, attribute.value]),
+        html: node.innerHTML,
+      });
+    }
+    this.previewing = true;
+    this.refreshPreviews();
+  },
+
+  restorePreviews() {
+    if (!this.previewing && !this.previewSnapshots.size) return false;
+    const redrawBossFrame = this.previewSnapshots.has('boss-health');
+    this.previewing = false;
+    for (const [id, snapshot] of this.previewSnapshots) {
+      const node = this.node(id);
+      if (!node) continue;
+      for (const attribute of [...node.attributes]) node.removeAttribute(attribute.name);
+      for (const [name, value] of snapshot.attributes) node.setAttribute(name, value);
+      node.innerHTML = snapshot.html;
+    }
+    this.previewSnapshots.clear();
+    return redrawBossFrame;
+  },
+
+  refreshPreviews() {
+    if (!this.previewing) return;
+    const changed = new Set();
+    const text = (selector, value) => {
+      const node = document.querySelector(selector);
+      if (node && node.textContent !== value) {
+        node.textContent = value;
+        changed.add(selector.startsWith('#boss-') ? 'boss-health' : selector.startsWith('#sand-') ? 'quest-tracker' : selector.startsWith('#rift-') ? 'rift-tracker' : '');
+      }
+    };
+    const reveal = (id) => {
+      const node = this.node(id);
+      if (!node) return null;
+      if (node.classList.contains('hidden')) { node.classList.remove('hidden'); changed.add(id); }
+      if (node.classList.contains('ui-layout-hidden')) { node.classList.remove('ui-layout-hidden'); changed.add(id); }
+      return node;
+    };
+
+    const boss = reveal('boss-health');
+    if (boss) {
+      const priorClass = boss.dataset.healthbarClass;
+      for (const id of ['normal', 'champion', 'unique', 'boss', 'nemesis', 'imp', 'companion']) boss.classList.toggle(`healthbar-${id}`, id === 'boss');
+      boss.classList.remove('warded');
+      boss.dataset.healthbarClass = 'boss';
+      if (priorClass !== 'boss') changed.add('boss-health');
+      text('#boss-name', 'Velscour, the Eternal');
+      text('#boss-health-text', '72% · 49 / 68');
+      text('#boss-sub', 'The First Flame · Phase I');
+      text('#boss-extra', 'Awakened · 3 Affixes');
+      const emblem = document.querySelector('#boss-emblem');
+      if (emblem && !emblem.src.endsWith('/assets/ui/healthbars/boss.webp')) { emblem.src = 'assets/ui/healthbars/boss.webp'; emblem.alt = 'Boss'; changed.add('boss-health'); }
+      const fill = document.querySelector('#boss-fill');
+      if (fill && fill.style.width !== '72%') fill.style.width = '72%';
+    }
+
+    const objective = reveal('quest-tracker');
+    if (objective) {
+      text('#sand-title', 'WAYSTONE ASSAULT'); text('#sand-beat', 'Area 2/4');
+      text('#sand-progress', 'Enemies remaining 12'); text('#sand-timer', 'Time 02:30');
+    }
+
+    const endgame = reveal('rift-tracker');
+    if (endgame) {
+      endgame.classList.remove('urgent', 'boss', 'guard');
+      text('#rift-tier', 'Depth 101'); text('#rift-clock', '12:34');
+      text('#rift-pct', '64% cleared · Boss dormant');
+      const fill = document.querySelector('#rift-fill');
+      if (fill && fill.style.width !== '64%') { fill.style.width = '64%'; changed.add('rift-tracker'); }
+    }
+
+    const notice = reveal('notifications');
+    if (notice) {
+      const sample = '<span>THE WARD IS BROKEN</span><small>THE GATE STANDS OPEN</small>';
+      if (notice.innerHTML !== sample) { notice.innerHTML = sample; changed.add('notifications'); }
+      notice.classList.remove('below', 'top');
+    }
+
+    for (const id of PREVIEW_ELEMENTS) {
+      const node = this.node(id);
+      if (node && changed.has(id)) this.updateOverlay(id, true);
+    }
+    if (changed.has('boss-health')) document.dispatchEvent(new Event('healthbarartready'));
+  },
 
   open() {
     if (this.dialog) return;
@@ -262,7 +358,7 @@ export const UILayoutCustomizer = {
     const actions = { save: () => this.save(), cancel: () => this.cancel(), undo: () => this.undo(), redo: () => this.redo(), 'reset-selected': () => this.resetSelected(), 'reset-all': () => this.confirmResetAll() };
     this.toolbox.querySelectorAll('[data-editor-action]').forEach((button) => { button.onclick = actions[button.dataset.editorAction]; });
     this.guides = el('div', 'ui-layout-guides'); this.stage.appendChild(this.guides);
-    this.bind(); this.applyAll(); this.renderAll(); this.renderSelection(); this.restoreToolboxPosition();
+    this.bind(); this.applyAll(); this.beginPreviews(); this.applyAll(); this.renderAll(); this.renderSelection(); this.restoreToolboxPosition();
     const escape = (e) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopImmediatePropagation(); this.cancel(); };
     d.wrap.addEventListener('keydown', escape, true); d.box.tabIndex = -1; d.box.focus(); this.escapeHandler = escape;
     this.resizeHandler = () => { this.applyAll(); this.renderAll(); this.clampToolbox(); };
@@ -290,7 +386,9 @@ export const UILayoutCustomizer = {
       window.removeEventListener('pointerup', this.toolboxPointerEnd);
       window.removeEventListener('pointercancel', this.toolboxPointerEnd);
       window.removeEventListener('blur', this.toolboxPointerEnd);
+      const redrawBossFrame = this.restorePreviews();
       this.applyAll();
+      if (redrawBossFrame) document.dispatchEvent(new Event('healthbarartready'));
     }
     this.dialog.close(); this.dialog = this.stage = this.toolbox = this.toolboxContent = this.guides = null;
     this.pauseScreen?.classList.remove('ui-layout-pause-hidden');
@@ -409,7 +507,8 @@ export const UILayoutCustomizer = {
     const node = selector ? document.querySelector(selector) : null, entry = this.effective(id);
     if (refresh && node) this.applyElement(id, node);
     const rect = node && this.editorRect(node);
-    const present = !!(rect && !node.classList.contains('hidden') && !node.classList.contains('ui-layout-hidden') && entry.visible && getComputedStyle(node).display !== 'none');
+    const preview = this.previewing && PREVIEW_ELEMENTS.has(id);
+    const present = !!(rect && !node.classList.contains('hidden') && !node.classList.contains('ui-layout-hidden') && (entry.visible || preview) && getComputedStyle(node).display !== 'none');
     let box = this.overlayNodes.get(id);
     if ((!node && mode !== 'canvas') || (mode === 'canvas' && !node) || !rect) { box?.remove(); this.overlayNodes.delete(id); return null; }
     if (!this.state.showHidden && !present) { box?.remove(); this.overlayNodes.delete(id); return null; }

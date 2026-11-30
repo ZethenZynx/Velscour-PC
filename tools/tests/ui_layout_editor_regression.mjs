@@ -75,7 +75,7 @@ assert.doesNotMatch(source, /\['panel-[^']+'/, 'temporary interaction windows ar
 assert.match(source, /layoutEditorRect\(node\.getBoundingClientRect\(\)\)/, 'outlines use the actual transformed viewport rectangle');
 assert.match(source, /left: `\$\{rect\.left\}px`, top: `\$\{rect\.top\}px`, width: `\$\{rect\.width\}px`, height: `\$\{rect\.height\}px`/, 'outline position and dimensions are copied exactly from the actual UI');
 assert.doesNotMatch(source, /innerWidth \* dx|innerHeight \* dy|present \? rect\.width : 156/, 'placeholders do not fall back to guessed coordinates or dimensions');
-assert.match(source, /this\.bind\(\); this\.applyAll\(\); this\.renderAll\(\)/, 'saved transforms are applied before the editor measures HUD elements');
+assert.match(source, /this\.bind\(\); this\.applyAll\(\); this\.beginPreviews\(\); this\.applyAll\(\); this\.renderAll\(\)/, 'saved transforms and inert content previews are applied before the editor measures HUD elements');
 const uiManager = await readFile(new URL('../../src/ui/ui.js', import.meta.url), 'utf8');
 assert.doesNotMatch(uiManager, /registerElement\(\{ id: layoutId/, 'temporary panels are not dynamically added to Customize UI');
 assert.match(html, /id="hud-bar"[\s\S]*id="life-orb-group"[\s\S]*id="life-cover"[\s\S]*id="life-text"[\s\S]*id="mana-orb-group"[\s\S]*id="mana-cover"[\s\S]*id="mana-text"[\s\S]*id="hud-slots"/, 'both resource groups and their values are descendants of the unified Main Action Bar');

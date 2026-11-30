@@ -1010,6 +1010,9 @@ export const HUD = {
     const minimapStart = profileStart();
     drawMinimap(w, dt, $('#minimap'));
     if (minimapStart) profileRecord('minimap', profileEnd(minimapStart));
+    // The layout editor owns static samples for currently inactive HUD widgets.
+    // Reassert those samples after gameplay HUD updates without invoking events.
+    G.uiLayoutCustomizer?.refreshPreviews?.();
   },
 
   /** The stats plaque: level, attack, sheet DPS and the real 30 s average, refreshed every 0.1 s. */
