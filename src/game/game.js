@@ -529,6 +529,10 @@ export const game = {
     }
     world.endgameCompletionApplied = true;
     world.endgameCompletionResult = run.result || evaluateEndgameAwards(run);
+    // Move the still-locked exit to the completed encounter before creating
+    // its Completion Chest, so the chest can be placed beside the actual exit.
+    const exit = world.portals?.find((portal) => portal.type === 'exit');
+    if (exit) this.placeEndgameExitAtBossDeath(world, run);
     const first = claimEndgameRun(char, run);
     if (first) {
       char.endgameAwardIds ||= [];
@@ -556,8 +560,7 @@ export const game = {
     // cleanup itself has no death callbacks, so it cannot award kill loot/XP.
     finalizeEndgameWorld(world);
     ensureEndgameCompletionChest(world);
-    const exit = world.portals?.find((portal) => portal.type === 'exit');
-    if (exit) { this.placeEndgameExitAtBossDeath(world, run); exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - return when ready'; }
+    if (exit) { exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - return when ready'; }
     addEffect(new Ring(exit?.x || G.player?.x || 0, exit?.y || G.player?.y || 0, 0.2, 3, 1, '#40a0ff', 5));
     sfx('gate');
     UI.showEndgameCompletion?.(this.endgameCompletionData(world));
@@ -2415,9 +2418,9 @@ export const game = {
         world.endgameCompletionApplied = true;
         world.endgameCompletionResult = world.endgameRun.result;
         finalizeEndgameWorld(world);
-        ensureEndgameCompletionChest(world);
         const exit = world.portals?.find((portal) => portal.type === 'exit');
         if (exit) { this.placeEndgameExitAtBossDeath(world, world.endgameRun); exit.active = true; exit.color = '#40a0ff'; exit.label = 'Exit - return when ready'; }
+        ensureEndgameCompletionChest(world);
       }
       this.snapshotEndgameRun(c);
     } else if (!world.contactTravel && c.activeEndgameRun && (c.activeEndgameRun.depth !== depth || c.activeEndgameRun.biome !== biome.id)) {

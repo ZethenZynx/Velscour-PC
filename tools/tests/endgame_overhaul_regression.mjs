@@ -132,7 +132,8 @@ function payoutAtBountyRank(rank) {
   const loot = [], xp = [];
   const previousPlayer = G.player;
   G.player = { x:2, y:3, st:{}, gainXp(amount) { xp.push(amount); } };
-  const world = { kind:'dungeon', depth:101, endgameRun:{ timed:true }, boss:{ xp:100 },
+  const map={walkable(){return true;},circleFree(){return true;},findPath(){return [[2,3],[3,3]];}};
+  const world = { kind:'dungeon', depth:101, map, player:G.player, endgameRun:{ timed:true }, boss:{ xp:100 },
     portals:[{ type:'exit', x:2, y:3 }], addLoot(item) { loot.push(item); } };
   try {
     const bonus = endgameRewardBonus([], { upgradePct:bonusFor('riftHunter', rank) });
@@ -166,6 +167,8 @@ assert.equal(bountyMax.world.endgameRun.completionChest.released, true);
 assert.equal(bountyMax.world.endgameRun.completionChest.items.length, 0, 'opened contents are removed from the saved chest receipt');
 const released = bountyMax.loot.filter((loot) => loot.endgameCompletionChestItem);
 assert.equal(released.length, 2, 'opening releases all and only the guaranteed chest items');
+assert.ok(released.every((loot)=>bountyMax.world.map.walkable(loot.x,loot.y)&&bountyMax.world.map.circleFree(loot.x,loot.y,0.18)),
+  'opened Completion Chest rewards are deposited on reachable, unobstructed ground');
 assert.ok(released.every((loot) => loot.suppressAutoPickup && !loot.endgameDungeonMagnet), 'the dungeon magnet and auto-loot do not collect chest contents');
 const beforeDuplicatePayout = bountyMax.loot.length;
 assert.deepEqual(dropEndgameCompletionRewards(bountyMax.world, { bonusChestItems:8 }), bountyMax.payout, 'repeated reward grant returns the saved receipt');

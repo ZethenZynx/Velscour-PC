@@ -333,6 +333,7 @@ export function createEndgameRun(world, { character = null, now = Date.now(), re
         ? Number(savedRun.completionChest.count)
         : Array.isArray(savedRun.completionChest.items) ? savedRun.completionChest.items.length : finite(savedRun.rewardPayout?.bonusChestItems))),
       opened:!!savedRun.completionChest.opened, released:!!savedRun.completionChest.released,
+      tierRulesVersion:Math.max(0, Math.floor(Number(savedRun.completionChest.tierRulesVersion) || 0)),
       items:Array.isArray(savedRun.completionChest.items) ? savedRun.completionChest.items.filter((item)=>item && typeof item === 'object').map((item)=>({...item})) : [],
     } : null,
     openedChestIds: Array.isArray(savedRun?.openedChestIds) ? [...new Set(savedRun.openedChestIds.map(String))] : [],
@@ -602,7 +603,7 @@ export function serializeEndgameRun(run) {
     bossDefeated:run.bossDefeated,bossTotal:run.bossTotal,bossActivated:!!run.bossActivated,bossDeathPosition:run.bossDeathPosition?{...run.bossDeathPosition}:null,stats:{...run.stats,skillsUsed:[...(run.stats.skillsUsed||[])],
       _enemyKinds:[...(run.stats._enemyKinds||[])],_enemyKindsDefeated:[...(run.stats._enemyKindsDefeated||[])],_deadPacks:[...(run.stats._deadPacks||[])],_knownPacks:[...(run.stats._knownPacks||[])]},
     rewardsGranted:run.rewardsGranted,progressionGranted:run.progressionGranted,rewardPayout:run.rewardPayout||null,result:run.result,
-    completionChest:run.completionChest ? { ...run.completionChest, items:(run.completionChest.items||[]).map((item)=>item ? ({...item}) : null) } : null,
+    completionChest:run.completionChest ? { ...run.completionChest, tierRulesVersion:Math.max(0,Math.floor(Number(run.completionChest.tierRulesVersion)||0)), items:(run.completionChest.items||[]).map((item)=>item ? ({...item}) : null) } : null,
     openedChestIds:run.openedChestIds.slice(),lootMagnetAccounting:run.lootMagnetAccounting ? JSON.parse(JSON.stringify(run.lootMagnetAccounting)) : null,
     lootSnapshot:run.lootSnapshot||[],lootSnapshotCaptured:!!run.lootSnapshotCaptured };
 }

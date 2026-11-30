@@ -464,24 +464,94 @@ export function dropLoot(world, m) {
   for (let i = 0; i < gems; i++) { const item = rollGroundGem(lvl + (rank === 'boss' ? 6 : 0), world); add('item', { item, fades: fadeOf(item) }); }
 }
 
-function completionChestPosition(world, player) {
-  const x = Number(player?.x) || 0, y = Number(player?.y) || 0;
-  const map = world?.map;
-  if (map) {
-    const angle = rand(TAU), wantedX = x + Math.cos(angle) * 1.1, wantedY = y + Math.sin(angle) * 1.1;
-    const at = findReachableInteractableSpot(map, [x,y], wantedX, wantedY, 5, 0.3, 0.32);
-    if (at) return at;
-    if (map.walkable(x,y) && (typeof map.circleFree !== 'function' || map.circleFree(x,y,0.32))) return [x,y];
+const COMPLETION_CHEST_PORTAL_CLEARANCE = 2.7;
+const COMPLETION_CHEST_SPACING = 1.15;
+
+export function completionChestPortalHitboxesSeparate(point, portal) {
+  if (!portal || !Number.isFinite(portal.x) || !Number.isFinite(portal.y)) return true;
+  const dx = isoX(point[0], point[1]) - isoX(portal.x, portal.y);
+  const dy = isoY(point[0], point[1]) - isoY(portal.x, portal.y);
+  // Conservative bounds from portalSpriteHit/chestSpriteHit, before zoom
+  // scaling (the same zoom scales both hitboxes and therefore cancels out).
+  const separatedX = dx - 29 >= 47 || dx + 29 <= -47;
+  const separatedY = dy - 44 >= 24 || dy + 17 <= -98;
+  return separatedX || separatedY;
+}
+
+function completionChestTooCloseToPortal(world, point) {
+  return (world?.portals || []).some((portal) => portal?.type === 'exit' &&
+    (Math.hypot(point[0] - portal.x, point[1] - portal.y) < COMPLETION_CHEST_PORTAL_CLEARANCE ||
+     !completionChestPortalHitboxesSeparate(point, portal)));
+}
+
+/** Choose an accessible chest point beside the completed-run exit, outside both
+ * the portal's interaction footprint and nearby chest footprints. */
+export function completionChestPosition(world, player, ignoreChest = null) {
+  const x = Number(player?.x) || 0, y = Number(player?.y) || 0, map = world?.map;
+  const exit = world?.portals?.find((portal) => portal?.type === 'exit');
+  const anchor = exit && Number.isFinite(exit.x) && Number.isFinite(exit.y) ? [exit.x, exit.y] : [x, y];
+  const validSeparation = (point) => {
+    if (Math.hypot(point[0] - anchor[0], point[1] - anchor[1]) < COMPLETION_CHEST_PORTAL_CLEARANCE ||
+        !completionChestPortalHitboxesSeparate(point, exit)) return false;
+    if ((world?.portals || []).some((portal) => portal !== exit &&
+        (Math.hypot(point[0] - portal.x, point[1] - portal.y) < COMPLETION_CHEST_PORTAL_CLEARANCE ||
+         !completionChestPortalHitboxesSeparate(point, portal)))) return false;
+    if ((world?.chests || []).some((chest) => chest !== ignoreChest && Math.hypot(point[0] - chest.x, point[1] - chest.y) < COMPLETION_CHEST_SPACING)) return false;
+    return true;
+  };
+  if (map && typeof map.walkable === 'function' && typeof map.circleFree === 'function' && typeof map.findPath === 'function') {
+    const rotation = rand(0, TAU);
+    for (let i = 0; i < 12; i++) {
+      const angle = rotation + i * TAU / 12;
+      const wantedX = anchor[0] + Math.cos(angle) * 4.35;
+      const wantedY = anchor[1] + Math.sin(angle) * 4.35;
+      const point = findReachableInteractableSpot(map, [x, y], wantedX, wantedY, 0.75, 0.25, 0.32);
+      if (point && validSeparation(point)) return point;
+    }
+    for (let radius = 3; radius <= 6; radius += 0.5) {
+      const point = findReachableInteractableSpot(map, [x, y], anchor[0] + radius, anchor[1], 0.5, 0.25, 0.32);
+      if (point && validSeparation(point)) return point;
+    }
   }
-  return [x + 0.8, y];
+  for (let i = 0; i < 16; i++) {
+    const angle = i * TAU / 16;
+    const point = [anchor[0] + Math.cos(angle) * 4.35, anchor[1] + Math.sin(angle) * 4.35];
+    if (validSeparation(point)) return point;
+  }
+  return [x + 4.35, y];
+}
+
+function completionRewardPosition(world, player, index, count) {
+  const x = Number(player?.x) || 0, y = Number(player?.y) || 0, map = world?.map;
+  const angle = count === 1 ? 0 : TAU * index / count;
+  const radius = 1.35 + (index % 3) * 0.18;
+  const wantedX = x + Math.cos(angle) * radius, wantedY = y + Math.sin(angle) * radius;
+  if (map && typeof map.walkable === 'function' && typeof map.circleFree === 'function' && typeof map.findPath === 'function') {
+    const point = findReachableInteractableSpot(map, [x,y], wantedX, wantedY, 2.2, 0.25, 0.18);
+    if (point) return point;
+    if (map.walkable(x,y) && map.circleFree(x,y,0.18)) return [x,y];
+  }
+  return [wantedX, wantedY];
 }
 
 /** Recreate the visual/interaction object from the run's saved chest receipt. */
 export function ensureEndgameCompletionChest(world) {
   const state = world?.endgameRun?.completionChest;
   if (!world || !state || !Number.isFinite(state.x) || !Number.isFinite(state.y)) return null;
+  normalizeLegacyCompletionChest(world, state);
   const existing = (world.chests || []).find((chest) => chest?.completionChestId === state.id);
-  if (existing) { existing.opened = !!state.opened; return existing; }
+  if (existing) {
+    if (!state.opened && completionChestTooCloseToPortal(world, [existing.x, existing.y])) {
+      const point = completionChestPosition(world, world.player || G.player, existing);
+      if (point) { existing.x = state.x = point[0]; existing.y = state.y = point[1]; }
+    }
+    existing.opened = !!state.opened;
+    return existing;
+  }
+  if (!state.opened && completionChestTooCloseToPortal(world, [state.x, state.y])) {
+    const point = completionChestPosition(world, world.player || G.player);
+    if (point) { state.x = point[0]; state.y = point[1]; }
+  }
   const chest = {
     x:state.x, y:state.y, type:'chest', chestType:'completion', completionChestId:state.id,
     noMimic:true, rare:true, glow:'#42d5c5', label:'Completion Chest', labelColor:'#b8fff0',
@@ -498,10 +568,9 @@ export function ensureEndgameCompletionChest(world) {
       const player = world.player || G.player;
       const px = Number(player?.x ?? this.x), py = Number(player?.y ?? this.y);
       for (let i=0;i<items.length;i++) {
-        const angle = items.length === 1 ? 0 : TAU * i / items.length;
-        const radius = 1.35 + (i % 3) * 0.18;
         const item = items[i];
-        world.addLoot(new GroundItem(px + Math.cos(angle)*radius, py + Math.sin(angle)*radius, 'item', {
+        const [ix, iy] = completionRewardPosition(world, { x:px, y:py }, i, items.length);
+        world.addLoot(new GroundItem(ix, iy, 'item', {
           item, fades:fadeOf(item), endgameCompletionReward:true, endgameCompletionChestItem:true,
           suppressAutoPickup:true,
         }));
@@ -524,7 +593,8 @@ export function dropEndgameCompletionRewards(world, bonus = {}) {
   const player = G.player;
   if (!world || !player || world.kind !== 'dungeon' || !world.endgameRun?.timed) return { gold:0, xp:0, bonusChestItems:0 };
   const run = world.endgameRun;
-  const level = depthLevel(world.depth || G.char?.depth || 1);
+  const completedDepth = Math.max(101, Math.floor(Number(world.endgameRun.depth || world.depth || G.char?.depth) || 101));
+  const level = depthLevel(completedDepth);
   const st = player.st || {};
   const goldScaleFactor = (1 + ((st.goldFind || 0) + (st.markGold || 0)) / 100) * (world.goldMul || 1) +
     ((world.greedGoldPct || 0) + (world.heresyGoldPct || 0)) / 100;
@@ -541,16 +611,24 @@ export function dropEndgameCompletionRewards(world, bonus = {}) {
   const bonusChestItems = Math.max(0, Math.min(8, Math.floor(Number(bonus.bonusChestItems ?? bonus.lootRolls) || 0)));
   if (bonusChestItems > 0) {
     const contents = [];
-    for (let i=0; i<bonusChestItems; i++) {
-      const ilvl = level + 2;
-      const tier = chooseEndgameCompletionChestTier(world.depth, G.char?.endgameHighestUnlockedDepth, G.char?.level);
-      const item = maybeAccountRelic(rollGroundItem(ilvl, { world, mf:(st.magicFind || 0) + (world.mfAdd || 0), bonus:0.35, tier }),
-        (1 + (st.markCollector || 0) / 100) * (world.relicMul || 1), world);
-      if (item?.type === 'gear') item.tier = tier;
+    const maxTier = endgameCompletionChestMaxTier(completedDepth, G.char?.level);
+    const rewardPlan = endgameCompletionChestPlan(bonusChestItems, maxTier);
+    for (const entry of rewardPlan) {
+      if (entry.tier == null) {
+        // At the very start of the equipment-tier ladder, retain the exact
+        // earned item quantity without inventing a negative/above-cap gear tier.
+        contents.push(rollGroundGem(level + 2, world));
+        continue;
+      }
+      const item = maybeAccountRelic(rollGroundItem(level + 2, {
+        world, mf:(st.magicFind || 0) + (world.mfAdd || 0), bonus:0.35, tier:entry.tier,
+      }), (1 + (st.markCollector || 0) / 100) * (world.relicMul || 1), world);
+      // Account relic conversion may replace gear, but cannot change its tier.
+      if (item?.type === 'gear') item.tier = entry.tier;
       contents.push(item);
     }
     const [cx,cy] = completionChestPosition(world, player);
-    run.completionChest = { id:`${run.id}:completion-chest`, x:cx, y:cy, count:contents.length, opened:false, released:false, items:contents };
+    run.completionChest = { id:`${run.id}:completion-chest`, x:cx, y:cy, count:contents.length, opened:false, released:false, tierRulesVersion:1, items:contents };
     ensureEndgameCompletionChest(world);
   }
   run.rewardsGranted = true;
@@ -560,35 +638,109 @@ export function dropEndgameCompletionRewards(world, bonus = {}) {
   return payout;
 }
 
-/** Material tier weights for Completion Chest equipment only. Tier is distinct
- * from item level and rarity; normal chest reward stats continue to use the
- * existing depth/character-level item-level calculation. */
-export function endgameCompletionChestTierWeights(completedDepth, highestUnlockedDepth, characterLevel) {
+/** Highest material tier a chest may award, based only on the just-completed
+ * dungeon's established depth-to-item-level curve and the character's item
+ * level eligibility. Account-wide/unlocked depth is deliberately irrelevant. */
+export function endgameCompletionChestMaxTier(completedDepth, characterLevel) {
   const depth = Math.max(101, Math.floor(Number(completedDepth) || 101));
-  // A missing legacy unlock must fall back to the mode's entry depth, never the
-  // current run depth; current depth alone is not proof of a higher unlock.
-  const unlocked = Math.max(101, Math.floor(Number(highestUnlockedDepth) || 101));
-  const levelCap = Math.max(1, Math.floor(Number(characterLevel) || depthLevel(depth)));
   const depthIlvl = depthLevel(depth) + 2;
-  const unlockedIlvl = depthLevel(Math.min(depth, unlocked)) + 2;
-  const highestTier = Math.min(tierOf(depthIlvl), tierOf(unlockedIlvl), tierOf(levelCap));
-  const raw = [];
-  if (highestTier >= 0) raw.push({ tier:highestTier, weight:0.50 });
-  if (highestTier >= 1) raw.push({ tier:highestTier - 1, weight:0.30 });
-  if (highestTier >= 2) raw.push({ tier:highestTier - 2, weight:0.15 });
-  if (highestTier >= 3) {
-    const remainingTiers = highestTier - 2;
-    for (let tier=0; tier<=highestTier - 3; tier++) raw.push({ tier, weight:0.05 / remainingTiers });
-  }
-  const total = raw.reduce((sum, entry) => sum + entry.weight, 0) || 1;
-  return raw.map((entry) => ({ tier:entry.tier, probability:entry.weight / total }));
+  const levelCap = Math.max(1, Math.floor(Number(characterLevel) || depthIlvl));
+  return Math.min(tierOf(depthIlvl), tierOf(Math.min(depthIlvl, levelCap)));
 }
 
-export function chooseEndgameCompletionChestTier(completedDepth, highestUnlockedDepth, characterLevel, random = Math.random) {
-  const distribution = endgameCompletionChestTierWeights(completedDepth, highestUnlockedDepth, characterLevel);
+export function endgameCompletionChestCurrentTierChance(bonusChestItems) {
+  const count = Math.max(0, Math.min(8, Math.floor(Number(bonusChestItems) || 0)));
+  return count ? Math.min(0.6, count * 0.1) : 0;
+}
+
+const COMPLETION_CHEST_LOWER_WEIGHTS = [
+  null,
+  [25, 40, 30], [30, 37, 25], [33, 35, 20],
+  [36, 33, 15], [40, 30, 10], [40, 28, 7],
+];
+
+/** Lower-tier equipment categories are weighted per item; older tiers share
+ * their category weight evenly, preserving the previous relative weighting. */
+export function endgameCompletionChestLowerTierWeights(bonusChestItems, maxTier) {
+  const count = Math.max(1, Math.min(8, Math.floor(Number(bonusChestItems) || 1)));
+  const highest = Math.max(0, Math.min(9, Math.floor(Number(maxTier) || 0)));
+  const [oneBelowWeight, twoBelowWeight, olderWeight] = COMPLETION_CHEST_LOWER_WEIGHTS[Math.min(count, 6)];
+  const categories = [];
+  if (highest >= 1) categories.push({ category:'one-below', tiers:[highest - 1], weight:oneBelowWeight });
+  if (highest >= 2) categories.push({ category:'two-below', tiers:[highest - 2], weight:twoBelowWeight });
+  if (highest >= 3) categories.push({ category:'older', tiers:Array.from({ length:highest - 2 }, (_, index) => index), weight:olderWeight });
+  const total = categories.reduce((sum, entry) => sum + entry.weight, 0);
+  return total ? categories.map((entry) => ({ ...entry, probability:entry.weight / total })) : [];
+}
+
+export function chooseEndgameCompletionChestLowerTier(bonusChestItems, maxTier, random = Math.random) {
+  const categories = endgameCompletionChestLowerTierWeights(bonusChestItems, maxTier);
+  if (!categories.length) return null;
   let roll = Math.max(0, Math.min(0.9999999999999999, Number(random()) || 0));
-  for (const entry of distribution) { roll -= entry.probability; if (roll < 0) return entry.tier; }
-  return distribution.at(-1)?.tier ?? 0;
+  let category = categories.at(-1);
+  for (const entry of categories) { roll -= entry.probability; if (roll < 0) { category = entry; break; } }
+  const tiers = category.tiers;
+  return tiers[Math.min(tiers.length - 1, Math.floor(Math.max(0, Math.min(0.9999999999999999, Number(random()) || 0)) * tiers.length))];
+}
+
+/** Make one chest-wide current-tier decision, then independently select each
+ * lower-tier reward. A null tier denotes the valid non-gear fallback used only
+ * when no lower equipment tier exists. */
+export function endgameCompletionChestPlan(bonusChestItems, maxTier, random = Math.random) {
+  const count = Math.max(0, Math.min(8, Math.floor(Number(bonusChestItems) || 0)));
+  if (!count) return [];
+  const highest = Math.max(0, Math.min(9, Math.floor(Number(maxTier) || 0)));
+  const plan = [];
+  if (random() < endgameCompletionChestCurrentTierChance(count)) plan.push({ tier:highest, currentTier:true });
+  const lowerWeights = endgameCompletionChestLowerTierWeights(count, highest);
+  while (plan.length < count) {
+    if (!lowerWeights.length) { plan.push({ tier:null, currentTier:false, fallback:'gem' }); continue; }
+    let roll = Math.max(0, Math.min(0.9999999999999999, Number(random()) || 0));
+    let category = lowerWeights.at(-1);
+    for (const entry of lowerWeights) { roll -= entry.probability; if (roll < 0) { category = entry; break; } }
+    const tiers = category.tiers;
+    const tier = tiers[Math.min(tiers.length - 1, Math.floor(Math.max(0, Math.min(0.9999999999999999, Number(random()) || 0)) * tiers.length))];
+    plan.push({ tier, currentTier:false, category:category.category });
+  }
+  return plan;
+}
+
+function seededChestMigrationRandom(seedText) {
+  let seed = 2166136261;
+  for (const char of String(seedText)) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let value = seed;
+    value = Math.imul(value ^ value >>> 15, value | 1);
+    value ^= value + Math.imul(value ^ value >>> 7, value | 61);
+    return ((value ^ value >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/** One-time in-place normalization for unopened chests generated by the former
+ * per-item weighting system. It preserves item count and their rolled stats. */
+function normalizeLegacyCompletionChest(world, state) {
+  if (Number(state.tierRulesVersion) >= 1) return false;
+  const items = Array.isArray(state.items) ? state.items : [];
+  const run = world.endgameRun;
+  const depth = Math.max(101, Math.floor(Number(run.depth || world.depth || G.char?.depth) || 101));
+  const maxTier = endgameCompletionChestMaxTier(depth, G.char?.level);
+  const count = Math.max(1, Math.floor(Number(state.count) || items.length || 1));
+  let keptCurrentTier = false;
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index];
+    if (item?.type !== 'gear') continue;
+    const itemTier = Math.max(0, Math.floor(Number(item.tier) || 0));
+    if (itemTier === maxTier && !keptCurrentTier) { keptCurrentTier = true; continue; }
+    if (itemTier >= maxTier) {
+      const tier = chooseEndgameCompletionChestLowerTier(count, maxTier,
+        seededChestMigrationRandom(`${run.id || state.id || 'run'}:${item.uid || index}:${index}`));
+      if (tier == null) items[index] = rollGroundGem(depthLevel(depth) + 2, world);
+      else item.tier = tier;
+    }
+  }
+  state.tierRulesVersion = 1;
+  return true;
 }
 
 export function dropChest(world, chest, depth) {
