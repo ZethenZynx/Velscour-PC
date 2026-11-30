@@ -204,7 +204,10 @@ export class GroundItem {
     } else if (this.z > 0 || this.vz > 0) {
       this.vz -= 420 * dt; this.z += this.vz * dt;
       const nx = this.x + this.vx * dt, ny = this.y + this.vy * dt;
-      if (world.map.walkable(nx, ny)) { this.x = nx; this.y = ny; }
+      const canLand = world.cave
+        ? world.map.circleFree(nx, ny, Math.min((this.r || 0.35) * 0.8, 0.42))
+        : world.map.walkable(nx, ny);
+      if (canLand) { this.x = nx; this.y = ny; }
       if (this.z <= 0) { this.z = 0; this.vz = this.vz < -60 ? -this.vz * 0.3 : 0; if (this.kind === 'item' && this.item.type === 'gear' && this.item.rarity >= RARITY_EPIC) sfx('pickup'); }
     }
     const p = world.player;
@@ -222,7 +225,8 @@ export class GroundItem {
           ? Math.max(0, world.time - this._endgameMagnetLastAt) : Math.max(0, dt);
         this._endgameMagnetLastAt = Number.isFinite(world.time) ? world.time : this._endgameMagnetLastAt;
         const k = 1 - Math.exp(-2.4 * magnetDt);
-        this.x += dx * k; this.y += dy * k;
+        if (world.cave) world.map.move(this, dx * k, dy * k);
+        else { this.x += dx * k; this.y += dy * k; }
         if (k > 0) recordEndgameLootAccounting(world, this, 'attracted');
       } else { this.endgameDungeonMagnet = false; magnetArrived = true; }
     }
@@ -232,7 +236,8 @@ export class GroundItem {
     const magnet = Math.max(this.kind === 'gold' ? 2.2 : this.kind.startsWith('orb') || this.kind === 'key' ? 3.2 : 0, p.st?.markPickupRadius || 0);
     if (!this._lootLandingArc && magnet && d2 < magnet * magnet && this.t > 0.4) {
       const k = Math.min(1, dt * 9);
-      this.x += dx * k; this.y += dy * k;
+      if (world.cave) world.map.move(this, dx * k, dy * k);
+      else { this.x += dx * k; this.y += dy * k; }
     }
     const auto = !this.dropped && !this.suppressAutoPickup && (this.kind !== 'item' || ((G.touch || G.settings.autoLoot) && filterPasses(this.item))); // the loot filter (game/lootfilter.js); never what the hero dropped or chest contents
     const pickupRadius = 0.55 + (p.st?.markPickupRadius || 0), targetPickupRadius = 1.2 + (p.st?.markPickupRadius || 0);
@@ -389,7 +394,11 @@ export function dropLoot(world, m) {
   const lvl = m.level;
   const rank = m.rank || 'normal';
   const R = { normal: 1, champion: 3, unique: 5, boss: 10 }[rank];
-  const add = (kind, data) => world.addLoot(new GroundItem(m.x + rand(-0.2, 0.2), m.y + rand(-0.2, 0.2), kind, data));
+  const add = (kind, data) => {
+    const loot = new GroundItem(m.x + rand(-0.2, 0.2), m.y + rand(-0.2, 0.2), kind, data);
+    if (world.cave && rank === 'boss') loot._requireReachability = true;
+    world.addLoot(loot);
+  };
   const lootBonusPct = (world.greedLootPct || 0) + (world.heresyLootPct || 0);
   const more = (n) => greedQuantity(n, (st.drops || 0) + lootBonusPct, chance);
   const greedMore = (n) => greedQuantity(n, lootBonusPct, chance);

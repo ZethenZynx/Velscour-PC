@@ -36,6 +36,21 @@ export function createCaveRun(world, gen, biome, onSuccess) {
   const exit = world.portals.find((q) => q.type === 'exit');
   if (exit) { exit.x = exit.y = -100; }   // the portal opens at the top of the falls when the last boss falls
   const floorLo = map.minLevel / (VZ / 4) - 1.5, floorHi = map.maxLevel / (VZ / 4) + 1;
+  const reachableFloorNear = (x, y, radius = 3, { dry = false, avoid = [] } = {}) => {
+    const p = world.player, candidates = [];
+    const x0 = Math.max(0, Math.floor(x - radius)), x1 = Math.min(W - 1, Math.ceil(x + radius));
+    const y0 = Math.max(0, Math.floor(y - radius)), y1 = Math.min(H - 1, Math.ceil(y + radius));
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      const q = [tx + 0.5, ty + 0.5], i = ty * W + tx, d2 = (q[0] - x) ** 2 + (q[1] - y) ** 2;
+      if (d2 > radius * radius || !map.circleFree(q[0], q[1], 0.42) || (dry && map.wet?.[i])) continue;
+      if (avoid.some((a) => Math.hypot(q[0] - a[0], q[1] - a[1]) < 1.5)) continue;
+      candidates.push({ q, d2 });
+    }
+    candidates.sort((a, b) => a.d2 - b.d2);
+    if (!p || !map.circleFree(p.x, p.y, 0.42)) return candidates[0]?.q || null;
+    for (const { q } of candidates.slice(0, 32)) if (map.findPath(p.x, p.y, q[0], q[1], 2500, 0.42)) return q;
+    return null;
+  };
   const surfAt = (x, y) => { const i = map.tileIdx(x, y); return map.t[i] ? null : Number.isNaN(cv.lvl[i]) ? null : cv.lvl[i]; };
   const groundT = (x, y) => { const s = surfAt(x, y), h = cv.H2(x, y); return s != null && s > h ? s : h; };
   /** Does rock in front of the hero (his sprite's width, nearer the camera) rise over 6 px or more of him? (game/dunes.js) */
@@ -373,8 +388,12 @@ export function createCaveRun(world, gen, biome, onSuccess) {
     if (how === 'falls') climbFalls(m);
     else {
       const at = how === 'river' ? cv.river[Math.floor(cv.river.length * 0.3)] : [P.x + rand(-3, 3), P.y + rand(-3, 3)];
-      [m.x, m.y] = map.randomNear(at[0], at[1], 1.5);
-      if (Math.hypot(m.x - p.x, m.y - p.y) < 3) [m.x, m.y] = map.randomNear(P.x, P.y, 3);
+      const spot = reachableFloorNear(at[0], at[1], 1.5) || reachableFloorNear(P.x, P.y, 3);
+      if (spot) [m.x, m.y] = spot;
+      if (Math.hypot(m.x - p.x, m.y - p.y) < 3) {
+        const fallback = reachableFloorNear(P.x, P.y, 3);
+        if (fallback) [m.x, m.y] = fallback;
+      }
       enter(m, how === 'river' ? 'burrow' : 'drop');
       if (how === 'river') { burst(m.x, m.y, 10, 'cold', 30, 5); smoke(m.x, m.y, 10, v.mist, 10, 16); }
     }
@@ -394,7 +413,7 @@ export function createCaveRun(world, gen, biome, onSuccess) {
   }
   /** Up out of the plunge pool, up the falls and over the lip onto the plateau. */
   function climbFalls(m) {
-    const [lx, ly] = cv.lip, [fx, fy] = cv.plunge, land = map.randomNear(lx - 1.6, ly - 1.6, 1.2), hT = cv.HP, hB = cv.WL;
+    const [lx, ly] = cv.lip, [fx, fy] = cv.plunge, land = reachableFloorNear(lx - 1.6, ly - 1.6, 1.8, { dry: true }) || [cv.plateau.x, cv.plateau.y], hT = cv.HP, hB = cv.WL;
     m.x = fx; m.y = fy; m.targetable = false; m.alpha = 1;
     let t = 0, fast = 0;
     const dur = 2.2;
@@ -414,11 +433,12 @@ export function createCaveRun(world, gen, biome, onSuccess) {
     UI.centerMsg('THE TOP OF THE FALLS IS WON', 'A portal opens above the falls', 3.5);
     sfx('gate');
     const P = cv.plateau;
-    let [x, y] = [P.x, P.y];
-    if (!map.walkable(x, y) || map.wet[map.tileIdx(x, y)]) [x, y] = map.randomNear(P.x, P.y, 3);
+    let [x, y] = reachableFloorNear(P.x, P.y, 5, { dry: true }) || [P.x, P.y];
     if (exit) { exit.x = x; exit.y = y; addEffect(new Column(x, y, '#40a0ff', 1.2, 40, 400)); burst(x, y, 30, 'arcane', 30, 5); }
+    const chestSpots = [];
     for (let k = 0; k < 2; k++) {
-      const [cx, cy] = map.randomNear(P.x + (k ? 2.5 : -2.5), P.y - 2, 2);
+      const [cx, cy] = reachableFloorNear(P.x + (k ? 2.5 : -2.5), P.y - 2, 2.5, { dry: true, avoid: [[x, y], ...chestSpots] }) || [P.x, P.y];
+      chestSpots.push([cx, cy]);
       world.chests.push({ x: cx, y: cy, opened: false, reach: 1.3, rich: true, use() { if (this.opened) return; this.opened = true; sfx('chest'); sfx('gold'); dropChest(world, this, depth); sparkle(this.x, this.y, 20, '#ffd060', 20, 0.5); } });
     }
     onSuccess();

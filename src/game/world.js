@@ -166,7 +166,9 @@ export class World {
       : G.world === this ? G.player : null);
     const landing = resolveLootLanding(this.map, l.x, l.y, player, {
       radius: Number.isFinite(player?.r) ? bodyR(player) : 0.24,
+      requireReachability: l._requireReachability ? true : undefined,
     });
+    delete l._requireReachability;
     if (landing) {
       const fromX = landing.fromX, fromY = landing.fromY;
       const displaced = Number.isFinite(fromX) && Number.isFinite(fromY) && Math.hypot(fromX - landing.x, fromY - landing.y) > 0.08;

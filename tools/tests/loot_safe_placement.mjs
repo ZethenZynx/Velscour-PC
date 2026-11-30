@@ -49,6 +49,20 @@ const player = { x: 4.5, y: 4.5, r: 0.35, isPlayer: true, team: 'player', dead: 
   assert.equal(landing.reason, 'player-fallback');
 }
 
+// Depth's Edge is a cliff environment even though it does not use Sheer Drops movement.
+// Explicit reachability checks must still reject a locally valid but disconnected drop.
+{
+  const map = makeMap(50, 40, false);
+  map.t.fill(0);
+  for (let y = 1; y < 10; y++) for (let x = 1; x < 11; x++) map.t[y * map.w + x] = 1;
+  for (let y = 10; y < 18; y++) for (let x = 28; x < 36; x++) map.t[y * map.w + x] = 1;
+  const landing = resolveLootLanding(map, 31.5, 14.5, player, { requireReachability: true });
+  assert.ok(landing && landing.x < 20, 'explicit cavern reachability rejects a disconnected but floor-valid drop');
+  assert.ok(map.circleFree(landing.x, landing.y, 0.24), 'cavern fallback still has body clearance');
+  assert.ok(map.findPath(player.x, player.y, landing.x, landing.y, 2500, 0.24), 'cavern fallback remains reachable');
+  assert.equal(landing.reason, 'player-fallback');
+}
+
 // Props, walls, edges and an off-map source all resolve without losing the reward.
 {
   const map = makeMap(24, 24, false);
@@ -67,10 +81,12 @@ const player = { x: 4.5, y: 4.5, r: 0.35, isPlayer: true, team: 'player', dead: 
   const map = makeMap(24, 24, true);
   for (let y = 8; y < 16; y++) for (let x = 8; x < 16; x++) map.t[y * map.w + x] = 0;
   const world = new World('dungeon', { map, biome: {}, props: [], torches: [], portals: [], creatures: [] });
+  world.cave = {};
   world.player = player;
   G.world = world; G.player = player; G.settings = { ...(G.settings || {}), sfx: 0 };
   try {
     const reward = new GroundItem(11.5, 11.5, 'gold', { amount: 123 });
+    reward._requireReachability = true;
     world.addLoot(reward);
     assert.equal(world.loot.length, 1, 'the correction does not duplicate the reward');
     assert.ok(map.circleFree(reward.x, reward.y, 0.24), 'the pickup coordinate is safe immediately');
@@ -80,6 +96,15 @@ const player = { x: 4.5, y: 4.5, r: 0.35, isPlayer: true, team: 'player', dead: 
     assert.equal(reward._lootLandingArc, null, 'the correction animation completes');
     assert.equal(reward.z, 0, 'the item settles normally');
     assert.equal(reward.amount, 123, 'reward contents remain unchanged');
+
+    // Moving and magnetized cave loot must not cross into a collision cell.
+    const edgeLoot = new GroundItem(7.15, 12.5, 'gold', { amount: 456 });
+    edgeLoot.vx = -1.6; edgeLoot.vy = 0; edgeLoot.vz = 10; edgeLoot.t = 0;
+    world.addLoot(edgeLoot);
+    for (let i = 0; i < 90; i++) {
+      edgeLoot.update(1 / 60, world);
+      assert.ok(map.circleFree(edgeLoot.x, edgeLoot.y, Math.min(edgeLoot.r * 0.8, 0.42)), 'cave loot motion preserves collision clearance');
+    }
 
     const otherKinds = [
       new GroundItem(11.5, 11.5, 'item', { item: { type: 'gear', rarity: 0, name: 'Test item' } }),
@@ -92,7 +117,7 @@ const player = { x: 4.5, y: 4.5, r: 0.35, isPlayer: true, team: 'player', dead: 
       assert.ok(map.circleFree(drop.x, drop.y, 0.24), `${drop.kind} is placed on safe floor`);
       assert.ok(drop._lootLandingArc, `${drop.kind} uses the shared correction animation`);
     }
-    assert.equal(world.loot.length, 1 + otherKinds.length, 'all reward kinds remain distinct and collectible');
+    assert.equal(world.loot.length, 2 + otherKinds.length, 'all reward kinds remain distinct and collectible');
   } finally {
     G.world = previous.world; G.player = previous.player; G.settings = previous.settings;
   }

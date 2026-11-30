@@ -34,9 +34,11 @@ export function resolveLootLanding(map, x, y, player, options = {}) {
   const valid = (px, py) => bodyClear(map, px, py, radius);
 
   // Ordinary floor drops retain their exact existing positions and scatter.
-  // Cliff layouts additionally validate reachability because separate islands
-  // can both be walkable while only one is connected to the player.
-  if (origin && valid(x, y) && (!map.sheer || reachable(origin))) return null;
+  // Cliff layouts, and explicitly marked environments with enclosed/raised
+  // encounter areas, additionally validate reachability: floor can be valid
+  // locally while still being separated from the player by a real boundary.
+  const checkReachability = options.requireReachability ?? !!map.sheer;
+  if (origin && valid(x, y) && (!checkReachability || reachable(origin))) return null;
 
   const ox = origin ? x : (start?.[0] ?? 0);
   const oy = origin ? y : (start?.[1] ?? 0);
@@ -62,7 +64,7 @@ export function resolveLootLanding(map, x, y, player, options = {}) {
     if (checked++ >= MAX_PATH_CHECKS) break;
     if (reachable([candidate.x, candidate.y])) {
       return { x: candidate.x, y: candidate.y, fromX: origin?.[0] ?? candidate.x,
-        fromY: origin?.[1] ?? candidate.y, reason: map.sheer ? 'invalid-or-unreachable' : 'invalid-floor' };
+        fromY: origin?.[1] ?? candidate.y, reason: checkReachability ? 'invalid-or-unreachable' : 'invalid-floor' };
     }
   }
 

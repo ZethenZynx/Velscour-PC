@@ -8,6 +8,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { generateCaverns, CAVE_VARIANTS, REG } = await import(pathToFileURL(path.join(root, 'src/world/caverns.js')));
+const { resolveLootLanding } = await import(pathToFileURL(path.join(root, 'src/game/lootplacement.mjs')));
 const out = path.join(root, 'tools/tests/out'); fs.mkdirSync(out, { recursive: true });
 const per = +(process.argv[2] || 4);
 
@@ -44,9 +45,25 @@ for (let vi = 0; vi < CAVE_VARIANTS.length; vi++) {
         if (hv[kk] - h0 > (s / S) * 2 * 0.408 + 0.6) { hidden++; break; }
       }
     }
-    const ok = cv.okMain && cv.okClimb && hidden < walk * 0.01;
+    const playerRadius = 0.42, mainReach = m.movementReachable(gen.start, playerRadius), climbReach = m.movementReachable(cv.arrive, playerRadius);
+    const reachable = (mask, p) => !!p && m.inb(Math.floor(p[0]), Math.floor(p[1])) && !!mask[Math.floor(p[1]) * m.w + Math.floor(p[0])];
+    const routeClear = (points, mask) => points.every((p) => m.circleFree(p[0], p[1], playerRadius) && reachable(mask, p));
+    const summit = [cv.plateau.x, cv.plateau.y], player = { x: summit[0], y: summit[1], r: 0.525 };
+    const bossOrigins = [summit, [summit[0] + 4, summit[1]], cv.river[Math.floor(cv.river.length * 0.3)], [cv.lip[0] - 1.6, cv.lip[1] - 1.6]];
+    let lootReachable = true;
+    for (const origin of bossOrigins) for (const [dx, dy] of [[0, 0], [0.2, -0.2], [-0.2, 0.2], [0.18, 0.18]]) {
+      const target = [origin[0] + dx, origin[1] + dy];
+      const landing = resolveLootLanding(m, target[0], target[1], player, { radius: playerRadius, requireReachability: true });
+      const final = landing ? [landing.x, landing.y] : target;
+      if (!m.circleFree(final[0], final[1], playerRadius) || !m.findPath(player.x, player.y, final[0], final[1], 2500, playerRadius)) lootReachable = false;
+    }
+    const ok = cv.okMain && cv.okClimb
+      && reachable(mainReach, cv.notchIn) && !reachable(mainReach, summit)
+      && reachable(climbReach, summit)
+      && routeClear(cv.route, mainReach) && routeClear(cv.climbRoute, climbReach)
+      && lootReachable && hidden < walk * 0.01;
     if (!ok) fails++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${CAVE_VARIANTS[vi].id.padEnd(9)} seed ${seed}: ${m.w}x${m.h}, ${walk} walkable, ${gen.spawns.length} packs, ${gen.props.length} props, ${cv.torches.length} torches, ${cv.wallStal.length} wall stalactites, ${gen.chests.length} chests, route ${cv.okMain ? 'ok' : 'CUT'}, climb ${cv.okClimb ? 'ok' : 'CUT'}, hidden ${hidden}, ${ms} ms`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${CAVE_VARIANTS[vi].id.padEnd(9)} seed ${seed}: ${m.w}x${m.h}, ${walk} walkable, ${gen.spawns.length} packs, ${gen.props.length} props, ${cv.torches.length} torches, ${cv.wallStal.length} wall stalactites, ${gen.chests.length} chests, body-clear routes ${cv.okMain && cv.okClimb && routeClear(cv.route, mainReach) && routeClear(cv.climbRoute, climbReach) ? 'ok' : 'FAIL'}, boss loot ${lootReachable ? 'reachable' : 'FAIL'}, hidden ${hidden}, ${ms} ms`);
     if (n) continue;
     // the map image: 3 px a tile, top-down; height shaded, water blue, region tints, props, torches, the route
     const K = 3, w = m.w * K, h = m.h * K, rgb = Buffer.alloc(w * h * 3);

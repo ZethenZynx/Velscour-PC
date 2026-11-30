@@ -496,7 +496,7 @@ export function generateCaverns(depth, biome, seed, force = null) {
     const fx = Math.min(VW - 1.001, Math.max(0, x * S)), fy = Math.min(VH - 1.001, Math.max(0, y * S)), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, t = fy - j, k = j * VW + i;
     return (hv[k] * (1 - u) + hv[k + 1] * u) * (1 - t) + (hv[k + VW] * (1 - u) + hv[k + VW + 1] * u) * t;
   };
-  const route = [XY(start), ...lines.flatMap((l) => l.filter((_, n) => n % 6 === 0)), XY(entry), XY([notch[0], notch[1] + 1]), XY(notchIn)].filter(([x, y]) => walk[I(Math.floor(x), Math.floor(y))]);
+  let route = [XY(start), ...lines.flatMap((l) => l.filter((_, n) => n % 6 === 0)), XY(entry), XY([notch[0], notch[1] + 1]), XY(notchIn)].filter(([x, y]) => walk[I(Math.floor(x), Math.floor(y))]);
   const climbRoute = [];
   for (let th = 0.12; th < thEnd; th += 0.22) { const s = spiral(th); climbRoute.push(XY([s.a, s.b])); }
   climbRoute.push(XY([sE.a, sE.b]), XY(galEnd), XY(plat));
@@ -581,23 +581,44 @@ export function generateCaverns(depth, biome, seed, force = null) {
     const base = Number.isNaN(lvl[i]) ? F[i] : lvl[i], vis = VIS[reg[i]], len = reg[i] === REG.lake ? rng.range(2.5, 6) : rng.range(1.5, 3.2);
     props.push({ x: x + 0.5, y: y + 0.5, caveProp: 'tite', z: (base + Math.min(vis, 12) + rng.range(-0.4, 0.6) - H2(x + 0.5, y + 0.5)) * VZ, len, m: rng.int(0, 5), flip: rng.chance(0.5) });
   }
-  // nothing may cut the way: the route must still join start to notch and the ledge's foot to the plateau
-  const reach = (from, to) => {
-    const seen = new Uint8Array(NT), q = [I(Math.floor(from[0]), Math.floor(from[1]))], goal = I(Math.floor(to[0]), Math.floor(to[1]));
-    seen[q[0]] = 1;
-    for (let h = 0; h < q.length; h++) {
-      const i = q[h];
-      if (i === goal) return true;
-      const x = i % W, y = (i / W) | 0;
-      for (const [ox, oy] of nb4) {
-        const t = tileAt(x + ox, y + oy);
-        if (t < 0 || seen[t] || !walk[t] || map.block[t] || Math.abs(hgt[t] - hgt[i]) > 4) continue;
-        seen[t] = 1; q.push(t);
-      }
+  // A floor tile alone is not a safe waypoint: its centre may leave too little
+  // clearance for the player's collision circle beside a waterfall/cliff edge.
+  // Keep the cliff collision, but move such guide points to nearby connected
+  // ground so the final passage objective can actually be reached.
+  const safeRoutePoint = (point, maxDistance = 1.8) => {
+    if (map.circleFree(point[0], point[1], 0.42)) return point;
+    const candidates = [];
+    const minX = Math.max(0, Math.floor(point[0] - maxDistance)), maxX = Math.min(W - 1, Math.ceil(point[0] + maxDistance));
+    const minY = Math.max(0, Math.floor(point[1] - maxDistance)), maxY = Math.min(H - 1, Math.ceil(point[1] + maxDistance));
+    for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+      const p = [x + 0.5, y + 0.5], d2 = (p[0] - point[0]) ** 2 + (p[1] - point[1]) ** 2;
+      if (d2 <= maxDistance * maxDistance && map.circleFree(p[0], p[1], 0.42)) candidates.push({ p, d2 });
     }
-    return false;
+    candidates.sort((a, b) => a.d2 - b.d2);
+    const from = XY(start);
+    for (const { p } of candidates.slice(0, 24)) if (map.findPath(from[0], from[1], p[0], p[1], 2500, 0.42)) return p;
+    return null;
   };
-  const okMain = reach(XY(start), XY(notchIn)) && !reach(XY(start), XY(plat)), okClimb = reach(arrive, XY(plat));   // and no way up but the climb
+  route = route.map((point) => safeRoutePoint(point) || point);
+  const safeNotch = safeRoutePoint(XY(notchIn));
+  if (safeNotch) {
+    const [a, b] = AB(safeNotch[0], safeNotch[1]);
+    notchIn[0] = a; notchIn[1] = b;
+    route[route.length - 1] = safeNotch;
+  }
+  // Validate routes with the same circle clearance and directional height rules
+  // used by TileMap.move. Tile-centre-only reachability falsely accepted narrow
+  // ledges where the terrain looked continuous but a player's body hit the cliff.
+  const PLAYER_RADIUS = 0.42;
+  const mainReach = map.movementReachable(XY(start), PLAYER_RADIUS);
+  const climbReach = map.movementReachable(arrive, PLAYER_RADIUS);
+  const reached = (mask, point) => {
+    if (!point) return false;
+    const x = Math.floor(point[0]), y = Math.floor(point[1]);
+    return map.inb(x, y) && !!mask[I(x, y)];
+  };
+  const okMain = reached(mainReach, XY(notchIn)) && !reached(mainReach, XY(plat));
+  const okClimb = reached(climbReach, XY(plat)); // and no way up but the climb
 
   // ---------------------------------------------------------------- spawns and chests
   const spawns = [], chests = [];
