@@ -55,6 +55,63 @@ const trapGroundAnchorCache = new WeakMap();
 const classifiedTreeProps = new WeakMap();
 const treeOcclusionStates = new WeakMap();
 let trapAnchorCanvas = null, trapAnchorContext = null;
+let completionChestBeacon = null;
+
+function completionChestBeaconSprite() {
+  if (completionChestBeacon) return completionChestBeacon;
+  const canvas = makeCanvas(48, 210), ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const horizontal = ctx.createLinearGradient(0, 0, canvas.width, 0);
+  horizontal.addColorStop(0, 'rgba(255,224,155,0)');
+  horizontal.addColorStop(0.28, 'rgba(255,226,166,.18)');
+  horizontal.addColorStop(0.5, 'rgba(255,248,220,.72)');
+  horizontal.addColorStop(0.72, 'rgba(255,226,166,.18)');
+  horizontal.addColorStop(1, 'rgba(255,224,155,0)');
+  ctx.fillStyle = horizontal; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = 'destination-in';
+  const vertical = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  vertical.addColorStop(0, 'rgba(255,255,255,0)');
+  vertical.addColorStop(0.12, 'rgba(255,255,255,.38)');
+  vertical.addColorStop(0.58, 'rgba(255,255,255,.76)');
+  vertical.addColorStop(1, 'rgba(255,255,255,1)');
+  ctx.fillStyle = vertical; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  completionChestBeacon = canvas;
+  return completionChestBeacon;
+}
+
+function drawCompletionChestBeacon(ctx, chest, x, floorY, chestSize) {
+  const now = G.time || 0;
+  const fadeStarted = Number(chest.completionBeaconFadeStarted);
+  const fade = chest.opened
+    ? Number.isFinite(fadeStarted) ? clamp(1 - Math.max(0, now - fadeStarted) / 0.72, 0, 1) : 0
+    : 1;
+  if (fade <= 0) return;
+  const beam = completionChestBeaconSprite();
+  if (!beam) return;
+  const phase = (Math.sin(chest.x * 17.31 + chest.y * 29.17) + 1) * Math.PI;
+  const pulse = 0.9 + Math.sin(now * 2.5 + phase) * 0.08;
+  const beamBottom = floorY - chestSize * 0.76;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = fade * pulse * 0.78;
+  ctx.drawImage(beam, x - 24, beamBottom - beam.height, 48, beam.height);
+  ctx.globalAlpha = fade * (0.18 + Math.sin(now * 2.1 + phase) * 0.035);
+  ctx.drawImage(glowSprite('#f5cb70'), x - 39, floorY - 25, 78, 38);
+  const mote = glowSprite('#fff0ba');
+  for (let i = 0; i < 4; i++) {
+    const progress = ((now * 0.32 + i * 0.247 + phase / TAU) % 1 + 1) % 1;
+    const moteY = beamBottom - 8 - progress * 172;
+    const moteX = x + Math.sin(now * 1.7 + phase + i * 2.2) * (5 + i * 1.5);
+    const alpha = fade * Math.sin(progress * Math.PI) * 0.48;
+    const size = 5 + (i % 2) * 2;
+    ctx.globalAlpha = alpha * 0.65;
+    ctx.drawImage(mote, moteX - size, moteY - size, size * 2, size * 2);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#fff2c2';
+    ctx.fillRect(moteX - 1, moteY - 1, 2, 2);
+  }
+  ctx.restore();
+}
 
 function trapGroundAnchor(img, row, frame, sx, sy, sw, sh) {
   let anchors = trapGroundAnchorCache.get(img);
@@ -608,10 +665,11 @@ function drawChest(ctx, c) {
     if (frame) {
       const size = 68, floorY = y + 12;
       ctx.save();
+      drawCompletionChestBeacon(ctx, c, x, floorY, size);
       if (!c.opened) {
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.18 + Math.sin(G.time * 2.4) * 0.05;
-        ctx.drawImage(glowSprite('#42d5c5'), x - 37, floorY - 55, 74, 62);
+        ctx.globalAlpha = 0.12 + Math.sin(G.time * 2.4) * 0.035;
+        ctx.drawImage(glowSprite('#f5cb70'), x - 37, floorY - 55, 74, 62);
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       ctx.drawImage(frame.img, frame.sx, frame.sy, frame.w, frame.h,

@@ -564,6 +564,7 @@ export function ensureEndgameCompletionChest(world) {
       const items = Array.isArray(current.items) ? [...current.items] : [];
       current.opened = true; current.released = true; current.items = [];
       this.opened = true;
+      this.completionBeaconFadeStarted = G.time || 0;
       sfx('chest'); sfx('gold');
       const player = world.player || G.player;
       const px = Number(player?.x ?? this.x), py = Number(player?.y ?? this.y);
