@@ -14,7 +14,7 @@ import { reconcileBossDefeats } from './bosscompletion.js';
 import { resolveLootLanding } from './lootplacement.mjs';
 import { sheerUpdate } from './sheer.js';
 import { developerRecordingActive } from '../core/developer-session.js';
-import { isEndgameForce, registerEndgameForceSpawn } from './endgame-run.js';
+import { isEndgameForce, registerEndgameForceSpawn, finishEndgameLootMagnetAccounting } from './endgame-run.js';
 
 const CELL = 2;
 const LOOT_CELL = 8;
@@ -587,6 +587,7 @@ export class World {
       if (cursor >= magnetQueue.length) {
         this.endgameMagnetQueue = magnetQueue.filter((loot) => loot && !loot._lootRemoved && loot.endgameDungeonMagnet);
         this.endgameMagnetQueueCursor = 0;
+        if (!this.endgameMagnetQueue.length) this.endgameMagnetQueue = null;
       } else this.endgameMagnetQueueCursor = cursor;
     }
     for (const l of this.unindexedLoot) updateLoot(l);
@@ -596,6 +597,7 @@ export class World {
       for (const l of near) updateLoot(l);
       if (p.lootTarget && !p.lootTarget._lootRemoved) updateLoot(p.lootTarget);
     }
+    if (this.endgameLootMagnetActive && !this.endgameMagnetQueue?.length) finishEndgameLootMagnetAccounting(this);
     this._compactLoot();
     this._compactLootTimers();
     if (profiling) profileRecord('loot', profileEnd(lootStart));

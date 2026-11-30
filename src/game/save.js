@@ -2,7 +2,7 @@
 import { CLASSES } from '../data/classes.js';
 import { chooseDungeonAffix, normalizeDungeonAffixIds } from '../data/dungeonaffixes.js';
 import { MAX_LEVEL, MAX_DEPTH, FINAL_DEPTH } from '../data/depth.js';
-import { rollItem, HOLLOW, WEAPONS, OFFHANDS, ARMORS, AFFIX_BY_STAT, affixValue, powerLevel, tierOf, itemReqStat, charEffectiveStat, armsReason, augTarget, affixScale, flatDmgValue, LINE_MULT, PERK_MULT } from '../data/items.js';
+import { rollItem, HOLLOW, WEAPONS, OFFHANDS, ARMORS, MATERIALS, AFFIX_BY_STAT, affixValue, powerLevel, tierOf, itemReqStat, charEffectiveStat, armsReason, augTarget, affixScale, flatDmgValue, LINE_MULT, PERK_MULT } from '../data/items.js';
 import { SCOPE_MUL, augPower, augmentable, AUGMENTS } from '../data/rings.js';
 import { SKILLS, CLASS_SKILLS, MAX_SKILL_LEVEL } from '../data/skills.js';
 import { TALENTS, isTalentLockedByChoice, isTalentPrereqMet } from '../data/talents.js';
@@ -386,13 +386,19 @@ export function newCharData(classId, name) {
 
 function migrateLegacyGearItem(it) {
   if (!it || it.type !== 'gear') return;
-  if (it.ilvl > 30) {
+  const convertedLegacyLevel = it.ilvl > 30;
+  if (convertedLegacyLevel) {
     it.ilvl = it.ilvl <= 260
       ? Math.round(30 + 70 * ((it.ilvl - 30) / 230))
       : Math.min(120, 100 + Math.floor((it.ilvl - 260) / 100));
   }
   it.ilvl = Math.max(1, Math.round(it.ilvl || 1));
-  it.tier = tierOf(it.ilvl);
+  const savedTier = Number(it.tier);
+  // Current gear can carry a material tier independent of its item level. Keep
+  // valid stored tiers (including chest-weighted rewards); only convert legacy
+  // item-level formats or repair missing/out-of-range tier values.
+  it.tier = !convertedLegacyLevel && Number.isInteger(savedTier) && savedTier >= 0 && savedTier < MATERIALS.length
+    ? savedTier : tierOf(it.ilvl);
   it.req = Math.min(it.ilvl, MAX_LEVEL);
   const rar = it.rarity || 0;
   const pl = powerLevel(it.ilvl, rar);

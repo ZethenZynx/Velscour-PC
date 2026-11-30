@@ -712,7 +712,13 @@ export function rollItem(ilvl, opts = {}) {
   const minRarity = clamp(Math.floor(Number(opts.minRarity) || 0), 0, maxRarity);
   const rolledRarity = opts.rarity ?? rollRarity(opts.mf || 0, opts.bonus || 0, ilvl, maxRarity, minRarity, opts.lowerQualityBias ?? 1);
   const rarity = clamp(Math.floor(Number(rolledRarity) || 0), minRarity, maxRarity);
-  const tier = tierOf(ilvl), pl = powerLevel(ilvl, rarity);
+  // Most items derive material tier from item level. A deliberately supplied
+  // tier is used only by Completion Chest reward weighting; combat power and
+  // item-level requirements remain based on ilvl.
+  const tier = Number.isFinite(Number(opts.tier))
+    ? clamp(Math.floor(Number(opts.tier)), 0, MATERIALS.length - 1)
+    : tierOf(ilvl);
+  const pl = powerLevel(ilvl, rarity);
   // Choose a class-weighted base before class catalog art is selected. Explicit bases
   // (unique/set/quest rewards and class-default stock) remain authoritative.
   if (slot === 'weapon' && !opts.base && ringCtx.classId) opts = { ...opts, base: smartLootWeaponBase(ringCtx.classId) };

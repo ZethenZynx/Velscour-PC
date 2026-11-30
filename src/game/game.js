@@ -201,7 +201,7 @@ import { endgameUnlocked, campaignVictoryRecorded, unlockEndgame, endgame, canEa
 import { heresySpawns, heresyWorld, heresyBegin, heresyTick, heresyMonster, heresiesOf, heresyRank, HERESY_MAX_RANK, worldRank, MARKS_RANK, spawnHeresyEncounters } from './heresies.js';
 import { unboundReady, spendKeys, keysOf, canEnterUnbound, spendUnboundKey, unboundWaypoints, MAX_UNBOUND_DEPTH, isUnboundCheckpointFloor, unboundDepth } from './unbound.js';
 import { grantMarksWithBonus, saveMarkXp, prepareCharacterMarkProgress } from './marks.js';
-import { createEndgameRun, endgameRunResumeCandidate, tickEndgameRun, endgameRunProgress, serializeEndgameRun, restoreEndgameLootSnapshot, recordEndgameBossDeath, endgameBossRuntimeId, endgameExitPosition, recordEndgameEvent, completeEndgameRun, endgameRewardBonus, evaluateEndgameAwards, isEndgameForce, endgameClockNow, claimEndgameRun, advanceTimedEndgameProgression, finalizeEndgameWorld } from './endgame-run.js';
+import { createEndgameRun, endgameRunResumeCandidate, abandonEndgameRunAfterDeath, tickEndgameRun, endgameRunProgress, serializeEndgameRun, restoreEndgameLootSnapshot, recordEndgameBossDeath, endgameBossRuntimeId, endgameExitPosition, recordEndgameEvent, completeEndgameRun, endgameRewardBonus, evaluateEndgameAwards, isEndgameForce, endgameClockNow, claimEndgameRun, advanceTimedEndgameProgression, finalizeEndgameWorld } from './endgame-run.js';
 import { Heresies } from '../ui/heresies.js';
 import { Marks } from '../ui/marks.js';
 import { MacrosUI } from '../ui/macros.js';
@@ -476,9 +476,7 @@ export const game = {
     if (!char || !run) return false;
     if (run.startedAt && !run.complete) {
       const now = endgameClockNow();
-      const last = Number(run.lastTickAt) || Number(run.startedAt);
-      run.elapsedMs += Math.max(0, now - last);
-      run.lastTickAt = Math.max(last, now);
+      tickEndgameRun(run, now, !!G.paused || !!G.cine);
       if (run.elapsedMs >= run.limitMs) run.expired = true;
     }
     char.activeEndgameRun = {
@@ -486,10 +484,14 @@ export const game = {
       depth: run.depth, biome: run.biome, variant: run.variant,
       state: serializeEndgameRun(run),
     };
-    run.lootSnapshot = (world.loot || []).filter((loot) => loot && !loot._lootRemoved && ['item','gold','key','potion','orb_hp','orb_mp','orb_rejuv','orb_fury'].includes(loot.kind))
-      .map((loot) => ({ x:loot.x, y:loot.y, kind:loot.kind, amount:loot.amount, item:loot.item, fades:loot.fades, t:loot.t,
-        completionReward:!!loot.endgameCompletionReward, completionChestItem:!!loot.endgameCompletionChestItem,
-        suppressAutoPickup:!!loot.suppressAutoPickup, completionMagnet:!!loot.endgameDungeonMagnet }))
+    run.lootSnapshot = (world.loot || []).filter((loot) => loot && !loot._lootRemoved && typeof loot.kind === 'string' && loot.kind.length)
+      .map((loot) => ({ x:loot.x, y:loot.y, z:loot.z, vx:loot.vx, vy:loot.vy, vz:loot.vz, kind:loot.kind, amount:loot.amount,
+        item:loot.item ? JSON.parse(JSON.stringify(loot.item)) : null, fades:loot.fades, t:loot.t, dropped:!!loot.dropped,
+        completionReward:!!loot.endgameCompletionReward, riftCompletionReward:!!loot.riftCompletionReward, completionChestItem:!!loot.endgameCompletionChestItem,
+        suppressAutoPickup:!!loot.suppressAutoPickup, completionMagnet:!!loot.endgameDungeonMagnet,
+        completionMagnetRunId:loot._endgameMagnetRunId || null, completionMagnetDeposited:!!loot._endgameMagnetDeposited,
+        completionMagnetAttracted:!!loot._endgameMagnetAttracted, completionMagnetPickupFailed:!!loot._endgameMagnetPickupFailed,
+        completionMagnetCollected:!!loot._endgameMagnetCollected }))
       .filter((loot) => Number.isFinite(loot.x) && Number.isFinite(loot.y));
     run.lootSnapshotCaptured = true;
     char.activeEndgameRun.state = serializeEndgameRun(run);
@@ -1867,7 +1869,8 @@ export const game = {
     c.seaOfSandRuns ||= {}; c.darkForestRuns ||= {};
     // the two overworlds that save their progress per depth rebuild the same map after a town trip
     const reg = regionOf(biome);
-    const kept = biome.id === 'sea_of_sand' ? c.seaOfSandRuns[depth] : forest ? c.darkForestRuns[depth] : reg && reg.kept ? reg.kept(c, depth) : null;   // (a region may keep its map per depth: the mountains)
+    const freshEndgameRetry = depth > FINAL_DEPTH && c.endgameFreshRetry === true;
+    const kept = freshEndgameRetry ? null : biome.id === 'sea_of_sand' ? c.seaOfSandRuns[depth] : forest ? c.darkForestRuns[depth] : reg && reg.kept ? reg.kept(c, depth) : null;   // (a region may keep its map per depth: the mountains)
     const resumeCandidate = endgameRunResumeCandidate(c.activeEndgameRun, depth, biome.id);
     const resumeSeed = Number(resumeCandidate?.layoutSeed);
     const seed = kept ? kept.seed : resumeCandidate && Number.isFinite(resumeSeed) ? resumeSeed : (Math.random() * 1e9) | 0;
@@ -2392,6 +2395,7 @@ export const game = {
       const restored = resumeCandidate?.state?.version === 1 && resumeCandidate.state.biome === biome.id &&
         Number(resumeCandidate.state.layoutSeed) === Number(acceptedSeed) ? resumeCandidate.state : null;
       world.endgameRun = createEndgameRun(world, { character: c, restored });
+      if (freshEndgameRetry) delete c.endgameFreshRetry;
       world.endgameRun.layoutSeed = acceptedSeed;
       world.endgameRun.openedChestIds ||= [];
       world.endgameRun.stats.treasureAvailable = Math.max(Number(world.endgameRun.stats.treasureAvailable)||0, gen.chests?.length||0);
@@ -2399,9 +2403,13 @@ export const game = {
       // Deterministic generation recreates its initial drops on reload. Replace
       // those drops with the captured live set so neither ordinary nor timed
       // completion loot duplicates while the player is collecting after a clear.
-      restoreEndgameLootSnapshot(world, (saved) => new GroundItem(saved.x, saved.y, saved.kind, { item:saved.item, amount:saved.amount, fades:saved.fades,
-        endgameCompletionReward:!!saved.completionReward, endgameCompletionChestItem:!!saved.completionChestItem,
-        suppressAutoPickup:!!saved.suppressAutoPickup, endgameDungeonMagnet:!!saved.completionMagnet }));
+      restoreEndgameLootSnapshot(world, (saved) => new GroundItem(saved.x, saved.y, saved.kind, { item:saved.item, amount:saved.amount, z:saved.z,
+        vx:saved.vx, vy:saved.vy, vz:saved.vz, fades:saved.fades, dropped:!!saved.dropped,
+        endgameCompletionReward:!!saved.completionReward, riftCompletionReward:!!saved.riftCompletionReward, endgameCompletionChestItem:!!saved.completionChestItem,
+        suppressAutoPickup:!!saved.suppressAutoPickup, endgameDungeonMagnet:!!saved.completionMagnet,
+        _endgameMagnetRunId:saved.completionMagnetRunId || null, _endgameMagnetDeposited:!!saved.completionMagnetDeposited,
+        _endgameMagnetAttracted:!!saved.completionMagnetAttracted, _endgameMagnetPickupFailed:!!saved.completionMagnetPickupFailed,
+        _endgameMagnetCollected:!!saved.completionMagnetCollected }));
       world.endgameRun.expired ||= world.endgameRun.elapsedMs >= world.endgameRun.limitMs;
       if (world.endgameRun.complete && c.endgameRunClaims?.[world.endgameRun.id]) {
         world.endgameCompletionApplied = true;
@@ -2920,12 +2928,14 @@ export const game = {
   onPlayerDeath(src) {
     const c = G.char;
     const w = G.world;
-    if (w?.endgameRun) { w.endgameRun.stats.deaths++; w.endgameRun.stats.currentKillStreak = 0; this.snapshotEndgameRun(c); }
+    const abandonedEndgame = !!w?.endgameRun;
+    if (abandonedEndgame) { w.endgameRun.stats.deaths++; w.endgameRun.stats.currentKillStreak = 0; }
     keepDeath();
     if (w && w.breach) return this.breachDeath(src);
     if (w && (w.unbound || w.unboundExploration)) return this.unboundDeath(src);
     const { depth } = heresyDeathProgression(c, w);
     if (w?.heresyChallenge) this.restoreHeresyChallengeProgress(w);
+    if (abandonedEndgame) abandonEndgameRunAfterDeath(c, w);
     c.deaths = (c.deaths || 0) + 1;
     // Greed selection and the active endgame affix set persist across death.
     const n = addDefiance(c, depth);
@@ -2940,7 +2950,13 @@ export const game = {
       deathScreen(depth, killer, () => {
         // Keep the selected Greed level. A changed environment receives a fresh saved affix preview on entry.
         c.depth = Math.max(1, depth || c.depth || 1);
-        if (!w?.endgameRun) c.nextBiome = drawBiome(c, c.depth);
+        if (abandonedEndgame) {
+          c.nextBiome = drawBiome(c, c.depth);
+          c.dungeonAffixes = rollGreedAffixes(greedOf(c));
+          c.nextAffixes = [...c.dungeonAffixes];
+          c.greedAffixPreview = c.greedLevel > 0 ? { level:greedOf(c), depth:c.depth, environment:c.nextBiome, ids:[...c.dungeonAffixes] } : null;
+          c.endgameFreshRetry = true;
+        } else if (!w?.endgameRun) c.nextBiome = drawBiome(c, c.depth);
         delete c.mountainRuns; delete c.summitRuns;   // the mountains' checkpoints don't outlive a death
         const p = G.player;
         p.dead = false;
@@ -3731,7 +3747,7 @@ export const game = {
     // nonstandard entry path bypasses enterDungeon's loading-screen handoff.
     if (G.world === w && w.endgameRun && !w.endgameRun.startedAt && !w.endgameRun.complete && !G.paused && !G.cine) this.startEndgameRunClock(w);
     if (G.world === w && w.endgameRun?.startedAt && !w.endgameRun.complete) {
-      const timer = tickEndgameRun(w.endgameRun, endgameClockNow());
+      const timer = tickEndgameRun(w.endgameRun, endgameClockNow(), !!G.paused || !!G.cine);
       if (timer.justExpired) {
         UI.log('<b style="color:#ff8a70">The completion time has expired.</b> You may finish the dungeon, but this run cannot award a key, unlock a depth or grant timed awards.', '#ffab8f');
         this.autosave();

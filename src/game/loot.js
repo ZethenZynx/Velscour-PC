@@ -6,7 +6,7 @@ import { sfx } from '../core/audio.js';
 import { spawn, glowSprite, floatText, addLight, elem } from '../gfx/vfx.js';
 import { replacementIcon } from '../core/replacementart.js';
 import { pixelSprite, gemIcon, goldIcon, ringIcon } from '../gfx/pixelart.js';
-import { rollItem, rollGem, itemName, itemColor, goldPile, goldScale, MATERIALS, GEMS, potionItem, RARITY_COLORS, RARITY_RARE, RARITY_EPIC, RARITY_LEGENDARY, qualityAtDepth, rarityAt } from '../data/items.js';
+import { rollItem, rollGem, itemName, itemColor, goldPile, goldScale, MATERIALS, GEMS, potionItem, RARITY_COLORS, RARITY_RARE, RARITY_EPIC, RARITY_LEGENDARY, qualityAtDepth, rarityAt, tierOf } from '../data/items.js';
 import { potionIcon } from '../core/assets.js';
 import { artIcon } from '../core/classart.js';
 import { gearIcon } from '../core/gearart.js';
@@ -24,6 +24,7 @@ import { greedQuantity } from './greed.js';
 import { lifetimeAlpha } from '../core/objectlifetimes.mjs';
 import { canDropNaturalSigil, naturalSigilDropChance, recordNaturalSigilDrop } from './sigildrops.mjs';
 import { findReachableInteractableSpot } from '../core/interactable-hit.js';
+import { recordEndgameLootAccounting } from './endgame-run.js';
 
 /** Highest quality unlocked for ground drops at this campaign depth. */
 export function groundDropRarityCap(depth) { return qualityAtDepth(Math.max(1, depth || 1)); }
@@ -208,9 +209,10 @@ export class GroundItem {
     }
     const p = world.player;
     if (!p || p.dead) return true;
-    const dx = p.x - this.x, dy = p.y - this.y, d2 = dx * dx + dy * dy;
+    let dx = p.x - this.x, dy = p.y - this.y, d2 = dx * dx + dy * dy;
+    let magnetArrived = false;
     if (this.endgameDungeonMagnet && !this._lootLandingArc) {
-      const d = Math.hypot(dx, dy);
+      const d = Math.sqrt(d2);
       if (d > 0.45) {
         // The completion pull is a one-time dungeon-wide attraction. It uses no
         // path search and ground items are nonblocking, so walls cannot strand loot.
@@ -221,8 +223,12 @@ export class GroundItem {
         this._endgameMagnetLastAt = Number.isFinite(world.time) ? world.time : this._endgameMagnetLastAt;
         const k = 1 - Math.exp(-2.4 * magnetDt);
         this.x += dx * k; this.y += dy * k;
-      } else this.endgameDungeonMagnet = false;
+        if (k > 0) recordEndgameLootAccounting(world, this, 'attracted');
+      } else { this.endgameDungeonMagnet = false; magnetArrived = true; }
     }
+    // Recompute after the dungeon-wide pull. Using the pre-pull distance delayed
+    // collection/deposit decisions and left items appearing to stop short.
+    dx = p.x - this.x; dy = p.y - this.y; d2 = dx * dx + dy * dy;
     const magnet = Math.max(this.kind === 'gold' ? 2.2 : this.kind.startsWith('orb') || this.kind === 'key' ? 3.2 : 0, p.st?.markPickupRadius || 0);
     if (!this._lootLandingArc && magnet && d2 < magnet * magnet && this.t > 0.4) {
       const k = Math.min(1, dt * 9);
@@ -232,10 +238,14 @@ export class GroundItem {
     const pickupRadius = 0.55 + (p.st?.markPickupRadius || 0), targetPickupRadius = 1.2 + (p.st?.markPickupRadius || 0);
     if (!this._lootLandingArc && this.t > 0.35 && (d2 < pickupRadius * pickupRadius || (p.lootTarget === this && d2 < targetPickupRadius * targetPickupRadius)) && (auto || p.lootTarget === this)) {
       if (p.pickup(this)) {
+        recordEndgameLootAccounting(world, this, 'collected');
         if (p.lootTarget === this) p.lootTarget = null;
         return false;
-      }
+      } else recordEndgameLootAccounting(world, this, 'failed');
     }
+    // When auto-loot is off, filtered, or capacity-limited, leave the item on
+    // accessible ground beside the player instead of deleting or hiding it.
+    if (magnetArrived) recordEndgameLootAccounting(world, this, 'deposited');
     if (Number.isFinite(this._lootExpiryAt) && world.time >= this._lootExpiryAt) return false;
     if (this.kind.startsWith('orb')) addLight(this.x, this.y, 1.8, 0.7);
     return true;
@@ -524,8 +534,10 @@ export function dropEndgameCompletionRewards(world, bonus = {}) {
     const contents = [];
     for (let i=0; i<bonusChestItems; i++) {
       const ilvl = level + 2;
-      const item = maybeAccountRelic(rollGroundItem(ilvl, { world, mf:(st.magicFind || 0) + (world.mfAdd || 0), bonus:0.35 }),
+      const tier = chooseEndgameCompletionChestTier(world.depth, G.char?.endgameHighestUnlockedDepth, G.char?.level);
+      const item = maybeAccountRelic(rollGroundItem(ilvl, { world, mf:(st.magicFind || 0) + (world.mfAdd || 0), bonus:0.35, tier }),
         (1 + (st.markCollector || 0) / 100) * (world.relicMul || 1), world);
+      if (item?.type === 'gear') item.tier = tier;
       contents.push(item);
     }
     const [cx,cy] = completionChestPosition(world, player);
@@ -537,6 +549,37 @@ export function dropEndgameCompletionRewards(world, bonus = {}) {
   run.rewardPayout = payout;
   G.ui?.event?.({ category:'loot.reward', text:`Infinite Endgame completion rewards: ${gold} gold, ${xp} experience and ${bonusChestItems} guaranteed Bonus Chest Item${bonusChestItems===1?'':'s'}.`, meta:{ important:true, data:payout } });
   return payout;
+}
+
+/** Material tier weights for Completion Chest equipment only. Tier is distinct
+ * from item level and rarity; normal chest reward stats continue to use the
+ * existing depth/character-level item-level calculation. */
+export function endgameCompletionChestTierWeights(completedDepth, highestUnlockedDepth, characterLevel) {
+  const depth = Math.max(101, Math.floor(Number(completedDepth) || 101));
+  // A missing legacy unlock must fall back to the mode's entry depth, never the
+  // current run depth; current depth alone is not proof of a higher unlock.
+  const unlocked = Math.max(101, Math.floor(Number(highestUnlockedDepth) || 101));
+  const levelCap = Math.max(1, Math.floor(Number(characterLevel) || depthLevel(depth)));
+  const depthIlvl = depthLevel(depth) + 2;
+  const unlockedIlvl = depthLevel(Math.min(depth, unlocked)) + 2;
+  const highestTier = Math.min(tierOf(depthIlvl), tierOf(unlockedIlvl), tierOf(levelCap));
+  const raw = [];
+  if (highestTier >= 0) raw.push({ tier:highestTier, weight:0.50 });
+  if (highestTier >= 1) raw.push({ tier:highestTier - 1, weight:0.30 });
+  if (highestTier >= 2) raw.push({ tier:highestTier - 2, weight:0.15 });
+  if (highestTier >= 3) {
+    const remainingTiers = highestTier - 2;
+    for (let tier=0; tier<=highestTier - 3; tier++) raw.push({ tier, weight:0.05 / remainingTiers });
+  }
+  const total = raw.reduce((sum, entry) => sum + entry.weight, 0) || 1;
+  return raw.map((entry) => ({ tier:entry.tier, probability:entry.weight / total }));
+}
+
+export function chooseEndgameCompletionChestTier(completedDepth, highestUnlockedDepth, characterLevel, random = Math.random) {
+  const distribution = endgameCompletionChestTierWeights(completedDepth, highestUnlockedDepth, characterLevel);
+  let roll = Math.max(0, Math.min(0.9999999999999999, Number(random()) || 0));
+  for (const entry of distribution) { roll -= entry.probability; if (roll < 0) return entry.tier; }
+  return distribution.at(-1)?.tier ?? 0;
 }
 
 export function dropChest(world, chest, depth) {

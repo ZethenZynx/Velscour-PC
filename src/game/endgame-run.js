@@ -5,16 +5,118 @@ import { AWARD_FAMILIES, SECRET_AWARDS, UNRANKED_AWARD, AWARD_RANK_THRESHOLDS } 
 import { AWARD_METRIC_THRESHOLDS } from '../data/endgame-award-scoring.js';
 import { endgameRunConfig } from '../data/endgame-run-config.js';
 import { findReachableInteractableSpot } from '../core/interactable-hit.js';
+import { G } from '../state.js';
 
 const finite = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
 let nextEndgameRunSerial = 0;
+
+export function endgameLootCategory(loot) {
+  if (loot?.kind === 'item') {
+    const item = loot.item, type = String(item?.type || 'unknown');
+    if (type === 'gear') return `gear:${item.slot || 'other'}`;
+    if (type === 'gem') return `gem:${item.gem || 'unknown'}`;
+    return `item:${type}`;
+  }
+  return String(loot?.kind || 'unknown');
+}
+function countEndgameLoot(loot) {
+  const counts = {};
+  for (const item of loot || []) if (item && !item._lootRemoved && !item.endgameCompletionChestItem) {
+    const category = endgameLootCategory(item);
+    counts[category] = (counts[category] || 0) + 1;
+  }
+  return counts;
+}
+function incrementLootCount(counts, category, amount = 1) {
+  counts ||= {};
+  counts[category] = Math.max(0, Number(counts[category]) || 0) + amount;
+  if (!counts[category]) delete counts[category];
+  return counts;
+}
+/** Feed the existing run/diagnostic record with outcomes for magnetized ground items. */
+export function recordEndgameLootAccounting(world, loot, outcome) {
+  const run = world?.endgameRun, accounting = run?.lootMagnetAccounting;
+  if (!accounting || !loot || loot._endgameMagnetRunId !== run.id) return false;
+  const category = endgameLootCategory(loot);
+  if (outcome === 'attracted') {
+    if (loot._endgameMagnetAttracted) return false;
+    loot._endgameMagnetAttracted = true;
+    incrementLootCount(accounting.attracted, category);
+  } else if (outcome === 'failed') {
+    if (loot._endgameMagnetPickupFailed) return false;
+    loot._endgameMagnetPickupFailed = true;
+    incrementLootCount(accounting.failedPickup, category);
+  } else if (outcome === 'deposited') {
+    if (loot._endgameMagnetDeposited) return false;
+    loot._endgameMagnetDeposited = true;
+    incrementLootCount(accounting.deposited, category);
+  } else if (outcome === 'collected') {
+    if (loot._endgameMagnetDeposited) {
+      incrementLootCount(accounting.deposited, category, -1);
+      loot._endgameMagnetDeposited = false;
+    }
+    if (loot._endgameMagnetCollected) return false;
+    loot._endgameMagnetCollected = true;
+    incrementLootCount(accounting.collected, category);
+  } else return false;
+  return true;
+}
+/** Close the accounting pass once every selected item was collected or placed nearby. */
+export function finishEndgameLootMagnetAccounting(world) {
+  const run = world?.endgameRun, accounting = run?.lootMagnetAccounting;
+  if (!accounting?.started) return false;
+  const elsewhere = (world.loot || []).filter((loot) => loot && !loot._lootRemoved && loot._endgameMagnetRunId === run.id && loot.endgameDungeonMagnet);
+  accounting.remainingElsewhere = countEndgameLoot(elsewhere);
+  accounting.unaccounted = {};
+  const categories = new Set([...Object.keys(accounting.selected || {}), ...Object.keys(accounting.collected || {}),
+    ...Object.keys(accounting.deposited || {}), ...Object.keys(accounting.remainingElsewhere || {})]);
+  for (const category of categories) {
+    const count = (accounting.selected?.[category] || 0) - (accounting.collected?.[category] || 0)
+      - (accounting.deposited?.[category] || 0) - (accounting.remainingElsewhere?.[category] || 0);
+    if (count) accounting.unaccounted[category] = count;
+  }
+  accounting.finalized = Object.keys(accounting.remainingElsewhere).length === 0;
+  world.endgameLootAccountingReported ||= false;
+  if (accounting.finalized && !world.endgameLootAccountingReported) {
+    world.endgameLootAccountingReported = true;
+    G.ui?.event?.({ category:'loot.magnet', text:'Infinite Endgame ground loot accounted for after completion.', meta:{ data:accounting } });
+  }
+  return accounting.finalized;
+}
 
 /** A completed attempt is a receipt, never a resumable dungeon instance. */
 export function endgameRunResumeCandidate(activeRun, depth, biomeId) {
   if (activeRun?.version !== 1 || activeRun.depth !== depth || activeRun.biome !== biomeId) return null;
   const state = activeRun.state && typeof activeRun.state === 'object' ? activeRun.state : activeRun;
-  if (state.version !== 1 || state.complete === true) return null;
+  // Before death retries were made fresh, onPlayerDeath persisted an otherwise
+  // resumable run after incrementing this counter. Treat those legacy snapshots
+  // as abandoned attempts too, so an update cannot resurrect their seed/state.
+  if (state.version !== 1 || state.complete === true || Number(state.stats?.deaths) > 0) return null;
   return activeRun;
+}
+
+/** Discard an Endgame attempt after death without touching collected character data. */
+export function abandonEndgameRunAfterDeath(character, world) {
+  const run = world?.endgameRun;
+  if (!run) return false;
+  if (character) character.activeEndgameRun = null;
+  // Clear the runtime receipt before removeLoot: completion rewards can trigger
+  // an immediate autosave, which must not snapshot this abandoned attempt back.
+  world.endgameRun = null;
+  // These are world-owned, uncollected objects. The character's bags, currencies,
+  // earned progression and account storage are not touched.
+  for (const loot of [...(world.loot || [])]) world.removeLoot?.(loot);
+  for (const creature of [...(world.creatures || [])]) if (creature?.team === 'enemy') world.remove?.(creature);
+  for (const hazard of world.hazards || []) { hazard.dead = true; hazard.world = null; }
+  if (world.hazards) world.hazards.length = 0;
+  world.endgameMagnetQueue = null;
+  world.endgameMagnetQueueCursor = 0;
+  world.endgameCompletionApplied = false;
+  world.endgameCompletionFinalized = false;
+  world.endgameLootMagnetActive = false;
+  world.endgameLootMagnetStarted = false;
+  world.completionPortalChoice = null;
+  return true;
 }
 
 function newEndgameRunId(world, now) {
@@ -234,6 +336,8 @@ export function createEndgameRun(world, { character = null, now = Date.now(), re
       items:Array.isArray(savedRun.completionChest.items) ? savedRun.completionChest.items.filter((item)=>item && typeof item === 'object').map((item)=>({...item})) : [],
     } : null,
     openedChestIds: Array.isArray(savedRun?.openedChestIds) ? [...new Set(savedRun.openedChestIds.map(String))] : [],
+    lootMagnetAccounting: savedRun?.lootMagnetAccounting && typeof savedRun.lootMagnetAccounting === 'object'
+      ? JSON.parse(JSON.stringify(savedRun.lootMagnetAccounting)) : null,
     lootSnapshot: Array.isArray(savedRun?.lootSnapshot) ? savedRun.lootSnapshot : [],
     lootSnapshotCaptured: !!savedRun?.lootSnapshotCaptured,
   };
@@ -272,7 +376,7 @@ export function createEndgameRun(world, { character = null, now = Date.now(), re
 export function endgameRunProgress(run) {
   if (!run) return { forces:0, required:0, forceFill:0, bossDone:false, elapsedMs:0, remainingMs:0, expired:false, complete:false };
   const elapsedMs = run.complete ? run.elapsedMs : run.startedAt
-    ? run.elapsedMs + Math.max(0, endgameClockNow() - (Number(run.lastTickAt) || Number(run.startedAt)))
+    ? run.elapsedMs + (run.clockPaused ? 0 : Math.max(0, endgameClockNow() - (Number(run.lastTickAt) || Number(run.startedAt))))
     : run.elapsedMs;
   const forces = run.forcesTotal ? Math.min(1,run.forcesDefeated/run.forcesTotal) : 0;
   const requiredForceKills = Math.min(run.forcesTotal, Math.max(0, Number(run.requiredForceKills) || requiredEndgameForceKills(run.forcesTotal, run.requiredForces)));
@@ -281,8 +385,29 @@ export function endgameRunProgress(run) {
     elapsedMs, remainingMs:Math.max(0,run.limitMs-elapsedMs), expired:run.expired||elapsedMs>=run.limitMs, complete:run.complete };
 }
 
-export function tickEndgameRun(run, now = Date.now()) {
+export function tickEndgameRun(run, now = endgameClockNow(), paused = false) {
   if (!run || run.complete || !run.startedAt) return { expired:!!run?.expired, justExpired:false, ready:false, notStarted:!!run && !run.startedAt };
+  now = Number(now);
+  if (!Number.isFinite(now)) now = endgameClockNow();
+  if (paused) {
+    // Count active time up to the frame that first observes the pause. Subsequent
+    // paused frames contribute nothing, preserving the precise remaining timer.
+    const previous = Number(run.lastTickAt) || Number(run.startedAt) || now;
+    const delta = run.clockPaused ? 0 : Math.max(0, now - previous);
+    run.elapsedMs += delta;
+    const justExpired = !run.expired && run.elapsedMs >= run.limitMs;
+    run.expired ||= run.elapsedMs >= run.limitMs;
+    run.clockPaused = true;
+    run.lastTickAt = now;
+    return { expired:!!run.expired, justExpired, ready:false, paused:true, complete:false };
+  }
+  if (run.clockPaused) {
+    // Drop the wall-clock interval spent paused, then resume from the exact saved
+    // remaining time on the following frame.
+    run.clockPaused = false;
+    run.lastTickAt = now;
+    return { expired:!!run.expired, justExpired:false, ready:false, resumed:true, complete:false };
+  }
   const previous = Number(run.lastTickAt) || Number(run.startedAt) || now;
   const delta = Math.max(0, Number(now) - previous);
   run.elapsedMs += delta;
@@ -295,7 +420,7 @@ export function tickEndgameRun(run, now = Date.now()) {
 }
 
 export function completeEndgameRun(run, now = Date.now()) {
-  if (!run || run.complete || !run.startedAt) return false;
+  if (!run || run.complete || run.clockPaused || !run.startedAt) return false;
   if (now > run.lastTickAt) run.elapsedMs += now - run.lastTickAt;
   run.lastTickAt = Math.max(Number(run.lastTickAt) || 0, now);
   run.expired ||= run.elapsedMs >= run.limitMs;
@@ -478,7 +603,8 @@ export function serializeEndgameRun(run) {
       _enemyKinds:[...(run.stats._enemyKinds||[])],_enemyKindsDefeated:[...(run.stats._enemyKindsDefeated||[])],_deadPacks:[...(run.stats._deadPacks||[])],_knownPacks:[...(run.stats._knownPacks||[])]},
     rewardsGranted:run.rewardsGranted,progressionGranted:run.progressionGranted,rewardPayout:run.rewardPayout||null,result:run.result,
     completionChest:run.completionChest ? { ...run.completionChest, items:(run.completionChest.items||[]).map((item)=>item ? ({...item}) : null) } : null,
-    openedChestIds:run.openedChestIds.slice(),lootSnapshot:run.lootSnapshot||[],lootSnapshotCaptured:!!run.lootSnapshotCaptured };
+    openedChestIds:run.openedChestIds.slice(),lootMagnetAccounting:run.lootMagnetAccounting ? JSON.parse(JSON.stringify(run.lootMagnetAccounting)) : null,
+    lootSnapshot:run.lootSnapshot||[],lootSnapshotCaptured:!!run.lootSnapshotCaptured };
 }
 
 /** Freeze a completed dungeon: remove surviving hostiles without kill callbacks and begin a one-time loot pull. */
@@ -502,15 +628,29 @@ export function finalizeEndgameWorld(world) {
   world.endgameLootMagnetActive = true;
   if (!world.endgameLootMagnetStarted) {
     const queue = [];
+    const run = world.endgameRun;
+    // Restored completed runs already carry per-item magnet flags and accounting.
+    // Only the first completion pass selects new items, so an opened Completion
+    // Chest's released contents are never swept into the dungeon-wide pull.
+    if (!run.lootMagnetAccounting?.started) {
+      const selected = (world.loot || []).filter((loot) => loot && !loot._lootRemoved && !loot.endgameCompletionChestItem);
+      const counts = countEndgameLoot(selected);
+      run.lootMagnetAccounting = { started:true, before:{...counts}, selected:{...counts}, attracted:{}, collected:{}, deposited:{},
+        remainingElsewhere:{}, failedPickup:{}, unaccounted:{}, finalized:false };
+      for (const loot of selected) {
+        loot.endgameDungeonMagnet = true;
+        loot._endgameMagnetRunId = run.id;
+        loot._endgameMagnetLastAt = Number(world.time) || 0;
+      }
+    }
     for (const loot of world.loot || []) {
-      if (!loot || loot._lootRemoved) continue;
-      loot.endgameDungeonMagnet = true;
-      loot._endgameMagnetLastAt = Number(world.time) || 0;
+      if (!loot || loot._lootRemoved || loot.endgameCompletionChestItem || !loot.endgameDungeonMagnet) continue;
       // A completed run keeps uncollected loot available while the player decides
       // when to leave. Invalidate the old expiry-heap entry rather than rescanning it.
       loot.fades = 0; loot._lootExpiryAt = Infinity; loot._lootFadeAt = Infinity;
       loot._lootTimerToken = (loot._lootTimerToken || 0) + 1;
       world.fadingLoot?.delete(loot);
+      if (!Number.isFinite(loot._endgameMagnetLastAt)) loot._endgameMagnetLastAt = Number(world.time) || 0;
       queue.push(loot);
       if (loot.z > 0 || loot.vz > 0 || loot._lootLandingArc) world.movingLoot?.add(loot);
     }
@@ -528,7 +668,7 @@ export function restoreEndgameLootSnapshot(world, createLoot) {
   for (const loot of [...(world.loot || [])]) world.removeLoot?.(loot);
   let restored = 0;
   for (const saved of run.lootSnapshot) {
-    if (!saved || !Number.isFinite(saved.x) || !Number.isFinite(saved.y) || !['item','gold','key','potion','orb_hp','orb_mp','orb_rejuv','orb_fury'].includes(saved.kind)) continue;
+    if (!saved || !Number.isFinite(saved.x) || !Number.isFinite(saved.y) || typeof saved.kind !== 'string' || !saved.kind.length) continue;
     if (saved.kind === 'item' && !saved.item) continue;
     const loot = createLoot(saved);
     if (!loot) continue;

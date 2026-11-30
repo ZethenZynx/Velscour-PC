@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createEndgameRun, endgameRunResumeCandidate, serializeEndgameRun, claimEndgameRun, advanceTimedEndgameProgression } from '../../src/game/endgame-run.js';
+import { createEndgameRun, endgameRunResumeCandidate, abandonEndgameRunAfterDeath, tickEndgameRun, serializeEndgameRun, claimEndgameRun, advanceTimedEndgameProgression } from '../../src/game/endgame-run.js';
 
 function world(seed = 0, biome = 'catacombs') {
   const force = { team:'enemy', rank:'normal', arch:'retry-test-force', name:'Retry Test Force', x:2, y:2, maxHp:100, hp:100 };
@@ -19,6 +19,8 @@ const failedSave={version:1,depth:first.depth,biome:first.biome,layoutSeed:0,sta
 assert.equal(endgameRunResumeCandidate(failedSave,102,'catacombs'),null,'completed expired attempts are receipts, not resumable instances');
 assert.equal(endgameRunResumeCandidate(failedSave,103,'catacombs'),null,'a different depth cannot resume the old instance');
 assert.equal(endgameRunResumeCandidate(failedSave,102,'abyss'),null,'a different environment cannot resume the old instance');
+const legacyDeathRun=serializeEndgameRun(first); legacyDeathRun.complete=false; legacyDeathRun.stats.deaths=1;
+assert.equal(endgameRunResumeCandidate({version:1,depth:102,biome:'catacombs',layoutSeed:0,state:legacyDeathRun},102,'catacombs'),null,'legacy death snapshots cannot resume their abandoned seed or progress');
 
 const secondWorld=world(99), second=createEndgameRun(secondWorld,{now:1000});
 assert.notEqual(second.id,first.id,'same-depth attempts receive distinct run IDs');
@@ -55,6 +57,43 @@ const resumed=createEndgameRun(world(123),{now:3000,restored:activeSave.state});
 assert.equal(resumed.id,active.id); assert.equal(resumed.elapsedMs,active.limitMs); assert.equal(resumed.expired,true);
 assert.equal(resumed.forcesDefeated,1); assert.deepEqual(resumed.defeatedIds,active.defeatedIds);
 
+// Death abandonment keeps the same depth and collected character data while
+// removing uncollected world state and the saved resume candidate.
+const carriedItem={uid:'kept',type:'gem',tier:2};
+const deathChar={depth:102,bag:[carriedItem],gold:123,activeEndgameRun:activeSave};
+const abandonedLoot={_lootRemoved:false};
+const abandonedHazard={dead:false,world:null};
+let abandonedReceiptClearedBeforeLootAutosave=false;
+const rewardLoot={_lootRemoved:false,endgameCompletionReward:true};
+const deathWorld={endgameRun:active,loot:[abandonedLoot,rewardLoot],hazards:[abandonedHazard],removeLoot(item){
+  if(item.endgameCompletionReward) abandonedReceiptClearedBeforeLootAutosave=this.endgameRun===null&&deathChar.activeEndgameRun===null;
+  item._lootRemoved=true;this.loot.splice(this.loot.indexOf(item),1);
+}};
+assert.equal(abandonEndgameRunAfterDeath(deathChar,deathWorld),true);
+assert.equal(deathChar.depth,102); assert.deepEqual(deathChar.bag,[carriedItem]); assert.equal(deathChar.gold,123);
+assert.equal(deathChar.activeEndgameRun,null); assert.equal(deathWorld.endgameRun,null);
+assert.equal(abandonedLoot._lootRemoved,true); assert.equal(abandonedHazard.dead,true);
+assert.equal(abandonedReceiptClearedBeforeLootAutosave,true,'loot cleanup autosaves cannot resurrect the abandoned run');
+
+// The authoritative run clock excludes all pause duration, including the first
+// frame after resuming, so wall-clock delays cannot drain remaining time.
+const clockWorld=world(1234), clockRun=createEndgameRun(clockWorld,{now:1000});
+clockRun.startedAt=100; clockRun.lastTickAt=100;
+tickEndgameRun(clockRun,110,false); assert.equal(clockRun.elapsedMs,10);
+tickEndgameRun(clockRun,10110,true); assert.equal(clockRun.elapsedMs,10010); assert.equal(clockRun.clockPaused,true,'the final active frame is counted when pause begins');
+tickEndgameRun(clockRun,90110,true); assert.equal(clockRun.elapsedMs,10010,'repeated paused frames do not drain the timer');
+tickEndgameRun(clockRun,90110,false); assert.equal(clockRun.elapsedMs,10010); assert.equal(clockRun.clockPaused,false);
+tickEndgameRun(clockRun,90126,false); assert.equal(clockRun.elapsedMs,10026);
+assert.equal(serializeEndgameRun(clockRun).elapsedMs,10026,'save snapshots retain the authoritative active-play elapsed time');
+
+const edgeWorld=world(1235), edgeRun=createEndgameRun(edgeWorld,{now:1000});
+edgeRun.limitMs=500; edgeRun.startedAt=100; edgeRun.lastTickAt=100;
+tickEndgameRun(edgeRun,590,false); assert.equal(edgeRun.elapsedMs,490);
+tickEndgameRun(edgeRun,600,true); assert.equal(edgeRun.elapsedMs,500); assert.equal(edgeRun.expired,true,'active time crossing the limit at pause remains expired');
+tickEndgameRun(edgeRun,60_000,true); assert.equal(edgeRun.elapsedMs,500,'a long pause immediately at expiry does not add elapsed time');
+tickEndgameRun(edgeRun,60_000,false); tickEndgameRun(edgeRun,60_001,false);
+assert.equal(edgeRun.elapsedMs,501,'the timer resumes from the exact paused boundary');
+
 // A successfully completed retry grants its own one-time receipt and advances
 // exactly one depth. Reopening or replaying its saved receipt cannot pay twice.
 second.timed=true; second.complete=true; second.result={timed:true,awards:[]};
@@ -75,5 +114,10 @@ assert.match(source,/endgameRunResumeCandidate\(c\.activeEndgameRun, depth, biom
 assert.match(source,/oldWorld\.endgameRun\.complete && world\.kind === 'town'/,'completed runs are discarded when leaving for town');
 assert.match(source,/UI\.hideEndgameCompletion\?\.\(\)/,'area transitions clean up old completion effects and sounds');
 assert.match(source,/const resumeSeed = Number\(resumeCandidate\?\.layoutSeed\)/,'a legitimate run with seed zero can resume exactly');
+assert.match(source,/const freshEndgameRetry = depth > FINAL_DEPTH && c\.endgameFreshRetry === true/, 'death retries are explicitly marked as fresh endgame generations');
+assert.match(source,/const kept = freshEndgameRetry \? null :/, 'fresh retries bypass saved per-depth map seeds');
+assert.match(source,/c\.endgameFreshRetry = true/, 'the retry marker survives town return and browser save/reload');
+assert.match(source,/c\.dungeonAffixes = rollGreedAffixes\(greedOf\(c\)\)/, 'death retries receive a new eligible affix roll');
+assert.match(source,/abandonEndgameRunAfterDeath\(c, w\)/, 'death abandons the exact prior runtime instance');
 
-console.log('Infinite Endgame retry state passed: completed retries start fresh, active expired saves resume unchanged, and completion receipts remain one-time.');
+console.log('Infinite Endgame retry/pause regression passed: death retries regenerate, active saves resume, pause duration is excluded, and receipts remain one-time.');
