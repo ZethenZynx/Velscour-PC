@@ -21,7 +21,7 @@ assert.equal(breachMapSpan(21), breachMapSpan(50), 'advanced floors retain the m
 
 const gameSource = readFileSync(new URL('../../src/game/game.js', import.meta.url), 'utf8');
 const breachBuild = gameSource.slice(gameSource.indexOf('  buildBreach('), gameSource.indexOf('  breachExit(world)'));
-const breachExit = gameSource.slice(gameSource.indexOf('  breachExit(world)'), gameSource.indexOf('  breachDeath(src)'));
+const breachExit = gameSource.slice(gameSource.indexOf('  breachExit(world)'), gameSource.indexOf('  breachDeath(src,'));
 assert.match(breachBuild, /exit\.label = 'Exit'/, 'the Breach exit uses the simple Exit portal label');
 assert.match(breachBuild, /campaignCleared\[campaignRun\.act\] = true/, 'campaign completion is saved on the character');
 assert.match(breachBuild, /findReachableInteractableSpot\(world\.map, gen\.start, exit\.x, exit\.y/, 'activated exit is revalidated against player-sized reachable terrain');

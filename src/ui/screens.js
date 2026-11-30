@@ -548,10 +548,11 @@ export function classSelect(sel = 'paladin', back = titleScreen) {
   s.refresh = () => classSelect(sel, back);
 }
 
-/** o.where / o.note replace the "Depth N" line and the descent note (the Eternal Breach). */
+/** The taunt is selected once when the character's death is recorded. */
 export function deathScreen(depth, killer, onReturn, o = {}) {
   const s = el('div', 'screen');
-  s.innerHTML = `<div class="death-title">YOU HAVE DIED</div><p style="font-size:18px">Slain ${o.where || `on Depth ${depth}`}${killer ? ` by <b style="color:#ff8060">${escapeHtml(killer)}</b>` : ''}.</p><p class="dim" style="max-width:520px;text-align:center;padding:0 12px">${o.note || `Your gear, levels and skills endure — but you must fight back down from Depth ${Math.max(1, Math.floor((depth - 1) / 5) * 5 - 4)}.`}</p>`;
+  const taunt = o.taunt && typeof o.taunt.quote === 'string' ? o.taunt : { quote: 'Even now, you mistake an ending for a lesson.', speaker: 'Velscour' };
+  s.innerHTML = `<div class="death-title">YOU HAVE DIED</div><p style="font-size:18px">Slain ${o.where || `on Depth ${depth}`}${killer ? ` by <b style="color:#ff8060">${escapeHtml(killer)}</b>` : ''}.</p><p class="death-taunt" style="max-width:560px;text-align:center;padding:12px 18px 4px;font-style:italic;line-height:1.5">&ldquo;${escapeHtml(taunt.quote)}&rdquo;</p><div class="death-taunt-speaker" style="text-align:center;color:#d8bd83;padding:0 12px 14px">&mdash; ${escapeHtml(taunt.speaker || 'Velscour')}</div>`;
   const b = el('button', 'btn big red', 'Return to Town');
   b.onclick = () => { sfx('ui'); hide(); onReturn(); };
   s.appendChild(b);

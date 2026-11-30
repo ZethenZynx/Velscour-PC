@@ -16,6 +16,7 @@ import { isLegacySanctumDepthCorruption, lastVerifiedCampaignClear, suggestedSan
 import { stashRaw, listRaw } from './herobackup.js';
 import { jewelBoxMigrationComplete } from './jewelboxstorage.mjs';
 import { setPotionCounts } from './potionpurchase.js';
+import { normalizeDeathTauntHistory } from './deathtaunts.js';
 import { TOWN_REWARD_MAX_DEPTH } from './defiance.js';
 import {
   BAG_COLS, BAG_ROWS, GEM_BAG_COLS, GEM_BAG_BASE_ROWS, JEWEL_BOX_COLS, JEWEL_BOX_BASE_ROWS,
@@ -353,6 +354,7 @@ export function newCharData(classId, name) {
   const c = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     version: 1, rebalancedV1: true, storageMarkRefundV1: true, name, classId, level: 1, xp: 0,
+    deathTaunts: { v: 1, used: [], recent: [], decks: {} },
     attrs: { ...C.base }, statPoints: 0, skillPoints: 1, talentPoints: 0,
     skills: {}, talents: {}, granted: {}, skillTutorialSeen: false, skillRespecV1: true, skillRespecV2: true, [SKILL_POINT_LEVEL_RESET]: true, bar: Array(BAR_SIZE).fill(null),
     equip: { weapon: null, offhand: null, head: null, body: null, hands: null, legs: null, feet: null, ring1: null, ring2: null, ring3: null, ring4: null },
@@ -515,6 +517,7 @@ function rescaleFlatDmg(it, a) {
 
 /** Fill in fields added by later versions. */
 export function migrate(c) {
+  normalizeDeathTauntHistory(c);
   const rangerRepair = prepareAffectedRangerRepair(c);
   // Legacy sealed gear is already fully rolled equipment; removing the flag
   // restores ordinary use without changing its stats, identity, or location.

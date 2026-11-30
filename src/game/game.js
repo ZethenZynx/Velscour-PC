@@ -176,6 +176,7 @@ import { initializeCharacterLootFilters } from './lootfilter.js';
 import { renderWorld, drawMinimap, preloadTownSheets, releaseTownSheets, propReach } from './render.js';
 import { controls } from './controls.js';
 import { writeSave, newCharData, migrate } from './save.js';
+import { selectDeathTaunt } from './deathtaunts.js';
 import { grantDeathGift } from './deathgift.js';
 import { clearVfx, floatText, sparkle, addEffect, Ring, Bolt } from '../gfx/vfx.js';
 import { Meter } from './dpsmeter.js';
@@ -2938,14 +2939,14 @@ export const game = {
     UI.log(`The wall is broken. <b style="color:#ff6a3a">Defiance ${had}</b> fades — Velscour takes note.`, '#ffb080');
   },
 
-  onPlayerDeath(src) {
+  onPlayerDeath(src, info = {}) {
     const c = G.char;
     const w = G.world;
     const abandonedEndgame = !!w?.endgameRun;
     if (abandonedEndgame) { w.endgameRun.stats.deaths++; w.endgameRun.stats.currentKillStreak = 0; }
     keepDeath();
-    if (w && w.breach) return this.breachDeath(src);
-    if (w && (w.unbound || w.unboundExploration)) return this.unboundDeath(src);
+    if (w && w.breach) return this.breachDeath(src, info);
+    if (w && (w.unbound || w.unboundExploration)) return this.unboundDeath(src, info);
     const { depth } = heresyDeathProgression(c, w);
     if (w?.heresyChallenge) this.restoreHeresyChallengeProgress(w);
     if (abandonedEndgame) abandonEndgameRunAfterDeath(c, w);
@@ -2957,6 +2958,7 @@ export const game = {
     delete c.nextOmen;
     delete c.nextAffixes;
     const killer = src ? (src.owner ? src.owner.name : src.name) : null;
+    const taunt = selectDeathTaunt(c, src, info, w);
     stopMusic();
     this.autosave();
     setTimeout(() => {
@@ -2979,7 +2981,7 @@ export const game = {
         this.enterTown();
         UI.log(`You awaken in Herrington Hollow. Your descent resumes at Depth ${c.depth}.`, '#ff8060');
         UI.log(`<b style="color:#ff6a3a">Defiance ${n}</b>: ${defianceText(n)} until you break past Depth ${c.defiance.block + 4}.`, '#ffb080');
-      });
+      }, { taunt });
     }, 1700);
   },
 
@@ -3128,12 +3130,13 @@ export const game = {
   },
 
   /** Death in the Breach: back to town with no Defiance, the descent untouched. */
-  breachDeath(src) {
+  breachDeath(src, info = {}) {
     const c = G.char, floor = G.world.breach.floor;
     c.deaths = (c.deaths || 0) + 1;
     c.breach.deaths = (c.breach.deaths || 0) + 1;
     G.smiteArmed = false;
     const killer = src ? (src.owner ? src.owner.name : src.name) : null;
+    const taunt = selectDeathTaunt(c, src, info, G.world);
     stopMusic();
     this.autosave();
     setTimeout(() => {
@@ -3142,7 +3145,7 @@ export const game = {
         p.dead = false; p.buffs = []; p.recompute(); p.hp = p.maxHp; p.mana = p.maxMana;
         this.enterTown();
         UI.log(`The Breach casts you out. Return to the campaign portal at Depth ${c.depth} to retry Floor ${floor}; your descent is unchanged.`, '#c890ff');
-      }, { where: `on Floor ${floor} of the Eternal Breach`, note: 'Your gear, levels and skills endure, and the Breach takes no toll on your descent. Grow stronger and try the floor again.' });
+      }, { where: `on Floor ${floor} of the Eternal Breach`, taunt });
     }, 1700);
   },
 
@@ -3299,11 +3302,12 @@ export const game = {
   },
 
   /** Death in Velscour Unbound / Unbound Exploration: back to town; no Defiance, key is spent. */
-  unboundDeath(src) {
+  unboundDeath(src, info = {}) {
     const c = G.char;
     c.deaths = (c.deaths || 0) + 1;
     G.smiteArmed = false;
     const killer = src ? (src.owner ? src.owner.name : src.name) : null;
+    const taunt = selectDeathTaunt(c, src, info, G.world);
     stopMusic();
     this.autosave();
     const w = G.world;
@@ -3319,12 +3323,7 @@ export const game = {
         } else {
           UI.log('Velscour Unbound keeps his throne. An Abyssal Key buys another try.', '#ffb0a0');
         }
-      }, {
-        where: isExploration ? `in Unbound Exploration Floor ${floor}` : "on Velscour's throne",
-        note: isExploration
-          ? 'Your gear, levels and skills endure. Return to your last reached checkpoint milestone (or use an active Hearthstone portal) with an Abyssal Key.'
-          : 'Your gear, levels and skills endure, and your descent is untouched. The Abyssal Key is spent.'
-      });
+      }, { where: isExploration ? `in Unbound Exploration Floor ${floor}` : "on Velscour's throne", taunt });
     }, 1700);
   },
 

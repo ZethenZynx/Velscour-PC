@@ -8,13 +8,13 @@ export const ARCH = {
   zombie: { sprite: 'zombie', ai: 'melee', hp: 1.7, dmg: 1.2, spd: 1.4, px: 2.5, r: 0.36, pal: { a: '#7a9a6a', b: '#4a3a5a', e: '#ffe040', r: '#5a1010' }, gore: 'flesh', undead: true, names: ['Zombie', 'Rotting Corpse', 'Shambler'], pack: [3, 6] },
   ghoul: { sprite: 'ghoul', ai: 'melee', hp: 0.9, dmg: 0.9, spd: 3.7, px: 2.6, r: 0.33, pal: { a: '#8a8070', e: '#ff2020', w: '#e0d8c0' }, gore: 'flesh', names: ['Ghoul', 'Flesh Eater', 'Gnawer'], pack: [3, 5] },
   imp: { sprite: 'imp', ai: 'ranged', hp: 0.6, dmg: 0.85, spd: 3.2, px: 2.4, r: 0.28, proj: { fx: 'fireball', speed: 7 }, el: 'fire', range: 6.5, pal: { a: '#c03a20', c: '#701808', w: '#f0e0c0', e: '#ffee40' }, gore: 'flesh', demon: true, names: ['Imp', 'Fire Fiend', 'Hellspawn'], pack: [3, 5] },
-  demon: { sprite: 'demon', ai: 'brute', hp: 2.6, dmg: 1.7, spd: 2.1, px: 2.8, r: 0.5, pal: { a: '#8a2020', b: '#3a1a10', w: '#e0d0b0', e: '#ffcc20' }, gore: 'flesh', demon: true, names: ['Demon', 'Pit Fiend', 'Balor'], xp: 2, pack: [1, 2] },
+  demon: { sprite: 'demon', ai: 'brute', hp: 2.6, dmg: 1.7, spd: 2.1, px: 2.8, r: 0.5, pal: { a: '#8a2020', b: '#3a1a10', w: '#e0d0b0', e: '#ffcc20' }, gore: 'flesh', demon: true, speaks: true, names: ['Demon', 'Pit Fiend', 'Balor'], xp: 2, pack: [1, 2] },
   spider: { sprite: 'spider', ai: 'melee', hp: 0.55, dmg: 0.6, spd: 4.2, px: 2.3, r: 0.3, pal: { a: '#3a2a2a', A: '#1a1010', b: '#8a2020', e: '#ff3030' }, gore: 'goo', poison: true, names: ['Spider', 'Crawler', 'Broodling'], pack: [4, 8] },
   bat: { sprite: 'bat', ai: 'swarm', hp: 0.35, dmg: 0.45, spd: 4.8, px: 2.0, r: 0.25, fly: true, pal: { a: '#4a3040', e: '#ff3030' }, gore: 'flesh', names: ['Bat', 'Gloom Bat', 'Vampire Bat'], pack: [4, 9] },
   slime: { sprite: 'slime', ai: 'melee', hp: 1.3, dmg: 0.9, spd: 1.7, px: 2.6, r: 0.36, pal: { a: '#40c040', w: '#d0ffd0', e: '#102010', r: '#104010' }, gore: 'goo', split: true, names: ['Slime', 'Ooze', 'Gelatinous Mass'], pack: [2, 4] },
   wraith: { sprite: 'wraith', ai: 'caster', hp: 0.8, dmg: 1.0, spd: 2.6, px: 2.3, r: 0.3, fly: true, proj: { fx: 'skull', speed: 6 }, el: 'shadow', range: 6.5, pal: { a: '#9090b0', b: '#3a3a5a', k: '#0a0a14', e: '#80ffff' }, gore: 'ecto', undead: true, names: ['Wraith', 'Specter', 'Banshee'], pack: [2, 4] },
   golem: { sprite: 'golem', ai: 'brute', hp: 3.2, dmg: 1.8, spd: 1.5, px: 3.4, r: 0.55, pal: { a: '#7a7068', c: '#ff8030', e: '#ff8030' }, gore: 'rock', names: ['Golem', 'Stone Colossus', 'Rockbrute'], xp: 2, pack: [1, 2] },
-  cultist: { sprite: 'cultist', ai: 'caster', hp: 0.85, dmg: 1.1, spd: 2.3, px: 2.6, r: 0.3, aoe: true, el: 'fire', range: 7, pal: { b: '#5a1010', k: '#100808', e: '#ff4020', c: '#6a4a2a', s: '#c8a080' }, gore: 'flesh', names: ['Cultist', 'Dark Acolyte', 'Heretic'], pack: [2, 4], summoner: 0.3 },
+  cultist: { sprite: 'cultist', ai: 'caster', hp: 0.85, dmg: 1.1, spd: 2.3, px: 2.6, r: 0.3, aoe: true, el: 'fire', range: 7, pal: { b: '#5a1010', k: '#100808', e: '#ff4020', c: '#6a4a2a', s: '#c8a080' }, gore: 'flesh', speaks: true, names: ['Cultist', 'Dark Acolyte', 'Heretic'], pack: [2, 4], summoner: 0.3 },
   hound: { sprite: 'hound', ai: 'charger', hp: 0.9, dmg: 1.0, spd: 4.4, px: 2.5, r: 0.35, pal: { a: '#5a4030', e: '#ffcc20', r: '#a01010' }, gore: 'flesh', names: ['Hellhound', 'Dire Hound', 'Ravager'], pack: [3, 5] },
   eye: { sprite: 'eye', ai: 'beamer', hp: 1.0, dmg: 1.1, spd: 2.0, px: 2.4, r: 0.35, fly: true, el: 'arcane', range: 7, pal: { a: '#8a3050', w: '#f0e0e0', e: '#40ff40', k: '#000000' }, gore: 'goo', names: ['Floating Eye', 'Beholder', 'Watcher'], pack: [1, 3] },
   knight: { sprite: 'knight', ai: 'charger', hp: 2.0, dmg: 1.3, spd: 2.3, px: 2.6, r: 0.36, pal: { m: '#7a8090', b: '#5a2020', g: '#c0a040', e: '#ff3020', c: '#a0a0a0' }, gore: 'bone', undead: true, armor: true, names: ['Death Knight', 'Blackguard', 'Revenant'], xp: 1.5, pack: [1, 3] },
@@ -25,8 +25,20 @@ export const ARCH = {
   gargoyle: { sprite: 'gargoyle', ai: 'charger', hp: 1.5, dmg: 1.2, spd: 3.0, px: 2.6, r: 0.38, fly: true, pal: { a: '#6a6a70', b: '#4a4a50', e: '#ff4020', w: '#d0d0d0' }, gore: 'rock', armor: true, names: ['Gargoyle', 'Stone Watcher', 'Grotesque'], pack: [1, 3] },
   beetle: { sprite: 'beetle', ai: 'exploder', hp: 0.5, dmg: 2.0, spd: 4.0, px: 2.3, r: 0.3, el: 'fire', pal: { a: '#3a3020', c: '#c06020', e: '#ffff40', k: '#100808' }, gore: 'goo', names: ['Bombardier', 'Blast Beetle', 'Volatile Scarab'], pack: [3, 6] },
   abomination: { sprite: 'abomination', ai: 'brute', hp: 4.0, dmg: 2.0, spd: 1.5, px: 3.4, r: 0.6, pal: { a: '#a07a70', r: '#801010', w: '#e0d0c0', e: '#ffcc20' }, gore: 'flesh', names: ['Abomination', 'Flesh Golem', 'Gorger'], xp: 3, pack: [1, 1] },
-  velscour: { sprite: 'velscour', ai: 'boss', hp: 1, dmg: 1, spd: 2.4, px: 3.6, r: 0.9, pal: { a: '#5a0c0c', b: '#1a0606', c: '#2a0808', w: '#e8d8b0', g: '#ffb020', e: '#ffee40', r: '#ff2010', k: '#000000' }, gore: 'flesh', demon: true, names: ['Velscour'] },
+  velscour: { sprite: 'velscour', ai: 'boss', hp: 1, dmg: 1, spd: 2.4, px: 3.6, r: 0.9, pal: { a: '#5a0c0c', b: '#1a0606', c: '#2a0808', w: '#e8d8b0', g: '#ffb020', e: '#ffee40', r: '#ff2010', k: '#000000' }, gore: 'flesh', demon: true, speaks: true, names: ['Velscour'] },
 };
+
+// Shared bestiary families used by contextual death dialogue. Generated sand
+// variants inherit their base archetype's family automatically.
+for (const id of ['skeleton', 'archer', 'knight']) ARCH[id].deathTauntGroup = 'bone';
+for (const id of ['zombie', 'ghoul', 'wraith']) ARCH[id].deathTauntGroup = 'undead';
+for (const id of ['imp', 'demon', 'gargoyle', 'velscour']) ARCH[id].deathTauntGroup = 'demon';
+for (const id of ['spider', 'bat', 'hound', 'worm', 'scorpion', 'beetle']) ARCH[id].deathTauntGroup = 'beast';
+for (const id of ['slime', 'shroom']) ARCH[id].deathTauntGroup = 'ooze';
+ARCH.elemental.deathTauntGroup = 'elemental';
+ARCH.eye.deathTauntGroup = 'elemental';
+ARCH.cultist.deathTauntGroup = 'cultist';
+for (const id of ['golem', 'abomination']) ARCH[id].deathTauntGroup = 'construct';
 
 const SAND_BASE = {
   charger: 'hound', pack_flanker: 'hound', elite_hunter: 'knight', burrower: 'scorpion', ranged: 'archer',

@@ -761,7 +761,7 @@ export class Player extends Creature {
   }
 
   // ------------------------------------------------------------------ death
-  die(src) {
+  die(src, info = {}) {
     if (this.st.legendary.phoenix && this.phoenixCd <= 0) {
       this.phoenixCd = 90;
       this.hp = this.maxHp * 0.5;
@@ -802,7 +802,7 @@ export class Player extends Creature {
     this.channel = null;
     G.ui?.event?.({ category: 'combat.playerDeath', text: 'You have fallen.', color: '#ff5a5a', meta: { important: true } });
     sfx('die', 1, 1, { category: 'playerDamage', source: 'Player death', sourceActive: false });
-    if (G.game) G.game.onPlayerDeath(src);
+    if (G.game) G.game.onPlayerDeath(src, info);
   }
 
   // ------------------------------------------------------------------ update

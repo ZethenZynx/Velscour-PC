@@ -553,7 +553,7 @@ export function aoe(world, src, x, y, r, amount, el, o = {}) {
 
 export function kill(tgt, src, info = {}) {
   if (tgt.dead || tgt.endgameBossDormant) return;
-  if (tgt.isPlayer) { tgt.hp = 0; tgt.die(src); return; }
+  if (tgt.isPlayer) { tgt.hp = 0; tgt.die(src, info); return; }
   tgt.dead = true;
   tgt.hp = 0;
   const world = tgt.world;
