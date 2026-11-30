@@ -44,7 +44,7 @@ import { hearthTick, useHearth, hearthPortalActive, closeHearthPortals, getActiv
 import { generateTown, makeTownTiles, rollTownWeather } from '../world/town.js';
 import { generateBellmourn } from '../world/bellmourn.js';
 import { generateAct2Town, makeAct2TownTiles, ACT2_TOWN_NAME } from '../world/act2town.js';
-import { actSelectionRows, actFinaleExit, recordActFinaleProgress, act3Unlocked, act4Unlocked } from './actselection.js';
+import { actSelectionRows, actFinaleExit, recordActFinaleProgress, act3Unlocked, act4Unlocked, campaignLoginTown } from './actselection.js';
 import { buildTessarielKeep } from './tessarielskeep.js';
 import { warmKeepHeroes } from './keepfolk.js';
 import { releaseKeepArt } from '../gfx/keepart.js';
@@ -408,7 +408,9 @@ export const game = {
     HUD.show(true);
     UI.refresh();
     Vendor.restock();
-    this.enterTown();
+    // Login always resumes at this character's highest unlocked campaign town;
+    // ordinary returns still use the last town the player chose.
+    this.enterTown(true);
     // applyUILayoutSettings above registers the customizer while the character
     // is being created. Apply again after the HUD is visible and town/environment
     // elements have finished their default layout, otherwise hidden nodes have
@@ -723,10 +725,16 @@ export const game = {
     return true;
   },
 
-  enterTown() {
+  enterTown(login = false) {
     this.restoreContactTravelState(G.world);
     // A temporary Heresy arena must never be interpreted as a newly cleared campaign floor.
     if (G.world?.heresyChallenge) this.restoreHeresyChallengeProgress(G.world);
+    if (login) {
+      const home = campaignLoginTown(G.char);
+      if (home === 'act4') { void this.enterTessarielKeep(); return; }
+      if (home === 'act3') { void this.enterAct3Town(); return; }
+      if (home === 'act2') { void this.enterAct2Town(); return; }
+    }
     if (G.char?.lastTown === 'act4' && act4Unlocked(G.char)) {
       void this.enterTessarielKeep();
       return;

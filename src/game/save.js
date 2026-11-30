@@ -627,12 +627,17 @@ export function migrate(c) {
   }
   c.act2AutoTravelDone = !!c.act2AutoTravelDone;
   c.visitedAct2Town = !!c.visitedAct2Town;
+  c.visitedAct3Town = !!c.visitedAct3Town;
   c.visitedAct4Town = !!c.visitedAct4Town;
+  if (typeof c.act3AutoTravelDone !== 'boolean') {
+    c.act3AutoTravelDone = !!(c.visitedAct3Town || c.deepest >= 50 || c.cleared[50]);
+  }
+  c.act3AutoTravelDone = !!c.act3AutoTravelDone;
   if (typeof c.act4AutoTravelDone !== 'boolean') {
     c.act4AutoTravelDone = !!(c.visitedAct4Town || c.deepest >= 75 || c.cleared[75]);
   }
   c.act4AutoTravelDone = !!c.act4AutoTravelDone;
-  if (!['act1', 'act2', 'act4'].includes(c.lastTown)) c.lastTown = c.deepest >= 75 ? 'act4' : c.visitedAct2Town ? 'act2' : 'act1';
+  if (!['act1', 'act2', 'act3', 'act4'].includes(c.lastTown)) c.lastTown = c.deepest >= 75 ? 'act4' : c.deepest >= 50 || c.cleared[50] ? 'act3' : c.visitedAct2Town ? 'act2' : 'act1';
   // Existing endgame characters already passed the Act IV unlock milestone;
   // return them to the new official Act IV home without changing progression.
   if (c.deepest >= 75 || c.cleared[75]) c.lastTown = 'act4';

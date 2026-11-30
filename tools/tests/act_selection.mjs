@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { actSelectionRows, act2Unlocked, act3Unlocked, act4Unlocked, actFinaleExit, recordActFinaleProgress } from '../../src/game/actselection.js';
+import { actSelectionRows, act2Unlocked, act3Unlocked, act4Unlocked, campaignLoginTown, actFinaleExit, recordActFinaleProgress } from '../../src/game/actselection.js';
 import { G } from '../../src/state.js';
 import { game } from '../../src/game/game.js';
 import { UI } from '../../src/ui/ui.js';
@@ -21,6 +21,11 @@ assert.equal(act3Unlocked({ deepest: 50 }), true);
 assert.equal(act4Unlocked({ depth: 76, deepest: 74 }), false, 'display depth alone does not bypass the unlock milestone');
 assert.equal(act4Unlocked({ deepest: 75 }), true);
 assert.equal(act4Unlocked({ cleared: { 75: true } }), true);
+assert.equal(campaignLoginTown({ deepest: 0 }), 'act1');
+assert.equal(campaignLoginTown({ deepest: 25, cleared: { 25: true } }), 'act2');
+assert.equal(campaignLoginTown({ deepest: 50, cleared: { 25: true, 50: true }, lastTown: 'act2' }), 'act3', 'Act III unlock takes precedence over an older saved town');
+assert.equal(campaignLoginTown({ deepest: 75, cleared: { 75: true }, lastTown: 'act3' }), 'act4');
+assert.equal(campaignLoginTown({ deepest: 100, cleared: { 100: true }, lastTown: 'act4' }), 'act4', 'post-campaign characters retain the Keep as their home');
 
 for (const [depth, nextDepth, town] of [[25, 26, 'act2'], [50, 51, 'act3'], [75, 76, 'act4'], [100, 101, 'post-campaign']]) {
   const before = { depth, deepest: depth - 1, lastTown: 'act1', cleared: {} };
@@ -53,6 +58,19 @@ delete legacyAct4.act4AutoTravelDone;
 migrate(legacyAct4);
 assert.equal(legacyAct4.lastTown, 'act4', 'legacy endgame characters return to the new official home');
 assert.equal(legacyAct4.act4AutoTravelDone, true, 'legacy Act IV progress does not trigger a first-arrival teleport');
+const legacyAct3 = newCharData('paladin', 'Legacy Act III');
+legacyAct3.depth = 51;
+legacyAct3.deepest = 50;
+legacyAct3.cleared = { 25: true, 50: true };
+legacyAct3.visitedAct3Town = true;
+legacyAct3.lastTown = 'act2';
+migrate(legacyAct3);
+assert.equal(legacyAct3.lastTown, 'act2', 'migration preserves the actual last visited town');
+assert.equal(legacyAct3.act3AutoTravelDone, true, 'existing Act III progress does not trigger an unsolicited teleport');
+assert.equal(campaignLoginTown(legacyAct3), 'act3', 'login home repairs from the character’s saved campaign milestone');
+legacyAct3.lastTown = 'act3';
+migrate(legacyAct3);
+assert.equal(legacyAct3.lastTown, 'act3', 'Act III is a valid saved town and remains intact during migration');
 const repairedAct2 = newCharData('ranger', 'Huntress');
 Object.assign(repairedAct2, {
   level: 87, depth: 46, deepest: 45, cleared: { 25: true, 45: true },
@@ -84,6 +102,7 @@ assert.match(gameSource, /if \(t\.breach\) world\.portals\.push\(\{[\s\S]*?x: t\
 assert.equal((gameSource.match(/keepGate: true/g) || []).length, 0, 'no Act portal is redirected to the green Keep gate renderer');
 assert.match(gameSource, /async enterTessarielKeep\(\)[\s\S]*?buildTessarielKeep\(this/,
   'Act IV builds the new town through the game entry flow');
+assert.match(gameSource, /this\.enterTown\(true\)/, 'character login uses progression-based town selection');
 const bossHandler = gameSource.match(/world\.onBossKilled = \(m\) => \{([\s\S]*?)\n    \};/);
 assert.ok(bossHandler, 'campaign boss completion handler exists');
 assert.doesNotMatch(bossHandler[1], /void this\.enterAct2Town\(|void this\.enterAct3Town\(|void this\.enterTessarielKeep\(|setTimeout\(\(\) => victoryScreen/,
@@ -107,7 +126,7 @@ assert.match(rendererSource, /if \(n\.keepFlame\)[\s\S]*?drawSacredFlame/, 'the 
 assert.doesNotMatch(gameSource, /Travel to Current Town/, 'the misleading current-town action remains removed');
 const saveSource = await readFile(new URL('../../src/game/save.js', import.meta.url), 'utf8');
 assert.match(saveSource, /c\.act4AutoTravelDone = !!\(c\.visitedAct4Town \|\| c\.deepest >= 75 \|\| c\.cleared\[75\]\)/, 'legacy saves at the Act IV milestone do not auto-teleport');
-const act1TownEntry = gameSource.match(/enterTown\(\) \{([\s\S]*?)const tileset = biomeTileSet\(TOWN_BIOME\)/)?.[1] || '';
+const act1TownEntry = gameSource.match(/enterTown\(login = false\) \{([\s\S]*?)const tileset = biomeTileSet\(TOWN_BIOME\)/)?.[1] || '';
 const act2TownEntry = gameSource.match(/async enterAct2Town\(fromCheat = false\) \{([\s\S]*?)await loadSeaOfSandPack\(\)/)?.[1] || '';
 const act3TownEntry = gameSource.match(/async enterAct3Town\(fromCheat = false\) \{([\s\S]*?)await loadBiomeArt\(ACT3_TOWN_BIOME\)/)?.[1] || '';
 for (const [act, entry] of [[1, act1TownEntry], [2, act2TownEntry], [3, act3TownEntry]]) {
@@ -127,6 +146,30 @@ UI.dialog = (spec) => {
   dialogSpec = spec;
   return { close() { clicked.push('closed'); }, box: { querySelectorAll: () => buttons.filter((button) => actSelectionRows(G.char).find((row) => row.act === Number(button.dataset.act))?.unlocked) } };
 };
+// Exercise the real login resolver without generating town worlds.
+game.enterAct2Town = () => clicked.push('act2-login');
+game.enterAct3Town = () => clicked.push('act3-login');
+game.enterTessarielKeep = () => clicked.push('act4-login');
+G.world = null;
+G.char = { depth: 51, deepest: 50, cleared: { 25: true, 50: true }, lastTown: 'act2', visitedAct3Town: true };
+oldTown.call(game, true);
+assert.deepEqual(clicked, ['act3-login'], 'login picks Act III even when stale last-town data points to Act II');
+clicked = [];
+G.char = { depth: 26, deepest: 25, cleared: { 25: true }, lastTown: 'act1' };
+oldTown.call(game, true);
+assert.deepEqual(clicked, ['act2-login'], 'Act I finale progression selects Act II at login');
+clicked = [];
+G.char = { depth: 101, deepest: 100, cleared: { 25: true, 50: true, 75: true, 100: true }, lastTown: 'act3' };
+oldTown.call(game, true);
+assert.deepEqual(clicked, ['act4-login'], 'post-campaign login remains at Tessariel’s Keep');
+clicked = [];
+G.char = { depth: 30, deepest: 50, cleared: { 25: true, 50: true }, lastTown: 'act2', visitedAct2Town: true };
+oldTown.call(game, true);
+assert.deepEqual(clicked, ['act3-login'], 'a revisit to an earlier town cannot lower the progression-based login destination');
+clicked = [];
+oldTown.call(game, false);
+assert.deepEqual(clicked, ['act2-login'], 'ordinary return-to-town keeps the last town the player chose');
+clicked = [];
 game.enterTown = () => clicked.push('act1-town');
 game.enterAct2Town = () => clicked.push('act2-town');
 game.enterAct3Town = () => clicked.push('act3-town');

@@ -22,6 +22,14 @@ export function act4Unlocked(character) {
   return Number(character?.deepest || 0) >= 75 || !!character?.cleared?.[75] || !!character?.visitedAct4Town;
 }
 
+/** Highest campaign town this character has legitimately unlocked. */
+export function campaignLoginTown(character) {
+  if (act4Unlocked(character)) return 'act4';
+  if (act3Unlocked(character)) return 'act3';
+  if (act2Unlocked(character)) return 'act2';
+  return 'act1';
+}
+
 const ACT_FINALE_EXITS = Object.freeze({
   25: Object.freeze({ depth: 26, town: 'act2', townName: ACT_TOWN_NAMES[2] }),
   50: Object.freeze({ depth: 51, town: 'act3', townName: ACT_TOWN_NAMES[3] }),
