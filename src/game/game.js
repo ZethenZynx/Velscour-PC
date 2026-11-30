@@ -1159,9 +1159,9 @@ export const game = {
       const actHeader = d <= FINAL_DEPTH
         ? `<div style="color:#ffd880;font-size:12px;font-weight:bold;margin-bottom:4px;letter-spacing:0.5px;">ACT ${act.act}: ${act.name.toUpperCase()}</div>`
         : '<div style="color:#c58bff;font-size:12px;font-weight:bold;margin-bottom:4px;letter-spacing:0.5px;">INFINITE ENDGAME</div>';
-      const destination = resolveDepthDestination(d, c.breach?.best, d === current ? currentBiome.id : c.nextBiome);
+      const destination = resolveDepthDestination(d, c, d === current ? currentBiome.id : c.nextBiome);
       if (destination.kind === 'breach') {
-        return `${actHeader}<p>The portal leads to <b style="color:#d8b0ff">${escapeHtml(destination.name)} · Floor ${destination.floor}</b>.</p><p class="dim">This is the Breach interlude for Depth ${d}. Clear the floor, then return to town to continue the campaign.</p>`;
+        return `${actHeader}<p>The portal leads to <b style="color:#d8b0ff">${escapeHtml(destination.name)} · Floor ${destination.floor}</b>.</p><p class="dim">This is the scheduled Act ${destination.campaignAct} campaign encounter at Depth ${d}. Complete its objectives, then return to town to continue the campaign.</p>`;
       }
       if (d === current) {
         const actualBiome = BIOME_BY_ID[destination.id] || currentBiome;
@@ -1308,7 +1308,7 @@ export const game = {
     const greedEligibleAt = (depth) => {
       if (!canUnbound || depth <= FINAL_DEPTH) return false;
       const environment = greedEnvironmentFor(depth);
-      const destination = resolveDepthDestination(depth, c.breach?.best, environment);
+      const destination = resolveDepthDestination(depth, c, environment);
       return destination.kind !== 'breach' && destination.id !== 'throne';
     };
     const renderGreedPanel = (depth) => {
@@ -1375,7 +1375,7 @@ export const game = {
       if (mode === 'campaign') {
         if (goBtn) {
           goBtn.disabled = false;
-          const destination = resolveDepthDestination(value, c.breach?.best, c.nextBiome);
+          const destination = resolveDepthDestination(value, c, c.nextBiome);
           goBtn.textContent = destination.kind === 'breach' ? `Enter ${destination.name} · Floor ${destination.floor}` : destination.id === 'throne' ? 'Enter Velscour’s Throne' : `Enter Depth ${value}`;
         }
       }
@@ -1482,7 +1482,7 @@ export const game = {
         : planned?.depth === depth && planned.level === greedOf(c) && BIOME_BY_ID[planned.environment] ? planned.environment
           : drawBiome(c, depth);
     }
-    const destination = resolveDepthDestination(depth, c.breach?.best, c.nextBiome);
+    const destination = resolveDepthDestination(depth, c, c.nextBiome);
     const eligible = depth > FINAL_DEPTH && destination.kind !== 'breach' && destination.id !== 'throne' && endgameUnlocked(c);
     const environment = destination.id || c.nextBiome || 'random';
     const ids = eligible
@@ -1765,9 +1765,9 @@ export const game = {
       this.autosave();
       if (autosaveStarted) profileExternalTiming('dungeon.entryAutosave', autosaveStarted, { depth, biome: c.nextBiome || null });
     }
-    let destination = resolveDepthDestination(depth, c.breach?.best, c.nextBiome);
+    let destination = resolveDepthDestination(depth, c, c.nextBiome);
     if (destination.kind === 'breach') {
-      this.enterBreach(destination.floor);
+      this.enterBreach(destination.floor, { act: destination.campaignAct, depth: destination.campaignDepth });
       return;
     }
     const isStarterDepth = depth === 1;
@@ -1777,7 +1777,7 @@ export const game = {
     }
     if (depth !== FINAL_DEPTH && (!c.nextBiome || !biomesForDepth(depth).includes(c.nextBiome) || (depth > FINAL_DEPTH && regionNeeds(BIOME_BY_ID[c.nextBiome], c.level)))) {
       c.nextBiome = drawBiome(c, depth);
-      destination = resolveDepthDestination(depth, c.breach?.best, c.nextBiome);
+      destination = resolveDepthDestination(depth, c, c.nextBiome);
     }
     const biome = BIOME_BY_ID[destination.id];
     if (!biome) {
@@ -2121,7 +2121,7 @@ export const game = {
     world.unbound = biome.id === 'throne' && !!G.unboundNext; G.unboundNext = false; // Velscour Unbound (game/unbound.js)
     world.practice = biome.id === 'throne' && practiceFinalBoss && !world.unbound; // Explicit practice calls stay non-progression even at campaign Depth 100.
     const heresies = heresyBegin(world, c); // the Heresies (game/heresies.js): twinned packs now, BOSS ROOM phases, the rest as monsters appear
-    const destination = resolveDepthDestination(depth, c?.breach?.best, biome.id);
+    const destination = resolveDepthDestination(depth, c, biome.id);
     const greedPopulationEligible = depth > FINAL_DEPTH && endgameUnlocked(c) && destination.kind !== 'breach' && destination.id !== 'throne';
     const generatedSpawns = greedPopulationEligible ? greedPacks(gen.spawns, greedOf(c)) : gen.spawns;
     const scheduledSpawns = heresySpawns(generatedSpawns, heresies);
@@ -2857,7 +2857,7 @@ export const game = {
     }
     // Preserve destinations, affixes and selection after Cancel so reopening
     // the still-present exit presents the same choices.
-    const destination = resolveDepthDestination(next, c?.breach?.best, c?.nextBiome);
+    const destination = resolveDepthDestination(next, c, c?.nextBiome);
     const destinationKey = `${destination.kind}:${destination.id}:${destination.floor || ''}`;
     let choiceState = world.completionPortalChoice;
     if (!choiceState || choiceState.depth !== world.depth || choiceState.next !== next || choiceState.destinationKey !== destinationKey || choiceState.used) {
@@ -2884,8 +2884,8 @@ export const game = {
     }
     const cards = choiceState.cards;
     let sel = Math.max(0, Math.min(cards.length - 1, choiceState.selected | 0));
-    const tag = (cd) => cd.biome.id === 'eternal_breach' ? `<b style="color:#d8b0ff">Breach interlude · Floor ${cd.floor}</b>` : (cd.biome.id === 'throne' ? (next === FINAL_DEPTH ? '<b style="color:#ff4020">Demon Lord Velscour awaits</b>' : 'Guardian') : cd.biome.id === 'skyship' ? 'Sky battle' : cd.biome.sea ? 'Sea battle' : cd.biome.id === 'dark_forest' ? 'Guardian · Optional labyrinths' : cd.biome.id === 'castle' ? 'Castle Guardian' : cd.biome.id === 'overworld' ? 'Forsaken Guardian' : cd.biome.overworld ? 'Overworld trial' : isRaidDepth(next) ? '<b style="color:#ff6030">BOSS ROOM</b>' : 'Dungeon');
-    const html = `<p class="dim">${destination.kind === 'breach' ? `Depth ${next} leads to ${escapeHtml(destination.name)} · Floor ${destination.floor}. Clear the interlude, then return to town to continue.` : cards.length > 1 ? `Depth ${next} lies beyond ${['', 'one', 'two', 'three'][cards.length]} portals. Choose your way down.` : `The way down opens onto ${escapeHtml(cards[0]?.biome.name || `Depth ${next}`)}.`}</p>
+    const tag = (cd) => cd.biome.id === 'eternal_breach' ? `<b style="color:#d8b0ff">Act ${destination.campaignAct} campaign encounter · Floor ${cd.floor}</b>` : (cd.biome.id === 'throne' ? (next === FINAL_DEPTH ? '<b style="color:#ff4020">Demon Lord Velscour awaits</b>' : 'Guardian') : cd.biome.id === 'skyship' ? 'Sky battle' : cd.biome.sea ? 'Sea battle' : cd.biome.id === 'dark_forest' ? 'Guardian · Optional labyrinths' : cd.biome.id === 'castle' ? 'Castle Guardian' : cd.biome.id === 'overworld' ? 'Forsaken Guardian' : cd.biome.overworld ? 'Overworld trial' : isRaidDepth(next) ? '<b style="color:#ff6030">BOSS ROOM</b>' : 'Dungeon');
+    const html = `<p class="dim">${destination.kind === 'breach' ? `Depth ${next} begins the Act ${destination.campaignAct} Eternal Breach encounter, Floor ${destination.floor}. Complete its objectives and return to town to continue at Depth ${next}.` : cards.length > 1 ? `Depth ${next} lies beyond ${['', 'one', 'two', 'three'][cards.length]} portals. Choose your way down.` : `The way down opens onto ${escapeHtml(cards[0]?.biome.name || `Depth ${next}`)}.`}</p>
       <div class="pc-row">${cards.map((cd, i) => `<button type="button" class="pc-card${i === sel ? ' sel' : ''}" data-i="${i}" style="--pc:${cd.biome.torch || '#ff8040'}"><i class="pc-swirl"></i><b class="pc-name">${escapeHtml(cd.biome.name)}</b><span class="pc-tag">${tag(cd)}</span>${cd.comm ? `<span class="pc-commission" style="color:#8fe0ff"><b>Commission</b>${escapeHtml(cd.comm)}</span>` : ''}</button>`).join('')}</div>
       `;
     const go = (town) => {
@@ -2894,7 +2894,9 @@ export const game = {
       const cd = cards[sel];
       c.cleared[world.depth] = true;
       c.deepest = Math.max(c.deepest || 0, world.depth);
-      c.depth = next; c.nextBiome = cd.id; takeBiome(c, cd.id, next);
+      c.depth = next;
+      c.nextBiome = cd.id === 'eternal_breach' ? (destination.host || c.nextBiome || drawBiome(c, next)) : cd.id;
+      if (cd.id !== 'eternal_breach') takeBiome(c, cd.id, next);
       c.dungeonAffixes = normalizeDungeonAffixIds(cd.affixes);
       c.nextAffixes = [...c.dungeonAffixes];
       if (next > FINAL_DEPTH && cd.id !== 'throne' && cd.id !== 'eternal_breach') c.greedAffixPreview = { level: greedOf(c), depth: next, environment: cd.id, ids: [...c.dungeonAffixes] };
@@ -2985,11 +2987,15 @@ export const game = {
   /** The highest Breach floor the hero may enter: one past the best floor beaten (capped at MAX_BREACH_FLOOR 50). */
   breachOpen() { const b = G.char?.breach; return Math.min(MAX_BREACH_FLOOR, (b?.best || 0) + 1); },
 
-  enterBreach(floor) {
+  enterBreach(floor, campaign = null) {
     const c = G.char;
-    floor = Math.max(1, Math.min(this.breachOpen(), floor | 0 || 1));
+    floor = Math.max(1, campaign ? (floor | 0 || 1) : Math.min(this.breachOpen(), floor | 0 || 1));
     const entryStarted = performanceProfilerEnabled() ? performance.now() : 0;
-    c.breach ||= { best: 0, cleared: {} };
+    c.breach ||= { best: 0, cleared: {}, campaignCleared: {} };
+    c.breach.campaignCleared ||= {};
+    c.breach.activeCampaign = campaign && Number.isInteger(campaign.act) && Number.isInteger(campaign.depth)
+      ? { act: campaign.act, depth: campaign.depth }
+      : null;
     c.breach.floor = floor;
     LoadingScreen.show({
       title: 'The Eternal Breach',
@@ -3008,8 +3014,8 @@ export const game = {
       try {
         LoadingScreen.setProgress(55, 'Forging the endgame dungeon…');
         const buildStarted = performanceProfilerEnabled() ? performance.now() : 0;
-        try { this.buildBreach(floor); }
-        finally { if (buildStarted) profileExternalTiming('breach.buildAndSpawn', buildStarted, { floor, biome: BREACH_BIOME.id, depth: breachDepth(floor), creatures: G.world?.creatures?.length || 0, mapTiles: (G.world?.map?.w || 0) * (G.world?.map?.h || 0) }); }
+        try { this.buildBreach(floor, undefined, c.breach.activeCampaign); }
+        finally { if (buildStarted) profileExternalTiming('breach.buildAndSpawn', buildStarted, { floor, biome: BREACH_BIOME.id, depth: c.breach.activeCampaign?.depth || breachDepth(floor), creatures: G.world?.creatures?.length || 0, mapTiles: (G.world?.map?.w || 0) * (G.world?.map?.h || 0) }); }
         const w = G.world;
         LoadingScreen.setProgress(75, 'Summoning breach horrors…');
         const creatureArtStarted = performanceProfilerEnabled() ? performance.now() : 0;
@@ -3024,15 +3030,18 @@ export const game = {
         finally { if (releaseStarted) profileExternalTiming('breach.previousArtRelease', releaseStarted, { floor, worldId: w.id }); }
         LoadingScreen.setProgress(100, 'Arriving…');
       } finally {
-        if (entryStarted) profileExternalTiming('breach.entryTotal', entryStarted, { floor, biome: BREACH_BIOME.id, depth: breachDepth(floor), async: true });
+        if (entryStarted) profileExternalTiming('breach.entryTotal', entryStarted, { floor, biome: BREACH_BIOME.id, depth: c.breach.activeCampaign?.depth || breachDepth(floor), async: true });
         await LoadingScreen.hide();
       }
     }, 40);
   },
 
-  buildBreach(floor, seed = G.breachSeed ?? (Math.random() * 1e9) | 0) { // G.breachSeed: tests
-    const c = G.char, old = G.world, B = BREACH_BIOME, depth = breachDepth(floor), lvl = breachLevel(floor);
-    c.breach ||= { best: 0, cleared: {} };
+  buildBreach(floor, seed = G.breachSeed ?? (Math.random() * 1e9) | 0, campaign = G.char?.breach?.activeCampaign || null) { // G.breachSeed: tests
+    const c = G.char, old = G.world, B = BREACH_BIOME;
+    const campaignRun = campaign && campaign.depth > 0 ? { act: campaign.act, depth: campaign.depth } : null;
+    const depth = campaignRun?.depth || breachDepth(floor), lvl = campaignRun ? depthLevel(depth) : breachLevel(floor);
+    c.breach ||= { best: 0, cleared: {}, campaignCleared: {} };
+    c.breach.campaignCleared ||= {};
     const a = biomeTileSet(B), b = biomeTileSet(BREACH_WALLS);
     // the Eternal Breach's floors and scatter, and both packs' walls, arches and doors for the ruins
     const tileset = { ...a, walls: { ...a.walls, ...b.walls }, families: [...a.families, ...b.families], arches: { ...a.arches, ...b.arches }, doors: { ...a.doors, ...b.doors }, parts: [a, b] };
@@ -3041,12 +3050,12 @@ export const game = {
     const dungeonAffixes = getEndgameDungeonAffixes(c, depth, B.id);
     const world = new World('dungeon', { map: gen.map, tileset, biome: B, depth, dungeonAffixes, props: gen.props, torches: [], wallHangings: [], looks: gen.looks, townTiles: null, buildings: [], environmentTrapSeed: seed, environmentVariant: `breach-${floor}` });
     applyDungeonAffixWorldEffects(world);
-    world.breach = { floor, seed }; world.impAreaKey = `breach:${floor}`; world.breachBridges = gen.bridges; world.rooms = [];
+    world.breach = { floor, seed, campaign: campaignRun }; world.impAreaKey = `breach:${floor}`; world.breachBridges = gen.bridges; world.rooms = [];
     world.chests = gen.chests.map((ch) => chestAt(world, ch.x, ch.y, ch.rare, depth));
     const [sx, sy] = gen.start;
     let tp = [sx + 1.4, sy - 1.2];
     if (!gen.map.walkable(tp[0], tp[1])) tp = gen.map.randomNear(sx, sy, 2);
-    const exit = { x: gen.exit[0], y: gen.exit[1], type: 'exit', active: false, color: '#4a3a5a', reach: 2, label: 'Sealed — the Breach Heart', use: () => this.useExit(world, exit) };
+    const exit = { x: gen.exit[0], y: gen.exit[1], type: 'exit', active: false, color: '#4a3a5a', reach: 2.4, label: 'Sealed — the Breach Heart', use: () => this.useExit(world, exit) };
     world.portals = [{ x: tp[0], y: tp[1], type: 'town', active: true, color: '#3a8aff', reach: 1.6, label: 'Town Portal', use: () => this.useTownPortal() }]; // the exit appears when the Heart is won
     const breachHeresies = heresyBegin(world, c, { accountWide: true });
     const breachSpawns = heresySpawns(gen.spawns, breachHeresies);
@@ -3074,11 +3083,22 @@ export const game = {
     world.onBossAwake = () => {};
     world.onBossKilled = () => {};
     world.overworldScenario = createBreachRun(world, gen, B, floor, () => {
+      // Re-anchor against the now-open, fully traversable island network. The generator
+      // validates the Heart route, and this final player-sized check prevents a portal
+      // sprite from being placed at an unusable edge on unusual maps.
+      let reachableExit = null;
+      try { reachableExit = findReachableInteractableSpot(world.map, gen.start, exit.x, exit.y, 12, 0.3, 0.3); }
+      catch (error) { console.warn('Could not adjust the validated Breach exit anchor; keeping the generator-validated Heart location.', error); }
+      if (reachableExit) { exit.x = reachableExit[0]; exit.y = reachableExit[1]; }
       exit.active = true; exit.color = '#c050ff'; exit.label = 'Exit';
       world.portals.push(exit);
       addEffect(new Ring(exit.x, exit.y, 0.2, 3, 1, '#c050ff', 5));
+      if (campaignRun) {
+        c.breach.campaignCleared[campaignRun.act] = true;
+        c.breach.activeCampaign = null;
+      }
       sfx('gate'); UI.refresh(); this.autosave();
-    });
+    }, campaignRun);
     this.setWorld(world, gen.start, old);
     world.heresyRewardChest = (enemy, pool) => this.awardHeresyEnemyChest(world, enemy, pool);
     spawnHeresyEncounters(world, (at) => {

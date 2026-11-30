@@ -57,24 +57,30 @@ export const breachMapSpan = (floor) => 72 + (breachObjectiveCount(floor) - 1) *
 /** Floor n of the Breach is as hard as standard depth 10n (capped at Depth 500). */
 export const breachDepth = (floor) => Math.min(MAX_BREACH_FLOOR * 10, Math.max(1, floor) * 10);
 
-/**
- * Before each campaign boss at depths 10, 20, …, 500, return the next unbeaten Breach floor.
- * Saves from heroes who already reached a later depth can catch up one floor per town-portal entry.
- */
-export function breachInterludeFloor(depth, best = 0) {
+/** Fixed Act encounter schedule. Infinite Endgame does not inject Eternal Breach interludes. */
+export const CAMPAIGN_BREACH_SCHEDULE = Object.freeze([
+  Object.freeze({ act: 1, depth: 13, floor: 1, host: 'overworld' }),
+  Object.freeze({ act: 2, depth: 38, floor: 6, host: 'serpentine_tower' }),
+  Object.freeze({ act: 3, depth: 63, floor: 11, host: 'mountainside' }),
+  Object.freeze({ act: 4, depth: 88, floor: 16, host: 'pirate_seas' }),
+]);
+
+/** One character-bound Breach in each Act; completed Acts resolve to the normal host environment. */
+export function campaignBreachAtDepth(depth, character) {
   const d = Number(depth);
-  if (!Number.isInteger(d) || d < 10 || d > MAX_BREACH_FLOOR * 10 || d % 10 !== 0) return 0;
-  const target = d / 10, cleared = Math.max(0, Math.floor(Number(best) || 0));
-  return cleared < target ? cleared + 1 : 0;
+  if (!Number.isInteger(d)) return null;
+  const entry = CAMPAIGN_BREACH_SCHEDULE.find((x) => x.depth === d);
+  return entry && !character?.breach?.campaignCleared?.[entry.act] ? entry : null;
 }
 
 /** Resolve the destination used by both an exit portal's label and dungeon entry. */
-export function resolveDepthDestination(depth, best = 0, biomeId = '') {
+export function resolveDepthDestination(depth, character = null, biomeId = '') {
   const d = Number(depth);
-  const breachFloor = breachInterludeFloor(d, best);
-  if (breachFloor) return { kind: 'breach', id: 'eternal_breach', name: 'The Eternal Breach', floor: breachFloor };
+  const scheduledBreach = campaignBreachAtDepth(d, character);
+  if (scheduledBreach) return { kind: 'breach', id: 'eternal_breach', name: 'The Eternal Breach', floor: scheduledBreach.floor, campaignAct: scheduledBreach.act, campaignDepth: scheduledBreach.depth, host: scheduledBreach.host };
   if (d === FINAL_DEPTH) return { kind: 'biome', id: 'throne', name: "Velscour's Throne" };
-  return { kind: 'biome', id: biomeId || 'catacombs' };
+  const completed = CAMPAIGN_BREACH_SCHEDULE.find((x) => x.depth === d && character?.breach?.campaignCleared?.[x.act]);
+  return { kind: 'biome', id: biomeId || completed?.host || 'catacombs' };
 }
 export const breachLevel = (floor) => depthLevel(breachDepth(floor));
 

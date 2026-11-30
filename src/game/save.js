@@ -365,7 +365,7 @@ export function newCharData(classId, name) {
     jewelBox: [], // the Jewel Box is account-wide; retained only as a legacy migration field
     tabs: Array(TAB_SLOTS).fill(null), tabAt: 0, // the Bard's Tabs: locked Music Sheets he plays (data/tabs.js)
     gold: 150, potions: { hp: 6, mp: 4, rejuv: 1, fury: 1 },
-    depth: 1, deepest: 0, nextBiome: 'catacombs', biomeBag: [], cleared: {}, visitedAct2Town: false, act2AutoTravelDone: false, visitedAct4Town: false, act4AutoTravelDone: false, lastTown: 'act1', dungeonAffixes: [], nextAffixes: [], greedLevel: 0, greed: 0, greedSystemV1: true, greedAffixPreview: null, greedAffixPreviews: {}, greedPortalDestinations: {}, overworldMisses: 0, overworldLastVisit: null, seaOfSandRuns: {}, darkForestRuns: {}, wandererBounties: {}, npcEncounterDepths: {}, treasureImpDepths: [], treasureImpGuaranteedAreas: [], treasureImpRandomAreas: [], treasureImpGuaranteedPending: {}, treasureImpRandomCheckedAreas: [], treasureImpRandomPending: {}, treasureImpTutorialShown: false, townVictoryFireworksPending: false, townVictoryFireworksDone: false, breach: { best: 0, cleared: {} },
+    depth: 1, deepest: 0, nextBiome: 'catacombs', biomeBag: [], cleared: {}, visitedAct2Town: false, act2AutoTravelDone: false, visitedAct4Town: false, act4AutoTravelDone: false, lastTown: 'act1', dungeonAffixes: [], nextAffixes: [], greedLevel: 0, greed: 0, greedSystemV1: true, greedAffixPreview: null, greedAffixPreviews: {}, greedPortalDestinations: {}, overworldMisses: 0, overworldLastVisit: null, seaOfSandRuns: {}, darkForestRuns: {}, wandererBounties: {}, npcEncounterDepths: {}, treasureImpDepths: [], treasureImpGuaranteedAreas: [], treasureImpRandomAreas: [], treasureImpGuaranteedPending: {}, treasureImpRandomCheckedAreas: [], treasureImpRandomPending: {}, treasureImpTutorialShown: false, townVictoryFireworksPending: false, townVictoryFireworksDone: false, breach: { best: 0, cleared: {}, campaignCleared: {}, activeCampaign: null },
     heresy: { on: [] }, heresyEncounterContext: null, rifts: { open: 1, best: 0, cleared: {}, bestTime: {}, runs: 0, fails: 0, deaths: 0 }, keys: 0, unbound: { wins: 0, best: 0 }, unboundExploration: { depth: 1, deepest: 1, cleared: {} }, sigilDropLevels: [], experienceMarks: { earned: 0, xp: 0 }, infernalMarkReconciliationV1: true, // new heroes use current rules without a retroactive award
     kills: 0, deaths: 0, created: Date.now(), lastPlayed: Date.now(), tips: {}, critterTutorialSeen: false, critterArrowEncounters: 0, wdmg: 1,
   };
@@ -663,7 +663,13 @@ export function migrate(c) {
   c.treasureImpTutorialShown = !!c.treasureImpTutorialShown;
   c.seaOfSandRuns = c.seaOfSandRuns || {};
   c.darkForestRuns = c.darkForestRuns || {};
-  c.breach = Object.assign({ best: 0, cleared: {} }, c.breach); // THE ETERNAL BREACH: best floor beaten, clears per floor
+  c.breach = Object.assign({ best: 0, cleared: {}, campaignCleared: {}, activeCampaign: null }, c.breach); // THE ETERNAL BREACH: per-character progress
+  if (!c.breach.cleared || typeof c.breach.cleared !== 'object' || Array.isArray(c.breach.cleared)) c.breach.cleared = {};
+  if (!c.breach.campaignCleared || typeof c.breach.campaignCleared !== 'object' || Array.isArray(c.breach.campaignCleared)) c.breach.campaignCleared = {};
+  for (const act of [1, 2, 3, 4]) c.breach.campaignCleared[act] = !!c.breach.campaignCleared[act];
+  const breachActDepth = { 1: 13, 2: 38, 3: 63, 4: 88 };
+  if (!c.breach.activeCampaign || breachActDepth[c.breach.activeCampaign.act] !== c.breach.activeCampaign.depth) c.breach.activeCampaign = null;
+  if (c.breach.activeCampaign && c.breach.campaignCleared[c.breach.activeCampaign.act]) c.breach.activeCampaign = null;
   // Preserve legacy Rift history during the Infinite Endgame migration.
   c.heresy = Object.assign({ on: [] }, c.heresy); if (!Array.isArray(c.heresy.on)) c.heresy.on = [];
   c.rifts = Object.assign({ open: 1, best: 0, cleared: {}, bestTime: {}, runs: 0, fails: 0, deaths: 0 }, c.rifts); c.rifts.open = Math.max(1, c.rifts.open | 0);

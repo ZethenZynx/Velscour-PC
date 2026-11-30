@@ -1,6 +1,6 @@
 // THE ETERNAL BREACH (docs/ETERNAL_BREACH.md), in the browser:
 //   town        neither town exposes the standalone Breach portal
-//   progression Breach milestones route before Boss Rooms and preserve campaign depth on return
+//   progression the four scheduled campaign Breaches are per-character and leave Infinite Endgame alone
 //   play        a bot plays every shrine scenario (and the Heart) on a live floor: each must be won, no long idle waits,
 //          never more than 3 s with nothing of the fight alive and nothing else to do (the next wave comes at once),
 //          every foe lands on the walkable ground, and every nest, Heart Shard and marker can be walked up to
@@ -39,36 +39,30 @@ const FLOOR = +(process.argv[3] || 2);
       for (const b of r.bad) errors.push('[town] ' + b);
     }
 
-    // ------------------------------------------------ campaign gate progression
+    // ------------------------------------------------ campaign schedule and per-character completion
     if (PARTS.includes('progression')) {
       const r = await page.evaluate(async () => {
         const { G, game } = window.VELSCOUR;
-        const { breachInterludeFloor } = await import('/src/data/breach.js');
+        const { CAMPAIGN_BREACH_SCHEDULE, resolveDepthDestination } = await import('/src/data/breach.js');
         const c = G.char, originalEnter = game.enterBreach;
-        const old = { depth: c.depth, deepest: c.deepest, cleared: { ...c.cleared }, best: c.breach.best };
-        const calls = [];
-        try {
-          for (const [depth, best] of [[10, 0], [20, 0], [20, 1], [500, 49]]) {
-            c.depth = depth; c.breach.best = best;
-            game.enterBreach = (floor) => calls.push(floor);
-            game.enterDungeon();
-          }
-        } finally {
-          game.enterBreach = originalEnter;
-          c.depth = old.depth; c.deepest = old.deepest; c.cleared = old.cleared; c.breach.best = old.best;
-          game.autosave();
-        }
-        const helper = [
-          breachInterludeFloor(10, 0), breachInterludeFloor(10, 1),
-          breachInterludeFloor(20, 0), breachInterludeFloor(20, 1),
-          breachInterludeFloor(20, 2), breachInterludeFloor(500, 49),
-          breachInterludeFloor(500, 50), breachInterludeFloor(15, 0),
-        ];
-        return { calls, helper };
+        const original = structuredClone(c.breach);
+        const results = CAMPAIGN_BREACH_SCHEDULE.map((entry) => {
+          c.breach.campaignCleared = {};
+          const pending = resolveDepthDestination(entry.depth, c, 'catacombs');
+          c.breach.campaignCleared[entry.act] = true;
+          const complete = resolveDepthDestination(entry.depth, c, entry.host);
+          return { depth: entry.depth, floor: pending.floor, act: pending.campaignAct, complete: complete.id };
+        });
+        const endgame = [101, 110, 500].map((depth) => resolveDepthDestination(depth, c, 'frozen').id);
+        game.enterBreach = originalEnter;
+        c.breach = original;
+        game.autosave();
+        return { results, endgame };
       });
       console.log('campaign breach progression', JSON.stringify(r));
-      if (r.calls.join(',') !== '1,1,2,50') errors.push('[progression] campaign entry did not request the next Breach floor');
-      if (r.helper.join(',') !== '1,0,1,2,0,50,0,0') errors.push('[progression] milestone/clear mapping is incorrect');
+      if (r.results.map((x) => `${x.depth}:${x.floor}:${x.act}`).join(',') !== '13:1:1,38:6:2,63:11:3,88:16:4') errors.push('[progression] scheduled campaign routing/objective tiers are incorrect');
+      if (r.results.map((x) => x.complete).join(',') !== 'overworld,serpentine_tower,mountainside,pirate_seas') errors.push('[progression] completed encounter did not return to the original depth environment');
+      if (r.endgame.join(',') !== 'frozen,frozen,frozen') errors.push('[progression] Infinite Endgame is still automatically entering Eternal Breach');
     }
 
     // ------------------------------------------------ a bot plays every scenario
@@ -170,6 +164,11 @@ const FLOOR = +(process.argv[3] || 2);
           if (ex) {
             const path = W.map.findPath(P.x, P.y, ex.x, ex.y, 60000, 0.28), end = path && path[path.length - 1];
             if (!W.map.walkable(ex.x, ex.y) || !end || Math.hypot(end[0] - ex.x, end[1] - ex.y) > ex.reach - 0.3) bad.push('the exit portal cannot be walked up to');
+            const { activeExitSpriteAt } = await import('/src/core/interactable-hit.js');
+            const { camera } = await import('/src/core/view.js');
+            const [sx, sy] = camera.tileToScreen(ex.x, ex.y);
+            const selected = activeExitSpriteAt(W.portals, sx, sy, camera.zoom, (x, y, z) => camera.tileToScreen(x, y, z));
+            if (selected !== ex || typeof selected?.use !== 'function') bad.push('the completed exit cannot be selected through the visible portal hitbox');
           }
           return { out, bad };
         });

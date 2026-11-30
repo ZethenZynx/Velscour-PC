@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chestSpriteHit, portalSpriteHit, findNearbyInteractableSpot } from '../../src/core/interactable-hit.js';
+import { chestSpriteHit, portalSpriteHit, activeExitSpriteAt, findNearbyInteractableSpot } from '../../src/core/interactable-hit.js';
 
 const project = (x, y) => [x * 10, y * 10];
 const chest = { x: 4, y: 7 };
@@ -9,6 +9,9 @@ assert.equal(chestSpriteHit(chest, 40, 40, 2, project), true, 'hit area scales w
 const portal = { x: 3, y: 2 };
 assert.equal(portalSpriteHit(portal, 30, -50, 1, project), true, 'portal artwork can be clicked above its ground anchor');
 assert.equal(portalSpriteHit(portal, 100, -50, 1, project), false, 'portal hit area stays bounded');
+const exit = { ...portal, type: 'exit', active: true };
+assert.equal(activeExitSpriteAt([exit], 30, -50, 1, project), exit, 'an active exit responds to a click anywhere within its visible sprite hitbox');
+assert.equal(activeExitSpriteAt([{ ...exit, active: false }], 30, -50, 1, project), null, 'a sealed exit remains noninteractive');
 
 const relocated = findNearbyInteractableSpot(0, 0, (x, y) => x >= 0.5 && x <= 1 && Math.abs(y) < 0.3, 2, 0.25);
 assert.ok(relocated, 'blocked interactable finds nearby clear terrain');

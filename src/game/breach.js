@@ -8,6 +8,7 @@
 // coffins, and stepping through doorways that open in the air. Only the Breach's own creatures (data/breach.js).
 // The run speaks the overworld scenario API (active/completed/shrine/markers/objective/hud/...) for the HUD, the
 import { G } from '../state.js';
+import { depthLevel } from '../data/depth.js';
 import { UI } from '../ui/ui.js';
 import { RNG, rand, chance, TAU, pick, clamp } from '../core/util.js';
 import { sfx } from '../core/audio.js';
@@ -52,10 +53,10 @@ class Fx {
 }
 
 // ======================================================================= the run
-export function createBreachRun(world, gen, biome, floor, onWin) {
+export function createBreachRun(world, gen, biome, floor, onWin, campaign = null) {
   const c = G.char, map = world.map, W = map.w, isl = gen.islands, bridges = gen.bridges;
   const own = map.breach.own, bridgeOf = map.breach.bridgeOf;
-  const rng = new RNG((gen.seed ^ 0x5eedb7) >>> 0), lvl = breachLevel(floor), depth = breachDepth(floor);
+  const rng = new RNG((gen.seed ^ 0x5eedb7) >>> 0), depth = campaign?.depth || breachDepth(floor), lvl = campaign ? depthLevel(depth) : breachLevel(floor);
   const tileOf = (x, y) => map.tileIdx(x, y);
   const islandAt = (x, y) => own[tileOf(x, y)];
 
@@ -96,7 +97,8 @@ export function createBreachRun(world, gen, biome, floor, onWin) {
   const deck = shuffleR(Object.keys(SCENARIOS).filter((k) => !SCENARIOS[k].boss && k !== 'heart'), rng), bossDeck = shuffleR(Object.keys(SCENARIOS).filter((k) => SCENARIOS[k].boss), rng);
   const usedBoss = new Set([finalBossIndex(floor)]);
   const bossIndex = () => { let i; do i = rng.int(0, BREACH_BOSSES.length - 1); while (usedBoss.has(i) && usedBoss.size < BREACH_BOSSES.length); usedBoss.add(i); return i; };
-  const record = c.breach || (c.breach = { best: 0, cleared: {} });
+  const record = c.breach || (c.breach = { best: 0, cleared: {}, campaignCleared: {} });
+  record.campaignCleared ||= {};
   const all = [];
   // G.breachTypes (tests): the scenarios to hand out, in island order
   for (const o of others) all.push(makeScenario(o, G.breachTypes?.length ? G.breachTypes.shift() : o.kind === 'large' ? bossDeck.shift() || 'duel' : deck.shift() || 'surge'));
@@ -111,7 +113,7 @@ export function createBreachRun(world, gen, biome, floor, onWin) {
   if (wyrm) { all.push(wyrm.S); world.wyrm = wyrm.w; }
 
   const run = {
-    id: 'eternal_breach', floor, completed: false, failed: false, scenarios: all, heart, wards, islands: isl, wyrm,
+    id: 'eternal_breach', floor, campaign: campaign ? { act: campaign.act, depth: campaign.depth } : null, completed: false, failed: false, scenarios: all, heart, wards, islands: isl, wyrm,
     get current() { return all.find((S) => S.active) || null; },
     get active() { return !!run.current; },
     get won() { return all.filter((S) => S.completed && S !== heart && !S.wyrm).length; },
@@ -429,9 +431,13 @@ export function createBreachRun(world, gen, biome, floor, onWin) {
 
   function heartWon() {
     run.completed = true;
-    const first = !(record.cleared[floor] > 0);
-    record.cleared[floor] = (record.cleared[floor] || 0) + 1;
-    record.best = Math.max(record.best || 0, floor);
+    const first = campaign
+      ? !record.campaignCleared[campaign.act]
+      : !(record.cleared[floor] > 0);
+    if (!campaign) {
+      record.cleared[floor] = (record.cleared[floor] || 0) + 1;
+      record.best = Math.max(record.best || 0, floor);
+    }
     const r = breachReward(floor, first), il = lvl + 2, rar = rarityAt(il, r);
     const [hx, hy] = heart.C;
     const breachBonus = Math.max(0, G.player?.st?.markBreachRewards || 0);

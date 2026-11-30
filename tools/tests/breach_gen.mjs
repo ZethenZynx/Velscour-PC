@@ -4,6 +4,7 @@ import { readFileSync } from 'fs';
 import { generateBreach } from '../../src/world/breach.js';
 import { breachIslandPlan, breachMapSpan } from '../../src/data/breach.js';
 import { nearestReachableStand } from '../../src/world/accessibility.js';
+import { findReachableInteractableSpot } from '../../src/core/interactable-hit.js';
 const N = +(process.argv[2] || 20), FLOORS = String(process.argv[3] || '1,6,11,16,21').split(',').map(Number);
 const meta = (p) => JSON.parse(readFileSync(new URL(`../../assets/tiles/${p}/pack.json`, import.meta.url)));
 function mockSet(pack, more) {
@@ -62,6 +63,9 @@ for (let s = 1; s <= N; s++) {
     const finalReach = m.movementReachable(g.start, 0.24, blk);
     if (I.some((o) => !finalReach[m.tileIdx(o.cx, o.cy)])) errs.push('collision check: an island never reached');
     if (!m.movementCanReach(g.start, g.exit, 0.24, finalReach)) errs.push('collision check: exit cannot be walked to');
+    const safeExit = findReachableInteractableSpot(m, g.start, g.exit[0], g.exit[1], 12, 0.3, 0.3);
+    if (!safeExit) errs.push('player-sized portal anchor cannot be found on reachable terrain');
+    else if (!m.findPath(g.start[0], g.start[1], safeExit[0], safeExit[1], 9000, 0.26)) errs.push('relocated portal anchor has no player path');
     const closed = m.block.slice();
     for (const b of g.bridges) if (b.ward >= 0) for (const i of b.gate) closed[i] = 1;
     const s2 = m.movementReachable(g.start, 0.24, closed);

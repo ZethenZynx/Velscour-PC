@@ -638,7 +638,8 @@ function build(floor, biome, ts, ts2, seed) {
     }
     if (won.size !== plan.objectives || isl.some((o) => !seen[id(Math.floor(o.cx), Math.floor(o.cy))])) return null;
     const exitCheck = flood();
-    if (!map.movementCanReach(startAt, heart.exitAt, 0.24, exitCheck)) return null;
+    // The unlocked Heart exit must fit the regular character body, not just a smaller point probe.
+    if (!map.movementCanReach(startAt, heart.exitAt, 0.3, exitCheck)) return null;
   }
   // an island's walkways (for sealing it during its fight)
   for (const o of isl) o.bridges = bridges.filter((b) => b.a === o.idx || b.b === o.idx).map((b) => b.idx);
@@ -652,7 +653,7 @@ function build(floor, biome, ts, ts2, seed) {
   map.voidFace = 'breach';
   const startAt = [Math.floor(start.cx) + 0.5, Math.floor(start.cy) + 1.5];
   const exitAt = heart.exitAt;
-  if (!map.walkable(exitAt[0], exitAt[1]) || !seen[id(Math.floor(exitAt[0]), Math.floor(exitAt[1]))]) return null;
+  if (!map.walkable(exitAt[0], exitAt[1]) || !seen[id(Math.floor(exitAt[0]), Math.floor(exitAt[1]))] || !map.circleFree(exitAt[0], exitAt[1], 0.3)) return null;
   return {
     map, props, buildings: [], wallHangings: [], torches: [], townTiles: null, looks, spawns, chests: chests.filter((c) => !c.drop),
     start: startAt, exit: exitAt, islands: isl, bridges, ruins, heart: heart.idx, startIsland: start.idx, seed,
