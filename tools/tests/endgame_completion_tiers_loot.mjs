@@ -10,8 +10,9 @@ import { finalizeEndgameWorld, finishEndgameLootMagnetAccounting, recordEndgameL
 const oldChar=G.char, oldPlayer=G.player, oldWorld=G.world;
 const simulationResults=[];
 const completionUi = readFileSync(new URL('../../src/ui/ui.js', import.meta.url), 'utf8');
-assert.match(completionUi,/These items are inside the Completion Chest[\s\S]*at most one piece\./,
-  'completion rewards explain chest contents and the single current-tier limit');
+assert.match(completionUi,/The Completion Chest contains[\s\S]*at most one piece\./,
+  'completion rewards explain chest items, gold, and the single current-tier limit');
+assert.match(completionUi,/completionChestGold[\s\S]*in Completion Chest/,'completion summary identifies gold stored in the chest');
 assert.match(completionUi,/Open your Completion Chest, then use the exit portal when ready\./);
 assert.match(completionUi,/Use the exit portal when ready\./);
 try {

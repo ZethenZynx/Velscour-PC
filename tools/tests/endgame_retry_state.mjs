@@ -48,12 +48,15 @@ for(let attempt=0;attempt<3;attempt++){
 // keeps its exact ID, elapsed time, force count and defeat state.
 const activeWorld=world(123), active=createEndgameRun(activeWorld,{now:2000});
 active.layoutSeed=123;
+active.completionChest={id:`${active.id}:completion-chest`,x:5,y:6,count:2,gold:987654,opened:false,released:false,items:[{uid:'kept-reward',type:'gem'}]};
 active.elapsedMs=active.limitMs; active.expired=true; active.forcesDefeated=1; active.defeatedIds.push(active.forceIds[0]);
 const activeSave={version:1,layoutSeed:123,depth:102,biome:'catacombs',state:serializeEndgameRun(active)};
 assert.equal(endgameRunResumeCandidate(activeSave,102,'catacombs'),activeSave,'incomplete expired runs remain resumable');
 // Runtime generation passes the serialized state after verifying the wrapper's
 // layout seed, matching game.js's accepted-resume path.
 const resumed=createEndgameRun(world(123),{now:3000,restored:activeSave.state});
+assert.equal(resumed.completionChest.gold,987654,'the saved Completion Chest retains its unclaimed gold total');
+assert.equal(resumed.completionChest.items[0].uid,'kept-reward','gold persistence preserves sibling chest rewards');
 assert.equal(resumed.id,active.id); assert.equal(resumed.elapsedMs,active.limitMs); assert.equal(resumed.expired,true);
 assert.equal(resumed.forcesDefeated,1); assert.deepEqual(resumed.defeatedIds,active.defeatedIds);
 

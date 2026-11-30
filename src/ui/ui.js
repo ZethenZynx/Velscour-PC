@@ -592,12 +592,13 @@ export const UI = {
       `${data.bossDefeated||0}/${data.bossTotal||0} bosses \u00b7 ${data.deaths||0} player deaths`;
     const reward = data.timed ? data.rewardBonus || {} : {};
     const bonusChestItems = Math.max(0, Number(data.bonusChestItems ?? reward.bonusChestItems) || 0);
+    const completionChestGold = Math.max(0, Number(data.completionChestGold) || 0);
     const rewardLine = card.querySelector('.endgame-completion-rewards');
     rewardLine.textContent = data.timed
-      ? `+${data.keys || 0} completion key \u00b7 Depth ${data.nextDepth || data.depth + 1} unlocked \u00b7 +${data.goldReward || 0} gold \u00b7 +${data.xpReward || 0} XP \u00b7 ${bonusChestItems} Bonus Chest Item${bonusChestItems===1?'':'s'}`
+      ? `+${data.keys || 0} completion key \u00b7 Depth ${data.nextDepth || data.depth + 1} unlocked \u00b7 +${completionChestGold ? completionChestGold : data.goldReward || 0} gold${completionChestGold ? ' in Completion Chest' : ''} \u00b7 +${data.xpReward || 0} XP \u00b7 ${bonusChestItems} Bonus Chest Item${bonusChestItems===1?'':'s'}`
       : `Time expired: no completion key, next-depth unlock, or timed performance rewards \u00b7 0 Bonus Chest Items.`;
     if (bonusChestItems > 0) {
-      rewardLine.title = 'These items are inside the Completion Chest. Better completion performance earns more items and improves the chance of one current-tier equipment item. Current-tier equipment is not guaranteed, and a chest can contain at most one piece.';
+      rewardLine.title = `The Completion Chest contains ${bonusChestItems} guaranteed item${bonusChestItems===1?'':'s'} and ${completionChestGold} gold. Better completion performance earns more items and improves the chance of one current-tier equipment item. Current-tier equipment is not guaranteed, and a chest can contain at most one piece.`;
       rewardLine.setAttribute('aria-label', `${rewardLine.textContent}. ${rewardLine.title}`);
     }
     card.querySelector('.endgame-completion-next-step').textContent = bonusChestItems > 0

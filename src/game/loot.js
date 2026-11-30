@@ -539,6 +539,22 @@ function completionRewardPosition(world, player, index, count) {
   return [wantedX, wantedY];
 }
 
+/** Split the exact completion payout into weighted ground piles for the chest. */
+export function splitEndgameCompletionGold(amount, random = Math.random) {
+  const total = Math.max(0, Math.floor(Number(amount) || 0));
+  if (!total) return [];
+  const order = Math.max(0, Math.floor(Math.log10(total / 1000)) + 1);
+  const count = Math.min(total, Math.max(5, Math.min(10, 5 + order)));
+  const weights = Array.from({ length:count }, () => 0.9 + Math.max(0, Math.min(0.999999, Number(random()) || 0)) * 0.2);
+  const weightTotal = weights.reduce((sum, value) => sum + value, 0);
+  const piles = weights.map((weight) => Math.floor(total * weight / weightTotal));
+  let remaining = total - piles.reduce((sum, value) => sum + value, 0);
+  const fractions = weights.map((weight, index) => ({ index, fraction:total * weight / weightTotal - piles[index] }))
+    .sort((a, b) => b.fraction - a.fraction);
+  for (let i = 0; remaining > 0; i++, remaining--) piles[fractions[i % fractions.length].index]++;
+  return piles;
+}
+
 /** Recreate the visual/interaction object from the run's saved chest receipt. */
 export function ensureEndgameCompletionChest(world) {
   const state = world?.endgameRun?.completionChest;
@@ -567,15 +583,17 @@ export function ensureEndgameCompletionChest(world) {
       // Persist the one-shot state before materializing any item. The normal save
       // snapshot immediately records both this receipt and the released ground loot.
       const items = Array.isArray(current.items) ? [...current.items] : [];
-      current.opened = true; current.released = true; current.items = [];
+      const goldPiles = splitEndgameCompletionGold(current.gold);
+      current.opened = true; current.released = true; current.items = []; current.gold = 0;
       this.opened = true;
       this.completionBeaconFadeStarted = G.time || 0;
       sfx('chest'); sfx('gold');
       const player = world.player || G.player;
       const px = Number(player?.x ?? this.x), py = Number(player?.y ?? this.y);
+      const rewardCount = items.length + goldPiles.length;
       for (let i=0;i<items.length;i++) {
         const item = items[i];
-        const [ix, iy] = completionRewardPosition(world, { x:px, y:py }, i, items.length);
+        const [ix, iy] = completionRewardPosition(world, { x:px, y:py }, i, rewardCount);
         const loot = new GroundItem(ix, iy, 'item', {
           item, fades:fadeOf(item), endgameCompletionReward:true, endgameCompletionChestItem:true,
         });
@@ -585,9 +603,18 @@ export function ensureEndgameCompletionChest(world) {
         loot.vx = 0; loot.vy = 0;
         world.addLoot(loot);
       }
+      for (let i=0;i<goldPiles.length;i++) {
+        const [gx, gy] = completionRewardPosition(world, { x:this.x, y:this.y }, items.length + i, rewardCount);
+        const gold = new GroundItem(gx, gy, 'gold', { amount:goldPiles[i], endgameCompletionReward:true,
+          endgameCompletionChestGold:true, completionChestId:this.completionChestId });
+        // Let the normal gold pickup radius and attraction work; remove only the
+        // constructor's random horizontal toss so each pile stays by the chest.
+        gold.vx = 0; gold.vy = 0;
+        world.addLoot(gold);
+      }
       G.game?.snapshotEndgameRun?.(G.char);
       G.game?.autosave?.();
-      G.ui?.event?.({ category:'loot.reward', text:`Completion Chest opened: ${items.length} guaranteed item${items.length===1?'':'s'} released nearby.`, meta:{ important:true, data:{ runId:world.endgameRun?.id, count:items.length } } });
+      G.ui?.event?.({ category:'loot.reward', text:`Completion Chest opened: ${items.length} guaranteed item${items.length===1?'':'s'} and ${goldPiles.reduce((sum, amount) => sum + amount, 0)} gold released nearby.`, meta:{ important:true, data:{ runId:world.endgameRun?.id, count:items.length, gold:goldPiles.reduce((sum, amount) => sum + amount, 0) } } });
       return true;
     },
   };
@@ -614,7 +641,6 @@ export function dropEndgameCompletionRewards(world, bonus = {}) {
   const xp = Math.max(1, Math.round(baseXp * (1 + Math.max(0, Number(bonus.xpPct) || 0) / 100)));
   const exit = world.portals?.find((portal) => portal.type === 'exit');
   const x = Number(exit?.x ?? player.x), y = Number(exit?.y ?? player.y);
-  world.addLoot(new GroundItem(x, y, 'gold', { amount:gold, endgameCompletionReward:true }));
   player.gainXp(xp);
   // Accept the legacy field only for callers built against an older serialized
   // reward object; new calculations and all presentation use Bonus Chest Items.
@@ -638,8 +664,11 @@ export function dropEndgameCompletionRewards(world, bonus = {}) {
       contents.push(item);
     }
     const [cx,cy] = completionChestPosition(world, player);
-    run.completionChest = { id:`${run.id}:completion-chest`, x:cx, y:cy, count:contents.length, opened:false, released:false, tierRulesVersion:1, items:contents };
+    run.completionChest = { id:`${run.id}:completion-chest`, x:cx, y:cy, count:contents.length, gold, opened:false, released:false, tierRulesVersion:1, items:contents };
     ensureEndgameCompletionChest(world);
+  } else {
+    // Preserve the original direct-drop reward when this clear earned no chest.
+    world.addLoot(new GroundItem(x, y, 'gold', { amount:gold, endgameCompletionReward:true }));
   }
   run.rewardsGranted = true;
   const payout = { gold, xp, bonusChestItems };

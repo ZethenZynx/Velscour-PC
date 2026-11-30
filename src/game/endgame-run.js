@@ -332,6 +332,7 @@ export function createEndgameRun(world, { character = null, now = Date.now(), re
       count:Math.max(0, Math.floor(Number.isFinite(Number(savedRun.completionChest.count))
         ? Number(savedRun.completionChest.count)
         : Array.isArray(savedRun.completionChest.items) ? savedRun.completionChest.items.length : finite(savedRun.rewardPayout?.bonusChestItems))),
+      gold:Math.max(0, Math.floor(finite(savedRun.completionChest.gold))),
       opened:!!savedRun.completionChest.opened, released:!!savedRun.completionChest.released,
       tierRulesVersion:Math.max(0, Math.floor(Number(savedRun.completionChest.tierRulesVersion) || 0)),
       items:Array.isArray(savedRun.completionChest.items) ? savedRun.completionChest.items.filter((item)=>item && typeof item === 'object').map((item)=>({...item})) : [],

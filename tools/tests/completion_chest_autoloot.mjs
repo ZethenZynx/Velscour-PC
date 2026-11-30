@@ -49,8 +49,25 @@ try {
 
   result=openReward({autoLoot:true,filter:{on:false},legacySuppression:true});
   assert.equal(result.remains,false,'legacy saved chest items with the old suppression flag use the shared item auto-loot path');
+
+  for (const autoLoot of [true,false]) {
+    const totalGold=12345, player={x:10,y:10,dead:false,st:{},lootTarget:null,pickups:0,collected:0,
+      pickup(loot){assert.equal(loot.kind,'gold');this.pickups++;this.collected+=loot.amount;return true;}};
+    const map={walkable(){return true;},circleFree(){return true;},findPath(sx,sy,ex,ey){return [[sx,sy],[ex,ey]];}};
+    const world={kind:'dungeon',time:1,map,player,portals:[],chests:[],loot:[],addLoot(loot){this.loot.push(loot);},
+      endgameRun:{id:`gold-autoloot-${autoLoot}`,completionChest:{id:`gold-autoloot-${autoLoot}:chest`,x:10.2,y:10.2,count:0,gold:totalGold,opened:false,released:false,items:[]}}};
+    G.world=world;G.player=player;G.char={lootFilter:{on:false}};G.settings={autoLoot};G.touch=false;
+    const chest=ensureEndgameCompletionChest(world);
+    assert.equal(chest.use(),true,'gold chest opens manually with either item auto-loot setting');
+    const piles=world.loot.filter((loot)=>loot.endgameCompletionChestGold);
+    assert.ok(piles.length>=5&&piles.length<=10,'gold auto-loot path receives multiple individual piles');
+    assert.equal(piles.reduce((sum,loot)=>sum+loot.amount,0),totalGold,'released pile total equals the chest receipt');
+    for(const pile of piles){pile.z=0;pile.vz=0;pile.vx=0;pile.vy=0;pile.t=0.5;let remains=true;for(let tick=0;tick<3&&remains;tick++)remains=pile.update(0.1,world);assert.equal(remains,false,'eligible ground gold magnetizes and collects through standard pickup processing');}
+    assert.equal(player.collected,totalGold,'standard pickup receives the exact gold reward');
+    assert.equal(chest.use(),false,'gold cannot be released a second time');
+  }
 } finally {
   Object.assign(G,previous);
 }
 
-console.log('Completion Chest auto-loot checks passed: enabled/disabled, rarity filters, full inventory, nearby release, and legacy saved rewards.');
+console.log('Completion Chest auto-loot checks passed: enabled/disabled item rules, filters, full inventory, legacy rewards, and exact gold-pile pickup.');

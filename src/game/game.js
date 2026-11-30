@@ -491,6 +491,7 @@ export const game = {
       .map((loot) => ({ x:loot.x, y:loot.y, z:loot.z, vx:loot.vx, vy:loot.vy, vz:loot.vz, kind:loot.kind, amount:loot.amount,
         item:loot.item ? JSON.parse(JSON.stringify(loot.item)) : null, fades:loot.fades, t:loot.t, dropped:!!loot.dropped,
         completionReward:!!loot.endgameCompletionReward, riftCompletionReward:!!loot.riftCompletionReward, completionChestItem:!!loot.endgameCompletionChestItem,
+        completionChestGold:!!loot.endgameCompletionChestGold, completionChestId:loot.completionChestId || null,
         suppressAutoPickup:!!loot.suppressAutoPickup, completionMagnet:!!loot.endgameDungeonMagnet,
         completionMagnetRunId:loot._endgameMagnetRunId || null, completionMagnetDeposited:!!loot._endgameMagnetDeposited,
         completionMagnetAttracted:!!loot._endgameMagnetAttracted, completionMagnetPickupFailed:!!loot._endgameMagnetPickupFailed,
@@ -583,6 +584,7 @@ export const game = {
       bossDefeated: run.bossDefeated, bossTotal: run.bossTotal, deaths: run.stats?.deaths||0,
       awards: result?.awards || [], rewardBonus: result?.timed ? endgameRewardBonus(result.awards, { upgradePct:G.player?.st?.markEndgameRewards || 0 }) : { goldPct:0,xpPct:0,bonusChestItems:0 },
       bonusChestItems:run.timed ? Math.max(0, Number((world?.endgameRewardPayout || run.rewardPayout)?.bonusChestItems ?? run.completionChest?.count) || 0) : 0,
+      completionChestGold:run.timed ? Math.max(0, Math.floor(Number(run.completionChest?.gold) || 0)) : 0,
       keys: run.timed ? 1 : 0, nextDepth: world.endgameNextDepthUnlocked || null,
       goldReward: (world.endgameRewardPayout || run.rewardPayout)?.gold || 0, xpReward: (world.endgameRewardPayout || run.rewardPayout)?.xp || 0,
     };
@@ -2418,6 +2420,7 @@ export const game = {
       restoreEndgameLootSnapshot(world, (saved) => new GroundItem(saved.x, saved.y, saved.kind, { item:saved.item, amount:saved.amount, z:saved.z,
         vx:saved.vx, vy:saved.vy, vz:saved.vz, fades:saved.fades, dropped:!!saved.dropped,
         endgameCompletionReward:!!saved.completionReward, riftCompletionReward:!!saved.riftCompletionReward, endgameCompletionChestItem:!!saved.completionChestItem,
+        endgameCompletionChestGold:!!saved.completionChestGold, completionChestId:saved.completionChestId || null,
         suppressAutoPickup:!!saved.suppressAutoPickup, endgameDungeonMagnet:!!saved.completionMagnet,
         _endgameMagnetRunId:saved.completionMagnetRunId || null, _endgameMagnetDeposited:!!saved.completionMagnetDeposited,
         _endgameMagnetAttracted:!!saved.completionMagnetAttracted, _endgameMagnetPickupFailed:!!saved.completionMagnetPickupFailed,

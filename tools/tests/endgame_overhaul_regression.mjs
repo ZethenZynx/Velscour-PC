@@ -8,7 +8,7 @@ import { TileMap } from '../../src/world/map.js';
 import { INFERNAL_UPGRADE_BY_ID, bonusFor, purchaseCost } from '../../src/data/infernalupgrades.js';
 import { fixEndgame } from '../../src/game/endgame.js';
 import { G } from '../../src/state.js';
-import { dropEndgameCompletionRewards, GroundItem, ensureEndgameCompletionChest } from '../../src/game/loot.js';
+import { dropEndgameCompletionRewards, GroundItem, ensureEndgameCompletionChest, splitEndgameCompletionGold } from '../../src/game/loot.js';
 import { World } from '../../src/game/world.js';
 import { hit } from '../../src/game/combat.js';
 
@@ -26,6 +26,7 @@ const endgameInit = gameSource.slice(gameSource.indexOf('const endgameEligible =
 assert.doesNotMatch(endgameInit, /biome\.beta/, 'selectable environments initialize timed runs');
 assert.doesNotMatch(gameSource, /enterRift|buildRift|riftTick/, 'main game runtime has no standalone Rift mode entry points');
 assert.doesNotMatch(mainSource, /game\/rifts\.js|ui\/rifts\.js/, 'application entry point does not load standalone Rift runtime/UI');
+assert.match(gameSource, /completionChestGold:\!\!loot\.endgameCompletionChestGold[\s\S]*endgameCompletionChestGold:\!\!saved\.completionChestGold/, 'opened Completion Chest gold piles persist through active-run save snapshots');
 assert.match(dungeonEventsSource, /\['abyssal_rift','Abyssal Incursion','monsters'.*'incursion'\]/, 'legacy Rift encounter is preserved as a finite monster event, not a standalone portal');
 assert.doesNotMatch(dungeonEventsSource, /case 'rift':/, 'dungeon event generation cannot route into retired Rift mode');
 
@@ -151,8 +152,11 @@ assert.equal(bountyMiddle.xp, Math.round(bountyZero.xp * 1.06), 'intermediate Bo
 assert.equal(bountyMax.xp, Math.round(bountyZero.xp * 1.125), 'maximum Bounty rank changes the real timed completion XP payout');
 assert.ok(bountyMiddle.payout.gold > bountyZero.payout.gold, 'intermediate Bounty rank changes the real timed completion gold payout');
 assert.ok(bountyMax.payout.gold > bountyMiddle.payout.gold, 'maximum Bounty rank increases the real timed completion gold payout');
-assert.equal(bountyMax.loot.length, 1, 'bonus items are stored in the chest instead of directly dropped');
+assert.equal(bountyMax.loot.length, 0, 'a qualifying completion stores gold and items in the chest instead of directly dropping completion gold');
+assert.equal(bountyMax.world.endgameRun.completionChest.gold, bountyMax.payout.gold, 'the chest receipt stores the exact calculated gold reward');
 assert.equal(bountyZero.world.endgameRun.completionChest, undefined, 'zero bonus items do not create an empty chest');
+assert.equal(bountyZero.loot.length, 1, 'a run without a chest retains the existing direct completion-gold drop');
+assert.equal(bountyZero.loot[0].amount, bountyZero.payout.gold, 'the no-chest direct drop preserves the exact reward total');
 assert.equal(bountyMax.world.endgameRun.completionChest.count, 2, 'the chest stores exactly the earned bonus item quantity');
 assert.equal(bountyMax.world.chests.length, 1, 'a positive reward creates one dedicated completion chest');
 const completionChest = bountyMax.world.chests[0];
@@ -160,6 +164,9 @@ assert.equal(completionChest.label, 'Completion Chest');
 assert.equal(completionChest.chestType, 'completion');
 assert.equal(completionChest.noMimic, true);
 assert.ok(bountyMax.loot.every((loot) => loot.kind !== 'item'), 'completion items are not dropped before chest interaction');
+assert.ok(bountyMax.loot.every((loot) => loot.kind !== 'gold'), 'completion gold is not directly dropped while it is held by the chest');
+// Opening is an interaction, so place the test player beside the chest as in gameplay.
+bountyMax.world.player.x = completionChest.x; bountyMax.world.player.y = completionChest.y;
 assert.equal(completionChest.use(), true, 'the chest opens on explicit interaction');
 assert.equal(completionChest.use(), false, 'repeated interaction cannot release contents twice');
 assert.equal(bountyMax.world.endgameRun.completionChest.opened, true);
@@ -167,6 +174,11 @@ assert.equal(bountyMax.world.endgameRun.completionChest.released, true);
 assert.equal(bountyMax.world.endgameRun.completionChest.items.length, 0, 'opened contents are removed from the saved chest receipt');
 const released = bountyMax.loot.filter((loot) => loot.endgameCompletionChestItem);
 assert.equal(released.length, 2, 'opening releases all and only the guaranteed chest items');
+const releasedGold = bountyMax.loot.filter((loot) => loot.endgameCompletionChestGold);
+assert.ok(releasedGold.length >= 5 && releasedGold.length <= 10, 'opening releases 5–10 individual completion-gold piles');
+assert.equal(releasedGold.reduce((sum, loot) => sum + loot.amount, 0), bountyMax.payout.gold, 'gold pile amounts sum exactly to the earned reward');
+assert.ok(releasedGold.every((loot) => loot.kind === 'gold' && bountyMax.world.map.walkable(loot.x,loot.y)), 'gold uses normal ground-gold objects on walkable terrain');
+assert.ok(releasedGold.every((loot) => Math.hypot(loot.x - completionChest.x, loot.y - completionChest.y) <= 0.55), 'gold piles scatter around the Completion Chest');
 assert.ok(released.every((loot)=>bountyMax.world.map.walkable(loot.x,loot.y)&&bountyMax.world.map.circleFree(loot.x,loot.y,0.18)),
   'opened Completion Chest rewards are deposited on reachable, unobstructed ground');
 assert.ok(released.every((loot) => !loot.suppressAutoPickup && !loot.endgameDungeonMagnet), 'opened chest rewards use normal auto-loot without the dungeon-wide magnet');
@@ -175,6 +187,13 @@ const beforeDuplicatePayout = bountyMax.loot.length;
 assert.deepEqual(dropEndgameCompletionRewards(bountyMax.world, { bonusChestItems:8 }), bountyMax.payout, 'repeated reward grant returns the saved receipt');
 assert.equal(bountyMax.loot.length, beforeDuplicatePayout, 'repeated reward grant does not duplicate gold or items');
 assert.equal(bountyMax.payout.keys, undefined, 'Bounty payout cannot grant completion keys');
+
+let goldRandom = 0;
+const deterministicPiles = splitEndgameCompletionGold(123456, () => (goldRandom = (goldRandom + 0.17) % 1));
+assert.ok(deterministicPiles.length >= 5 && deterministicPiles.length <= 10);
+assert.equal(deterministicPiles.reduce((sum, amount) => sum + amount, 0), 123456, 'weighted pile splitting never changes the total');
+assert.ok(new Set(deterministicPiles).size > 1, 'gold piles may vary slightly in value');
+assert.ok(splitEndgameCompletionGold(10_000).length > splitEndgameCompletionGold(1_000).length, 'larger reward totals use more piles');
 
 const previousTierPlayer=G.player;
 try {
