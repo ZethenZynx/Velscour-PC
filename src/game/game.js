@@ -1261,17 +1261,26 @@ export const game = {
       buttons: [
         { label: 'Cancel' },
         { label: 'Enter', cls: 'red floor-pick-go', fn: () => {
-          if (mode === 'unbound') this.enterUnboundExploration(unboundValue);
-          else if (greedEligibleAt(value)) {
-            const environment = greedEnvironmentFor(value);
-            const ids = getGreedAffixPreview(c, value, environment, selectedGreed);
-            setGreed(selectedGreed, c);
-            c.greedAffixPreview = { level: selectedGreed, depth: value, environment, ids: [...ids] };
-            c.dungeonAffixes = [...ids];
-            c.nextAffixes = [...ids];
-            this.autosave();
-            this.enterDungeonAt(value, ids);
-          } else this.enterDungeonAt(value);
+          try {
+            if (mode === 'unbound') this.enterUnboundExploration(unboundValue);
+            else if (greedEligibleAt(value)) {
+              const environment = greedEnvironmentFor(value);
+              const ids = getGreedAffixPreview(c, value, environment, selectedGreed);
+              setGreed(selectedGreed, c);
+              c.greedAffixPreview = { level: selectedGreed, depth: value, environment, ids: [...ids] };
+              c.dungeonAffixes = [...ids];
+              c.nextAffixes = [...ids];
+              this.autosave();
+              this.enterDungeonAt(value, ids);
+            } else this.enterDungeonAt(value);
+          } catch (error) {
+            console.error('Portal to the Depths could not start dungeon entry:', error);
+            UI.dialog({
+              title: 'Dungeon Entry Failed',
+              html: `<p>Depth ${Number.isFinite(value) ? value : c.depth} could not be entered. ${escapeHtml(error?.message || 'The destination could not be prepared.')}</p><p class="dim">Your keys and completion rewards were not spent. Correct the issue and try again from the portal.</p>`,
+              buttons: [{ label: 'Return to Portal', fn: () => this.confirmDungeon(mode) }],
+            });
+          }
         } },
       ],
     });
@@ -1475,7 +1484,7 @@ export const game = {
     const activeH = getActiveHearth();
     if (activeH && activeH.depth === depth && activeH.dungeonWorld) {
       returnFromHearth();
-      return;
+      return true;
     }
     if (depth !== current) {
       c.depth = depth;
@@ -1494,7 +1503,7 @@ export const game = {
     if (eligible) c.greedAffixPreview = { level: greedOf(c), depth, environment, ids: [...ids] };
     c.dungeonAffixes = [...ids];
     c.nextAffixes = [...ids];
-    this.enterDungeon();
+    return this.enterDungeon();
   },
 
   openVelscourContact() {
@@ -1758,34 +1767,49 @@ export const game = {
     closeHearthPortals();
     const entryPrepareStarted = profileStart();
     const c = G.char;
-    const depth = c.depth;
-    if (c) {
-      if (depth > 1) {
-        c.cleared[depth - 1] = true;
-        c.deepest = Math.max(c.deepest || 0, depth - 1);
-      }
-      const autosaveStarted = profileStart();
-      this.autosave();
-      if (autosaveStarted) profileExternalTiming('dungeon.entryAutosave', autosaveStarted, { depth, biome: c.nextBiome || null });
+    // Contact Velscour travel is an explicit game-state flag. This method is
+    // called without parameters by both town and exit portals, so referring to
+    // a bare `contactTravel` identifier here throws before the loading screen
+    // starts and leaves the player in town.
+    const contactTravel = !!G.contactTravel;
+    if (!c) {
+      UI.dialog({ title: 'Dungeon Entry Failed', html: '<p>No active character is available. Return to the hero screen, choose a character and try again.</p>' });
+      return false;
+    }
+    const depth = Number(c.depth);
+    if (!Number.isInteger(depth) || depth < 1) {
+      UI.dialog({ title: 'Dungeon Entry Failed', html: '<p>The selected depth is invalid. No progression or rewards were used. Return to the portal and select a valid depth.</p>' });
+      return false;
     }
     let destination = resolveDepthDestination(depth, c, c.nextBiome);
-    if (destination.kind === 'breach') {
-      this.enterBreach(destination.floor, { act: destination.campaignAct, depth: destination.campaignDepth });
-      return;
-    }
-    const isStarterDepth = depth === 1;
-    if (depth <= FINAL_DEPTH) {
-      c.dungeonAffixes = [];
-      c.nextAffixes = [];
-    }
     if (!contactTravel && (!c.nextBiome || !biomesForDepth(depth).includes(c.nextBiome) || (depth > FINAL_DEPTH && regionNeeds(BIOME_BY_ID[c.nextBiome], c.level)))) {
       c.nextBiome = drawBiome(c, depth);
       destination = resolveDepthDestination(depth, c, c.nextBiome);
     }
     const biome = BIOME_BY_ID[destination.id];
     if (!biome) {
-      UI.log(`The selected destination “${destination.id}” is not registered. No substitute dungeon was loaded; the saved selection can be corrected and retried.`, '#ff8060');
+      UI.dialog({
+        title: 'Dungeon Entry Failed',
+        html: `<p>The selected destination “${escapeHtml(destination.id)}” is not registered. No substitute dungeon was loaded, and no progression or rewards were spent.</p><p class="dim">Choose another destination or retry after the destination is available.</p>`,
+        buttons: [{ label: 'Return to Portal', fn: () => this.confirmDungeon() }],
+      });
       return false;
+    }
+    // Asset loading and generation are asynchronous. Do not mark the previous
+    // depth clear until a real destination world has been created.
+    if (destination.kind === 'breach') {
+      if (depth > 1) {
+        c.cleared[depth - 1] = true;
+        c.deepest = Math.max(c.deepest || 0, depth - 1);
+      }
+      this.autosave();
+      this.enterBreach(destination.floor, { act: destination.campaignAct, depth: destination.campaignDepth });
+      return true;
+    }
+    const isStarterDepth = depth === 1;
+    if (depth <= FINAL_DEPTH) {
+      c.dungeonAffixes = [];
+      c.nextAffixes = [];
     }
     const mix = mixPartner(biome); // a like-coloured biome whose tiles this level borrows, or null
     if (entryPrepareStarted) profileExternalTiming('dungeon.entryPreparation', entryPrepareStarted, { biome: biome.id, depth });
@@ -1812,7 +1836,7 @@ export const game = {
       } catch (e) {
         console.warn(e);
         c.nextBiome = biome.id;
-        UI.log(`${biome.name} could not be prepared. Your destination is saved; try entering again when its resources are available.`, '#ff8060');
+        UI.dialog({ title: 'Dungeon Entry Failed', html: `<p>${escapeHtml(biome.name)} could not be prepared. No depth completion or dungeon rewards were granted.</p><p class="dim">${escapeHtml(e?.message || 'Required destination resources could not be loaded.')}</p>`, buttons: [{ label: 'Return to Portal', fn: () => this.confirmDungeon() }] });
         await LoadingScreen.hide();
         return;
       }
@@ -1827,6 +1851,14 @@ export const game = {
         // the level's monster art (set 2 sheets load per level); a failed sheet falls back to pixel sprites
         const w = G.world;
         activeDungeonWorld = w;
+        if (!w || w.depth !== depth || w.kind !== 'dungeon') throw new Error(`The ${biome.name} generator did not create a dungeon at Depth ${depth}.`);
+        if (depth > 1) {
+          c.cleared[depth - 1] = true;
+          c.deepest = Math.max(c.deepest || 0, depth - 1);
+        }
+        const autosaveStarted = profileStart();
+        this.autosave();
+        if (autosaveStarted) profileExternalTiming('dungeon.entryAutosave', autosaveStarted, { depth, biome: biome.id });
         LoadingScreen.setProgress(75, 'Loading inhabitants…');
         await yieldForLoadingPaint();
         const levelArt = [...w.creatures.map((m) => m.art), ...(w.looks ? w.looks.ids() : [])];
@@ -1858,7 +1890,7 @@ export const game = {
       } catch (e) {
         console.warn(e);
         c.nextBiome = biome.id;
-        UI.log(`${biome.name} could not be generated. Your selected destination is saved so you can retry.`, '#ff8060');
+        UI.dialog({ title: 'Dungeon Entry Failed', html: `<p>${escapeHtml(biome.name)} could not be generated. No depth completion or dungeon rewards were granted.</p><p class="dim">${escapeHtml(e?.message || 'The destination generator failed before arrival.')}</p>`, buttons: [{ label: 'Return to Portal', fn: () => this.confirmDungeon() }] });
       } finally {
         await LoadingScreen.hide();
         // `w` is scoped to the try block; keep the completed destination in the

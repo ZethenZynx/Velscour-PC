@@ -59,7 +59,9 @@ export const breachDepth = (floor) => Math.min(MAX_BREACH_FLOOR * 10, Math.max(1
 
 /** Fixed Act encounter schedule. Infinite Endgame does not inject Eternal Breach interludes. */
 export const CAMPAIGN_BREACH_SCHEDULE = Object.freeze([
-  Object.freeze({ act: 1, depth: 13, floor: 1, host: 'overworld' }),
+  // The three scheduled Phobos visits replace Act I rotation slots; after
+  // skipping Depth 12, the actual Depth 13 host is Dark Forest.
+  Object.freeze({ act: 1, depth: 13, floor: 1, host: 'dark_forest' }),
   Object.freeze({ act: 2, depth: 38, floor: 6, host: 'serpentine_tower' }),
   Object.freeze({ act: 3, depth: 63, floor: 11, host: 'mountainside' }),
   Object.freeze({ act: 4, depth: 88, floor: 16, host: 'pirate_seas' }),
