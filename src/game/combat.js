@@ -29,6 +29,7 @@ import { createCombatSoundGate } from './combat-sound-gate.mjs';
 import { applyStun, isPlayerControlledSource } from './stun.mjs';
 import { kitHit } from './castlekin.js';
 import { recordEndgameForceDeath, recordEndgameEvent } from './endgame-run.js';
+import { recordLegacyEvent } from './legacy.mjs';
 
 const PLAYER_RES = { fire: 'fire', cold: 'cold', light: 'light', poison: 'poison', acid: 'poison' };
 const LEECH_K = 2; // life/mana leech: a whole monster's life taken returns LEECH_K x leech% of the hero's own
@@ -296,6 +297,7 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
   if (byHero && src && src.isPlayer && !o.dot) G.lastHit = tgt; // the HUD's target window
   if (byHero && src && src.isPlayer && o.sk && !o.dot && showFx && !o.noClassHitFx) classHitFx(src, tgt, o.sk, el); // the class's own splash (gfx/classfx.js)
   const actualDamage = Math.min(dmg, Math.max(0, tgt.hp));
+  if (byHero && actualDamage > 0 && !tgt.isPlayer) recordLegacyEvent('damageDealt',{element:el||'phys',amount:actualDamage});
   if (world?.endgameRun && actualDamage > 0) {
     if (byHero) recordEndgameEvent(world, 'damage-dealt', { amount: actualDamage, attempted: dmg, critical: crit, aoe: !!o.aoe, elementalComponent: !!o.elementalComponent });
     else if (tgt.isPlayer) recordEndgameEvent(world, 'damage-taken', { amount: actualDamage, maxHp: tgt.maxHp });

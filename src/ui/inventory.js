@@ -32,6 +32,7 @@ import { Stash } from './stash.js';
 import { Reliquary } from './reliquary.js';
 import { keepSocket, keepUpgrade } from '../game/keep.js';
 import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_CATEGORIES, inventoryEquipmentRecommendations, invalidateEquipmentRecommendations } from '../game/equipment-recommendations.js';
+import { recordLegacyEvent, recordLegacyEquipmentState } from '../game/legacy.mjs';
 
 export const DOLL = { head: [2, 1], weapon: [1, 2], body: [2, 2], offhand: [3, 2], hands: [1, 3], legs: [2, 3], feet: [2, 4], ring1: [4, 1], ring2: [4, 2], ring3: [4, 3], ring4: [4, 4] };
 let activeEquipmentRecommendations = new Map();
@@ -48,6 +49,12 @@ export function getItem(ref) {
 }
 
 export function changed() {
+  const equipped=Object.values(G.char?.equip||{}).filter((item)=>item?.type==='gear');
+  if (equipped.length) {
+    const tiers=equipped.map(equipmentTierOf), highest=Math.max(...tiers);
+    recordLegacyEvent('tierEquip',{tier:highest});
+  }
+  recordLegacyEquipmentState(G.char);
   invalidateEquipmentRecommendations();
   if (G.player) G.player.recompute();
   UI.refresh();

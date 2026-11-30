@@ -14,6 +14,7 @@ import { depthLevel } from '../data/depth.js';
 import { UI } from '../ui/ui.js';
 import { shrineBuffDescription, shrineFloatingMessage, showShrineActivationMessage } from './shrineeffects.js';
 import { chooseDarkForestMazeRewardSpot } from '../world/darkforest.js';
+import { recordLegacyEvent } from './legacy.mjs';
 
 const RARITIES = [
   { name: 'Common', chance: 45, scale: 1, color: '#b8b8b8' },
@@ -166,6 +167,8 @@ function activationMessage(o, result) {
 function used(world,o,message=null) {
   if (o.opened) return false;
   o.opened=true; o.used=true; o.dot='#68606a';
+  if(o.category==='blessing')recordLegacyEvent('shrine',{shrineId:o.id});
+  else if(o.category==='cursed')recordLegacyEvent('altar',{altarId:o.id});
   const claims=G.char && (G.char.worldObjectClaims ||= {});
   if(claims) claims[o.claimKey]=true;
   G.game?.autosave?.();

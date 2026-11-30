@@ -13,62 +13,9 @@ import { GroundItem, rollGroundItem, rollGroundGem } from './loot.js';
 import { depthLevel } from '../data/depth.js';
 import { addCache, spawnImp } from './happenings.js';
 
-const ROWS = [
-  ['treasure_goblin_invasion','Treasure Goblin Invasion','treasure','common','#ffd45c','goblin'],
-  ['golden_rain','Golden Rain','treasure','common','#ffce52','gold'],
-  ['treasure_caravan','Treasure Caravan','treasure','uncommon','#e9ad54','caravan'],
-  ['buried_treasure','Buried Treasure','treasure','common','#e4b96c','buried'],
-  ['gemstone_eruption','Gemstone Eruption','treasure','uncommon','#72ddff','gems'],
-  ['looting_frenzy','Looting Frenzy','treasure','rare','#ff8c3b','frenzy'],
-  ['cursed_treasure_shower','Cursed Treasure Shower','treasure','rare','#c15bce','cursed'],
-  ['treasure_vault_breach','Treasure Vault Breach','treasure','epic','#ffd45c','vault'],
-  ['collapsing_chamber','Collapsing Chamber','environment','common','#c7b89a','rockfall'],
-  ['cursed_storm','Cursed Storm','environment','uncommon','#a66aff','storm'],
-  ['lava_breakthrough','Lava Breakthrough','environment','uncommon','#ff7138','lava'],
-  ['toxic_gas_leak','Toxic Gas Leak','environment','common','#8fd64e','gas'],
-  ['frozen_catastrophe','Frozen Catastrophe','environment','common','#89dfff','frost'],
-  ['earthquake','Earthquake','environment','uncommon','#c4aa7b','quake'],
-  ['blood_flood','Blood Flood','environment','rare','#c52648','blood'],
-  ['arcane_instability','Arcane Instability','environment','rare','#7e8aff','arcane'],
-  ['wandering_boss','Wandering Boss','monsters','epic','#ff6855','boss'],
-  ['monster_civil_war','Monster Civil War','monsters','rare','#da7f56','civilwar'],
-  ['undead_uprising','Undead Uprising','monsters','common','#b8d68a','undead'],
-  ['demon_incursion','Demon Incursion','monsters','uncommon','#ed5548','demons'],
-  ['elite_hunting_party','Elite Hunting Party','monsters','uncommon','#f2aa59','hunters'],
-  ['predator_unleashed','Predator Unleashed','monsters','rare','#9bd354','predator'],
-  ['monster_stampede','Monster Stampede','monsters','common','#d7bc8d','stampede'],
-  ['rival_champions','Rival Champions','monsters','epic','#f38e59','duel'],
-  ['infested_chamber','Infested Chamber','monsters','common','#a7cf4d','infestation'],
-  ['necromancers_ritual','Necromancer’s Ritual','monsters','rare','#9f69d7','ritual'],
-  ['temporary_treasure_portal','Temporary Treasure Portal','portal','rare','#57ddff','treasure_portal'],
-  // Keep the stable event ID for saved encounter compatibility; this is now a
-  // finite monster incursion and never opens the retired Rift mode.
-  ['abyssal_rift','Abyssal Incursion','monsters','epic','#a647d8','incursion'],
-  ['mirror_dimension','Mirror Dimension','portal','epic','#8ed8ff','mirror'],
-  ['portal_roulette','Portal Roulette','portal','uncommon','#c277ed','roulette'],
-  ['temporal_distortion','Temporal Distortion','portal','rare','#65d5dc','temporal'],
-  ['dimensional_collision','Dimensional Collision','portal','uncommon','#db78ff','collision'],
-  ['lost_adventurers_gateway','Lost Adventurer’s Gateway','portal','common','#b4d8dd','camp'],
-  ['ghostly_procession','Ghostly Procession','supernatural','uncommon','#a9d8e8','ghosts'],
-  ['blood_moon','Blood Moon','supernatural','rare','#cf3551','bloodmoon'],
-  ['curse_of_silence','Curse of Silence','supernatural','common','#a18acb','silence'],
-  ['haunted_whispers','Haunted Whispers','supernatural','common','#b4a0e8','whispers'],
-  ['soul_harvest','Soul Harvest','supernatural','uncommon','#6fdacb','souls'],
-  ['shadow_doppelganger','Shadow Doppelgänger','supernatural','epic','#6a4b86','shadow'],
-  ['ritual_awakening','Ritual Awakening','supernatural','uncommon','#cf71c8','awakening'],
-  ['secret_passage_revealed','Secret Passage Revealed','world','common','#eacb82','passage'],
-  ['shifting_labyrinth','Shifting Labyrinth','world','rare','#91c9cf','labyrinth'],
-  ['crystal_bloom','Crystal Bloom','world','common','#74dfff','crystal'],
-  ['fungal_overgrowth','Fungal Overgrowth','world','common','#79cd72','fungus'],
-  ['ancient_machinery_awakens','Ancient Machinery Awakens','world','uncommon','#dfa75d','machinery'],
-  ['forgotten_sanctuary','Forgotten Sanctuary','world','rare','#f2dc9c','sanctuary'],
-  ['dragons_passing','Dragon’s Passing','legendary','legendary','#ff7044','dragon'],
-  ['celestial_intervention','Celestial Intervention','legendary','legendary','#ffe59a','celestial'],
-  ['watchers_gaze','The Watcher’s Gaze','legendary','mythic','#bc6bff','watcher'],
-  ['forgotten_king','The Forgotten King','legendary','epic','#d1bb8a','king'],
-];
-
-export const DUNGEON_EVENTS = Object.freeze(ROWS.map(([id,name,category,rarity,color,mode]) => Object.freeze({id,name,category,rarity,color,mode})));
+import { DUNGEON_EVENTS } from '../data/dungeon-events.js';
+import { recordLegacyEvent } from './legacy.mjs';
+export { DUNGEON_EVENTS };
 export const EVENT_RARITY_CHANCES = Object.freeze({ common:45, uncommon:25, rare:15, epic:10, legendary:4, mythic:1 });
 const EVENT_BY_ID = new Map(DUNGEON_EVENTS.map(e => [e.id,e]));
 
@@ -246,7 +193,7 @@ function startRun(world, def, room) {
   world.happen ||= {};
   const claims=G.char && (G.char.dungeonEventClaims ||= {}), claimKey=eventClaimKey(world);
   if(claims)claims[claimKey]=true; // A floor's event is one attempt; leaving and rebuilding cannot farm it.
-  const run = world.happen.event = { def, room, x:cx, y:cy, t:0, active:true, paid:false, claimed:false, claimKey, foes:[] };
+  const run = world.happen.event = { def, room, x:cx, y:cy, t:0, active:true, paid:false, claimed:false, claimKey, foes:[], legacyEventId:`dungeon-event:${Date.now()}:${Math.random().toString(36).slice(2)}` };
   const p = world.player, col = def.color;
   addEffect(new Column(cx,cy,col,1,38,360)); addEffect(new Ring(cx,cy,0.3,5,1.2,col,6,{fill:true}));
   sfx('gate',0.7); UI.centerMsg(def.name.toUpperCase(), 'The event has begun', 2.8);
@@ -335,6 +282,7 @@ function startRun(world, def, room) {
 function finish(world, run, success) {
   if(!run.active)return;
   run.active=false;run.paid=true;
+  if(success)recordLegacyEvent('eventComplete',{eventId:run.def.id,runId:run.legacyEventId});
   for(const portal of run.portals || []){portal.opened=true;portal.active=false;const i=world.portals.indexOf(portal);if(i>=0)world.portals.splice(i,1);}
   run.portals=[];
   if(success&&run.reward)loot(world,run.x,run.y,run.reward);

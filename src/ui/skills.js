@@ -14,6 +14,7 @@ import { AUGMENTS } from '../data/rings.js';
 import { skillUp } from './skillup.js';
 import { skillMorphFor, applySkillMorph } from '../data/talents.js';
 import { effectiveSkillCooldown } from '../game/player.js';
+import { recordLegacyEvent, recordLegacySkillState } from '../game/legacy.mjs';
 
 /** A skill's damage range on the shown scale of the hero's depth (data/depth.js). */
 const skillDmg = (sk, L) => G.player.skillDamage(sk, L).map((v) => fmtDmg(shownDmg(v, heroDmgLevel(G.char))));
@@ -110,6 +111,7 @@ export function learn(sk, n = 1) {
   const why = canLearn(sk);
   if (why) { UI.log(why, '#ff8080'); sfx('error'); return; }
   const c = G.char;
+  const pointsBefore=c.skillPoints;
   const first = !c.skills[sk.id];
   const firstCharacterSkill = first && !Object.values(c.skills).some((level) => level > 0);
   for (let k = 0; k < n && !canLearn(sk); k++) { c.skills[sk.id] = (c.skills[sk.id] || 0) + 1; c.skillPoints--; }
@@ -124,6 +126,9 @@ export function learn(sk, n = 1) {
     if (slot >= 0) { c.bar[slot] = sk.id; UI.log(`<b>${escapeHtml(sk.name)}</b> assigned to slot ${SLOT_LABELS[slot]}.`, '#ffd860'); }
   }
   G.player.recompute();
+  const spent=Math.max(0,pointsBefore-c.skillPoints);
+  if(spent)recordLegacyEvent('skillInvest',{classId:c.classId,amount:spent});
+  recordLegacySkillState(c);
   UI.refresh();
   G.game.autosave();
 }

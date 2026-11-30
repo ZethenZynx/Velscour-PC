@@ -18,6 +18,7 @@ import { biomeScenario, TAGS } from '../data/biomerooms.js';
 import { TOWNSFOLK } from '../data/townsfolk.js';
 import { UI } from '../ui/ui.js';
 import { showShrineActivationMessage } from './shrineeffects.js';
+import { recordLegacyEvent } from './legacy.mjs';
 
 export const SCENARIO_CHANCE = 0.55;
 const COLOR = '#ffb347';
@@ -379,6 +380,7 @@ function makeScenario(world, start, info, need) {
             const spawn = mimic && findMimicSpawn(map, mimic, world.creatures, cx, cy);
             camera.shake(5); sfx('roar', 0.7);
             if (mimic && spawn) {
+              recordLegacyEvent('mimicReveal');
               mimic.x = spawn.x; mimic.y = spawn.y; mimic.name = 'Mimic'; mimic.chestMimic = true;
               mimic.awake = true; mimic.targetable = true; mimic.aura = '#b84c2f';
               mimic.onDeath = () => { sfx('gold'); dropChest(world, this, depth); sparkle(mimic.x, mimic.y, 20, '#ffd060', 24, 0.6); };

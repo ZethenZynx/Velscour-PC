@@ -168,6 +168,10 @@ export function finishAudioVoice(token, reason = 'ended') {
 /** Short, cancelable award one-shots routed through the existing notification mixer. */
 export function playEndgameAwardRevealSound(config, volume = 0.72) {
   if (!config || !ac || G.settings.sfx <= 0) return null;
+  const category = config.category === 'legacy' ? 'legacy' : 'questAchievement';
+  const legacyCelebration = category === 'legacy';
+  const audioSettings = normalizeAudioSettings(G.settings.audio);
+  if (audioSettings.muted?.[category] || (Number(audioSettings.volumes?.[category]) || 0) <= 0) return null;
   // Reveals arrive every 275 ms. Keep at most two short voices overlapping so
   // large award sets remain clear without creating a notification wall.
   while (endgameAwardRevealVoices.size >= 2) {
@@ -179,13 +183,15 @@ export function playEndgameAwardRevealSound(config, volume = 0.72) {
     try { oldest.masterGain.disconnect(); } catch {}
     endgameAwardRevealVoices.delete(oldest);
   }
-  const duration = Math.max(0.24, Math.min(0.8, (Number(config.durationMs) || 420) / 1000));
-  const token = beginAudioVoice('endgame-award:' + config.id, 'questAchievement', 'Infinite Endgame award reveal', duration);
+  const duration = legacyCelebration
+    ? Math.max(1, Math.min(5, (Number(config.durationMs) || 1000) / 1000))
+    : Math.max(0.24, Math.min(0.8, (Number(config.durationMs) || 420) / 1000));
+  const token = beginAudioVoice('endgame-award:' + config.id, category, config.category === 'legacy' ? 'Legacy achievement celebration' : 'Infinite Endgame award reveal', duration);
   if (!token) return null;
   const now = ac.currentTime, strength = Math.max(0.2, Math.min(1, Number(config.intensity) || 0.5));
   const attack = Math.max(0.004, Math.min(0.05, (Number(config.attackMs) || 10) / 1000));
   const peak = Math.max(0.0002, Math.min(0.18, volume * strength * 0.12));
-  const out = audioOut('questAchievement'), masterGain = ac.createGain();
+  const out = audioOut(category), masterGain = ac.createGain();
   masterGain.gain.setValueAtTime(0.0001, now);
   masterGain.gain.exponentialRampToValueAtTime(peak, now + attack);
   masterGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
@@ -195,16 +201,16 @@ export function playEndgameAwardRevealSound(config, volume = 0.72) {
     : config.timbre === 'bright-metal' || /forge|metal|clang|blade|coin|crystal|chime/i.test(identity) ? 'sawtooth'
     : (['sine','triangle','sawtooth'].includes(config.waveform) ? config.waveform : 'sine');
   const notes = [Number(config.rootHz) || 392, ...(Array.isArray(config.partialHz) ? config.partialHz : [])].slice(0, 3);
-  const offsets = [0, 0.045, 0.09];
+  const offsets = legacyCelebration ? notes.map((_, index) => duration * index * 0.105) : [0, 0.045, 0.09];
   for (let index = 0; index < notes.length; index++) {
     const oscillator = ac.createOscillator(), gain = ac.createGain();
-    const start = now + offsets[index], stop = Math.min(now + duration, start + (index === 0 ? duration * 0.76 : duration * 0.56));
+    const start = now + offsets[index], stop = Math.min(now + duration, start + (legacyCelebration ? duration * (index === 0 ? 0.96 : 0.72) : duration * (index === 0 ? 0.76 : 0.56)));
     if (stop <= start + 0.02) continue;
-    oscillator.type = wave;
+    oscillator.type = legacyCelebration ? (index === 0 ? 'triangle' : index === 1 ? 'sine' : 'sawtooth') : wave;
     oscillator.frequency.setValueAtTime(Math.max(45, notes[index]), start);
-    const ratio = config.timbre === 'rough-impact' || /impact|explosion|drum|growl|roar/i.test(identity) ? 0.48 : index === 0 ? 0.995 : 1.012;
+    const ratio = legacyCelebration ? (index === 0 ? 0.998 : 1.001) : config.timbre === 'rough-impact' || /impact|explosion|drum|growl|roar/i.test(identity) ? 0.48 : index === 0 ? 0.995 : 1.012;
     oscillator.frequency.exponentialRampToValueAtTime(Math.max(35, notes[index] * ratio), stop);
-    gain.gain.setValueAtTime(index === 0 ? 0.65 : index === 1 ? 0.25 : 0.13, start);
+    gain.gain.setValueAtTime(legacyCelebration ? (index === 0 ? 0.5 : index === 1 ? 0.23 : 0.12) : (index === 0 ? 0.65 : index === 1 ? 0.25 : 0.13), start);
     gain.gain.exponentialRampToValueAtTime(0.0001, stop);
     oscillator.connect(gain); gain.connect(masterGain);
     oscillator.onended = () => { sources.delete(oscillator); endgameAwardRevealSources.delete(oscillator); try { gain.disconnect(); } catch {} };

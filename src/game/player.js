@@ -36,6 +36,7 @@ import { ninjaGearLayer } from '../gfx/ninjagear.js';
 import { CRIT_OVER } from '../data/statformulas.mjs';
 import { clearInterruptedMovement } from './movement-recovery.mjs';
 import { performanceProfilerEnabled, profileEnd, profileRecord, profileStart } from '../core/perfdiagnostics.js';
+import { recordLegacyEvent, recordLegacyEquipmentState } from './legacy.mjs';
 
 const FREE_CAST = new Set(['buff', 'summon']);
 import { relicBonuses } from '../data/relics.js';
@@ -455,6 +456,7 @@ export class Player extends Creature {
   levelUp() {
     const c = this.char;
     c.level++;
+    recordLegacyEvent('level',{level:c.level,classId:c.classId});
     c.statPoints += 5;
     c.skillPoints += 1;
     const earnedTalent = c.level % 5 === 0;
@@ -578,6 +580,11 @@ export class Player extends Creature {
           return false;
         }
         keepItem(g.item);
+        if (g.item.type === 'gear') {
+          const tier=equipmentTierOf(g.item);
+          recordLegacyEvent('tierAcquire',{tier});
+          if (slot) { recordLegacyEvent('tierEquip',{tier}); recordLegacyEquipmentState(c); }
+        }
         sfx('pickup');
         if (G.ui) { G.ui.log(`${slot ? 'Equipped' : 'Picked up'} <span style="color:${g.color}">${g.label}</span>`, g.color, { category: g.item.type === 'gem' ? 'loot.gem' : 'loot.equipment', important: g.item.type === 'gear' && equipmentTierOf(g.item) >= 4, data: { rarity: equipmentTierOf(g.item), equipmentTier: equipmentTierOf(g.item) } }); G.ui.refresh(); }
         return true;
@@ -592,6 +599,7 @@ export class Player extends Creature {
     if (!heresyAllows('potion', c)) { floatText(this.x, this.y, 50, 'The Heresy forbids it', '#ff8060', 11); sfx('error'); return; } // Dry Throat
     if (!c.potions[kind]) { floatText(this.x, this.y, 50, 'No potions', '#ccc', 11); sfx('error'); return; }
     changePotionCount(c, kind, -1);
+    recordLegacyEvent('potionUse',{potionId:kind});
     keepPotion();
     this.potionCd = 0.9;
     sfx('potion', 1, 1, { category: 'playerBuff', source: 'Player potion use', sourceActive: false });
@@ -1004,7 +1012,13 @@ export class Player extends Creature {
       // Interactions can be invalidated after selection (for example, an opened
       // chest or removed portal). Revalidate immediately before invoking them.
       if (!isUsableInteraction(t)) { this.interact = null; return; }
-      if (dist(this.x, this.y, t.x, t.y) <= (t.reach || 1.4)) { this.interact = null; this.moveTarget = null; this.path = null; t.use(); return; }
+      if (dist(this.x, this.y, t.x, t.y) <= (t.reach || 1.4)) {
+        this.interact = null; this.moveTarget = null; this.path = null;
+        const town=G.world?.kind==='town';
+        const npcId=town&&(t.npcId||t.vendor?.id||t.npc?.id||(t.isNpc||t.type==='npc'?t.id:null));
+        if(npcId)recordLegacyEvent('townInteraction',{npcId:String(npcId),amount:1});
+        t.use(); return;
+      }
       this.walkTo(t.x, t.y, dt);
       return;
     }

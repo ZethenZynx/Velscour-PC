@@ -19,13 +19,13 @@ const DEFINITIONS = [
   ['current-enemy', 'Current / previous enemy', '#target-box', .02, .36, 'dom', false], ['minimap', 'Minimap and markers', '#minimap-wrap', .84, .03],
   ['boss-health', 'Boss health bar', '#boss-bar', .5, .03], ['quest-tracker', 'Objective and event tracker', '#sand-objective', .77, .28],
   ['rift-tracker', 'Endgame objectives', '#rift-bar', .76, .2],
-  ['notifications', 'Notifications and event announcements', '#center-msg', .5, .42], ['adventurers-log', "Adventurer's Log", '#game-chat', .02, .58],
+  ['notifications', 'Notifications and event announcements', '#center-msg', .5, .42], ['legacy-notification', 'Legacy achievement notification', '#legacy-notification', .5, .16], ['adventurers-log', "Adventurer's Log", '#game-chat', .02, .58],
   ['game-log', 'Combat and loot messages', '#log', .02, .69], ['hud-buttons', 'Menu Buttons', '#hud-buttons', .96, .62],
   ['damage-numbers', 'Floating damage numbers', null, .5, .5, 'canvas'],
 ];
 const DEFAULTS = new Map(DEFINITIONS.map(([id, label, selector, x, y, mode, resizable]) => [id, { id, label, selector, x, y, mode, resizable: resizable !== false }]));
 const PRESET_SIZE_ELEMENTS = new Set(['statistics', 'damage-meter', 'current-enemy']);
-const PREVIEW_ELEMENTS = new Set(['boss-health', 'quest-tracker', 'rift-tracker', 'notifications']);
+const PREVIEW_ELEMENTS = new Set(['boss-health', 'quest-tracker', 'rift-tracker', 'notifications', 'legacy-notification']);
 const clone = cloneLayoutValue;
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const POSITION_STYLE_PROPS = ['position', 'left', 'top', 'right', 'bottom', 'translate', 'scale', 'width', 'height', 'transform', 'transform-origin', 'margin', 'box-sizing'];
@@ -334,6 +334,13 @@ export const UILayoutCustomizer = {
       const sample = '<span>THE WARD IS BROKEN</span><small>THE GATE STANDS OPEN</small>';
       if (notice.innerHTML !== sample) { notice.innerHTML = sample; changed.add('notifications'); }
       notice.classList.remove('below', 'top');
+    }
+
+    const legacyNotice = reveal('legacy-notification');
+    if (legacyNotice) {
+      legacyNotice.classList.add('legacy-layout-preview');
+      legacyNotice.innerHTML = '<div class="legacy-notification-card"><div class="legacy-notification-art"><img src="assets/ui/menu_legacy.webp" alt=""></div><div class="legacy-notification-copy"><small class="legacy-notification-category">Campaign</small><b class="legacy-notification-name">The First Seal</b><span class="legacy-notification-description">Complete Act I through its finale encounter.</span><strong class="legacy-notification-points">+25 Legacy points</strong></div><span class="legacy-notification-spell" aria-hidden="true"></span></div>';
+      changed.add('legacy-notification');
     }
 
     for (const id of PREVIEW_ELEMENTS) {

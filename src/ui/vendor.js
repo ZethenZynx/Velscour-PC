@@ -8,6 +8,7 @@ import { getItem, changed, renderInventory, renderCharacter } from './inventory.
 import { addToBag } from '../game/player.js';
 import { emptyEquipSlot } from '../game/autoequip.js';
 import { noteFind } from '../game/reliquary.js';
+import { recordLegacyEvent } from '../game/legacy.mjs';
 import {
   rollItem, rollGem, rollEquipmentTier, makeGem, itemValue, itemSellValue, itemName, itemColor, upgradeCost, socketCost, enchantCost, unsocketCost,
   rerollAffixes, addAffix, EQUIPMENT_TIERS, equipmentTierAtIlvl, equipmentTierAtDepth, POTION_PRICE, POTION_INFO, GEMS, gemName, SLOT_NAMES, WEAPONS, MAX_GEM_TIER, gemFuseCost, gemRefineCost, slotFor, gemMaxTier, sigilFuseCost, equipmentTierOf,
@@ -186,6 +187,7 @@ export const Vendor = {
         c.bag[ref.idx] = null;
       }
       c.gold += price;
+      recordLegacyEvent('itemSold',{amount:it.type==='gem'?Math.max(1,Number(it.count)||1):1});
       sfx('gold');
       UI.log(`Sold ${escapeHtml(itemName(it))} for ${fmtInt(price)} gold.`, '#ffd34a');
       const curSlot = ref.where === 'gemBag' ? c.gemBag?.[ref.idx] : c.bag[ref.idx];
@@ -212,6 +214,7 @@ export const Vendor = {
       let n = 0, gold = 0;
       for (const { it, i } of sold) if (c.bag[i] === it) { c.bag[i] = null; gold += price(it); n++; } // still where it was
       c.gold += gold;
+      if(n)recordLegacyEvent('itemSold',{amount:n});
       if (UI.selected && UI.selected.where === 'bag' && !c.bag[UI.selected.idx]) UI.selected = null;
       sfx('gold');
       UI.log(`Sold ${n} item${n > 1 ? 's' : ''} for ${fmtInt(gold)} gold.`, '#ffd34a');
@@ -233,6 +236,7 @@ export const Vendor = {
       let n = 0, gold = 0;
       for (const { it, i } of sold) if (c.gemBag[i] === it) { c.gemBag[i] = null; gold += price(it); n += (it.count || 1); }
       c.gold += gold;
+      if(n)recordLegacyEvent('itemSold',{amount:n});
       if (UI.selected && UI.selected.where === 'gemBag' && !c.gemBag[UI.selected.idx]) UI.selected = null;
       sfx('gold');
       UI.log(`Sold ${n} gem${n > 1 ? 's' : ''} for ${fmtInt(gold)} gold.`, '#ffd34a');

@@ -3,6 +3,7 @@
 // own localStorage key, beside the heroes' saves (game/save.js), so deleting a hero keeps the collection.
 // Tabs open by collecting (25% and 80% of the Codex) and by Town Commission lines finished (1 and 3; game/commissions.js).
 import { G } from '../state.js';
+import { recordLegacyEvent } from './legacy.mjs';
 import { chance } from '../core/util.js';
 import { GEMS, SIGILS, itemName, itemColor, equipmentTierOf } from '../data/items.js';
 import { codexKey, CODEX_TOTAL, HEIRLOOMS, GLYPHWORDS, PIECE_BY_ID, COVENANTS, makeHeirloom, makeCovenant, maybeRelic } from '../data/relics.js';
@@ -135,6 +136,7 @@ export function transferReliquaryGold(character, direction, amount, persistChara
   // The prepared record makes these writes recoverable if the page closes between either save.
   character.gold = characterAfter;
   r.gold = reliquaryAfter;
+  recordLegacyEvent('reliquaryGold',{amount:r.gold});
   const sharedSaved = saveReliquary();
   let characterSaved = false;
   try { characterSaved = !!persistCharacter?.(character); } catch { characterSaved = false; }

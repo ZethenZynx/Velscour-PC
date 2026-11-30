@@ -1344,6 +1344,84 @@ body.touch .item-detail, body.touch .skill-detail { width: 230px; font-size: 12p
   .slot-hero { height: 24vh; }
 }
 
+/* Account-wide Legacy achievement window and its independent notification. */
+.legacy-panel .dlg-body { overflow: hidden; padding: 10px; }
+.legacy-window-summary { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px 16px; align-items: end; padding: 10px 14px; margin-bottom: 8px; border: 1px solid #75532e; background: linear-gradient(110deg, rgba(42,28,18,.96), rgba(16,13,12,.98)); color: #d7c8ac; }
+.legacy-window-summary > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.legacy-window-summary b { color: #efca78; font: 700 17px var(--font-head); }
+.legacy-window-summary span:not(.legacy-progress-track) { font-size: 11px; }
+.legacy-window-summary > .legacy-progress-track { grid-column: 1 / -1; }
+.legacy-progress-track { display: block; height: 7px; overflow: hidden; border: 1px solid rgba(194,150,82,.55); background: rgba(0,0,0,.7); box-shadow: inset 0 1px 3px #000; }
+.legacy-progress-track i { display: block; height: 100%; background: linear-gradient(90deg,#78502a,#d5a64f,#ffe4a0); box-shadow: 0 0 7px rgba(231,183,91,.5); }
+.legacy-controls { display: flex; align-items: center; gap: 8px; padding: 4px 4px 9px; }
+.legacy-controls input[type="search"], .legacy-controls select { min-height: 30px; color: #eadcc1; border: 1px solid #6a5134; background: #171310; }
+.legacy-controls .legacy-search { flex: 1 1 240px; min-width: 80px; padding: 5px 8px; }
+.legacy-controls .legacy-filter { padding: 4px 8px; }
+.legacy-notification-toggle { display: inline-flex; align-items: center; gap: 5px; color: #c9b99b; font-size: 11px; white-space: nowrap; }
+.legacy-main-layout { display: grid; grid-template-columns: minmax(175px, 22%) minmax(300px, 1fr) minmax(175px, 22%); gap: 9px; min-height: min(58vh, 560px); max-height: 64vh; }
+.legacy-category-nav, .legacy-content, .legacy-detail { min-width: 0; overflow: auto; border: 1px solid rgba(127,95,54,.62); background: linear-gradient(135deg,rgba(27,21,17,.98),rgba(13,12,12,.98)); }
+.legacy-category-nav { padding: 5px; }
+.legacy-category-button, .legacy-nav-recent { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 6px; width: 100%; margin: 0 0 4px; padding: 6px 7px; text-align: left; color: #cbbb9f; border: 1px solid transparent; background: rgba(255,255,255,.025); cursor: pointer; }
+.legacy-category-button:hover, .legacy-nav-recent:hover, .legacy-category-button.selected, .legacy-nav-recent.selected { border-color: #8a673b; color: #f2d798; background: rgba(170,117,48,.12); }
+.legacy-category-name { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.legacy-category-name img { width: 18px; height: 18px; object-fit: contain; }
+.legacy-category-count, .legacy-category-button small, .legacy-nav-recent span { color: #ae9a79; font-size: 10px; }
+.legacy-category-button .legacy-progress-track { grid-column: 1 / -1; height: 4px; }
+.legacy-content { display: flex; flex-direction: column; padding: 8px; }
+.legacy-content-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 7px; border-bottom: 1px solid rgba(149,111,63,.45); }
+.legacy-content-heading h3 { margin: 0; color: #e8cf9b; font: 600 16px var(--font-head); }
+.legacy-content-heading small { color: #9f9078; font-size: 10px; }
+.legacy-subcategory { flex: 0 1 auto; max-width: 52%; color: #cfba91; font-size: 11px; }
+.legacy-subcategory > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; padding-top: 4px; }
+.legacy-subcategory button, .legacy-pagination button { color: #cbb995; border: 1px solid #604a31; background: #171310; cursor: pointer; }
+.legacy-subcategory button { display: grid; gap: 2px; min-width: 110px; padding: 4px 6px; text-align: left; }
+.legacy-subcategory button small { color: #a99a80; font-size: 9px; }
+.legacy-subcategory button .legacy-progress-track { height: 3px; }
+.legacy-subcategory button.selected, .legacy-subcategory button:hover, .legacy-pagination button:hover:not(:disabled) { color: #ffe0a1; border-color: #b28a50; }
+.legacy-entry-area { display: grid; align-content: start; gap: 5px; padding: 7px 2px; }
+.legacy-entry-area.collection-grid { grid-template-columns: repeat(auto-fill,minmax(100px,1fr)); gap: 7px; }
+.legacy-achievement-card, .legacy-collection-card { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; padding: 7px; text-align: left; color: #d3c4a7; border: 1px solid rgba(115,84,48,.55); background: linear-gradient(100deg,rgba(65,47,29,.35),rgba(15,14,13,.8)); cursor: pointer; }
+.legacy-achievement-card:hover, .legacy-collection-card:hover, .legacy-achievement-card.selected, .legacy-collection-card.selected { border-color: #b4894e; background-color: rgba(112,77,37,.35); }
+.legacy-achievement-card.earned { border-left: 3px solid #c6a261; }
+.legacy-icon, .legacy-creature-icon { flex: 0 0 42px; width: 42px; height: 42px; object-fit: contain; }
+.legacy-achievement-card-copy { display: grid; min-width: 0; gap: 2px; }
+.legacy-achievement-card-copy b, .legacy-collection-card b { color: #e3cc9f; font-size: 11px; }
+.legacy-achievement-card-copy small, .legacy-collection-card small { color: #a99a80; font-size: 10px; line-height: 1.3; }
+.legacy-card-progress { flex: 0 0 74px; }
+.legacy-card-progress .legacy-progress-track { height: 4px; }
+.legacy-collection-card { flex-direction: column; justify-content: center; min-height: 116px; text-align: center; }
+.legacy-collection-card .legacy-icon, .legacy-collection-card .legacy-creature-icon { flex-basis: 60px; width: 60px; height: 60px; }
+.legacy-silhouette { filter: brightness(0) saturate(0) opacity(.55); }
+.legacy-pagination { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: auto; padding-top: 6px; color: #b4a184; font-size: 11px; }
+.legacy-pagination button { padding: 4px 10px; }
+.legacy-pagination button:disabled { opacity: .4; cursor: default; }
+.legacy-detail { padding: 13px; color: #cfc0a4; }
+.legacy-detail-icon { display: grid; place-items: center; width: 76px; height: 76px; margin: 4px auto 8px; border: 1px solid #755632; background: radial-gradient(circle,rgba(148,111,58,.22),rgba(0,0,0,.5)); }
+.legacy-detail-icon .legacy-icon, .legacy-detail-icon .legacy-creature-icon { width: 64px; height: 64px; }
+.legacy-detail-category { color: #c2a36c; text-align: center; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+.legacy-detail h3 { margin: 7px 0; color: #f0d89f; text-align: center; font: 600 15px var(--font-head); }
+.legacy-detail p { font-size: 11px; line-height: 1.5; }
+.legacy-detail-note { color: #aa987a; }
+.legacy-detail-progress > div { display: flex; justify-content: space-between; gap: 8px; margin: 12px 0 4px; font-size: 10px; }
+.legacy-point-value { display: block; margin-top: 13px; color: #e4c273; text-align: center; font-size: 11px; }
+.legacy-empty-detail, .legacy-no-results { padding: 16px; color: #988a73; text-align: center; font-size: 12px; }
+.legacy-notification-host { position: fixed; z-index: 1500; top: 16%; left: 50%; width: min(430px,calc(100vw - 24px)); opacity: 0; pointer-events: none; transform: translate(-50%, -8px); transition: opacity .28s ease, transform .28s ease; }
+.legacy-notification-host.legacy-visible { opacity: 1; pointer-events: auto; transform: translate(-50%,0); cursor: pointer; }
+.legacy-notification-card { position: relative; display: flex; align-items: center; gap: 12px; min-height: 96px; padding: 12px 15px; overflow: visible; border: 1px solid #b28b4f; outline: 1px solid rgba(29,20,12,.95); background: linear-gradient(115deg,rgba(45,31,19,.98),rgba(12,11,11,.97)); box-shadow: 0 8px 32px #000, inset 0 0 18px rgba(191,142,61,.12); color: #e2d2b2; }
+.legacy-notification-art { flex: 0 0 58px; display: grid; place-items: center; width: 58px; height: 58px; border: 1px solid rgba(186,147,82,.65); background: radial-gradient(circle,rgba(173,127,52,.19),transparent 72%); }
+.legacy-notification-art img { max-width: 88%; max-height: 88%; object-fit: contain; }
+.legacy-notification-copy { display: grid; gap: 3px; min-width: 0; }
+.legacy-notification-category { color: #c3a36c; font-size: 9px; text-transform: uppercase; letter-spacing: .1em; }
+.legacy-notification-name { color: #f2d89b; font: 600 15px var(--font-head); }
+.legacy-notification-description { color: #c5b89e; font-size: 11px; line-height: 1.35; }
+.legacy-notification-points { color: #e1bd6f; font-size: 11px; }
+.legacy-notification-spell { position: absolute; z-index: -1; inset: -12px; pointer-events: none; }
+.legacy-notification-spell i { position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; border-radius: 50%; background: #f6d88e; box-shadow: 0 0 8px 2px rgba(229,177,82,.8); animation: legacySpark 1.6s ease-out both; animation-delay: calc(var(--i)*24ms); transform: rotate(var(--angle)) translateY(12px); }
+@keyframes legacySpark { 0% { opacity: 0; transform: rotate(var(--angle)) translateY(12px) scale(.3); } 35% { opacity: .9; } 100% { opacity: 0; transform: rotate(var(--angle)) translateY(-34px) scale(1.2); } }
+.legacy-celebration-250 .legacy-notification-card { box-shadow: 0 8px 32px #000,0 0 24px rgba(222,176,86,.25),inset 0 0 18px rgba(191,142,61,.2); }
+@media (max-width: 900px) { .legacy-main-layout { grid-template-columns: minmax(130px,24%) minmax(0,1fr); } .legacy-detail { grid-column: 1 / -1; min-height: 110px; } .legacy-detail-icon { display: none; } }
+@media (max-width: 600px) { .legacy-panel .dlg-body { padding: 6px; } .legacy-window-summary { grid-template-columns: 1fr; } .legacy-controls { flex-wrap: wrap; } .legacy-main-layout { grid-template-columns: 1fr; max-height: 68vh; } .legacy-category-nav { display: flex; gap: 4px; max-height: 115px; overflow: auto; } .legacy-category-button, .legacy-nav-recent { width: auto; min-width: max-content; } .legacy-content { min-height: 34vh; } .legacy-detail { grid-column: auto; } }
+
 /* Tessariel's Keep: its services are one Castellan-led panel, not scattered
    one-off popups. Keep the shared dark fantasy treatment compact and legible. */
 .keep-panel .panel-head h2 { color: #d8f090; }

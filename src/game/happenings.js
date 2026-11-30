@@ -37,6 +37,7 @@ import { makeCovenant } from '../data/relics.js';
 import { grantMarks } from './marks.js';
 import { rollTreasureImpSigilDrop } from './sigildrops.mjs';
 import { TOWN_REWARD_MAX_DEPTH } from './defiance.js';
+import { recordLegacyEvent } from './legacy.mjs';
 
 const IMP_ESCAPE_SECONDS = TREASURE_IMP_ESCAPE_DURATION;
 const IMP_WARNING_SECONDS = 6;
@@ -764,6 +765,7 @@ function impTick(world, dt) {
         addEffect(new Ring(m.x, m.y, 2, 0.1, 0.5, m.impColor, 4)); addEffect(new Column(m.x, m.y, m.impColor, 0.5, 20, 240));
         floatText(m.x, m.y, 70, 'Escaped!', m.impColor, 14, { life: 1.6 });
         UI.log(`<b style="color:${m.impColor}">${m.name}</b> escaped through a rift.`, '#c0a060');
+        if(!m._legacyEscapeRecorded){m._legacyEscapeRecorded=true;recordLegacyEvent('impEscape');}
         m.impGoldReserve = 0; m.impGoldOriginalReserve = 0; m.impGoldForfeited = true;
         m.dungeonEventImpEscaped = true; m.dead = true; sfx('portal', 0.5);
       }

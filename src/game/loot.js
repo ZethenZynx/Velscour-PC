@@ -25,6 +25,7 @@ import { lifetimeAlpha } from '../core/objectlifetimes.mjs';
 import { canDropNaturalSigil, naturalSigilDropChance, recordNaturalSigilDrop } from './sigildrops.mjs';
 import { findReachableInteractableSpot } from '../core/interactable-hit.js';
 import { recordEndgameLootAccounting } from './endgame-run.js';
+import { recordLegacyEvent } from './legacy.mjs';
 
 /** Highest equipment tier unlocked for ground drops at this depth. */
 export function groundDropEquipmentTierCap(depth) { return equipmentTierAtDepth(Math.max(1, depth || 1)); }
@@ -619,6 +620,9 @@ export function ensureEndgameCompletionChest(world) {
       // snapshot immediately records both this receipt and the released ground loot.
       const items = Array.isArray(current.items) ? [...current.items] : [];
       const goldPiles = splitEndgameCompletionGold(current.gold);
+      const currentTier=endgameCompletionChestMaxEquipmentTier(world.endgameRun?.depth||world.depth,G.char?.level);
+      recordLegacyEvent('chestOpen',{completionChest:true,eventId:`completion-chest:${current.id}`});
+      recordLegacyEvent('completionChest',{itemCount:items.length,currentTierItem:items.some((item)=>item?.type==='gear'&&equipmentTierOf(item)>=currentTier),eventId:`completion-chest-reward:${current.id}`});
       current.opened = true; current.released = true; current.items = []; current.gold = 0;
       this.opened = true;
       this.completionBeaconFadeStarted = G.time || 0;
@@ -835,6 +839,13 @@ function normalizeLegacyCompletionChest(world, state) {
 }
 
 export function dropChest(world, chest, depth) {
+  if(chest?.opened===true&&!chest._legacyAchievementCounted){
+    chest._legacyAchievementCounted=true;
+    // This per-object guard is the exact-once boundary. Coordinates and depth
+    // can recur in a later generated run, so they must not be used as a lifetime
+    // event identity for account collection totals.
+    recordLegacyEvent('chestOpen');
+  }
   const st = G.player ? G.player.st : { magicFind: 0, goldFind: 0 };
   const breachScale = world.breach ? 1 + (st.markBreachRewards || 0) / 100 : 1;
   const breachCount = (n) => Math.floor(n * breachScale) + (chance((n * breachScale) % 1) ? 1 : 0);

@@ -68,9 +68,11 @@ import { effectRemainingSeconds, formatEffectDuration, potionRegenBuffs } from '
 import { getKeyBinding, keyBindingLabel, keyBindingConflict } from '../core/input.js';
 import { GAME_BUILD_ID } from '../data/build-version.js';
 import { MENU_BUTTONS } from './menu-button-config.js';
+import { bindLegacyGameEvents, initLegacy } from '../game/legacy.mjs';
+import { initLegacyUI } from './legacy.mjs';
 
 const POTIONS = ['hp', 'mp', 'rejuv', 'fury'];
-const MENU_PANEL_BY_ACTION = Object.freeze({ character: 'character', inventory: 'inventory', skills: 'tree', talents: 'talents', quest: 'quest' });
+const MENU_PANEL_BY_ACTION = Object.freeze({ character: 'character', inventory: 'inventory', skills: 'tree', talents: 'talents', quest: 'quest', achievements: 'legacy' });
 let menuTipTimer = 0;
 function menuTooltip(button, item) {
   const code = item.shortcutAction ? getKeyBinding(item.shortcutAction) : null;
@@ -191,6 +193,9 @@ export const HUD = {
   },
   init() {
     UI.hud = this;
+    initLegacy();
+    bindLegacyGameEvents();
+    initLegacyUI();
     this.ensureMenuButtons();
     if (!this.enemyHistoryFlushBound) {
       this.enemyHistoryFlushBound = () => this.enemyHistorySaver?.flush();

@@ -29,6 +29,7 @@ import { configureEnemyVariety, updateEnemyVariety, executeEnemyAttack, enemyDam
 import { UNIQUE_HEALTH_MULTIPLIER, rollUniqueAffixes, uniqueRegenPerSecond } from './uniqueBalance.js';
 import { adjustHulkingChampionHealth, applyToughHealthModifier } from './championBalance.mjs';
 import { attachKit as attachCastleKit, kitTick as tickCastleKit } from './castlekin.js';
+import { recordLegacyEvent } from './legacy.mjs';
 
 const LEASH = 10; // minions fight what's within this many tiles of the hero
 const CHASE = 1.3, CHASE_MAX = 4.6; // monsters' pursuit pace: x1.3, up to 4.6 tiles/s (the hero runs 4.2) unless faster already
@@ -193,7 +194,18 @@ export class Monster extends Creature {
     return reduced * (this.kit?.taken?.(this, src, el, opts, this.ks) ?? 1);
   }
   onEnemyDamaged(src, amount) { enemyDamaged(this, src, amount); }
-  onKilled(src) { enemyAllyKilled(this); enemyKilled(this); }
+  onKilled(src) {
+    enemyAllyKilled(this); enemyKilled(this);
+    if(this._legacyKillRecorded)return;
+    this._legacyKillRecorded=true;
+    const owner=src?.owner||src;
+    if (owner?.isPlayer || owner?.team==='player') recordLegacyEvent('creatureDefeat',{
+      creatureId:this.treasureImp&&this.impVariant?`treasure_imp_${this.impVariant}`:null,
+      artId:this.chestMimic?'chest_mimic':this.art,arch:this.arch,rank:this.rank,
+      treasureImpId:this.treasureImp?this.impVariant:null,
+      healthRatio:this.world?.player?.maxHp>0?this.world.player.hp/this.world.player.maxHp:null,
+    });
+  }
   spawnEnemyMinion(arch = 'skeleton', strong = false, decoy = false, x = null, y = null) {
     const w = this.world;
     const owned = w.creatures.filter((c) => !c.dead && c.enemySummoned && c.enemySummoner === this).length;

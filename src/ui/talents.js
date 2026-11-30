@@ -5,6 +5,7 @@ import { sfx } from '../core/audio.js';
 import { UI } from './ui.js';
 import { talentIcon, talentIconURL } from './icons.js';
 import { elem } from '../gfx/vfx.js';
+import { recordLegacyEvent } from '../game/legacy.mjs';
 import {
   CLASS_TALENTS,
   TALENTS,
@@ -45,6 +46,7 @@ function talentWhyNot(c, node) {
 
 function handleLearnTalent(node, max = false) {
   const c = G.char;
+  const spentBefore=talentPointsSpent(c);
   const why = talentWhyNot(c, node);
   if (why) {
     UI.log(why, '#ff8080');
@@ -58,6 +60,7 @@ function handleLearnTalent(node, max = false) {
     else break;
   }
   if (count > 0) {
+    recordLegacyEvent('aptitude',{classId:c.classId,spent:Math.max(spentBefore,talentPointsSpent(c))});
     sfx('buff');
     const cur = getTalents(c)[node.id] || 0;
     const sib = getSiblingChoice(node);

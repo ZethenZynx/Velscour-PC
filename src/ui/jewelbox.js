@@ -9,6 +9,7 @@ import { addToBag } from '../game/player.js';
 import { itemName, GEM_TIERS } from '../data/items.js';
 import { jewelBoxRows, nextJewelBoxRowCost, canBuyJewelBoxRow, buyJewelBoxRow, storageExpansionUnlocked, JEWEL_BOX_MAX_ROWS } from '../data/bag.js';
 import { jewelBoxAccount, saveJewelBoxAccount, sameStackableJewelGem } from '../game/jewelboxstorage.mjs';
+import { recordLegacyEvent } from '../game/legacy.mjs';
 
 export const JEWEL_BOX_SIZE = 300;
 
@@ -270,6 +271,7 @@ export const JewelBox = {
               const oldBox = JSON.stringify(account.jewelBox);
               if (buyJewelBoxRow(purchase, cost) && saveJewelBoxAccount(account)) {
                 c.gold = purchase.gold;
+                recordLegacyEvent('jewelBoxRows',{rows:jewelBoxRows({jewelBox:account.jewelBox})});
                 changed();
                 this.render(body);
               } else {

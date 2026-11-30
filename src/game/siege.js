@@ -17,6 +17,7 @@ import { drawGate, drawWinch, drawBallista, drawStandard, drawFirePot, SiegeBolt
 import { Area, Delayed } from './hazards.js';
 import { HS } from '../gfx/terrain.js';
 import { SKILLS } from '../data/skills.js';
+import { recordLegacyEvent } from './legacy.mjs';
 
 const PREP = 40, LULL = 30, BOLTS = 6, RANGE = 21;
 const CAPTAIN = (t) => `<b style="color:#ffcf80">Captain Hale:</b> ${t}`;
@@ -219,12 +220,14 @@ export function createSiegeRun(world, gen, biome0, depth, onSuccess) {
     sfx('die', 0.6);
   }
   function victory() {
+    if (run.completed) return;
     run.completed = true; run.phase = 'done'; setBlizzard(false);
     world.boss = null;
     UI.centerMsg('THE SIEGE IS BROKEN', 'The exit is open', 3.5);
     UI.log(CAPTAIN('They break! The keep stands. Go, before the next tide.'), '#ffe2a0');
     dropChest(world, { x: standard.x + 0.6, y: standard.y + 1.2, rare: true }, depth);
     addEffect(new Ring(standard.x, standard.y, 0.2, 4, 1.2, '#ffd060', 5));
+    recordLegacyEvent('eventComplete', { eventId: 'endless_siege', runId: `endless-siege:${world.id || world.seed || 'run'}:${Date.now()}` });
     onSuccess();
     UI.refresh();
   }

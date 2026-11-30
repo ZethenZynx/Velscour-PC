@@ -18,6 +18,7 @@ import { aoe } from './combat.js';
 import { Delayed } from './hazards.js';
 import { GroundItem, dropChest, rollGroundItem } from './loot.js';
 import { rollItem, equipmentTierAtIlvl, EQUIPMENT_TIERS, goldLvl } from '../data/items.js';
+import { recordLegacyEvent } from './legacy.mjs';
 import { breachLevel, breachDepth, breachReward, finalBossIndex, breachArch, BREACH_CARRIERS, BREACH_BOSSES, BREACH_MONSTERS } from '../data/breach.js';
 import { addEffect, Ring, Column, Telegraph, sparkle, smoke, burst, spawn, floatText, addLight, glowSprite } from '../gfx/vfx.js';
 import { drawWard, drawCarrier } from '../gfx/breach.js';
@@ -430,10 +431,12 @@ export function createBreachRun(world, gen, biome, floor, onWin, campaign = null
   }
 
   function heartWon() {
+    if(run.completed)return;
     run.completed = true;
     const first = campaign
       ? !record.campaignCleared[campaign.act]
       : !(record.cleared[floor] > 0);
+    if(campaign?.act)recordLegacyEvent('campaignBreach',{act:campaign.act,eventKey:`campaign-breach:${campaign.act}`});
     if (!campaign) {
       record.cleared[floor] = (record.cleared[floor] || 0) + 1;
       record.best = Math.max(record.best || 0, floor);

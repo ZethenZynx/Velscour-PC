@@ -80,6 +80,8 @@ import { loadCastlePack, releaseCastlePack } from '../gfx/castle.js';
 import { loadCastle3D, releaseCastle3D, loadBaked, castle3dState, warmBaked } from '../gfx/castle3dart.js';
 import { CASTLE_VARIANTS } from '../data/castles.js';
 import { locationMusicKind } from './musicrouting.mjs';
+import { recordLegacyEvent, recordLegacyEnvironmentCompletion, recordLegacySkillState } from './legacy.mjs';
+import { toggleLegacy } from '../ui/legacy.mjs';
 
 import { generateSkyship } from '../world/skyship.js';
 import { warmSky } from '../gfx/skyship.js';
@@ -539,6 +541,20 @@ export const game = {
     if (exit) this.placeEndgameExitAtBossDeath(world, run);
     const first = claimEndgameRun(char, run);
     if (first) {
+      const legacyReward = endgameRewardBonus(run.result?.awards || [], { upgradePct:G.player?.st?.markEndgameRewards || 0 });
+      const unbound = !!(world.unbound || world.unboundExploration);
+      if (unbound) recordLegacyEvent('unboundComplete',{runId:run.id,environmentId:world.biome?.id});
+      else recordLegacyEvent('endgameComplete',{
+        runId:run.id,depth:run.depth,timed:!!run.timed,expired:!!run.expired,greed:greedOf(char),
+        rank:Number(legacyReward.performanceRewardRank)||0,awards:(run.result?.awards||[]).map((award)=>award.id),
+        environmentId:world.biome?.id,healthRatio:G.player?.maxHp>0?G.player.hp/G.player.maxHp:1,
+        lastSeconds:Math.max(0,(run.limitMs-run.elapsedMs)/1000),noHit:Number(run.stats?.damageTaken)===0,
+      });
+      recordLegacyEnvironmentCompletion(world.biome?.id);
+      const activeAffixes=(world.dungeonAffixes||[]).map((affix)=>typeof affix==='string'?affix:affix?.id).filter(Boolean);
+      const activeHeresies=world.heresy?.ids || heresiesOf(char) || [];
+      if (!unbound && (activeAffixes.length || activeHeresies.length)) recordLegacyEvent('affixClear',{affixes:activeAffixes,heresies:activeHeresies,runId:run.id});
+      if (!unbound && activeAffixes.length>=5) recordLegacyEvent('affixesFive');
       char.endgameAwardIds ||= [];
       for (const award of run.result?.awards || []) {
         if (award?.id && !char.endgameAwardIds.includes(award.id)) char.endgameAwardIds.push(award.id);
@@ -665,6 +681,15 @@ export const game = {
       world.add(s);
     }
     G.world = world;
+    recordLegacySkillState(G.char);
+    if (oldWorld !== world && !world.contactTravel && !world.practice) {
+      if (world.kind === 'town') recordLegacyEvent('townVisit',{townId:world.townId||(world.keep?'tessariel_keep':world.biome?.id)||''});
+      if (world.kind === 'dungeon' && world.biome?.id) recordLegacyEvent('environmentEnter',{
+        environmentId:world.biome.id,unbound:!!(world.unbound||world.unboundExploration),
+        castleFloor:world.biome.castleFloorSelection ?? world.castleRun?.floor,
+      });
+      if(world.kind==='dungeon'&&!world.contactTravel&&!world.practice&&!world.unbound&&!world.unboundExploration&&!world.endgameRun&&Number(world.depth)>0&&Number(world.depth)<=100)recordLegacyEvent('campaignEnter',{classId:G.char?.classId});
+    }
     if (typeof document !== 'undefined') document.body?.classList?.toggle('in-keep', !!world.keep);
     if (oldWorld !== world) {
       const areaName = world.biome?.name || world.region?.name || (world.kind === 'dungeon' ? 'Dungeon' : 'new area');
@@ -2082,6 +2107,7 @@ export const game = {
               { art: 'chest_mimic', swap: null, chestEncounter: true });
             const spawn = mimic && findMimicSpawn(world.map, mimic, world.creatures, this.x, this.y);
             if (mimic && spawn) {
+              recordLegacyEvent('mimicReveal');
               const rewardChest = this;
               const chestIndex = world.chests.indexOf(rewardChest);
               if (chestIndex !== -1) world.chests.splice(chestIndex, 1);
@@ -2301,6 +2327,7 @@ export const game = {
       if (first) {
         this.awardFloorClear(depth);
         recordDepth(world, depth);
+        if(depth<=100){recordLegacyEvent('campaignDepthClear',{depth,classId:c.classId,characterCampaignComplete:Array.from({length:100},(_,i)=>!!c.cleared[i+1]).every(Boolean)});recordLegacyEnvironmentCompletion(biome.id);}
       }
       const rewardText = first && depth > FINAL_DEPTH ? '+1 Infernal Mark · the exit is open' : 'The exit is open';
       UI.centerMsg(m.raid ? `${m.name} DEFEATED` : 'GUARDIAN SLAIN', rewardText, 3.5);
@@ -2311,6 +2338,14 @@ export const game = {
         // Progression is recorded now so a save/reload cannot respawn the finale,
         // while the active level stays loaded until the player uses its exit.
         recordActFinaleProgress(c, depth);
+        if (first) {
+          recordLegacyEvent('campaignBoss',{depth,classId:c.classId,healthRatio:G.player?.maxHp>0?G.player.hp/G.player.maxHp:1});
+          recordLegacyEvent('campaignAct',{act:Math.floor(depth/25),classId:c.classId});
+          recordLegacyEvent('environmentComplete',{environmentId:biome.id,phobosVariant:/phobos/i.test(biome.id||'')?biome.id:null,castleFloor:world.biome?.castleFloorSelection??world.castleRun?.floor,castleKeepVariant:world.biome?.castleKeepVariantId||world.environmentVariant});
+          const activeAffixes=(world.dungeonAffixes||[]).map((affix)=>typeof affix==='string'?affix:affix?.id).filter(Boolean);
+          const activeHeresies=world.heresy?.ids || heresiesOf(c) || [];
+          if (activeAffixes.length || activeHeresies.length) recordLegacyEvent('affixClear',{affixes:activeAffixes,heresies:activeHeresies,eventId:`campaign-finale:${depth}:${biome.id}`});
+        }
         c.nextBiome = drawBiome(c, c.depth);
         c.dungeonAffixes = []; c.nextAffixes = [];
         if (depth === 25) UI.log('<b style="color:#ffd860">Act II is now available.</b> The exit leads to Sunscorch Oasis.', '#ffd860');
@@ -2444,6 +2479,7 @@ export const game = {
       const restored = resumeCandidate?.state?.version === 1 && resumeCandidate.state.biome === biome.id &&
         Number(resumeCandidate.state.layoutSeed) === Number(acceptedSeed) ? resumeCandidate.state : null;
       world.endgameRun = createEndgameRun(world, { character: c, restored });
+      recordLegacyEvent('endgameEnter',{depth,classId:c.classId});
       if (freshEndgameRetry) delete c.endgameFreshRetry;
       world.endgameRun.layoutSeed = acceptedSeed;
       world.endgameRun.openedChestIds ||= [];
@@ -2997,6 +3033,8 @@ export const game = {
     delete c.nextAffixes;
     const killer = src ? (src.owner ? src.owner.name : src.name) : null;
     const taunt = selectDeathTaunt(c, src, info, w);
+    recordLegacyEvent('playerDeath',{mimic:!!(src?.chestMimic||src?.mimic||src?.arch==='chest_mimic')});
+    if (taunt?.id) recordLegacyEvent('deathTaunt',{tauntId:taunt.id});
     stopMusic();
     this.autosave();
     setTimeout(() => {
@@ -3373,7 +3411,7 @@ export const game = {
       case 'talents': toggleTalents(); break;
       case 'quest': toggleQuest(); break;
       case 'contact': this.openVelscourContact(); break;
-      case 'achievements': UI.centerMsg('LEGACY', 'Coming Soon', 2.6); break;
+      case 'achievements': toggleLegacy(); break;
       case 'configuration': settingsDialog(); break;
       case 'menu': pauseMenu(); break;
     }

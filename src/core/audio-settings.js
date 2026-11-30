@@ -30,6 +30,7 @@ export const AUDIO_VOLUME_GROUPS = [
   { id: 'currency', label: 'Gold and Currency Sounds' },
   { id: 'rareItem', label: 'Rare Item Drop Notifications' },
   { id: 'questAchievement', label: 'Quest and Achievement Notifications' },
+  { id: 'legacy', label: 'Legacy Achievement Celebrations' },
 ];
 
 export const AUDIO_SECTIONS = [
@@ -39,7 +40,7 @@ export const AUDIO_SECTIONS = [
   { id: 'enemies', label: 'Enemies', groups: ['enemyAttack', 'enemySpell', 'enemyMovement', 'enemyDamage', 'enemyDeath', 'boss'] },
   { id: 'combat', label: 'Combat', groups: ['weaponImpact', 'critical', 'damageOverTime', 'persistentSpell', 'explosions', 'combatWarnings'] },
   { id: 'world', label: 'World & Environment', groups: ['environment', 'npc', 'portal', 'shrine', 'chest'] },
-  { id: 'loot', label: 'Loot & Notifications', groups: ['itemDrop', 'itemPickup', 'currency', 'rareItem', 'questAchievement'] },
+  { id: 'loot', label: 'Loot & Notifications', groups: ['itemDrop', 'itemPickup', 'currency', 'rareItem', 'questAchievement', 'legacy'] },
 ];
 
 const GROUP_IDS = AUDIO_VOLUME_GROUPS.map(({ id }) => id);
@@ -134,7 +135,7 @@ export function audioGroupForSound(name, context = null) {
 }
 
 const NON_COMBAT_AUDIO_CATEGORIES = new Set(['music', 'ambient', 'interface', 'playerMovement', 'environment', 'npc',
-  'portal', 'shrine', 'chest', 'itemDrop', 'itemPickup', 'currency', 'rareItem', 'questAchievement']);
+  'portal', 'shrine', 'chest', 'itemDrop', 'itemPickup', 'currency', 'rareItem', 'questAchievement', 'legacy']);
 
 export function isCombatAudioCategory(category) { return !NON_COMBAT_AUDIO_CATEGORIES.has(category); }
 
