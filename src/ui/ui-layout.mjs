@@ -2,6 +2,7 @@
 export const UI_LAYOUT_VERSION = 1;
 export const UI_LAYOUT_SCALE_MIN = 50;
 export const UI_LAYOUT_SCALE_MAX = 200;
+export const HUD_SIZE_PRESETS = Object.freeze([60, 80, 100, 120, 140]);
 const LAYOUT_FIELDS = ['x', 'y', 'width', 'height', 'scale', 'opacity', 'visible', 'locked', 'anchor', 'textAlign'];
 
 export function cloneLayoutValue(value) {
@@ -116,6 +117,42 @@ export function migrateMinimapSquareBounds(state) {
   }
   state.minimapBoundsVersion = 1;
   return true;
+}
+
+/** Move the two fixed-preset HUD panels off legacy freeform dimensions and onto the nearest preset. */
+export function migrateHudSizePresets(state, baseSizes = {}) {
+  let changed = false;
+  const migrate = (layouts) => {
+    for (const id of ['statistics', 'damage-meter']) {
+      const entry = layouts?.[id];
+      if (!entry) continue;
+      const hasDimensions = entry.width != null || entry.height != null;
+      if (!hasDimensions && HUD_SIZE_PRESETS.includes(Number(entry.scale))) continue;
+      const base = baseSizes[id] || {};
+      const ratios = [];
+      if (entry.width != null && Number.isFinite(Number(base.width)) && base.width > 0) ratios.push(Number(entry.width) / base.width);
+      if (entry.height != null && Number.isFinite(Number(base.height)) && base.height > 0) ratios.push(Number(entry.height) / base.height);
+      const legacyScale = Number(entry.scale) || 100;
+      const factor = ratios.length ? Math.sqrt(ratios.reduce((sum, ratio) => sum + ratio * ratio, 0) / ratios.length) * legacyScale / 100 : legacyScale / 100;
+      const nearest = HUD_SIZE_PRESETS.reduce((best, preset) => Math.abs(preset / 100 - factor) < Math.abs(best / 100 - factor) ? preset : best, HUD_SIZE_PRESETS[0]);
+      entry.scale = nearest;
+      entry.width = null;
+      entry.height = null;
+      changed = true;
+    }
+  };
+  for (const profile of Object.values(state?.profiles || {})) {
+    migrate(profile.layouts);
+    for (const [characterId, layouts] of Object.entries(profile.characterOverrides || {})) {
+      migrate(layouts);
+      const fields = profile.characterOverrideFields?.[characterId];
+      for (const id of ['statistics', 'damage-meter']) if (fields?.[id]) {
+        const next = fields[id].filter((field) => field !== 'width' && field !== 'height');
+        if (next.length !== fields[id].length) { fields[id] = next; changed = true; }
+      }
+    }
+  }
+  return changed;
 }
 
 /** Convert a live element's viewport box directly to the editor's screen-pixel coordinates. */

@@ -54,7 +54,7 @@ export const G = {
     graphicsPreset: 'standard', // standard | extreme; quality only, never changes gameplay state
     adaptivePerformance: false, // opt-in cosmetic quality shedding for sustained slow frames
     performanceRecommendationShown: false, // one-time nonmodal recommendation guard
-    showHeroStats: true, // show/hide the #hero-stats div
+    showHeroStats: true, // show/hide the Character Stats and Damage Meter panels
     developerMode: false, // master switch for optional monitoring and debug event logging
     showTargetBox: true, // show/hide the #target-box div
     showTargetSprite: true, // choose if target-box shows the target sprite or not

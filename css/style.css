@@ -438,16 +438,16 @@ body.at-sea #levelup { top: 31%; } /* the Pirate Seas: the top band is the scena
 #center-msg small { display: block; font-size: .45em; color: var(--text); letter-spacing: 1px; }
 
 /* hero stats plaque (top left) */
-#hero-stats { pointer-events: auto; margin-top: 6px; width: max-content; min-width: 162px; padding: 5px 8px 6px; border: 1px solid #5c3a1c; border-radius: 3px;
+#hero-stats, #damage-meter { pointer-events: auto; margin-top: 6px; width: max-content; min-width: 162px; padding: 5px 8px 6px; border: 1px solid #5c3a1c; border-radius: 3px;
   background: linear-gradient(180deg, rgba(34,10,6,.86), rgba(10,4,3,.86)); box-shadow: inset 0 0 10px #000, 0 0 0 1px rgba(0,0,0,.8), 0 2px 8px rgba(0,0,0,.7); }
-#hero-stats .hs-row { display: flex; justify-content: space-between; align-items: baseline; line-height: 1.25; }
-#hero-stats span { font: 700 10px var(--font-head); color: #a8876a; letter-spacing: 1.2px; text-transform: uppercase; }
-#hero-stats b { font: 900 16px var(--font-head); color: #ffd98a; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 #000, 0 0 6px rgba(200,70,0,.55); }
-#hero-stats .hs-avg b { color: #ff7a4a; text-shadow: 0 1px 0 #000, 0 0 8px rgba(255,40,0,.6); }
+#hero-stats .hs-row, #damage-meter .hs-row { display: flex; justify-content: space-between; align-items: baseline; line-height: 1.25; }
+#hero-stats span, #damage-meter span { font: 700 10px var(--font-head); color: #a8876a; letter-spacing: 1.2px; text-transform: uppercase; }
+#hero-stats b, #damage-meter b { font: 900 16px var(--font-head); color: #ffd98a; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 #000, 0 0 6px rgba(200,70,0,.55); }
+#damage-meter .hs-avg b { color: #ff7a4a; text-shadow: 0 1px 0 #000, 0 0 8px rgba(255,40,0,.6); }
 #hero-stats .hs-tally span { font-size: 9px; letter-spacing: .3px; white-space: nowrap; margin-right: 4px; }
 #hero-stats .hs-tally b { font-size: 13px; color: #e8c890; }
 #hero-stats .hs-first { margin-top: 3px; padding-top: 2px; border-top: 1px solid rgba(92,58,28,.6); }
-#hs-spark { display: block; width: 100%; height: 18px; margin-top: 3px; border-top: 1px solid rgba(92,58,28,.6); image-rendering: pixelated; }
+#hs-spark { display: block; width: 150px; max-width: 100%; height: 18px; margin-top: 3px; border-top: 1px solid rgba(92,58,28,.6); image-rendering: auto; }
 /* target window: portrait + name of the monster being fought (or the last one, once slain) */
 #target-box { pointer-events: auto; cursor: zoom-in; -webkit-tap-highlight-color: transparent; user-select: none; display: flex; flex-direction: column; align-items: center; margin-top: 4px; width: min(190px, calc(100vw - 24px)); height: auto; min-height: 0; box-sizing: border-box; padding: 5px 7px 6px;
   border: 1px solid #5c3a1c; border-radius: 3px; background: linear-gradient(180deg, rgba(34,10,6,.86), rgba(10,4,3,.86)); box-shadow: inset 0 0 10px #000, 0 0 0 1px rgba(0,0,0,.8), 0 2px 8px rgba(0,0,0,.7); }
@@ -1215,9 +1215,9 @@ body.touch #boss-sub { font-size: 10px; min-height: 11px; }
 body.touch .hbtn { flex-basis: 38px; width: 38px; height: 38px; }
 body.touch #area-name { font-size: 15px; }
 body.touch #area-sub { font-size: 12px; }
-body.touch #hero-stats { width: max-content; min-width: 124px; padding: 3px 6px 4px; margin-top: 3px; }
-body.touch #hero-stats span { font-size: 8px; letter-spacing: .6px; }
-body.touch #hero-stats b { font-size: 12px; }
+body.touch #hero-stats, body.touch #damage-meter { width: max-content; min-width: 124px; padding: 3px 6px 4px; margin-top: 3px; }
+body.touch #hero-stats span, body.touch #damage-meter span { font-size: 8px; letter-spacing: .6px; }
+body.touch #hero-stats b, body.touch #damage-meter b { font-size: 12px; }
 body.touch #hero-stats .hs-tally span { font-size: 7px; letter-spacing: .3px; }
 body.touch #hero-stats .hs-tally b { font-size: 10px; }
 body.touch #hs-spark { height: 12px; margin-top: 2px; }
@@ -1267,7 +1267,8 @@ body.touch #hud.compact-mobile #hud-img, body.touch.portrait #hud-img { display:
 .portrait-orb-frame, .mobile-orb-frame { position: absolute; z-index: 4; display: none; pointer-events: none; }
 body.touch.portrait #hud-top-left { left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); width: 47vw; }
 body.touch.portrait #hero-stats { min-width: 0; width: 100%; }
-body.touch.portrait #hero-stats .hs-first,
+body.touch.portrait #damage-meter { display: none; }
+  body.touch.portrait #hero-stats .hs-first,
 body.touch.portrait #hero-stats .hs-tally,
 body.touch.portrait #hs-spark { display: none; }
 body.touch.portrait #hud-top-right {
@@ -1310,8 +1311,8 @@ body.touch.portrait .settings-tab-btn { font-size: 11px; padding: 7px 6px; lette
 body.touch.portrait .settings-tab-pane { min-height: 180px; }
 body.touch.portrait .help-keys { columns: 1; }
 @media (max-width: 420px) {
-  body.touch.portrait #hero-stats { padding: 2px 4px; }
-  body.touch.portrait #hero-stats b { font-size: 11px; }
+  body.touch.portrait #hero-stats, body.touch.portrait #damage-meter { padding: 2px 4px; }
+  body.touch.portrait #hero-stats b, body.touch.portrait #damage-meter b { font-size: 11px; }
   body.touch.portrait #buff-row, body.touch.portrait #debuff-row { width: 48vw; max-width: 48vw; }
 }
 body.touch .stash-panel .stash-grid { grid-template-columns: repeat(6, 36px); max-height: 52vh; }

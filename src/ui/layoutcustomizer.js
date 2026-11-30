@@ -3,7 +3,7 @@ import { el, escapeHtml } from '../core/util.js';
 import { UI } from './ui.js';
 import {
   activeLayoutMap, characterLayoutId, clampUILayoutAnchor, cloneLayoutValue, createDefaultLayoutState, effectiveLayoutEntry, snapUILayoutPosition,
-  exportLayoutProfile, importLayoutProfile, layoutEditorRect, layoutParentScale, migrateEnvironmentInfoLayout, migrateGroupedHudLayout, migrateMinimapSquareBounds, normalizeLayoutEntry, normalizeLayoutState,
+  exportLayoutProfile, importLayoutProfile, layoutEditorRect, layoutParentScale, migrateEnvironmentInfoLayout, migrateGroupedHudLayout, migrateMinimapSquareBounds, migrateHudSizePresets, HUD_SIZE_PRESETS, normalizeLayoutEntry, normalizeLayoutState,
   writableLayoutEntry,
 } from './ui-layout.mjs';
 
@@ -13,7 +13,8 @@ const DEFINITIONS = [
   ['main-action-bar', 'Main Action Bar', '#hud-bar', .5, .84],
   ['class-resource', 'Class resource', '#gauge-box', .5, .75],
   ['special-actions', 'Special ability buttons', '#special-actions', .5, .68],
-  ['buff-icons', 'Buff Icons', '#buff-row', .02, .53], ['debuff-icons', 'Debuff Icons', '#debuff-row', .02, .59], ['statistics', 'Character stats and damage meter', '#hero-stats', .02, .19],
+  ['buff-icons', 'Buff Icons', '#buff-row', .02, .53], ['debuff-icons', 'Debuff Icons', '#debuff-row', .02, .59], ['statistics', 'Character Stats', '#hero-stats', .02, .19, 'dom', false],
+  ['damage-meter', 'Damage Meter', '#damage-meter', .02, .32, 'dom', false],
   ['current-enemy', 'Current / previous enemy', '#target-box', .02, .36], ['minimap', 'Minimap and markers', '#minimap-wrap', .84, .03],
   ['boss-health', 'Boss health bar', '#boss-bar', .5, .03], ['quest-tracker', 'Objective and event tracker', '#sand-objective', .77, .28],
   ['rift-tracker', 'Endgame objectives', '#rift-bar', .76, .2],
@@ -21,7 +22,7 @@ const DEFINITIONS = [
   ['game-log', 'Combat and loot messages', '#log', .02, .69], ['hud-buttons', 'Menu Buttons', '#hud-buttons', .96, .62],
   ['damage-numbers', 'Floating damage numbers', null, .5, .5, 'canvas'],
 ];
-const DEFAULTS = new Map(DEFINITIONS.map(([id, label, selector, x, y, mode]) => [id, { id, label, selector, x, y, mode }]));
+const DEFAULTS = new Map(DEFINITIONS.map(([id, label, selector, x, y, mode, resizable]) => [id, { id, label, selector, x, y, mode, resizable: resizable !== false }]));
 const clone = cloneLayoutValue;
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const POSITION_STYLE_PROPS = ['position', 'left', 'top', 'right', 'bottom', 'translate', 'scale', 'width', 'height', 'transform', 'transform-origin', 'margin', 'box-sizing'];
@@ -71,7 +72,15 @@ function layoutState() {
   else G.settings.uiLayouts = normalizeLayoutState(G.settings.uiLayouts);
   const state = G.settings.uiLayouts;
   const migratedEnvironment = migrateEnvironmentInfoLayout(state), migratedHud = migrateGroupedHudLayout(state), migratedMinimap = migrateMinimapSquareBounds(state);
-  if (migratedEnvironment || migratedHud || migratedMinimap) saveSettings();
+  const baseline = (selector, fallback) => {
+    const node = document.querySelector(selector);
+    return { width: node?.offsetWidth || fallback.width, height: node?.offsetHeight || fallback.height };
+  };
+  const migratedHudSizes = migrateHudSizePresets(state, {
+    statistics: baseline('#hero-stats', { width: 178, height: 142 }),
+    'damage-meter': baseline('#damage-meter', { width: 178, height: 45 }),
+  });
+  if (migratedEnvironment || migratedHud || migratedMinimap || migratedHudSizes) saveSettings();
   return state;
 }
 
@@ -89,12 +98,12 @@ export const UILayoutCustomizer = {
   get state() { return this.working || layoutState(); },
   get map() { return activeLayoutMap(this.state, characterLayoutId(G.char)); },
 
-  registerElement({ id, label, selector = null, x = .5, y = .5, mode = 'dom' } = {}) {
+  registerElement({ id, label, selector = null, x = .5, y = .5, mode = 'dom', resizable = true } = {}) {
     if (!/^[a-z0-9][a-z0-9-]{0,63}$/i.test(String(id || ''))) throw new TypeError('UI layout elements need a short, stable identifier.');
-    const descriptor = { id: String(id), label: String(label || id), selector, x: clamp(Number(x) || 0, 0, 1), y: clamp(Number(y) || 0, 0, 1), mode };
+    const descriptor = { id: String(id), label: String(label || id), selector, x: clamp(Number(x) || 0, 0, 1), y: clamp(Number(y) || 0, 0, 1), mode, resizable: resizable !== false };
     DEFAULTS.set(descriptor.id, descriptor);
     const index = DEFINITIONS.findIndex((entry) => entry[0] === descriptor.id);
-    const tuple = [descriptor.id, descriptor.label, descriptor.selector, descriptor.x, descriptor.y, descriptor.mode];
+    const tuple = [descriptor.id, descriptor.label, descriptor.selector, descriptor.x, descriptor.y, descriptor.mode, descriptor.resizable];
     if (index < 0) DEFINITIONS.push(tuple); else DEFINITIONS[index] = tuple;
     const node = selector ? document.querySelector(selector) : null;
     if (node) { this.trackElementNode(descriptor.id, node); this.applyElement(descriptor.id, node); }
@@ -198,8 +207,16 @@ export const UILayoutCustomizer = {
       else if (entry.width && entry.height) h = w / ratio;
     }
     if (id === 'minimap') w = h = Math.max(w, h);
-    const positioned = entry.x != null || entry.y != null;
-    const anchor = clampUILayoutAnchor(entry.x == null ? rect.left : entry.x * innerWidth, entry.y == null ? rect.top : entry.y * innerHeight,
+    let positioned = entry.x != null || entry.y != null;
+    let anchorX = entry.x == null ? rect.left : entry.x * innerWidth;
+    let anchorY = entry.y == null ? rect.top : entry.y * innerHeight;
+    // When an existing Character Stats panel is already detached to a saved position,
+    // keep the newly separate meter just beneath it until the player chooses its own spot.
+    if (id === 'damage-meter' && !positioned && this.hasSavedPosition('statistics', state)) {
+      const stats = this.node('statistics')?.getBoundingClientRect();
+      if (stats?.width && stats?.height) { positioned = true; anchorX = stats.left; anchorY = stats.bottom + 6; }
+    }
+    const anchor = clampUILayoutAnchor(anchorX, anchorY,
       w * parentScale.x, h * parentScale.y, k, { width: innerWidth, height: innerHeight });
     const targetX = anchor.x, targetY = anchor.y;
     // A saved position is a viewport anchor. Detach it from the element's former grid/flex slot and CSS centering
@@ -284,7 +301,7 @@ export const UILayoutCustomizer = {
       for (const [otherId, box] of this.overlayNodes) box.classList.toggle('selected', otherId === id);
       if (DEFAULTS.get(id)?.mode === 'canvas') return;
       if (this.effective(id).locked) { this.renderAll(); this.renderSelection(); return; }
-      if (event.target.closest('.ui-layout-resize')) {
+      if (DEFAULTS.get(id)?.resizable !== false && event.target.closest('.ui-layout-resize')) {
         const r = item.getBoundingClientRect(), entry = this.entry(id), scale = entry.scale / 100, parentScale = this.parentScale(this.node(id));
         this.pointer = { id, mode: 'resize', pointerId: event.pointerId, x: event.clientX, y: event.clientY, width: r.width / scale / parentScale.x, height: r.height / scale / parentScale.y, parentScale, before: clone(this.state), changed: false };
       } else {
@@ -381,7 +398,7 @@ export const UILayoutCustomizer = {
   updateOverlay(id, refresh = false) {
     if (!this.stage) return null;
     const tuple = DEFINITIONS.find((entry) => entry[0] === id); if (!tuple) return null;
-    const [, label, selector, , , mode] = tuple;
+    const [, label, selector, , , mode, resizable] = tuple;
     const node = selector ? document.querySelector(selector) : null, entry = this.effective(id);
     if (refresh && node) this.applyElement(id, node);
     const rect = node && this.editorRect(node);
@@ -397,7 +414,7 @@ export const UILayoutCustomizer = {
     box.title = `${label}${entry.locked ? ' (locked)' : ''}`;
     const contentKey = `${label}|${mode}|${present}|${entry.locked}`;
     if (box.dataset.contentKey !== contentKey) {
-      box.innerHTML = `<span>${escapeHtml(label)}${mode === 'canvas' ? ' (world-positioned)' : present ? '' : ' (placeholder)'}</span>${entry.locked ? '<b class="ui-layout-lock-mark">LOCK</b>' : ''}${mode === 'canvas' ? '' : '<i class="ui-layout-resize" aria-label="Resize"></i>'}`;
+      box.innerHTML = `<span>${escapeHtml(label)}${mode === 'canvas' ? ' (world-positioned)' : present ? '' : ' (placeholder)'}</span>${entry.locked ? '<b class="ui-layout-lock-mark">LOCK</b>' : ''}${mode === 'canvas' || resizable === false ? '' : '<i class="ui-layout-resize" aria-label="Resize"></i>'}`;
       box.dataset.contentKey = contentKey;
     }
     Object.assign(box.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, opacity: String(entry.opacity / 100) });
@@ -432,9 +449,11 @@ export const UILayoutCustomizer = {
       <div class="ui-layout-selected">${escapeHtml(selected?.label || this.selected)}</div>
       ${this.selected === 'environment-info' ? `<label>Text alignment<select data-custom-field="textAlign"><option value="left" ${entry.textAlign === 'left' ? 'selected' : ''}>Left aligned</option><option value="center" ${entry.textAlign === 'center' ? 'selected' : ''}>Center aligned</option><option value="right" ${entry.textAlign === 'right' ? 'selected' : ''}>Right aligned</option></select></label>` : ''}
       ${this.selected === 'buff-icons' || this.selected === 'debuff-icons' ? `<label>Icon anchor<select data-custom-field="anchor"><option value="left" ${entry.anchor === 'left' ? 'selected' : ''}>Left — grow right</option><option value="right" ${entry.anchor === 'right' ? 'selected' : ''}>Right — grow left</option><option value="center" ${entry.anchor === 'center' ? 'selected' : ''}>Center — expand outward</option></select></label>` : ''}
-      <label>Scale <output data-out="scale">${entry.scale}%</output><input type="range" data-field="scale" min="50" max="200" step="5" value="${entry.scale}"></label>
+      ${['statistics', 'damage-meter'].includes(this.selected)
+        ? `<label>Size<select data-size-preset>${HUD_SIZE_PRESETS.map((size) => `<option value="${size}" ${entry.scale === size ? 'selected' : ''}>${({ 60: 'Extra Small', 80: 'Small', 100: 'Medium (Default)', 120: 'Large', 140: 'Extra Large' })[size]} — ${size}%</option>`).join('')}</select></label>`
+        : `<label>Scale <output data-out="scale">${entry.scale}%</output><input type="range" data-field="scale" min="50" max="200" step="5" value="${entry.scale}"></label>`}
       <label>Opacity <output data-out="opacity">${entry.opacity}%</output><input type="range" data-field="opacity" min="10" max="100" step="5" value="${entry.opacity}"></label>
-      ${selected?.mode === 'canvas' ? '<p class="ui-layout-world-note">World-positioned text follows its target. Its scale, opacity and visibility are customizable here.</p>' : `<div class="ui-layout-dimensions"><label>Width <input type="number" data-field="width" min="80" max="2400" value="${entry.width || ''}" placeholder="Auto"></label><label>Height <input type="number" data-field="height" min="28" max="1600" value="${entry.height || ''}" placeholder="Auto"></label></div>`}
+      ${selected?.mode === 'canvas' ? '<p class="ui-layout-world-note">World-positioned text follows its target. Its scale, opacity and visibility are customizable here.</p>' : selected?.resizable === false ? '<p class="ui-layout-world-note">Choose a preset to scale the complete panel. Drag its outline to reposition it.</p>' : `<div class="ui-layout-dimensions"><label>Width <input type="number" data-field="width" min="80" max="2400" value="${entry.width || ''}" placeholder="Auto"></label><label>Height <input type="number" data-field="height" min="28" max="1600" value="${entry.height || ''}" placeholder="Auto"></label></div>`}
       <label class="ui-layout-check"><input type="checkbox" data-field="visible" ${entry.visible ? 'checked' : ''}> Show element</label>
       <label class="ui-layout-check"><input type="checkbox" data-field="locked" ${entry.locked ? 'checked' : ''}> Lock position</label>
       <hr><label class="ui-layout-check"><input type="checkbox" data-setting="snapGrid" ${this.state.snapGrid ? 'checked' : ''}> Snap to grid</label>
@@ -444,13 +463,20 @@ export const UILayoutCustomizer = {
       <label class="ui-layout-check"><input type="checkbox" data-setting="showHidden" ${this.state.showHidden ? 'checked' : ''}> Show hidden placeholders</label>
       <div class="ui-layout-profile-actions"><button data-profile-action="export">Export</button><button data-profile-action="import">Import</button><button data-profile-action="default">Restore Default Profile</button></div>
       <input type="file" data-layout-file accept="application/json,.json" hidden>
-      <small>Drag an outline to move it. Drag its corner to resize. Positions adapt to the current screen.</small>`;
+      <small>${selected?.resizable === false ? 'Drag an outline to move it. Preset sizes scale the complete panel.' : 'Drag an outline to move it. Drag its corner to resize.'} Positions adapt to the current screen.</small>`;
     const titlebar = this.toolboxContent.querySelector('.ui-layout-toolbox-title');
     titlebar.onpointerdown = (event) => this.startToolboxDrag(event);
     this.toolboxContent.querySelector('[data-layout-close]').onclick = () => this.cancel();
     this.toolboxContent.querySelector('[data-profile]').onchange = (e) => { this.pushUndo(); this.state.activeProfile = e.target.value; this.selected = 'character-portrait'; this.renderAll(); this.applyAll(); this.renderSelection(); };
     this.toolboxContent.querySelector('[data-element]').onchange = (e) => { this.selected = e.target.value; this.renderAll(); this.renderSelection(); };
     this.toolboxContent.querySelector('[data-character]').onchange = (e) => { this.pushUndo(); this.state.characterSpecific = e.target.checked; this.renderAll(); this.applyAll(); this.renderSelection(); };
+    this.toolboxContent.querySelector('[data-size-preset]')?.addEventListener('change', (event) => {
+      const value = Number(event.target.value);
+      if (!HUD_SIZE_PRESETS.includes(value)) return;
+      this.pushUndo();
+      const entry = this.entry(this.selected); entry.scale = value; entry.width = null; entry.height = null;
+      this.applyElement(this.selected); this.renderAll(); this.renderSelection();
+    });
     this.toolboxContent.querySelectorAll('[data-field]').forEach((control) => control.addEventListener('input', () => {
       if (!control.dataset.undoStarted) { this.pushUndo(); control.dataset.undoStarted = '1'; }
       const field = control.dataset.field, value = control.type === 'checkbox' ? control.checked : control.type === 'number' && control.value === '' ? null : Number(control.value);
@@ -487,7 +513,15 @@ export const UILayoutCustomizer = {
   undo() { if (!this.undoStack.length) return; this.redoStack.push(clone(this.state)); this.working = this.undoStack.pop(); this.applyAll(); this.renderAll(); this.renderSelection(); },
   redo() { if (!this.redoStack.length) return; this.undoStack.push(clone(this.state)); this.working = this.redoStack.pop(); this.applyAll(); this.renderAll(); this.renderSelection(); },
   resetSelected() {
-    const node = this.node(this.selected), map = this.map; this.pushUndo(); delete map[this.selected];
+    const node = this.node(this.selected), map = this.map; this.pushUndo();
+    if (['statistics', 'damage-meter'].includes(this.selected) && this.state.characterSpecific && characterLayoutId(G.char)) {
+      const profile = this.state.profiles[this.state.activeProfile] || this.state.profiles.default;
+      const characterId = characterLayoutId(G.char);
+      profile.characterOverrides[characterId] ||= {};
+      profile.characterOverrides[characterId][this.selected] = normalizeLayoutEntry();
+      profile.characterOverrideFields ||= {}; profile.characterOverrideFields[characterId] ||= {};
+      profile.characterOverrideFields[characterId][this.selected] = Object.keys(profile.characterOverrides[characterId][this.selected]);
+    } else delete map[this.selected];
     if (node) node.classList.remove('ui-layout-hidden');
     this.applyAll(); this.renderAll(); this.renderSelection();
   },
@@ -525,7 +559,9 @@ export const UILayoutCustomizer = {
     if (!file) return;
     try {
       const profile = importLayoutProfile(await file.text());
-      const key = stableProfileKey(profile.name, this.state); this.pushUndo(); this.state.profiles[key] = profile; this.state.activeProfile = key; this.applyAll(); this.renderAll(); this.renderSelection();
+      const key = stableProfileKey(profile.name, this.state); this.pushUndo(); this.state.profiles[key] = profile;
+      migrateHudSizePresets({ profiles: { [key]: profile } }, { statistics: { width: 178, height: 142 }, 'damage-meter': { width: 178, height: 45 } });
+      this.state.activeProfile = key; this.applyAll(); this.renderAll(); this.renderSelection();
     } catch (error) { UI.dialog({ title: 'Could not import layout', html: `<p>${escapeHtml(error.message || 'The selected file could not be read.')}</p>`, buttons: [{ label: 'OK' }] }); }
   },
 };

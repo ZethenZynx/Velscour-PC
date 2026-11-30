@@ -24,6 +24,7 @@ import { appendEnemyHistory, createEnemyHistorySaveQueue, loadEnemyHistory } fro
 import { profileEnd, profileRecord, profileStart } from '../core/perfdiagnostics.js';
 import { BOSS_HEALTH_LAYOUT, HEALTH_BAR_CLASSES, bossFrameTrackBounds, drawHealthBarFrame, healthBarClass, healthBarSettings, healthBarSummaryText, healthBarValueText, healthBarVisible, healthBarAffixText, healthBarStatusText, preloadHealthBarArt } from './healthbars.mjs';
 import { endgameRunProgress } from '../game/endgame-run.js';
+import { syncTargetPanelVisibility } from './hud-visibility.mjs';
 
 preloadHealthBarArt();
 function redrawTargetHealthBarFrame() {
@@ -282,12 +283,14 @@ export const HUD = {
     this.layoutMobile();
     $('#minimap').addEventListener('click', () => { G.showAutomap = !G.showAutomap; });
     const spark = $('#hs-spark');
-    spark.width = 150 * G.dpr; spark.height = 18 * G.dpr;
+    // Render at the largest supported panel preset so the chart stays sharp when enlarged.
+    spark.width = Math.round(210 * G.dpr * 1.4); spark.height = Math.round(25 * G.dpr * 1.4);
     UI.tip($('#hero-stats'), () => `<b style="color:#ffe2a0">Battle Ledger</b>
       <div><b>Attack</b>: the average hit of your main attack (left-click skill), crits included.</div>
       <div><b>DPS</b>: what your skill bar deals to one foe per second at your current stats: crits, attack and cast speed, cooldowns, mana and minions.</div>
-      <div><b>Avg DPS · 30s</b>: the damage you and your minions really dealt over the last 30 seconds, divided by 30. The bars show each second.</div>
       <div><b>Player Deaths</b> and <b>Total Monsters Killed</b>: this hero's lifetime counts.</div>`);
+    UI.tip($('#damage-meter'), () => `<b style="color:#ffe2a0">Damage Meter</b>
+      <div><b>Avg DPS · 30s</b>: the damage you and your minions really dealt over the last 30 seconds, divided by 30. The bars show each second.</div>`);
     this.applyVisibilitySettings();
   },
 
@@ -1014,8 +1017,10 @@ export const HUD = {
     if (Meter.char !== c) { Meter.char = c; Meter.reset(); this.sheetT = 0; }
     const stats = $('#hero-stats');
     if (stats) stats.classList.toggle('hidden', G.settings.showHeroStats === false);
+    const meter = $('#damage-meter');
+    if (meter) meter.classList.toggle('hidden', G.settings.showHeroStats === false);
     if (G.settings.showHeroStats === false) {
-      this.updateTarget();
+      if (G.world) this.updateTarget();
       return;
     }
     this.statT = (this.statT || 0) - dt;
@@ -1134,15 +1139,18 @@ export const HUD = {
     const t = historical || this.tb;
     const set = (key, v, fn) => { if (this.last[key] !== v) { this.last[key] = v; fn(v); } };
     this.paintEnemyHistoryControls();
-    if (G.settings.showTargetBox === false) {
-      box.classList.add('hidden');
-      return;
-    }
-    set('tbOn', !!t, (v) => box.classList.toggle('hidden', !v));
+    // Reconcile visibility directly: a cached target state must not leave the old hidden class behind.
+    syncTargetPanelVisibility(box, G.settings.showTargetBox, !!t);
+    this.last.tbOn = !!t;
+    if (G.settings.showTargetBox === false) return;
     if (!t) return;
     const dead = !!t.dead || t.hp <= 0;
     const noPic = G.settings.showTargetSprite === false;
-    set('tbCls', (dead ? 'dead ' : '') + (this.tbBig ? 'big ' : '') + (noPic ? 'no-pic ' : '') + 'r-' + (t.rank || 'normal'), (v) => { box.className = v; });
+    set('tbCls', (dead ? 'dead ' : '') + (this.tbBig ? 'big ' : '') + (noPic ? 'no-pic ' : '') + 'r-' + (t.rank || 'normal'), (v) => {
+      const ranks = ['r-normal', 'r-champion', 'r-unique', 'r-boss', 'r-nemesis', 'r-treasure-imp', 'r-companion'];
+      box.classList.remove('dead', 'big', 'no-pic', ...ranks);
+      for (const name of v.trim().split(/\s+/)) if (name) box.classList.add(name);
+    });
     set('tbName', t.name || '???', (v) => { $('#tb-name').textContent = v; box.title = v; });
     set('tbHp', dead ? 0 : Math.ceil(clamp(t.hp / t.maxHp, 0, 1) * 100), (v) => { $('#tb-fill').style.width = v + '%'; });
     const rank = { champion: 'Champion', unique: 'Unique', boss: 'Boss' }[t.rank] || '';
@@ -1202,12 +1210,12 @@ export const HUD = {
   applyVisibilitySettings() {
     const stats = $('#hero-stats');
     if (stats) stats.classList.toggle('hidden', G.settings.showHeroStats === false);
+    const meter = $('#damage-meter');
+    if (meter) meter.classList.toggle('hidden', G.settings.showHeroStats === false);
     const box = $('#target-box');
     if (box) {
       box.classList.toggle('no-pic', G.settings.showTargetSprite === false);
-      if (G.settings.showTargetBox === false) {
-        box.classList.add('hidden');
-      }
+      if (G.world) this.updateTarget();
     }
   },
 

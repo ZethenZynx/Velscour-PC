@@ -29,6 +29,14 @@ assert.match(source, /Environment Information/, 'environment details are registe
 assert.match(source, /migrateEnvironmentInfoLayout\(state\)/, 'legacy environment-affix positioning is migrated without deleting old data');
 assert.match(source, /migrateGroupedHudLayout\(state\)/, 'legacy HUD layout entries migrate to the new grouped elements');
 assert.match(source, /\['main-action-bar', 'Main Action Bar', '#hud-bar'/, 'the actual action bar is customized as one grouped element');
+assert.match(source, /\['statistics', 'Character Stats', '#hero-stats'[^\n]*false\]/, 'Character Stats uses fixed presets instead of a resize handle');
+assert.match(source, /\['damage-meter', 'Damage Meter', '#damage-meter'[^\n]*false\]/, 'Damage Meter has its own independently positioned fixed-preset element');
+assert.match(source, /data-size-preset/, 'fixed-preset HUD panels expose a compact size selector');
+assert.match(source, /selected\?\.mode === 'canvas'[\s\S]*?selected\?\.resizable === false \? '<p class="ui-layout-world-note"[\s\S]*?`<div class="ui-layout-dimensions"/, 'fixed-preset panels have no freeform width or height controls');
+assert.match(source, /mode === 'canvas' \|\| resizable === false \? '' : '<i class="ui-layout-resize"/, 'only the two fixed-preset panels lose their resize handles');
+assert.match(source, /entry\.scale = value; entry\.width = null; entry\.height = null/, 'preset changes scale the full panel and clear old freeform dimensions');
+assert.match(source, /migrateHudSizePresets\(state/, 'existing custom dimensions migrate during settings load');
+assert.match(source, /\['statistics', 'damage-meter'\]\.includes\(this\.selected\)[\s\S]*?profile\.characterOverrides\[characterId\]\[this\.selected\] = normalizeLayoutEntry\(\)/, 'resetting either size-preset panel restores default size and placement for the active character');
 assert.doesNotMatch(source, /\['(?:ability-hotbar|experience|experience-value|health-value|mana-value)'/, 'grouped child elements are no longer independently registered');
 assert.match(source, /data-custom-field="anchor"/, 'buff and debuff groups expose their own anchor selector');
 assert.match(source, /data-custom-field="textAlign"/, 'environment information exposes a persisted text alignment selector');
@@ -74,7 +82,7 @@ assert.match(styles, /\.ui-layout-item \{[^}]*box-sizing: border-box/, 'outline 
 const startChar = gameSource.match(/startChar\(c, fresh\)\s*\{([\s\S]*?)\n\s*\},\s*autosave/);
 assert.ok(startChar, 'character startup lifecycle is present');
 const showHudAt = startChar[1].indexOf('HUD.show(true)');
-const enterTownAt = startChar[1].indexOf('this.enterTown()');
+const enterTownAt = startChar[1].indexOf('this.enterTown(');
 const applyCalls = [...startChar[1].matchAll(/applyUILayoutSettings\(\)/g)].map((match) => match.index);
 assert.ok(showHudAt >= 0 && enterTownAt > showHudAt, 'HUD and initial environment are initialized before the final layout pass');
 assert.ok(applyCalls.some((index) => index > enterTownAt), 'saved UI layout is reapplied after character entry has exposed and arranged HUD elements');
@@ -87,6 +95,8 @@ assert.match(styles, /\.ui-layout-toolbox header[^\n]*cursor: move/, 'the panel 
 assert.match(styles, /\.ui-layout-toolbox-actions[^\n]*flex: 0 0 auto/, 'the editor action controls remain fixed while panel content scrolls');
 assert.doesNotMatch(styles, /\.ui-layout-dialog > \.row/, 'the separate bottom toolbar is removed');
 assert.match(html, /class="hud-environment-info"[\s\S]*id="area-name"[\s\S]*id="area-sub"[\s\S]*id="area-affixes"/, 'environment name, description, and affixes share one movable group');
+assert.match(html, /id="hero-stats"[\s\S]*id="damage-meter"[\s\S]*id="hs-avg"[\s\S]*id="hs-spark"/, 'Character Stats and the Damage Meter are independent full-content DOM panels');
+assert.match(styles, /#hero-stats, #damage-meter\s*\{[^}]*border:/, 'both panels scale their backgrounds and all descendants as complete units');
 
 const definitionBlock = source.slice(source.indexOf('const DEFINITIONS = ['), source.indexOf('const DEFAULTS'));
 const registeredIds = [...definitionBlock.matchAll(/\['([^']+)',\s*'([^']+)'/g)].map((match) => match[1]);

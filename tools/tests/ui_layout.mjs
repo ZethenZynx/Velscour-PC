@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   activeLayoutMap, characterLayoutId, clampUILayoutAnchor, cloneLayoutValue, createDefaultLayoutState, effectiveLayoutEntry, layoutEditorRect, layoutParentScale,
-  exportLayoutProfile, importLayoutProfile, migrateEnvironmentInfoLayout, migrateGroupedHudLayout, normalizeLayoutEntry, normalizeLayoutState,
+  exportLayoutProfile, importLayoutProfile, migrateEnvironmentInfoLayout, migrateGroupedHudLayout, migrateHudSizePresets, HUD_SIZE_PRESETS, normalizeLayoutEntry, normalizeLayoutState,
   snapUILayoutPosition, writableLayoutEntry,
 } from '../../src/ui/ui-layout.mjs';
 
@@ -105,6 +105,23 @@ for (const obsolete of ['health-orb', 'mana-orb', 'health', 'mana', 'ability-hot
 for (const obsolete of ['mana-orb', 'health']) assert.equal(obsolete in grouped.characterOverrides.hero, false, `${obsolete} character override is removed`);
 assert.equal('attachment' in grouped.characterOverrideFields.hero, false, 'legacy attachment field metadata is removed');
 assert.equal(migrateGroupedHudLayout(groupedLegacy), false, 'grouped HUD migration is idempotent');
+
+const legacyHudSizes = normalizeLayoutState({ characterSpecific: true, profiles: { default: {
+  layouts: { statistics: { x: .14, y: .21, width: 214, height: 168, scale: 100 }, 'damage-meter': { x: .2, y: .4, width: 142, height: 42, scale: 100 } },
+  characterOverrides: { hero: { statistics: { x: .31, y: .28, width: 207, height: 163, scale: 100 } } },
+} } });
+assert.equal(migrateHudSizePresets(legacyHudSizes, { statistics: { width: 178, height: 142 }, 'damage-meter': { width: 150, height: 45 } }), true, 'legacy freeform stats and meter dimensions migrate to supported presets');
+assert.equal(legacyHudSizes.profiles.default.layouts.statistics.scale, 120, 'legacy Character Stats dimensions select the nearest preset');
+assert.equal(legacyHudSizes.profiles.default.layouts['damage-meter'].scale, 100, 'Damage Meter dimensions independently select their nearest preset');
+assert.deepEqual([legacyHudSizes.profiles.default.layouts.statistics.x, legacyHudSizes.profiles.default.layouts.statistics.y], [.14, .21], 'legacy Character Stats position is preserved');
+assert.deepEqual([legacyHudSizes.profiles.default.layouts['damage-meter'].x, legacyHudSizes.profiles.default.layouts['damage-meter'].y], [.2, .4], 'legacy Damage Meter position is preserved');
+assert.equal(legacyHudSizes.profiles.default.characterOverrides.hero.statistics.scale, 120, 'character-specific size overrides migrate independently');
+assert.deepEqual([legacyHudSizes.profiles.default.characterOverrides.hero.statistics.x, legacyHudSizes.profiles.default.characterOverrides.hero.statistics.y], [.31, .28], 'character-specific position survives size migration');
+assert.ok(!legacyHudSizes.profiles.default.characterOverrideFields.hero.statistics.includes('width') && !legacyHudSizes.profiles.default.characterOverrideFields.hero.statistics.includes('height'), 'character override metadata no longer applies obsolete freeform dimensions');
+assert.equal(legacyHudSizes.profiles.default.layouts.statistics.width, null, 'freeform Character Stats width is removed');
+assert.equal(legacyHudSizes.profiles.default.layouts.statistics.height, null, 'freeform Character Stats height is removed');
+assert.equal(migrateHudSizePresets(legacyHudSizes, {}), false, 'HUD size migration is idempotent');
+assert.deepEqual(HUD_SIZE_PRESETS, [60, 80, 100, 120, 140], 'only the five requested size presets are available');
 
 const actualBox = { left: 123.5, top: 46.25, width: 386.75, height: 91.5 };
 assert.deepEqual(layoutEditorRect(actualBox), actualBox, 'editor outline uses the live transformed viewport box without scaling or offset approximations');

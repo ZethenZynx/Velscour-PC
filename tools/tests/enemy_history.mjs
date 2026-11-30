@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { syncTargetPanelVisibility } from '../../src/ui/hud-visibility.mjs';
 import {
   appendEnemyHistory, createEnemyHistorySaveQueue, ENEMY_HISTORY_LIMIT, ENEMY_HISTORY_STORAGE_KEY,
   loadEnemyHistory, normalizeEnemyHistory, saveEnemyHistory,
 } from '../../src/ui/enemyhistory.js';
 
 const history = [];
+const targetClasses = new Set(['hidden', 'ui-layout-hidden']);
+const targetPanel = { classList: { toggle(name, force) { if (force) targetClasses.add(name); else targetClasses.delete(name); } } };
+assert.equal(syncTargetPanelVisibility(targetPanel, true, true), true, 'a valid target appears when enabled');
+assert.equal(targetClasses.has('hidden'), false, 'show clears the stale hidden state');
+assert.equal(targetClasses.has('ui-layout-hidden'), true, 'settings visibility does not erase customized layout visibility');
+assert.equal(syncTargetPanelVisibility(targetPanel, false, true), false, 'disabling immediately hides a currently visible target');
+assert.equal(syncTargetPanelVisibility(targetPanel, true, true), true, 're-enabling immediately restores the same current target');
+assert.equal(syncTargetPanelVisibility(targetPanel, true, false), false, 'the panel remains hidden when its normal display conditions are not met');
 for (let i = 0; i < 105; i++) appendEnemyHistory(history, {
   key: `enemy-${i}`, name: `Enemy ${i}`, art: `art-${i}`, level: i + 1,
   maxHp: 100 + i, hp: 75 + i, dmg: 12 + i, affixes: ['strong'],
@@ -61,6 +70,10 @@ assert.match(hud, /record\.classId && classSprite\(record\.classId, 150, record\
 assert.match(hud, /this\.enemyHistorySaver\?\.schedule\(\)/, 'new encounters batch local-storage writes');
 assert.match(hud, /enemyHistorySaver\?\.flush\(\)/, 'pending encounter history flushes when leaving the page');
 assert.match(hud, /if \(cur && !this\.enemyHistoryReviewing\) this\.tb = cur/, 'new targets do not interrupt history review');
+assert.match(hud, /syncTargetPanelVisibility\(box, G\.settings\.showTargetBox, !!t\)/, 'target visibility is reconciled in both directions even when the target is cached');
+assert.match(hud, /applyVisibilitySettings\(\)\s*\{[\s\S]*?if \(G\.world\) this\.updateTarget\(\)/, 'configuration changes refresh the target panel immediately');
+assert.match(hud, /box\.classList\.remove\('dead', 'big', 'no-pic', \.\.\.ranks\)/, 'target updates preserve unrelated layout visibility classes');
+assert.match(hud, /const meter = \$\('#damage-meter'\);[\s\S]*?meter\.classList\.toggle\('hidden', G\.settings\.showHeroStats === false\)/, 'the existing Battle Ledger visibility preference continues to control both separated panels');
 assert.match(hud, /tb-history-position/, 'history position is displayed');
 const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
 assert.match(html, /id="tb-previous"[^>]*aria-label="Previous enemy"[^>]*>◀<\/button>/, 'previous control uses an accessible arrow-only button');

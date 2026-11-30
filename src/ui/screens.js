@@ -750,7 +750,7 @@ export function settingsDialog() {
       <label>Auto-play notifications in ticker</label><input type="checkbox" data-k="tkAuto" ${st.tkAuto === true ? 'checked' : ''}>
       <label>General messages in ticker</label><input type="checkbox" data-k="tkInfo" ${st.tkInfo === true ? 'checked' : ''}>
       <label>Health bar design and visibility</label><button type="button" class="btn small" data-health-bars-open>Customize Health Bars</button>
-      <label>Hero stats plaque (Battle Ledger)</label><input type="checkbox" data-k="showHeroStats" ${st.showHeroStats !== false ? 'checked' : ''}>
+      <label>Character Stats and Damage Meter</label><input type="checkbox" data-k="showHeroStats" ${st.showHeroStats !== false ? 'checked' : ''}>
       <label>Target info box</label><input type="checkbox" data-k="showTargetBox" ${st.showTargetBox !== false ? 'checked' : ''}>
       <label>Target portrait sprite</label><input type="checkbox" data-k="showTargetSprite" ${st.showTargetSprite !== false ? 'checked' : ''}>
       <label title="Show one color-coded recommendation per enabled glow in each equipment group; this never equips or changes items">Inventory Equipment Recommendation Glows</label><input type="checkbox" data-k="inventoryEquipmentRecommendationGlows" ${st.inventoryEquipmentRecommendationGlows !== false ? 'checked' : ''}>
