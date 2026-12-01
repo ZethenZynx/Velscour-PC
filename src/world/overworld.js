@@ -75,15 +75,36 @@ function liftWilds(map,rng,flags,seed,reserved) {
 export function generateOverworld(depth,biome,seed,variant=null) {
   if (biome.id === 'castle') {
     const gen = generateCastle(depth,biome,seed,variant), map = gen.map;
+    // The castle's fixed entrance tile can sit within the player's body radius of a
+    // steep riverbank in a few seeded variants. The tile itself is walkable, but the
+    // height-map drop check rejects the spawn circle, leaving the hero embedded at
+    // login. Move only the spawn point to the nearest safe floor in the entrance
+    // apron; the road, layout, gate state and all progression geometry stay intact.
+    const playerRadius = 0.24, requestedStart = [...gen.start];
+    if (!map.circleFree(gen.start[0], gen.start[1], playerRadius)) {
+      const safeStart = map.nearestFloor(gen.start[0], gen.start[1], playerRadius, 3);
+      if (!safeStart) throw new Error(`Castle entrance has no body-clear spawn within 3 tiles; ${gen.variant?.id || 'unknown'} seed ${seed}`);
+      gen.start = safeStart;
+    }
     const afterGate = map.block.slice(), beforeGate = map.block.slice();
     for (const i of map.castleGateTiles || []) { beforeGate[i] = 1; afterGate[i] = 0; }
-    const before = map.movementReachable(gen.start, 0.24, beforeGate), after = map.movementReachable(gen.start, 0.24, afterGate);
-    const pointReachable = (reach, at, radius = 0) => map.movementCanReach(gen.start, at, 0.24, reach)
-      || !!nearestReachableStand(map, reach, at, radius, 0.24);
+    const originalBlock = map.block;
+    map.block = beforeGate;
+    const before = map.movementReachable(gen.start, playerRadius, beforeGate);
+    const pointReachable = (reach, at, radius = 0) => map.movementCanReach(gen.start, at, playerRadius, reach)
+      || !!nearestReachableStand(map, reach, at, radius, playerRadius);
     const sideAreasReachable = (gen.castleObjectives || []).every((o) => pointReachable(before, [o.x, o.y], 1.4));
+    const siegeCampReachable = !map.castleSiege || !!nearestReachableStand(map, before, map.castleSiege, 8, playerRadius);
+    map.block = afterGate;
+    const after = map.movementReachable(gen.start, playerRadius, afterGate);
     const keepReachableAfterUnlock = pointReachable(after, gen.boss, 1.4);
-    if (!sideAreasReachable || !keepReachableAfterUnlock) throw new Error(`Castle layout failed movement-access validation at seed ${seed}`);
-    gen.accessibility = { validated: true, movementRadius: 0.24, progressionGates: 1 };
+    const exitReachableAfterUnlock = pointReachable(after, gen.exit, 1.4);
+    const towerStairsReachable = (map.castleStairs || []).every((s) => pointReachable(after, [s.x, s.y], 2));
+    map.block = originalBlock;
+    if (!sideAreasReachable || !siegeCampReachable || !keepReachableAfterUnlock || !exitReachableAfterUnlock || !towerStairsReachable)
+      throw new Error(`Castle layout failed movement-access validation at seed ${seed} (${gen.variant?.id || 'unknown'}): side=${sideAreasReachable}, camp=${siegeCampReachable}, keep=${keepReachableAfterUnlock}, exit=${exitReachableAfterUnlock}, towers=${towerStairsReachable}`);
+    gen.accessibility = { validated: true, movementRadius: playerRadius, progressionGates: 1,
+      entranceAdjusted: Math.hypot(gen.start[0] - requestedStart[0], gen.start[1] - requestedStart[1]) > 1e-6 };
     return gen;
   }
   if (biome.id === 'sea_of_sand') return generateSeaOfSand(depth,biome,seed);
