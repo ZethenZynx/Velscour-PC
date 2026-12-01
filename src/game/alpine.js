@@ -15,7 +15,7 @@ const K = HH / VZ;   // rise per tile of depth seen edge-on
 /** Lift the ground onto a mountain's field for a mountain level; tear its 3D down for any other (game.js setWorld). */
 export function useAlpine(world) {
   const cr = world && world.cave;
-  if (!cr || !cr.av) { if (alpineScene()) disposeAlpine3D(); return; }
+  if (!cr || !cr.av) { if (alpineScene() && !G.hearthSuspendedWorld?.cave?.av) disposeAlpine3D(); return; }
   setElevation(cr.elev, cr.pick);
   cr.frame(0, true);
 }

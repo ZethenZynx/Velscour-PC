@@ -35,6 +35,7 @@ export async function loadTower3D() {
   await Promise.all([...names].map(loadImg));
 }
 export const tower3dReady = () => !!T;
+export const towerScene = () => S;
 
 // ------------------------------------------------------------------ renderer
 function renderer() {

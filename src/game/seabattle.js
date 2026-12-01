@@ -37,7 +37,7 @@ const HS = 4, VZ = LV * HS;
 /** Tear the 3D down when the hero leaves for anywhere but a sea battle (game.js setWorld). */
 export function useSea(world) {
   document.body.classList.toggle('at-sea', !!(world && world.seaRun));   // the level-up banner keeps out of the top band (css)
-  if (!(world && world.seaRun) && seaScene()) disposeSea3D();
+  if (!(world && world.seaRun) && seaScene() && !G.hearthSuspendedWorld?.seaRun) disposeSea3D();
 }
 /**
  * One Air Pirate sprite plays many named sea captains: each name its own palette swap and height (data/airpirates.js

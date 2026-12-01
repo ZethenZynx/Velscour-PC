@@ -50,7 +50,7 @@ const ROOM_KINDS = ['guardians', 'sealed', 'sandfall', 'canopic', 'swarm', 'prie
 /** Lift the ground onto the dunes' height field for a dune level; tear the 3D down for any other (game.js setWorld). */
 export function useDunes(world) {
   const cr = world && world.cave;
-  if (!cr || !cr.dv) { if (dunesScene()) disposeDunes3D(); return; }
+  if (!cr || !cr.dv) { if (dunesScene() && !G.hearthSuspendedWorld?.cave?.dv) disposeDunes3D(); return; }
   setElevation(cr.elev, cr.pick);
   cr.frame(0, true);
 }

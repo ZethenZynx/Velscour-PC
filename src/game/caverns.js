@@ -25,7 +25,7 @@ const K = HH / VZ;   // 0.408: rise per tile of depth seen edge-on
 /** Lift the ground onto the cave's height field for a cave level; tear the 3D down for any other (game.js setWorld). */
 export function useCaverns(world) {
   const cr = world && world.cave;
-  if (!cr) { if (caveScene()) disposeCave3D(); return; }
+  if (!cr) { if (caveScene() && !G.hearthSuspendedWorld?.cave?.cv) disposeCave3D(); return; }
   setElevation(cr.elev, cr.pick);
   cr.frame(0, true);
 }

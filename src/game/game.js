@@ -63,18 +63,19 @@ import { generateBreach } from '../world/breach.js';
 import { createBreachRun, chestAt, breachMonster } from './breach.js';
 import { breachDepth, breachLevel, BREACH_ART, BREACH_ARCHS, MAX_BREACH_FLOOR, resolveDepthDestination } from '../data/breach.js';
 import { useAlpine } from './alpine.js';
+import { alpineScene, buildAlpine3D, loadAlpine3D } from '../gfx/alpine3d.js';
 import { castle3dTick } from './castle3d.js';
 import { useTerrain, terrainOf } from '../gfx/terrain.js';
 import { generateTower } from '../world/tower.js';
 import { createTowerRun, useTower } from './tower.js';
-import { loadTower3D, tower3dReady } from '../gfx/tower3d.js';
+import { buildTower3D, loadTower3D, tower3dReady, towerScene } from '../gfx/tower3d.js';
 import { generateCaverns, CAVE_VARIANTS } from '../world/caverns.js';
 import { createCaveRun, useCaverns } from './caverns.js';
-import { loadCave3D, cave3dReady } from '../gfx/cave3d.js';
-import { useSpires } from '../gfx/spires3d.js';
+import { buildCave3D, loadCave3D, cave3dReady, caveScene } from '../gfx/cave3d.js';
+import { buildSpires3D, spiresScene, useSpires } from '../gfx/spires3d.js';
 import { generateDunes } from '../world/dunes.js';
 import { createDuneRun, useDunes } from './dunes.js';
-import { loadDunes3D, dunes3dReady } from '../gfx/dunes3d.js';
+import { buildDunes3D, loadDunes3D, dunes3dReady, dunesScene } from '../gfx/dunes3d.js';
 import { DUNE_VARIANTS } from '../data/dunes.js';
 import { loadCastlePack, releaseCastlePack } from '../gfx/castle.js';
 import { loadCastle3D, releaseCastle3D, loadBaked, castle3dState, warmBaked } from '../gfx/castle3dart.js';
@@ -90,7 +91,7 @@ import { SKY_ALL } from '../data/skybattle.js';
 import { generateSeaship } from '../world/seaship.js';
 import { ensureAccessibleTargets, nearestReachableStand } from '../world/accessibility.js';
 import { createSeaBattle, useSea, pickSeaVariant } from './seabattle.js';
-import { loadFleet, sea3dReady } from '../gfx/seabattle3d.js';
+import { loadFleet, loadSea3D, sea3dReady, seaScene } from '../gfx/seabattle3d.js';
 import { SEA_VARIANTS } from '../data/seabattle.js';
 import { TOWNSFOLK } from '../data/townsfolk.js';
 const TOWNSFOLK_KNIGHTS = TOWNSFOLK.filter((q) => q.knight).map((q) => q.spriteId);
@@ -395,6 +396,9 @@ export const game = {
   },
 
   startChar(c, fresh) {
+    // Hearthstone portals point at a runtime dungeon instance and must never
+    // leak across character switches.
+    closeHearthPortals();
     Macros.reset();
     G.critterTutorial = null;
     hideScreen();
@@ -613,6 +617,7 @@ export const game = {
   quitToTitle() {
     this.restoreContactTravelState(G.world);
     if (!this.autosave()) return false;
+    closeHearthPortals();
     stopIronExpressWhistleSfx();
     G.critterTutorial = null;
     UI.closeAll();
@@ -635,6 +640,8 @@ export const game = {
   setWorld(world, start, oldWorld) {
     const transitionStarted = developerRecordingActive() ? profileStart() : 0;
     const p = G.player;
+    const resumedHearthInstance = world?._hearthResumePending === true;
+    if (resumedHearthInstance) delete world._hearthResumePending;
     if (G.contactTravel && G.contactTravelSnapshot && !world.contactTravel) {
       world.contactTravel = true;
       world.contactTravelSnapshot = G.contactTravelSnapshot;
@@ -683,7 +690,7 @@ export const game = {
     }
     G.world = world;
     recordLegacySkillState(G.char);
-    if (oldWorld !== world && !world.contactTravel && !world.practice) {
+    if (oldWorld !== world && !resumedHearthInstance && !world.contactTravel && !world.practice) {
       if (world.kind === 'town') recordLegacyEvent('townVisit',{townId:world.townId||(world.keep?'tessariel_keep':world.biome?.id)||''});
       if (world.kind === 'dungeon' && world.biome?.id) recordLegacyEvent('environmentEnter',{
         environmentId:world.biome.id,unbound:!!(world.unbound||world.unboundExploration),
@@ -757,27 +764,24 @@ export const game = {
     return true;
   },
 
-  enterTown(login = false) {
+  enterTown(login = false, { preserveHearthPortals = false } = {}) {
     this.restoreContactTravelState(G.world);
     // A temporary Heresy arena must never be interpreted as a newly cleared campaign floor.
     if (G.world?.heresyChallenge) this.restoreHeresyChallengeProgress(G.world);
     if (login) {
       const home = campaignLoginTown(G.char);
-      if (home === 'act4') { void this.enterTessarielKeep(); return; }
-      if (home === 'act3') { void this.enterAct3Town(); return; }
-      if (home === 'act2') { void this.enterAct2Town(); return; }
+      if (home === 'act4') return this.enterTessarielKeep({ preserveHearthPortals });
+      if (home === 'act3') return this.enterAct3Town();
+      if (home === 'act2') return this.enterAct2Town();
     }
     if (G.char?.lastTown === 'act4' && act4Unlocked(G.char)) {
-      void this.enterTessarielKeep();
-      return;
+      return this.enterTessarielKeep({ preserveHearthPortals });
     }
     if (G.char?.lastTown === 'act3' && act3Unlocked(G.char)) {
-      void this.enterAct3Town();
-      return;
+      return this.enterAct3Town();
     }
     if (G.char?.lastTown === 'act2' && G.char?.visitedAct2Town) {
-      void this.enterAct2Town();
-      return;
+      return this.enterAct2Town();
     }
     const old = G.world;
     const c = G.char;
@@ -862,6 +866,7 @@ export const game = {
     beginVictoryTownCelebration(world, c);
     p.hp = p.maxHp; p.mana = p.maxMana;
     this.autosave();
+    return true;
   },
 
   async enterAct2Town(fromCheat = false) {
@@ -965,6 +970,7 @@ export const game = {
     p.mana = p.maxMana;
     this.autosave();
     UI.log('You step into <b style="color:#f3c778">Sunscorch Oasis</b>, haven of the Scorched Wastes!', '#ffe080');
+    return true;
   },
 
   async enterAct3Town(fromCheat = false) {
@@ -1022,7 +1028,7 @@ export const game = {
     return true;
   },
 
-  async enterTessarielKeep() {
+  async enterTessarielKeep({ preserveHearthPortals = false } = {}) {
     this.restoreContactTravelState(G.world);
     const c = G.char;
     if (!c || !act4Unlocked(c) || this._enteringTessarielKeep) return false;
@@ -1033,7 +1039,7 @@ export const game = {
     c.visitedAct4Town = true;
     c.act4AutoTravelDone = true;
     c.depth = Math.max(76, Number(c.depth) || 1);
-    closeHearthPortals();
+    if (!preserveHearthPortals) closeHearthPortals();
     this.autosave();
     LoadingScreen.show({ title: "TESSARIEL'S KEEP", subtitle: 'Act IV', text: 'Opening the halls of the Sacred Flame.', progress: 25 });
     try {
@@ -1529,8 +1535,7 @@ export const game = {
     depth = clamp(Number.isFinite(requestedDepth) ? Math.floor(requestedDepth) : 1, 1, this.maxPortalFloor(c));
     const activeH = getActiveHearth();
     if (activeH && activeH.depth === depth && activeH.dungeonWorld) {
-      returnFromHearth();
-      return true;
+      return returnFromHearth();
     }
     if (depth !== current) {
       c.depth = depth;
@@ -1761,6 +1766,47 @@ export const game = {
 
   /** Pre-build the current level's monster sprites (what the loading screen does after buildDungeon; for tests). */
   warmArt() { return warmLevelArt(G.world); },
+
+  /** Rehydrate render-only resources after a cached dungeon was suspended in town. */
+  async prepareWorldForHearthReturn(world) {
+    if (!world || world.kind !== 'dungeon') throw new Error('The saved Hearthstone destination is unavailable.');
+    keepTileSets(world.tileset);
+    if (world.biome) await loadBiomeArt(world.biome);
+    if (world.cave?.cv) {
+      const variant = Math.max(0, CAVE_VARIANTS.indexOf(world.cave.cv.v));
+      await loadCave3D(variant);
+      if (!caveScene()) await buildCave3D(world.cave.cv);
+      if (!caveScene()) throw new Error('The Depth\'s Edge Caverns renderer was not restored.');
+    }
+    if (world.cave?.dv) {
+      await loadDunes3D();
+      if (!dunesScene()) await buildDunes3D(world.cave.dv);
+      if (!dunesScene()) throw new Error('The Sea of Sand renderer was not restored.');
+    }
+    if (world.cave?.av) {
+      await loadAlpine3D();
+      if (!alpineScene()) buildAlpine3D(world.cave.av);
+      if (!alpineScene()) throw new Error('The alpine renderer was not restored.');
+    }
+    if (world.tower?.g) {
+      await loadTower3D();
+      if (!towerScene()) await buildTower3D(world.tower.g);
+      if (!towerScene()) throw new Error('The Serpentine Tower renderer was not restored.');
+    }
+    if (world.tower?.sp && world.tower.gen) {
+      if (!spiresScene()) await buildSpires3D(world.tower.gen);
+      if (!spiresScene()) throw new Error('The Broken Spires renderer was not restored.');
+    }
+    if (world.seaRun) {
+      await loadSea3D();
+      // setWorld retains the active Hearthstone world's sea scene and its live
+      // ship handles. Rebuild only if a renderer was genuinely lost.
+      if (!seaScene()) throw new Error('The active sea battle scene was lost and cannot be resumed safely.');
+    }
+    const ids = [...(world.creatures || []).map((m) => m?.art).filter(Boolean), ...(world.looks?.ids ? world.looks.ids() : [])];
+    if (ids.length) await loadArtFor(ids, true);
+    return true;
+  },
 
   // the art a level of this biome needs before it can be generated (the portal and Velscour's level select share it)
   loadLevelArt(biome, mix = null, { campaignAct = null } = {}) {

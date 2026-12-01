@@ -12,7 +12,7 @@ export function setupSpires(world, gen, run) {
   const sp = gen.spires; if (!sp || !spires3dReady()) return;   // (no three.js: the flat ribbon still plays)
   const rb = sp.rb, q = [0, 0, 0];
   const hook = world.tower = {
-    sp, alpha: 0, focus: [0, 0, 0], ca: 1, sa: 0,
+    sp, gen, alpha: 0, focus: [0, 0, 0], ca: 1, sa: 0,
     raw(x, y, out) {
       rb.pos(rb.sOf(x), rb.uOf(y), q);
       const dx = q[0] - hook.focus[0], dz = q[1] - hook.focus[1], rx = hook.ca * dx + hook.sa * dz, rz = -hook.sa * dx + hook.ca * dz;

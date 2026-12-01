@@ -51,7 +51,7 @@ export const spiresScene = () => S;
 
 /** Release the floor scene when changing away from Broken Spires; shared renderer and source images stay cached. */
 export function useSpires(world) {
-  if (!world?.tower?.sp) disposeSpires3D();
+  if (!world?.tower?.sp && !G.hearthSuspendedWorld?.tower?.sp) disposeSpires3D();
 }
 
 function renderer() {

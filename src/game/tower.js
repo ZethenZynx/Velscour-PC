@@ -85,7 +85,7 @@ const FLAG = Math.PI, FAR = -Math.PI * 0.75, LEFT = Math.PI * 0.75, RIGHT = -Mat
 export function useTower(world) {
   const tw = world && world.tower;
   setWarp(tw ? tw.warp : null, tw ? tw.pick : null);
-  if (!tw) { camera.leadX = camera.leadY = 0; if (camera.zoomK !== 1) { camera.zoomK = 1; camera.computeZoom(); } disposeTower3D(); return; }
+  if (!tw) { camera.leadX = camera.leadY = 0; if (camera.zoomK !== 1) { camera.zoomK = 1; camera.computeZoom(); } if (!G.hearthSuspendedWorld?.tower?.g) disposeTower3D(); return; }
   tw.frame(0);
 }
 
