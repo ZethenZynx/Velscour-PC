@@ -854,7 +854,12 @@ export class Player extends Creature {
     const c = this.char, st = this.st;
     const recoveryStarted = profileStart();
     if (!this.dead && this.world?.map?.recoverEmbedded?.(this)) {
-      clearInterruptedMovement(this);
+      if (this.channel?.movementAbility === true) {
+        const movement = this.channel;
+        if (movement instanceof Dash) movement.finish('position-recovery', false);
+        else { this.channel = null; this.z = 0; this.leaping = false; this.lunge = 0; }
+      }
+      clearInterruptedMovement(this, { releaseMovementChannel: true });
     }
     const recoveryMs = profileEnd(recoveryStarted); profileRecord('playerRecovery', recoveryMs); if (timing) timing.explicitMs += recoveryMs;
     const timersStarted = profileStart();
@@ -906,7 +911,7 @@ export class Player extends Creature {
         if (interrupted instanceof Leap) { this.z = 0; this.leaping = false; }
         this.channel = null;
       }
-      if (interrupted instanceof Dash || interrupted instanceof Leap) clearInterruptedMovement(this);
+      if (interrupted?.movementAbility === true) clearInterruptedMovement(this, { releaseMovementChannel: true });
     }
     const resourcesStarted = profileStart();
     // regen: natural baseline HP regen only recovers in town; outside town only gear/buff regen applies

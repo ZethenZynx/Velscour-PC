@@ -766,6 +766,7 @@ export class Whirl {
 export class Leap {
   constructor(o) {
     Object.assign(this, { t: 0, dur: 0.48, r: 1.6, o: {} }, o);
+    this.movementAbility = true;
     this.E = elem(this.el);
     this.src.channel = this;
     this.sx = this.src.x; this.sy = this.src.y;
@@ -832,6 +833,7 @@ let DASH_INSTANCE_SERIAL = 0;
 export class Dash {
   constructor(o) {
     Object.assign(this, { t: 0, speed: 16, w: 0.9, n: 1, o: {} }, o);
+    this.movementAbility = true;
     this.E = elem(this.el);
     this.src.channel = this;
     this.hitSet = new Set();
