@@ -22,8 +22,15 @@ const { openGame, report } = require('./harness');
       const affixes = ['doom_clock', 'teleporting', 'summoning_bosses', 'multishot', 'bloodmoon'];
       c.greedAffixPreviews = { '200|castle_velscour_floor_088|5': [...affixes] };
       c.nextAffixes = getGreedAffixPreview(c, 200, c.nextBiome, 5);
-      const legacyUrl = new URL('src/game/legacy.mjs', document.baseURI);
-      const legacy = await import(legacyUrl.href);
+      const runtimeModuleUrl = (path) => {
+        const buildStamp = document.querySelector('meta[name="velscour-build-id"]')?.content || null;
+        const url = new URL(path, document.baseURI);
+        if (buildStamp) url.searchParams.set('v', buildStamp);
+        return url.href;
+      };
+      // Reuse the game's stamped module instance on Pages; importing an
+      // unstamped copy duplicates the notification queue and fakes stale UI.
+      const legacy = await import(runtimeModuleUrl('src/game/legacy.mjs'));
       legacy.recordLegacyEvent('campaignEnter');
       window.__legacyRegression = { G, game, legacy };
     });
@@ -123,6 +130,9 @@ const { openGame, report } = require('./harness');
     assert.equal(await page.locator('#legacy-notification').getAttribute('aria-hidden'), 'true');
     await page.evaluate(() => {
       const { G, legacy }=window.__legacyRegression;G.ui.closePanel('legacy');
+      // Isolate the hidden-hitbox assertion from legitimate follow-up unlocks;
+      // the queue behavior is exercised separately below.
+      legacy.setLegacyNotificationsEnabled(false);
       for(const id of legacy.pendingLegacyNotifications())legacy.acknowledgeLegacyNotification(id);
     });
     const passThrough = await page.evaluate(() => {
@@ -154,6 +164,7 @@ const { openGame, report } = require('./harness');
     // its own timer and interaction state after the prior notice is dismissed.
     await page.evaluate(() => {
       const { legacy } = window.__legacyRegression;
+      legacy.setLegacyNotificationsEnabled(true);
       legacy.recordLegacyEvent('campaignDepthClear', { depth:1, classId:'ranger' });
       legacy.recordLegacyEvent('campaignAct', { act:2, classId:'ranger' });
       legacy.recordLegacyEvent('level', { level:25, classId:'ranger' });
