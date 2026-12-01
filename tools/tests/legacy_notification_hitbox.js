@@ -67,25 +67,34 @@ const { openGame, report } = require('./harness');
     // directly over its Enter button through the normal layout application path.
     await page.evaluate(() => window.__legacyRegression.game.confirmDungeon('campaign'));
     await page.waitForSelector('.floor-pick-go');
-    const hit = await page.evaluate(async () => {
-      const button = document.querySelector('.floor-pick-go'), rect = button.getBoundingClientRect();
+    const portalRect = await page.locator('.floor-pick-go').boundingBox();
+    await page.getByRole('button', { name:'Cancel' }).click();
+    const persisted = await page.evaluate(({ rect }) => {
       const { G } = window.__legacyRegression;
-      const { createDefaultLayoutState } = await import(new URL('src/ui/ui-layout.mjs', document.baseURI).href);
-      G.settings.uiLayouts ||= createDefaultLayoutState();
-      const entry = G.settings.uiLayouts.profiles.default.layouts['legacy-notification'] ||= {};
-      entry.x = rect.left / innerWidth; entry.y = rect.top / innerHeight; entry.visible = true; entry.scale = 140;
-      const { saveSettings } = await import(new URL('src/state.js', document.baseURI).href); saveSettings();
-      G.uiLayoutCustomizer.applyElement('legacy-notification');
+      const editor = G.uiLayoutCustomizer;
+      editor.open();
+      const entry = editor.working.profiles.default.layouts['legacy-notification'] ||= {};
+      entry.x = rect.x / innerWidth; entry.y = rect.y / innerHeight; entry.visible = true; entry.scale = 140;
+      editor.applyElement('legacy-notification');
+      editor.save();
+      G.ui.closeAllDialogs();
+      const settingsRaw = localStorage.getItem('velscour_settings_v1');
+      const settingsObject = settingsRaw ? JSON.parse(settingsRaw) : {};
+      const saved = settingsObject?.uiLayouts?.profiles?.default?.layouts?.['legacy-notification'];
+      return saved && { x:saved.x, y:saved.y, scale:saved.scale };
+    }, { rect:portalRect });
+    await page.evaluate(() => window.__legacyRegression.game.confirmDungeon('campaign'));
+    await page.waitForSelector('.floor-pick-go');
+    const hit = await page.evaluate(() => {
+      const button = document.querySelector('.floor-pick-go'), rect = button.getBoundingClientRect();
       const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
       const top = document.elementFromPoint(x, y);
-      const persisted = JSON.parse(localStorage.getItem('velscour_settings_v1') || '{}')?.uiLayouts?.profiles?.default?.layouts?.['legacy-notification'];
       return { x, y, topClass: top?.className || '', buttonOwnsHit: top === button || top?.closest('.floor-pick-go') === button,
-        z: getComputedStyle(document.querySelector('#legacy-notification')).zIndex,
-        persisted: persisted && { x:persisted.x, y:persisted.y, scale:persisted.scale } };
+        z: getComputedStyle(document.querySelector('#legacy-notification')).zIndex };
     });
     assert.equal(hit.buttonOwnsHit, true, `the portal Enter button must win hit-testing even under an active notice (hit ${hit.topClass})`);
     assert.equal(hit.z, '20', 'Legacy notices render beneath modal dialogs and regular settings panels');
-    assert.ok(Number.isFinite(hit.persisted?.x) && Number.isFinite(hit.persisted?.y) && hit.persisted.scale === 140,
+    assert.ok(Number.isFinite(persisted?.x) && Number.isFinite(persisted?.y) && persisted.scale === 140,
       'the customized notice placement and scale are persisted');
     await page.mouse.click(hit.x, hit.y);
     await page.waitForFunction(() => {
