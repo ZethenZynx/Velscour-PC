@@ -1422,9 +1422,13 @@ body.touch .item-detail, body.touch .skill-detail { width: 230px; font-size: 12p
 .legacy-detail-progress > div { display: flex; justify-content: space-between; gap: 8px; margin: 12px 0 4px; font-size: 10px; }
 .legacy-point-value { display: block; margin-top: 13px; color: #e4c273; text-align: center; font-size: 11px; }
 .legacy-empty-detail, .legacy-no-results { padding: 16px; color: #988a73; text-align: center; font-size: 12px; }
-.legacy-notification-host { position: fixed; z-index: 1500; top: var(--legacy-notification-default-top,72%); left: var(--legacy-notification-default-left,50%); width: min(430px,calc(100vw - 24px)); opacity: 0; pointer-events: none; overflow: visible; isolation:isolate; transform: translateX(-50%); transition: opacity .28s ease; }
-.legacy-notification-host.legacy-visible { opacity: 1; pointer-events: none; cursor: default; }
-.legacy-notification-card { position: relative; z-index:1; display: flex; align-items: center; gap: 12px; min-height: 96px; padding: 12px 15px; overflow: visible; border: 1px solid #b28b4f; outline: 1px solid rgba(29,20,12,.95); background: linear-gradient(115deg,rgba(45,31,19,.98),rgba(12,11,11,.97)); box-shadow: 0 8px 32px #000, inset 0 0 18px rgba(191,142,61,.12); color: #e2d2b2; pointer-events:auto; }
+.legacy-notification-host { position: fixed; z-index: 20; top: var(--legacy-notification-default-top,72%); left: var(--legacy-notification-default-left,50%); width: min(430px,calc(100vw - 24px)); opacity: 0; pointer-events: none; overflow: visible; isolation:isolate; transform: translateX(-50%); transition: opacity .28s ease; }
+.legacy-notification-host.legacy-visible { opacity: 1; pointer-events: none; }
+.legacy-notification-host.legacy-fading { opacity: 0; pointer-events: none; }
+.legacy-notification-host.legacy-layout-preview { opacity: 1 !important; pointer-events: none !important; }
+.legacy-notification-card { position: relative; z-index:1; display: flex; align-items: center; gap: 12px; min-height: 96px; padding: 12px 15px; overflow: visible; border: 1px solid #b28b4f; outline: 1px solid rgba(29,20,12,.95); background: linear-gradient(115deg,rgba(45,31,19,.98),rgba(12,11,11,.97)); box-shadow: 0 8px 32px #000, inset 0 0 18px rgba(191,142,61,.12); color: #e2d2b2; pointer-events:none; }
+#legacy-notification.legacy-visible:not(.legacy-fading):not(.legacy-layout-preview) .legacy-notification-card { pointer-events:auto; cursor:pointer; }
+#legacy-notification.legacy-visible:not(.legacy-fading):not(.legacy-layout-preview):focus-visible .legacy-notification-card { outline: 2px solid #f2d89b; outline-offset: 3px; }
 .legacy-notification-art { flex: 0 0 58px; display: grid; place-items: center; width: 58px; height: 58px; border: 1px solid rgba(186,147,82,.65); background: radial-gradient(circle,rgba(173,127,52,.19),transparent 72%); }
 .legacy-notification-art img { max-width: 88%; max-height: 88%; object-fit: contain; }
 .legacy-notification-copy { display: grid; gap: 3px; min-width: 0; }

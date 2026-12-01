@@ -261,6 +261,7 @@ export const UILayoutCustomizer = {
       });
     }
     this.previewing = true;
+    document.dispatchEvent(new CustomEvent('velscour-layout-preview', { detail:{ active:true } }));
     this.refreshPreviews();
   },
 
@@ -276,6 +277,7 @@ export const UILayoutCustomizer = {
       node.innerHTML = snapshot.html;
     }
     this.previewSnapshots.clear();
+    document.dispatchEvent(new CustomEvent('velscour-layout-preview', { detail:{ active:false } }));
     return redrawBossFrame;
   },
 
@@ -338,7 +340,7 @@ export const UILayoutCustomizer = {
 
     const legacyNotice = reveal('legacy-notification');
     if (legacyNotice) {
-      legacyNotice.classList.add('legacy-layout-preview');
+      legacyNotice.classList.add('legacy-layout-preview','legacy-visible');
       legacyNotice.innerHTML = '<span class="legacy-notification-spell" aria-hidden="true"><i class="legacy-spell-ring ring-1"></i><i class="legacy-spell-burst burst-1"></i><i class="legacy-spell-spark"></i></span><div class="legacy-notification-card"><div class="legacy-notification-art"><img src="assets/ui/menu_legacy.webp" alt=""></div><div class="legacy-notification-copy"><small class="legacy-notification-category">Campaign</small><b class="legacy-notification-name">The First Seal</b><span class="legacy-notification-description">Complete Act I through its finale encounter.</span><strong class="legacy-notification-points">+25 Legacy points</strong></div></div>';
       changed.add('legacy-notification');
     }

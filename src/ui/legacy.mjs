@@ -19,7 +19,9 @@ import { IMP_SPRITE_PATH } from '../data/treasureimps.js';
 const PAGE_SIZE = 48;
 const CREATURES = LEGACY_CREATURES;
 let selectedCategory = 'character', selectedFamily = '', selectedId = '', filterMode = 'all', query = '', page = 0;
-let notificationTimer = 0, notificationBusy = false, notificationBound = false;
+let notificationTimer = 0, notificationQueueTimer = 0, notificationBusy = false, notificationBound = false;
+let notificationActiveId = '', notificationDeadline = 0, notificationRemaining = 0, notificationHovered = false, notificationPreviewing = false;
+const notificationHostsBound = new WeakSet();
 const legacyImageLoads = new Map();
 const cardById = (id) => LEGACY_ACHIEVEMENT_BY_ID[id] || null;
 const totalSummary = () => legacyCategorySummary();
@@ -280,10 +282,96 @@ export function toggleLegacy() { if(UI.isOpen('legacy')){UI.closePanel('legacy')
 
 function ensureNotificationHost() {
   let host=$('#legacy-notification');
-  if(host)return host;
-  host=document.createElement('aside');host.id='legacy-notification';host.className='legacy-notification-host';host.setAttribute('aria-live','polite');host.setAttribute('aria-atomic','true');
-  host.innerHTML='<span class="legacy-notification-spell" aria-hidden="true"></span><div class="legacy-notification-card"><div class="legacy-notification-art"></div><div class="legacy-notification-copy"><small class="legacy-notification-category"></small><b class="legacy-notification-name"></b><span class="legacy-notification-description"></span><strong class="legacy-notification-points"></strong></div></div>';
-  document.body.appendChild(host);return host;
+  if(!host) {
+    host=document.createElement('aside');host.id='legacy-notification';host.className='legacy-notification-host';host.setAttribute('aria-live','polite');host.setAttribute('aria-atomic','true');
+    host.innerHTML='<span class="legacy-notification-spell" aria-hidden="true"></span><div class="legacy-notification-card"><div class="legacy-notification-art"></div><div class="legacy-notification-copy"><small class="legacy-notification-category"></small><b class="legacy-notification-name"></b><span class="legacy-notification-description"></span><strong class="legacy-notification-points"></strong></div></div>';
+    // Keep it inside #app so its z-index shares a stacking context with #screens.
+    // A body-level positioned notice could otherwise paint above the entire app
+    // regardless of the modal's own z-index.
+    (document.querySelector('#app') || document.body).appendChild(host);
+  }
+  const app=document.querySelector('#app');
+  if(app&&host.parentElement!==app)app.appendChild(host);
+  host.setAttribute('role','button');
+  if(!notificationHostsBound.has(host)) {
+    notificationHostsBound.add(host);
+    host.addEventListener('click',(event)=>{
+      if(notificationPreviewing||!notificationActiveId||!host.classList.contains('legacy-visible')||host.classList.contains('legacy-fading')||!event.target.closest('.legacy-notification-card'))return;
+      event.preventDefault();event.stopPropagation();finishNotification(host,{open:true});
+    });
+    host.addEventListener('keydown',(event)=>{
+      if((event.key==='Enter'||event.key===' ')&&notificationActiveId&&!notificationPreviewing&&host.classList.contains('legacy-visible')){
+        event.preventDefault();finishNotification(host,{open:true});
+      }
+    });
+    // The card is replaced for editor previews, so delegate pointer tracking to
+    // the stable host. A fresh five seconds are granted after every pointer leave.
+    host.addEventListener('pointerover',(event)=>{
+      if(!event.target.closest('.legacy-notification-card')||event.relatedTarget?.closest?.('.legacy-notification-card'))return;
+      if(!notificationActiveId||notificationPreviewing)return;
+      notificationHovered=true;notificationRemaining=Math.max(0,notificationDeadline-Date.now());
+      clearTimeout(notificationTimer);notificationTimer=0;notificationDeadline=0;
+    });
+    host.addEventListener('pointerout',(event)=>{
+      if(!event.target.closest('.legacy-notification-card')||event.relatedTarget?.closest?.('.legacy-notification-card'))return;
+      if(!notificationActiveId||notificationPreviewing)return;
+      notificationHovered=false;scheduleNotificationDismiss(host,5000);
+    });
+  }
+  syncNotificationInteraction(host);
+  return host;
+}
+function syncNotificationInteraction(host=$('#legacy-notification')) {
+  if(!host)return false;
+  const active=!!notificationActiveId&&!notificationPreviewing&&host.classList.contains('legacy-visible')&&!host.classList.contains('legacy-fading');
+  host.inert=!active;host.setAttribute('aria-hidden',active?'false':'true');host.tabIndex=active?0:-1;
+  const name=host.querySelector('.legacy-notification-name')?.textContent||'Achievement';
+  host.setAttribute('aria-label',active?`${name}. Open Legacy accomplishments.`:'');
+  return active;
+}
+function scheduleNotificationDismiss(host,delay) {
+  clearTimeout(notificationTimer);notificationRemaining=Math.max(0,delay);notificationDeadline=Date.now()+notificationRemaining;
+  const id=notificationActiveId;
+  notificationTimer=setTimeout(()=>{notificationTimer=0;if(notificationActiveId===id)finishNotification(host);},notificationRemaining);
+}
+function scheduleNextNotification(delay=300) {
+  clearTimeout(notificationQueueTimer);
+  notificationQueueTimer=setTimeout(()=>{notificationQueueTimer=0;displayNextNotification();},delay);
+}
+function finishNotification(host=$('#legacy-notification'),{open=false}={}) {
+  const id=notificationActiveId;
+  if(!id)return false;
+  clearTimeout(notificationTimer);notificationTimer=0;notificationDeadline=0;notificationRemaining=0;notificationHovered=false;
+  acknowledgeLegacyNotification(id);notificationActiveId='';notificationBusy=false;
+  host?.classList.remove('legacy-visible');host?.classList.add('legacy-fading');
+  if(host){host.onclick=null;syncNotificationInteraction(host);setTimeout(()=>host.classList.remove('legacy-fading'),300);}
+  if(open)openLegacy({achievementId:id});
+  scheduleNextNotification();
+  return true;
+}
+function setNotificationPreview(active) {
+  const host=$('#legacy-notification');
+  if(active){
+    if(notificationPreviewing)return;
+    notificationPreviewing=true;
+    notificationRemaining=notificationHovered?5000:Math.max(0,notificationDeadline-Date.now());
+    notificationHovered=false;
+    clearTimeout(notificationTimer);notificationTimer=0;notificationDeadline=0;
+    if(host)syncNotificationInteraction(host);
+    return;
+  }
+  if(!notificationPreviewing)return;
+  notificationPreviewing=false;
+  if(host){
+    host.onclick=null;
+    // The preview replaces the actual card while editing. Re-check the real
+    // restored card against the pointer so editing cannot leave a stale hover
+    // pause behind or dismiss a notice the player is still reading.
+    notificationHovered=!!notificationActiveId&&!!host.querySelector('.legacy-notification-card')?.matches(':hover');
+    syncNotificationInteraction(host);
+  }
+  if(notificationActiveId&&!notificationHovered)scheduleNotificationDismiss(host,notificationRemaining||5000);
+  else if(!notificationActiveId)displayNextNotification();
 }
 function celebrationMarkup(points) {
   const composition = legacyCelebrationPreset(points);
@@ -304,12 +392,13 @@ function refreshDefaultNotificationAnchor() {
   document.documentElement.style.setProperty('--legacy-notification-default-top', `${top}px`);
 }
 function displayNextNotification() {
-  if(notificationBusy)return;
+  if(notificationBusy||notificationPreviewing)return;
   const ids=pendingLegacyNotifications(), id=ids[0];
   if(!id)return;
   const achievement=cardById(id);if(!achievement){acknowledgeLegacyNotification(id);displayNextNotification();return;}
   notificationBusy=true;
   const host=ensureNotificationHost(), preset=legacyCelebrationPreset(achievement.points), art=host.querySelector('.legacy-notification-art');
+  notificationActiveId=id;notificationHovered=false;host.classList.remove('legacy-fading');
   art.innerHTML=`<img src="${escapeHtml(achievement.icon||'assets/ui/menu_legacy.webp')}" alt="">`;
   host.querySelector('.legacy-notification-category').textContent=LEGACY_CATEGORIES.find((entry)=>entry.id===achievement.category)?.name||'Legacy';
   host.querySelector('.legacy-notification-name').textContent=achievement.name;
@@ -320,13 +409,13 @@ function displayNextNotification() {
   const spell=host.querySelector('.legacy-notification-spell');spell.innerHTML=celebrationMarkup(achievement.points);
   refreshDefaultNotificationAnchor();
   playEndgameAwardRevealSound({id:`legacy-${achievement.points}-${id}`,durationMs:preset.duration,category:'legacy',...preset},0.58);
-  host.onclick=()=>{acknowledgeLegacyNotification(id);host.classList.remove('legacy-visible');clearTimeout(notificationTimer);notificationBusy=false;openLegacy({achievementId:id});setTimeout(displayNextNotification,300);};
-  clearTimeout(notificationTimer);
-  notificationTimer=setTimeout(()=>{acknowledgeLegacyNotification(id);host.classList.remove('legacy-visible');notificationBusy=false;setTimeout(displayNextNotification,300);},Math.max(3200,preset.duration+1200));
+  syncNotificationInteraction(host);
+  scheduleNotificationDismiss(host,Math.max(3200,preset.duration+1200));
 }
 export function initLegacyUI() {
   if(notificationBound)return;notificationBound=true;
   ensureNotificationHost();
+  document.addEventListener('velscour-layout-preview',event=>setNotificationPreview(!!event.detail?.active));
   refreshDefaultNotificationAnchor();
   window.addEventListener('resize', refreshDefaultNotificationAnchor, { passive: true });
   const bar = $('#hud-bar');

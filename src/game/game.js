@@ -3478,7 +3478,9 @@ export const game = {
         UI.log('The abyss rejected your passage.' + (costKey ? ' Key refunded.' : ''), '#ff8060');
       } finally {
         await LoadingScreen.hide();
-        this.spawnPlayer(G.world);
+        // buildDungeon() already hands the new world and its validated start
+        // point to setWorld(), which places and registers the active player.
+        // There is no separate spawnPlayer method on the game controller.
         this._enteringDungeon = false;
         this.autosave();
       }
