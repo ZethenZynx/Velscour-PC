@@ -52,6 +52,14 @@ function lootAt(sx, sy) {
   return null;
 }
 
+/** A held attack must not repeat a dash. Resume the class's first ordinary
+ * attack skill after movement instead, while preserving normal assigned skills. */
+export function heldRepeatSkill(char, selected = SKILLS[char?.bar?.[0]]) {
+  if (!selected || !isMovementSkill(selected)) return selected || null;
+  const basic = SKILLS[`${char?.classId}.0.0`];
+  return basic && !isMovementSkill(basic) ? basic : null;
+}
+
 export const controls = {
   holdLeft: 0,
   leftCombatPress: false,
@@ -146,27 +154,37 @@ export const controls = {
       } else if (mouse.left) {
         this.holdLeft += dt;
         if (this.leftCombatPress) {
-          if (this.mode === 'attack' && p.castLock <= 0 && !p.attackTarget && !isMovementSkill(SKILLS[G.char.bar[0]])) {
-            if (isPlayerHostile(G.hover)) this.attack(G.hover, tx, ty);
+          if (this.mode === 'attack' && p.castLock <= 0 && !p.attackTarget) {
+            const selected = SKILLS[G.char.bar[0]];
+            if (isMovementSkill(selected)) {
+              if (!p.channel) this.repeatHeldAttack(tx, ty, 0);
+            } else if (isPlayerHostile(G.hover)) this.attack(G.hover, tx, ty);
             else this.useSlot(0, [tx, ty]);
           }
         } else {
           if (this.mode === 'move' && this.holdLeft > 0.12) {
             if (isPlayerHostile(G.hover) && this.holdLeft > 0.4) { this.mode = 'attack'; this.leftCombatPress = true; }
             else if (!p.moveTarget || dist(p.moveTarget[0], p.moveTarget[1], tx, ty) > 0.6) p.setMoveTarget(tx, ty);
-          } else if (this.mode === 'attack' && p.castLock <= 0 && !p.attackTarget && !isMovementSkill(SKILLS[G.char.bar[0]])) {
-            if (isPlayerHostile(G.hover)) this.attack(G.hover, tx, ty);
+          } else if (this.mode === 'attack' && p.castLock <= 0 && !p.attackTarget) {
+            const selected = SKILLS[G.char.bar[0]];
+            if (isMovementSkill(selected)) {
+              if (!p.channel) this.repeatHeldAttack(tx, ty, 0);
+            } else if (isPlayerHostile(G.hover)) this.attack(G.hover, tx, ty);
             else this.useSlot(0, [tx, ty]);
           }
         }
       }
       const id = G.char.bar[RMB];
       const sk = id && SKILLS[id];
-      if (mouse.rightPressed || (mouse.right && p.castLock <= 0 && !isMovementSkill(sk))) {
+      const repeatRight = mouse.right && p.castLock <= 0 && (!isMovementSkill(sk) || this.rightShiftPress);
+      if (mouse.rightPressed || repeatRight) {
         if (mouse.rightPressed) this.rightShiftPress = shift;
         if (id) {
           if (this.rightShiftPress) { p.lootTarget = null; p.interact = null; p.moveTarget = null; p.path = null; p.attackTarget = null; this.mode = 'attack'; }
-          p.moveTarget = null; this.useSlotAt(RMB, tx, ty);
+          p.moveTarget = null;
+          if (repeatRight && this.rightShiftPress && isMovementSkill(sk)) {
+            if (!p.channel) this.repeatHeldAttack(tx, ty, RMB);
+          } else this.useSlotAt(RMB, tx, ty);
         }
       }
     }
@@ -210,5 +228,15 @@ export const controls = {
     if (sk.kind === 'melee') p.tryUseSkill(sk, target.x, target.y, target);
     else p.tryUseSkill(sk, target ? target.x : tx, target ? target.y : ty, target);
     p.face(angleTo(p.x, p.y, target.x, target.y));
+  },
+
+  repeatHeldAttack(tx, ty, slot = 0) {
+    const p = G.player, id = G.char?.bar?.[slot], selected = id && SKILLS[id];
+    const sk = heldRepeatSkill(G.char, selected);
+    if (!p || !sk) return false;
+    const target = isPlayerTargetable(G.hover) ? G.hover : null;
+    return sk.kind === 'melee' && target
+      ? p.tryUseSkill(sk, target.x, target.y, target)
+      : p.tryUseSkill(sk, target ? target.x : tx, target ? target.y : ty, target);
   },
 };

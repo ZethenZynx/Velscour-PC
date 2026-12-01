@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { audioDiagnosticStats, setAudioDiagnosticSink, sfx } from '../../src/core/audio.js';
 import { Dash, cursorDashLength } from '../../src/game/hazards.js';
-import { SKILLS, isMovementSkill } from '../../src/data/skills.js';
+import { SKILLS, CLASS_SKILLS, isMovementSkill } from '../../src/data/skills.js';
+import { heldRepeatSkill } from '../../src/game/controls.js';
 import { TileMap } from '../../src/world/map.js';
 
 const files = await Promise.all([
@@ -22,6 +23,12 @@ assert.equal(thunderWav.readUInt32LE(dataOffset + 4) / (sampleRate * channels * 
   'the thunder_crack asset responsible for the post-combat tail is six seconds long');
 const movementSkills = Object.values(SKILLS).filter(isMovementSkill);
 assert.ok(movementSkills.length >= 30, 'movement ability audit covers registered class skill data');
+for (const [classId, skills] of Object.entries(CLASS_SKILLS)) {
+  const movement = skills.find(isMovementSkill), basic = SKILLS[`${classId}.0.0`];
+  assert.ok(basic && !isMovementSkill(basic), `${classId} has a non-movement attack for held-input recovery`);
+  if (movement) assert.equal(heldRepeatSkill({ classId, bar: [movement.id] }, movement)?.id, basic.id,
+    `${classId} resumes its ordinary attack after a held movement-skill activation`);
+}
 assert.ok(movementSkills.some((skill) => skill.classId === 'paladin' && skill.kind === 'dash'));
 assert.ok(movementSkills.some((skill) => skill.classId === 'rogue' && skill.kind === 'dash'));
 assert.ok(movementSkills.some((skill) => skill.classId === 'ninja' && skill.kind === 'dash'));
@@ -113,10 +120,11 @@ const blockedPlayer = { x: 1.5, y: 2.5, r: 0.25, isPlayer: true };
 assert.equal(tileMap.moveStraight(blockedPlayer, 2, 0.8), true, 'actual map collision advances to the nearest valid body position');
 assert.ok(blockedPlayer.x < 3 && blockedPlayer.y > 2.5, 'a blocked straight move stops safely at the wall without passing through it');
 assert.equal(tileMap.positionFree(blockedPlayer, blockedPlayer.x, blockedPlayer.y), true, 'the blocked movement endpoint remains collision-valid');
-assert.match(mapSource, /moveDash\(e, dx, dy\)/, 'cursor dashes use the dedicated collision-safe sliding movement');
+assert.match(mapSource, /moveDash\(e, dx, dy\)[\s\S]*?moveStraight\(e, dx, dy, false, null\)/,
+  'cursor dashes use the shared swept straight movement without wall-following');
 
-// Direct walls stop at the last valid body position; diagonal movement projects onto a
-// wall and can follow its edge, pass around an open end, fit a corridor, and respect bounds.
+// Direct and diagonal walls stop at the last valid body position. A dash does not
+// search along a wall for a corner; open corridors and map bounds remain valid.
 const directWallMap = new TileMap(10, 7); directWallMap.t.fill(1);
 for (let y = 0; y < directWallMap.h; y++) directWallMap.block[y * directWallMap.w + 4] = 1;
 const direct = runTileDash(directWallMap, [2.5, 3.5], [9, 3.5]);
@@ -128,11 +136,12 @@ assert.ok(directWallMap.positionFree(lowFps.player, lowFps.player.x, lowFps.play
 assert.ok(lowFps.player.x <= 3.84, 'frame-time spikes cannot tunnel a dash through the wall');
 assert.equal(lowFps.player.channel, null, 'a dash obstructed during a frame spike releases its movement channel');
 const sliding = runTileDash(directWallMap, [2.5, 1.5], [8, 6]);
-assert.ok(sliding.player.x <= 3.84 && sliding.player.y > 2, 'angled dash slides along a wall without crossing it');
+assert.ok(sliding.player.x <= 3.84 && sliding.player.y > 1.5, 'angled dash reaches its collision point without crossing the wall');
+assert.equal(sliding.player.channel, null, 'diagonal wall contact ends the dash rather than dragging along the wall');
 const cornerMap = new TileMap(10, 9); cornerMap.t.fill(1);
 for (let y = 0; y < 3; y++) cornerMap.block[y * cornerMap.w + 4] = 1;
 const corner = runTileDash(cornerMap, [2.5, 1.5], [8, 7]);
-assert.ok(corner.player.x > 4 && corner.player.y > 3.16, 'dash can continue around an open wall corner after sliding');
+assert.ok(corner.player.x <= 3.84 && corner.player.y < 3, 'dash ends on the near side rather than seeking the distant open corner');
 const corridorMap = new TileMap(10, 5);
 for (let x = 1; x < 9; x++) corridorMap.t[2 * corridorMap.w + x] = 1;
 const corridor = runTileDash(corridorMap, [1.5, 2.5], [8.5, 2.5]);
@@ -144,12 +153,12 @@ assert.ok(boundary.player.x >= 0.16 && boundary.player.x < 0.3, 'dash stops at m
 // Mouse target selection keeps the cursor tile for movement skills; ordinary movement kinds
 // are centralized, while special skills still inspect the same cursor coordinates.
 assert.match(controls, /if \(isMovementSkill\(sk\)\)[\s\S]*?p\.tryUseSkill\(sk, tx, ty, null\);[\s\S]*?return;/);
-assert.match(controls, /!isMovementSkill\(SKILLS\[G\.char\.bar\[0\]\]\)/, 'held mouse attacks cannot repeatedly activate a movement skill');
+assert.match(controls, /heldRepeatSkill\(G\.char, selected\)/, 'held mouse attacks resume with an ordinary class attack instead of repeating a movement skill');
 assert.match(controls, /input\.down\(k\) && p\.castLock <= 0 && !isMovementSkill\(sk\)/, 'held hotkeys cannot repeat movement skills');
 assert.match(skillrun, /cursorDashLength\(p\.x, p\.y, tx, ty, 5 \* \(m\.range \?\? 1\)\)/);
 assert.match(playerSource, /sk\.kind === 'dash' && \(!Number\.isFinite\(tx\).*?dist\(this\.x, this\.y, tx, ty\) <= 0\.05\)/,
   'zero-length and invalid dash requests do not spend a charge');
-assert.match(mapSource, /moveStraight\(e, dx, dy, ghost = false\)/);
+assert.match(mapSource, /moveStraight\(e, dx, dy, ghost = false, metric = 'straight'\)/);
 assert.match(skilldata, /Swashbuckle\|dash\|/);
 assert.match(skilldata, /Crossing Blades\|dash\|/);
 assert.match(rogue, /case 'backstab': return backstab\(p, sk, tx, ty, C, ambush\)/,

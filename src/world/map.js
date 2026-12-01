@@ -259,7 +259,7 @@ export class TileMap {
   }
 
   /** Collision trace for fixed-vector abilities. Returns the furthest safe point. */
-  traceMovement(e, dx, dy) {
+  traceMovement(e, dx, dy, metric = 'trace') {
     const d = Math.hypot(dx, dy);
     if (!d || !this.positionFree(e, e.x, e.y)) return { x: e.x, y: e.y, distance: 0, blocked: !!d };
     const steps = Math.max(1, Math.ceil(d / 0.06)), sx = dx / steps, sy = dy / steps;
@@ -279,7 +279,7 @@ export class TileMap {
       x += sx; y += sy; moved += Math.hypot(sx, sy);
     }
     const blocked = moved + 1e-6 < d;
-    notePlayerMovement(e, 'trace', d, moved, blocked);
+    if (metric) notePlayerMovement(e, metric, d, moved, blocked);
     return { x, y, distance: moved, blocked };
   }
 
@@ -407,69 +407,22 @@ export class TileMap {
     return true;
   }
 
-  /**
-   * Move a cursor-directed dash in small collision-safe steps. Unlike moveStraight,
-   * a blocked diagonal step may continue along its clear axis so the actor slides
-   * along walls and around corners. Returns the distance actually travelled.
-   */
-  dashPositionFree(e, x, y, from, r) {
-    return this.positionFree(e, x, y, from);
-  }
-  dashStep(e, dx, dy, r) {
-    if (!dx && !dy) return 0;
-    const from = this.hgt ? this.tileIdx(e.x, e.y) : undefined;
-    if (!this.dashPositionFree(e, e.x + dx, e.y + dy, from, r)) return 0;
-    e.x += dx; e.y += dy;
-    this.rememberPosition(e);
-    return Math.hypot(dx, dy);
-  }
+  /** Move a cursor-directed dash along its locked vector. A collision ends the
+   * current dash segment at the nearest body-safe point; it cannot turn into a
+   * wall-following search that drags the player toward a distant corner. */
   moveDash(e, dx, dy) {
     const distance = Math.hypot(dx, dy);
     if (!distance) return 0;
     if (!this.positionFree(e, e.x, e.y)) { this.recoverEmbedded(e); return 0; }
-    const steps = Math.max(1, Math.ceil(distance / 0.06));
-    const sx = dx / steps, sy = dy / steps, r = bodyR(e);
-    let travelled = 0;
-
-    for (let i = 0; i < steps; i++) {
-      const ox = e.x, oy = e.y;
-      const moved = this.dashStep(e, sx, sy, r);
-      if (moved) { travelled += moved; continue; }
-
-      // The intended diagonal is blocked. Try its dominant axis first, then the
-      // remaining axis; each tested position uses the same body and height rules.
-      const xFirst = Math.abs(sx) >= Math.abs(sy);
-      const first = xFirst ? this.dashStep(e, sx, 0, r) : this.dashStep(e, 0, sy, r);
-      const second = xFirst ? this.dashStep(e, 0, sy, r) : this.dashStep(e, sx, 0, r);
-      if (first || second) {
-        travelled += Math.hypot(e.x - ox, e.y - oy);
-        continue;
-      }
-
-      // Approach a hard wall to the closest valid point rather than stopping one
-      // full substep early. This remains bounded to the current substep.
-      let lo = 0, hi = 1;
-      const from = this.hgt ? this.tileIdx(e.x, e.y) : undefined;
-      for (let j = 0; j < 8; j++) {
-        const mid = (lo + hi) * 0.5;
-        if (this.dashPositionFree(e, ox + sx * mid, oy + sy * mid, from, r)) lo = mid;
-        else hi = mid;
-      }
-      if (lo > 0.02) {
-        e.x = ox + sx * lo; e.y = oy + sy * lo;
-        this.rememberPosition(e);
-        travelled += Math.hypot(e.x - ox, e.y - oy);
-      }
-      // No collision-free position remains in this direction; later substeps
-      // would repeat the same blocked work and are intentionally skipped.
-      break;
-    }
+    const startX = e.x, startY = e.y;
+    this.moveStraight(e, dx, dy, false, null);
+    const travelled = Math.hypot(e.x - startX, e.y - startY);
     notePlayerMovement(e, 'dash', distance, travelled, travelled + 1e-5 < distance);
     return travelled;
   }
 
-  /** Move along one fixed vector without wall sliding. Cursor-directed Dash uses moveDash above; this preserves fixed-vector movement for other callers. */
-  moveStraight(e, dx, dy, ghost = false) {
+  /** Move along one fixed vector without wall sliding. */
+  moveStraight(e, dx, dy, ghost = false, metric = 'straight') {
     const d = Math.hypot(dx, dy);
     if (!d) return false;
     const startX = e.x, startY = e.y;
@@ -499,7 +452,7 @@ export class TileMap {
     }
     if (moved) this.rememberPosition(e);
     const travelled = Math.hypot(e.x - startX, e.y - startY);
-    notePlayerMovement(e, 'straight', d, travelled, travelled + 1e-5 < d);
+    if (metric) notePlayerMovement(e, metric, d, travelled, travelled + 1e-5 < d);
     return moved;
   }
 

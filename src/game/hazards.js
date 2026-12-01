@@ -15,6 +15,7 @@ import { drawCoilWyrms } from '../gfx/dragons3d.js';
 import { screenAngle } from '../gfx/vfx.js';
 import { hit, aoe, chainHit, leechHeal } from './combat.js';
 import { bodyR } from '../world/map.js';
+import { developerRecordingActive, recordDeveloperEvent } from '../core/developer-session.js';
 import { spellOf, fxArea, fxDelayed, fxFoe, SHAPES, fxGen } from '../gfx/spellfx.js';
 import { castOrigin } from '../gfx/heldart.js';
 import { castFlare } from '../gfx/fxkit.js';
@@ -827,6 +828,7 @@ export function cursorDashLength(x, y, tx, ty, maxDistance) {
   if (![x, y, tx, ty, maxDistance].every(Number.isFinite)) return 0;
   return Math.min(Math.max(0, maxDistance), Math.hypot(tx - x, ty - y));
 }
+let DASH_INSTANCE_SERIAL = 0;
 export class Dash {
   constructor(o) {
     Object.assign(this, { t: 0, speed: 16, w: 0.9, n: 1, o: {} }, o);
@@ -836,24 +838,77 @@ export class Dash {
     this.ang = Number.isFinite(this.ang) ? this.ang : (this.src.facing || 0);
     this.segments = Math.max(1, Math.floor(Number(this.n) || 1));
     this.segmentLen = Math.max(0, Number(this.len) || 0) / this.segments;
+    this.totalDistance = this.segmentLen * this.segments;
+    this.maxDuration = this.totalDistance / Math.max(0.01, Number(this.speed) || 16) + 0.1;
+    this.instanceId = ++DASH_INSTANCE_SERIAL;
+    this.travelledTotal = 0;
     this.start(this.ang, this.segmentLen, true);
+    this._diagnostic('player-movement-ability-started', { reason: 'activated' });
+  }
+  _diagnostic(type, extra = {}) {
+    const s = this.src;
+    if (!s?.isPlayer || !developerRecordingActive()) return;
+    recordDeveloperEvent(type, {
+      movementId: this.instanceId,
+      ability: this.o?.sk || 'dash',
+      characterClass: s.classId || s.char?.classId || null,
+      start: { x: Number(this.startX?.toFixed?.(3) ?? s.x), y: Number(this.startY?.toFixed?.(3) ?? s.y) },
+      intendedDestination: { x: Number((this.startX + Math.cos(this.ang) * this.totalDistance).toFixed(3)), y: Number((this.startY + Math.sin(this.ang) * this.totalDistance).toFixed(3)) },
+      position: { x: Number(s.x.toFixed(3)), y: Number(s.y.toFixed(3)) },
+      lastValid: s._lastValidMap === this.world?.map ? { x: Number(s._lastValidX.toFixed(3)), y: Number(s._lastValidY.toFixed(3)) } : null,
+      direction: Number(this.ang.toFixed(4)), speed: Number(this.speed) || 0,
+      intendedDurationSeconds: Number(this.maxDuration.toFixed(3)), elapsedSeconds: Number(this.t.toFixed(3)),
+      intendedDistance: Number(this.totalDistance.toFixed(3)), travelledDistance: Number(this.travelledTotal.toFixed(3)),
+      collisionPosition: extra.reason === 'obstacle' ? { x: Number((this.collisionPoint?.[0] ?? s.x).toFixed(3)), y: Number((this.collisionPoint?.[1] ?? s.y).toFixed(3)) } : null,
+      collisionNormal: extra.collisionNormal || this.collisionNormal || null,
+      activeState: extra.activeState || { moving: !!s.moving, channel: s.channel?.constructor?.name || null, castLock: Number(s.castLock) || 0, queuedCast: !!s.queued, lunge: Number(s.lunge) || 0, z: Number(s.z) || 0 },
+      wallSlideDistance: 0,
+      terminationReason: extra.reason || null,
+      controlRestored: s.channel !== this,
+    }, 'movement-ability');
   }
   start(ang, len, initial = false) {
     // Lock the activation vector for the whole dash. A moving enemy cannot steer it mid-flight.
     if (initial) this.ang = ang;
     this.left = len; this.src.face(this.ang);
-    if (initial) this.src.invuln = Math.max(this.src.invuln || 0, (this.segmentLen * this.segments) / this.speed + 0.05);
+    if (initial) {
+      this.startX = this.src.x; this.startY = this.src.y;
+      this.src.invuln = Math.max(this.src.invuln || 0, this.maxDuration - 0.05);
+    }
+  }
+  finish(reason, detonate = true) {
+    const s = this.src;
+    if (this.done) return false;
+    const activeState = { moving: !!s.moving, channel: s.channel?.constructor?.name || null,
+      castLock: Number(s.castLock) || 0, queuedCast: !!s.queued, lunge: Number(s.lunge) || 0, z: Number(s.z) || 0 };
+    this.done = true;
+    if (s.channel === this) {
+      s.channel = null;
+      s.moving = false;
+      s.lunge = 0;
+    }
+    if (reason !== 'distance') this._diagnostic('player-movement-ability-terminated', { reason, activeState });
+    if (detonate && this.exp) explode(this.world, s, s.x, s.y, 1.5, this.dmg, this.el, this.o, 'explosion');
+    return false;
   }
   update(dt) {
     const s = this.src;
-    if (s.dead) { if (s.channel === this) s.channel = null; return false; }
-    if (s.channel !== this) { s.moving = false; return false; }
+    if (s.dead) return this.finish('death', false);
+    if (s.channel !== this) return this.finish('interrupted', false);
     this.t += dt;
+    if (this.t - dt >= this.maxDuration) return this.finish('duration-limit');
     const step = Math.min(this.left, this.speed * dt);
-    const travelled = step > 0 ? this.world.map.moveDash(s, Math.cos(this.ang) * step, Math.sin(this.ang) * step) : 0;
+    let travelled = 0;
+    try {
+      travelled = step > 0 ? this.world.map.moveDash(s, Math.cos(this.ang) * step, Math.sin(this.ang) * step) : 0;
+    } catch (error) {
+      this.finish('collision-error', false);
+      throw error;
+    }
     const moved = travelled > 1e-5;
     if (moved) {
       this.left = Math.max(0, this.left - travelled);
+      this.travelledTotal += travelled;
       s.moving = true;
       spawn({ type: 'glow', x: s.x, y: s.y, z: 24, life: 0.3, size: 7, size1: 0, color: this.E.glow, add: true });
       if (this.fx === 'fire') burst(s.x, s.y, 10, 'fire', 2, 1);
@@ -864,8 +919,8 @@ export class Dash {
       hit(s, c, roll(this.dmg), this.el, { ...this.o, ang: this.ang });
       addEffect(new Slash(c.x, c.y, this.ang, 1.4, 0.8, 0.18, this.E.glow, { width: 7 }));
     }
-    if (this.left <= 0.01 || !moved) {
-      if (this.exp) explode(this.world, s, s.x, s.y, 1.5, this.dmg, this.el, this.o, 'explosion');
+    const obstructed = step > 0 && travelled + 1e-4 < step;
+    if (this.left <= 0.01 || !moved || obstructed || this.t >= this.maxDuration) {
       // Multi-part dashes share one total cursor-directed distance. Walls end the sequence;
       // do not acquire enemies or introduce a random replacement vector.
       if (this.left <= 0.01 && moved && --this.segments > 0) {
@@ -873,9 +928,19 @@ export class Dash {
         this.start(this.ang, this.segmentLen);
         return true;
       }
-      s.channel = null;
-      s.moving = false;
-      return false;
+      let reason = obstructed ? 'obstacle' : !moved ? 'no-progress' : this.t >= this.maxDuration ? 'duration-limit' : 'distance';
+      if (obstructed) {
+        const probe = 0.025, nx = Math.cos(this.ang), ny = Math.sin(this.ang), normals = [];
+        if (Math.abs(nx) > 0.1 && !this.world.map.positionFree(s, s.x + Math.sign(nx) * probe, s.y)) normals.push([-Math.sign(nx), 0]);
+        if (Math.abs(ny) > 0.1 && !this.world.map.positionFree(s, s.x, s.y + Math.sign(ny) * probe)) normals.push([0, -Math.sign(ny)]);
+        if (normals.length) {
+          const x = normals.reduce((sum, v) => sum + v[0], 0), y = normals.reduce((sum, v) => sum + v[1], 0), l = Math.hypot(x, y) || 1;
+          this.collisionNormal = [Number((x / l).toFixed(3)), Number((y / l).toFixed(3))];
+        } else this.collisionNormal = [Number((-nx).toFixed(3)), Number((-ny).toFixed(3))];
+        this.collisionPoint = [Number(s.x.toFixed(3)), Number(s.y.toFixed(3))];
+      }
+      if (!moved && !obstructed) reason = 'no-progress';
+      return this.finish(reason);
     }
     return true;
   }
