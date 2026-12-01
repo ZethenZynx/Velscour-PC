@@ -112,11 +112,26 @@ const interrupted = { channel: {}, castLock: 2, castFree: true, queued: { skill:
   lunge: 1, attackAnimT: 0.5, moving: true, moveVec: [1, 0], moveTarget: [9, 9], path: [[8, 8]],
   pathFor: '8,8', attackTarget: {}, interact: {}, lootTarget: {}, cooldowns: { dash: 4 }, mana: 20 };
 assert.equal(clearInterruptedMovement(interrupted), true);
-for (const key of ['channel', 'queued', 'moveTarget', 'path', 'pathFor', 'attackTarget', 'interact', 'lootTarget']) assert.equal(interrupted[key], null, `${key} is cleared after recovery`);
-assert.equal(interrupted.castLock, 0); assert.equal(interrupted.castFree, false); assert.equal(interrupted.z, 0);
+for (const key of ['moveTarget', 'path', 'pathFor']) assert.equal(interrupted[key], null, `${key} is cleared after recovery`);
+assert.equal(interrupted.channel.constructor, Object, 'unrelated channel state is preserved');
+assert.equal(interrupted.queued.skill, 'stale', 'queued actions remain available after positional recovery');
+assert.equal(interrupted.castLock, 2, 'legitimate casting restrictions are not bypassed');
+assert.equal(interrupted.castFree, true, 'legitimate free-cast state is preserved');
+assert.equal(interrupted.z, 20, 'non-movement elevation state is not reset');
+assert.equal(interrupted.attackTarget != null, true, 'combat target selection is preserved');
+assert.equal(interrupted.interact != null, true, 'interaction intent is preserved');
+assert.equal(interrupted.lootTarget != null, true, 'loot intent is preserved');
 assert.equal(interrupted.moving, false); assert.deepEqual(interrupted.moveVec, [0, 0]);
 assert.equal(interrupted.cooldowns.dash, 4, 'movement recovery does not reset ability cooldowns');
 assert.equal(interrupted.mana, 20, 'movement recovery does not grant resources');
+const movementLock = { movementAbility: true, constructor: { name: 'Dash' } };
+const movementInterrupted = { channel: movementLock, castLock: 0.5, castFree: false, queued: { skill: 'next' },
+  z: 18, leaping: true, lunge: 1, moving: true, moveVec: [1, 0], moveTarget: [4, 4], path: [[3, 3]] };
+clearInterruptedMovement(movementInterrupted, { releaseMovementChannel: true });
+assert.equal(movementInterrupted.channel, null, 'an explicitly owned movement channel is released');
+assert.equal(movementInterrupted.z, 0); assert.equal(movementInterrupted.leaping, false); assert.equal(movementInterrupted.lunge, 0);
+assert.equal(movementInterrupted.castLock, 0.5, 'movement cleanup preserves unrelated cast locks');
+assert.deepEqual(movementInterrupted.queued, { skill: 'next' }, 'movement cleanup preserves queued casts');
 
 const movedFromInvalid = actor(4.8, 4.5, 0.3);
 movedFromInvalid.x = 4.7; recovery.rememberPosition(movedFromInvalid); movedFromInvalid.x = 4.8;
@@ -149,7 +164,9 @@ for (let i = 0; i < 5; i++) {
 assert.match(mapSource, /circle-vs-cell overlap/, 'shared map collision uses exact body-to-cell geometry');
 assert.match(mapSource, /recoverEmbedded\(e, maxDistance = 3\)/, 'all players can use bounded embedded-position recovery');
 assert.match(playerSource, /recoverEmbedded\?\.\(this\)/, 'player update checks and recovers an invalid location automatically');
-assert.match(playerSource, /clearInterruptedMovement\(this\)/, 'recovery releases channel, cast lock, and stale input together');
+assert.match(playerSource, /clearInterruptedMovement\(this, \{ releaseMovementChannel: true \}\)/, 'recovery clears stale movement input after restoring a safe position');
+assert.match(playerSource, /movement\.finish\('position-recovery', false\)/, 'an embedded Dash is terminated through its own lifecycle');
+assert.match(playerSource, /releaseMovementChannel: true/, 'only a channel marked as movement-owned is released by collision recovery');
 assert.match(skillSource, /const safe = \(x, y\) => w\.map\.positionFree\(p, x, y\) && canLand\(x, y\)/,
   'Blink preserves teleport behavior but only chooses a full-body-safe landing');
 assert.match(rogueSource, /w\.map\.positionFree\(p, x, y\).*w\.map\.los/,
