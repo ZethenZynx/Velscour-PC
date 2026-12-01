@@ -136,7 +136,7 @@ export function buildSea3D(o = {}) {
   const sea = SEA.buildSea(scene, { size: 320, seg: few ? 120 : 190, level: WL, weather, low: few });
   // she is under way: the water streams astern past her (the swell keeps its own heading)
   sea.U.wCurrent.value.set(0.12, 1.25);
-  S = { scene, sea, weather, hemi, amb, sun, t: 0, boats: [], rigSets: [], planks: [], glows: [], lightSrc: [], pool: [], ropes: [], fx: [], tex: new Map(), sky: [new T.Color(s0), new T.Color(s1)],
+  S = { scene, sea, weather, owner: o.owner || null, hemi, amb, sun, t: 0, boats: [], rigSets: [], planks: [], glows: [], lightSrc: [], pool: [], ropes: [], fx: [], tex: new Map(), sky: [new T.Color(s0), new T.Color(s1)],
     foam: [], foamRecords: [], nearLights: [],
     crewTint: new T.Color(CREW_TINT[weather] || 0xffffff), fogK: weather === 'fog' ? 1 : 0 };
   if (S.fogK) scene.fog = new T.Fog(0xc6d0d4, 50, 200);

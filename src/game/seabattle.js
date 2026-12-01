@@ -240,7 +240,7 @@ export function createSeaBattle(world, gen, biome, depth, opts, onSuccess) {
       ctx.fillStyle = g; ctx.fillRect(0, 0, Wd, Hd);
     },
   };
-  buildSea3D({ weather: v.weather });
+  buildSea3D({ weather: v.weather, owner: world });
   seaPortal(0, 0.55);
 
   // ------------------------------------------------------------------ boats

@@ -12,18 +12,20 @@ import { HUD } from '../ui/hud.js';
 import { keepTileSets } from '../core/assets.js';
 import { FINAL_DEPTH } from '../data/depth.js';
 import { recordDeveloperDiagnosticEvent } from '../core/developer-diagnostics.js';
+import { findReachableInteractableSpot } from '../core/interactable-hit.js';
 
 export const HEARTH_FILL = 600; // seconds in the dungeon to refill (10 minutes)
 const CHANNEL = 1.6; // seconds of swirling light before the hero is carried home
 
 let channel = null; // { t, world, startX, startY, effects } while the stone is being invoked
 let activeHearth = null; // { dungeonWorld, dungeonX, dungeonY, dungeonPortal, townPortal, townWorld, depth }
+let finishing = false;
 let returning = false;
 
 /** Meter 0..1; a hero who has never used the stone starts with it full. */
 export const hearthOf = (c = G.char) => (c ? (c.hearth ?? 1) : 0);
 const inDungeon = () => !!G.world && G.world.kind === 'dungeon' && !!G.player && !G.player.dead;
-export const hearthReady = () => !!G.char && hearthOf() >= 1 && inDungeon();
+export const hearthReady = () => !!G.char && !finishing && hearthOf() >= 1 && inDungeon();
 export const hearthChanneling = () => !!channel;
 export const hearthPortalActive = () => !!activeHearth;
 export const getActiveHearth = () => activeHearth;
@@ -75,15 +77,24 @@ export function hearthTick(dt) {
   // Keep town portal present if activeHearth is open in town
   if (activeHearth) {
     if (G.world?.kind === 'town') {
+      let placementFailed = false;
       if (activeHearth.townWorld && activeHearth.townWorld !== G.world) {
-        const position = findPortalPosition(G.world, G.player);
+        // A congested/randomized town can have no valid pad on its first
+        // frame. Retry periodically rather than running pathfinding every
+        // frame, and never copy the old town coordinates into the new town.
+        const now = Date.now();
+        const position = activeHearth.placementRetryAt > now ? null : findPortalPosition(G.world, G.player);
         if (position) {
           const oldPortals = activeHearth.townWorld.portals || [];
           const oldIndex = oldPortals.indexOf(activeHearth.townPortal);
           if (oldIndex >= 0) oldPortals.splice(oldIndex, 1);
           [activeHearth.townPortal.x, activeHearth.townPortal.y] = position;
           activeHearth.townWorld = G.world;
+          activeHearth.placementRetryAt = 0;
+          activeHearth.placementFailureTown = null;
         } else {
+          placementFailed = true;
+          activeHearth.placementRetryAt = now + 2000;
           const key = G.world.townId || G.world.biome?.id || G.world.id || 'town';
           if (activeHearth.placementFailureTown !== key) {
             activeHearth.placementFailureTown = key;
@@ -91,13 +102,12 @@ export function hearthTick(dt) {
               townId: String(key).slice(0, 100), depth: Number(activeHearth.depth) || null,
             }, 'error');
           }
-          const oldPortals = activeHearth.townWorld.portals || [];
-          const oldIndex = oldPortals.indexOf(activeHearth.townPortal);
-          if (oldIndex >= 0) oldPortals.splice(oldIndex, 1);
-          return;
+          // Keep the old portal reference intact until a valid replacement is
+          // found. A transiently obstructed randomized town must not destroy
+          // the only route back to the suspended dungeon.
         }
       }
-      if (!G.world.portals.includes(activeHearth.townPortal)) {
+      if (!placementFailed && !G.world.portals.includes(activeHearth.townPortal)) {
         G.world.portals.push(activeHearth.townPortal);
       }
     } else if (G.world?.kind === 'dungeon' && G.world !== activeHearth.dungeonWorld) {
@@ -140,7 +150,7 @@ export function hearthTick(dt) {
 
 /** The button / H key: begin the trip home. */
 export function useHearth() {
-  if (channel || !hearthReady()) {
+  if (channel || finishing || !hearthReady()) {
     if (!channel && G.char && G.world?.kind === 'dungeon' && hearthOf() < 1) {
       const s = hearthSecondsLeft();
       UI.log(`The Hearthstone is still cold: ready in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.`, '#8aa8c0');
@@ -172,12 +182,21 @@ export function useHearth() {
 }
 
 async function finish() {
+  if (finishing) return;
   const p = G.player, w = G.world;
   channel = null;
   if (!p || !w) return;
   const dungeonX = p.x, dungeonY = p.y, dungeonWorld = w, depth = w.depth;
+  const departure = { x: p.x, y: p.y, z: Number(p.z) || 0, facing: Number(p.facing) || 0,
+    cameraX: Number(camera.x) || 0, cameraY: Number(camera.y) || 0 };
   const character = G.char, oldHearth = hearthOf(character), townTransition = G.game?.enterTown;
   if (!character || typeof townTransition !== 'function') return;
+  finishing = true;
+  const townEntryKeys = ['depth', 'lastTown', 'townVisitCount', 'visitedAct2Town', 'visitedAct3Town', 'visitedAct4Town',
+    'act2AutoTravelDone', 'act3AutoTravelDone', 'act4AutoTravelDone'];
+  const oldTownEntry = Object.fromEntries(townEntryKeys.map((key) => [key, {
+    present: Object.prototype.hasOwnProperty.call(character, key), value: character[key],
+  }]));
   closeHearthPortals();
   G.hearthSuspendedWorld = dungeonWorld;
   try {
@@ -207,7 +226,9 @@ async function finish() {
       use: () => { void returnFromHearth(); },
     };
     (townWorld.portals ||= []).push(townPortal);
-    activeHearth = { dungeonWorld, dungeonX, dungeonY, dungeonPortal, townPortal, townWorld, townX: p.x, townY: p.y, depth };
+    activeHearth = { dungeonWorld, dungeonX, dungeonY, departure, dungeonPortal, townPortal, townWorld,
+      townX: p.x, townY: p.y, depth, characterId: character.id || character.uid || character.name || null,
+      instanceId: `hearth-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` };
     character.hearth = 0;
     // Hearthstone is a location transition only. It must not mark the current
     // floor clear or advance campaign/endgame progression.
@@ -220,51 +241,81 @@ async function finish() {
     const logLabel = isExploration ? `Unbound Floor ${uFloor}`
       : (dungeonWorld.unbound ? 'Velscour Unbound' : `Depth ${depth || 1}`);
     UI.log(`A portal to <b>${logLabel}</b> remains open in town.`, '#9fe4ff');
+    recordDeveloperDiagnosticEvent('hearthstone-portal-created', {
+      characterId: String(activeHearth.characterId || '').slice(0, 100), instanceId: activeHearth.instanceId,
+      dungeonWorldId: String(dungeonWorld.id || '').slice(0, 100), biome: String(dungeonWorld.biome?.id || '').slice(0, 100),
+      mode: isExploration ? 'unbound-exploration' : dungeonWorld.unbound ? 'unbound' : dungeonWorld.endgameRun ? 'infinite-endgame' : 'campaign-or-special',
+      depth: Number(depth) || null, townId: String(townWorld.townId || townWorld.biome?.id || '').slice(0, 100),
+      departure: { x: departure.x, y: departure.y, z: departure.z }, townPosition: { x: tx, y: ty },
+      renderer: hearthRendererKind(dungeonWorld), dungeonSuspended: G.hearthSuspendedWorld === dungeonWorld,
+    }, 'info');
   } catch (error) {
     character.hearth = oldHearth;
-    G.hearthSuspendedWorld = null;
-    if (activeHearth?.dungeonWorld === dungeonWorld) closeHearthPortals();
-    else {
-      for (const target of [dungeonWorld, G.world]) if (target?.portals) target.portals = target.portals.filter((portal) => !portal.hearth);
+    if (G.char === character) for (const [key, saved] of Object.entries(oldTownEntry)) {
+      if (saved.present) character[key] = saved.value; else delete character[key];
     }
-    if (G.world !== dungeonWorld) {
+    for (const target of [dungeonWorld, G.world, activeHearth?.townWorld]) {
+      if (target?.portals) target.portals = target.portals.filter((portal) => !portal.hearth);
+    }
+    if (activeHearth?.dungeonWorld === dungeonWorld) activeHearth = null;
+    if (G.char === character && G.world !== dungeonWorld) {
       try { G.game.setWorld(dungeonWorld, [dungeonX, dungeonY], G.world); }
       catch (restoreError) { console.error('Hearthstone could not restore its departure world.', restoreError); }
     }
+    G.hearthSuspendedWorld = null;
     recordDeveloperDiagnosticEvent('hearthstone-transition-failed', {
-      stage: 'town-entry', depth: Number(depth) || null, biome: dungeonWorld.biome?.id || null,
+      stage: 'town-entry', characterId: String(character.id || character.uid || character.name || '').slice(0, 100),
+      instanceId: activeHearth?.instanceId || null, dungeonWorldId: String(dungeonWorld.id || '').slice(0, 100),
+      townId: String(G.world?.townId || G.world?.biome?.id || '').slice(0, 100),
+      departure: { x: departure.x, y: departure.y, z: departure.z }, renderer: hearthRendererKind(dungeonWorld),
+      depth: Number(depth) || null, biome: dungeonWorld.biome?.id || null,
       message: String(error?.message || error).slice(0, 500),
     }, 'error');
     console.error('Hearthstone could not complete the town transition.', error);
     UI.log('The Hearthstone could not open the town. Your charge and dungeon are preserved; try again.', '#ff8060');
     G.game?.autosave?.();
+  } finally {
+    finishing = false;
   }
 }
 
-function findPortalPosition(world, player) {
+export function findPortalPosition(world, player) {
   const map = world?.map;
-  if (!map || !player) return null;
+  if (!map || !player || typeof map.walkable !== 'function' || typeof map.circleFree !== 'function' || typeof map.findPath !== 'function') return null;
   const blocked = [...(world.portals || []), ...(world.npcs || []), ...(world.props || []), ...(world.buildings || [])]
     .filter((o) => Number.isFinite(o?.x) && Number.isFinite(o?.y));
-  const valid = (x, y) => map.walkable?.(x, y) && (map.circleFree ? map.circleFree(x, y, 0.38) : true)
-    && (!map.findPath || !!map.findPath(player.x, player.y, x, y, 9000, 0.34))
-    && blocked.every((o) => Math.hypot(x - o.x, y - o.y) >= 1.5);
-  for (const [x, y] of [[player.x - 1.5, player.y], [player.x + 1.5, player.y], [player.x, player.y - 1.5], [player.x, player.y + 1.5]]) {
-    if (valid(x, y)) return [x, y];
+  const start = [player.x, player.y];
+  const valid = (x, y) => map.walkable(x, y) && map.circleFree(x, y, 0.38)
+    && blocked.every((o) => Math.hypot(x - o.x, y - o.y) >= 1.5)
+    && !!map.findPath(start[0], start[1], x, y, 9000, 0.34);
+  // Search a deterministic spiral over a wider area than the original local
+  // guesses. Each returned point is walkable, collision-free and reachable.
+  for (let radius = 0; radius <= 12; radius += 1) {
+    for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+      if (radius && Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+      const x = Math.floor(player.x) + dx + 0.5, y = Math.floor(player.y) + dy + 0.5;
+      if (!valid(x, y)) continue;
+      // The anchor itself is a valid standing point and the path query above
+      // confirms the portal can be reached with ordinary player navigation.
+      return [x, y];
+    }
   }
-  for (let r = 1; r <= 5; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-    const x = Math.floor(player.x) + dx + 0.5, y = Math.floor(player.y) + dy + 0.5;
-    if (valid(x, y)) return [x, y];
-  }
-  const near = map.randomNear?.(player.x, player.y, 5);
-  return near && valid(...near) ? near : null;
+  return null;
 }
 
 export async function returnFromHearth() {
   if (!activeHearth || returning) return false;
   const hearth = activeHearth, { dungeonWorld, dungeonX, dungeonY, depth } = hearth;
   if (!G.game || !dungeonWorld || !G.world || G.world.kind !== 'town') return false;
+  const currentCharacterId = G.char?.id || G.char?.uid || G.char?.name || null;
+  if (hearth.characterId && currentCharacterId && hearth.characterId !== currentCharacterId) {
+    recordDeveloperDiagnosticEvent('hearthstone-transition-failed', {
+      stage: 'character-mismatch', depth: Number(depth) || null, worldId: String(dungeonWorld.id || '').slice(0, 100),
+    }, 'error');
+    return false;
+  }
   const returnTown = G.world, returnPosition = [G.player?.x ?? hearth.townX, G.player?.y ?? hearth.townY];
+  const startedAt = performance.now();
   returning = true;
   try {
     // Restore any released biome/3D renderer resources before handing control
@@ -273,14 +324,29 @@ export async function returnFromHearth() {
     if (activeHearth !== hearth || G.world !== returnTown) {
       throw new Error('The Hearthstone destination changed before the return could complete.');
     }
+    const dungeonMap = dungeonWorld.map;
+    let [restoreX, restoreY] = [dungeonX, dungeonY];
+    if (!dungeonMap?.walkable?.(restoreX, restoreY) || !dungeonMap?.circleFree?.(restoreX, restoreY, 0.38)) {
+      const nearby = findReachableInteractableSpot(dungeonMap, dungeonWorld.startPos || [dungeonX, dungeonY], dungeonX, dungeonY, 8, 0.25, 0.38);
+      if (!nearby) throw new Error('The saved departure position is no longer reachable in the suspended dungeon.');
+      [restoreX, restoreY] = nearby;
+    }
     if (G.game.reconcileDungeonWorld) G.game.reconcileDungeonWorld(dungeonWorld);
     const p = G.player;
     if (dungeonWorld.creatures && p) dungeonWorld.creatures = dungeonWorld.creatures.filter((c) => c !== p && !(c.summon && c.owner === p));
     keepTileSets(dungeonWorld.tileset);
     const townWorld = G.world, townX = p?.x ?? hearth.townX, townY = p?.y ?? hearth.townY;
     dungeonWorld._hearthResumePending = true;
-    G.game.setWorld(dungeonWorld, [dungeonX, dungeonY], townWorld);
+    G.game.setWorld(dungeonWorld, [restoreX, restoreY], townWorld);
     if (G.world !== dungeonWorld) throw new Error('The cached dungeon did not become the active world.');
+    if (hearth.departure) {
+      p.z = hearth.departure.z;
+      p.facing = hearth.departure.facing;
+      if (restoreX === dungeonX && restoreY === dungeonY) {
+        camera.x = hearth.departure.cameraX;
+        camera.y = hearth.departure.cameraY;
+      } else camera.follow(p.x, p.y, 0, true);
+    }
     await G.game.warmArt?.();
     if (dungeonWorld.endgameRun && !dungeonWorld.endgameRun.complete) G.game.startEndgameRunClock?.(dungeonWorld);
     addEffect(new Ring(dungeonX, dungeonY, 0.2, 3, 0.4, '#ffffff', 6));
@@ -293,6 +359,15 @@ export async function returnFromHearth() {
     playMusic('wilds', { delay: 2 });
     if (dungeonWorld.biome) setAmbience(dungeonWorld.biome.id);
     UI.log('Returned to the depths. The portals have closed.', '#9fe4ff');
+    recordDeveloperDiagnosticEvent('hearthstone-transition-restored', {
+      stage: 'complete', characterId: String(hearth.characterId || '').slice(0, 100), instanceId: hearth.instanceId || null,
+      depth: Number(depth) || null, worldId: String(dungeonWorld.id || '').slice(0, 100),
+      townId: String(returnTown.townId || returnTown.biome?.id || '').slice(0, 100),
+      sameInstance: G.world === dungeonWorld, renderer: hearthRendererKind(dungeonWorld),
+      departure: { x: hearth.departure?.x ?? dungeonX, y: hearth.departure?.y ?? dungeonY },
+      restored: { x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)), z: Number(p.z) || 0 },
+      elapsedMs: Math.round(performance.now() - startedAt),
+    }, 'debug');
     closeHearthPortals();
     return true;
   } catch (error) {
@@ -307,6 +382,11 @@ export async function returnFromHearth() {
     }
     recordDeveloperDiagnosticEvent('hearthstone-transition-failed', {
       stage: 'dungeon-resume', depth: Number(depth) || null, biome: dungeonWorld.biome?.id || null,
+      characterId: String(hearth.characterId || '').slice(0, 100), instanceId: hearth.instanceId || null,
+      worldId: String(dungeonWorld.id || '').slice(0, 100), townId: String(returnTown.townId || returnTown.biome?.id || '').slice(0, 100),
+      departure: { x: hearth.departure?.x ?? dungeonX, y: hearth.departure?.y ?? dungeonY },
+      renderer: hearthRendererKind(dungeonWorld), sameInstance: G.world === dungeonWorld,
+      suspendedInstanceRetained: G.hearthSuspendedWorld === dungeonWorld || activeHearth?.dungeonWorld === dungeonWorld,
       message: String(error?.message || error).slice(0, 500),
     }, 'error');
     console.error('Hearthstone could not restore the original dungeon.', error);
@@ -315,4 +395,14 @@ export async function returnFromHearth() {
   } finally {
     returning = false;
   }
+}
+
+function hearthRendererKind(world) {
+  if (world?.seaRun) return 'sea-3d';
+  if (world?.tower?.sp) return 'spires-3d';
+  if (world?.tower?.g) return 'tower-3d';
+  if (world?.cave?.cv) return 'cavern-3d';
+  if (world?.cave?.dv) return 'dunes-3d';
+  if (world?.cave?.av) return 'alpine-3d';
+  return '2d';
 }

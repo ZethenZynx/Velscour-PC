@@ -47,7 +47,7 @@ import { generateAct2Town, makeAct2TownTiles, ACT2_TOWN_NAME } from '../world/ac
 import { actSelectionRows, actFinaleExit, recordActFinaleProgress, act3Unlocked, act4Unlocked, campaignLoginTown } from './actselection.js';
 import { buildTessarielKeep } from './tessarielskeep.js';
 import { warmKeepHeroes } from './keepfolk.js';
-import { releaseKeepArt } from '../gfx/keepart.js';
+import { releaseKeepArt, loadKeepArt } from '../gfx/keepart.js';
 import { keepClear, keepDeath, keepBreach } from './keep.js';
 import { isCurrentWorldForArtRelease, shouldReleaseCastle3D, shouldReleaseTownSheets } from './levelart.mjs';
 import { generateOverworld } from '../world/overworld.js';
@@ -789,17 +789,17 @@ export const game = {
     if (login) {
       const home = campaignLoginTown(G.char);
       if (home === 'act4') return this.enterTessarielKeep({ preserveHearthPortals });
-      if (home === 'act3') return this.enterAct3Town();
-      if (home === 'act2') return this.enterAct2Town();
+      if (home === 'act3') return this.enterAct3Town(false, { preserveHearthPortals });
+      if (home === 'act2') return this.enterAct2Town(false, { preserveHearthPortals });
     }
     if (G.char?.lastTown === 'act4' && act4Unlocked(G.char)) {
       return this.enterTessarielKeep({ preserveHearthPortals });
     }
     if (G.char?.lastTown === 'act3' && act3Unlocked(G.char)) {
-      return this.enterAct3Town();
+      return this.enterAct3Town(false, { preserveHearthPortals });
     }
     if (G.char?.lastTown === 'act2' && G.char?.visitedAct2Town) {
-      return this.enterAct2Town();
+      return this.enterAct2Town(false, { preserveHearthPortals });
     }
     const old = G.world;
     const c = G.char;
@@ -887,8 +887,9 @@ export const game = {
     return true;
   },
 
-  async enterAct2Town(fromCheat = false) {
+  async enterAct2Town(fromCheat = false, { preserveHearthPortals = false } = {}) {
     this.restoreContactTravelState(G.world);
+    if (!preserveHearthPortals && G.world?.kind !== 'town') closeHearthPortals();
     const old = G.world;
     const c = G.char;
     if (c) {
@@ -991,8 +992,9 @@ export const game = {
     return true;
   },
 
-  async enterAct3Town(fromCheat = false) {
+  async enterAct3Town(fromCheat = false, { preserveHearthPortals = false } = {}) {
     this.restoreContactTravelState(G.world);
+    if (!preserveHearthPortals && G.world?.kind !== 'town') closeHearthPortals();
     const c = G.char;
     if (!c || !act3Unlocked(c)) return false;
     const old = G.world;
@@ -1056,8 +1058,10 @@ export const game = {
     c.lastTown = 'act4';
     c.visitedAct4Town = true;
     c.act4AutoTravelDone = true;
-    c.depth = Math.max(76, Number(c.depth) || 1);
-    if (!preserveHearthPortals) closeHearthPortals();
+    // Hearthstone is a visit to a safe town, not a campaign selection. Keep
+    // the replay depth selected in the dungeon when the Keep is the home town.
+    if (!preserveHearthPortals && !hearthPortalActive()) c.depth = Math.max(76, Number(c.depth) || 1);
+    if (!preserveHearthPortals && G.world?.kind !== 'town') closeHearthPortals();
     this.autosave();
     LoadingScreen.show({ title: "TESSARIEL'S KEEP", subtitle: 'Act IV', text: 'Opening the halls of the Sacred Flame.', progress: 25 });
     try {
@@ -1102,7 +1106,9 @@ export const game = {
       const fallbackAct2 = !!c.visitedAct2Town;
       c.lastTown = fallbackAct2 ? 'act2' : 'act1';
       UI.log("The road to Tessariel's Keep could not be opened. Your town save is unchanged.", '#ff8060');
-      if (fallbackAct2) void this.enterAct2Town(); else this.enterTown();
+      if (!preserveHearthPortals) {
+        if (fallbackAct2) void this.enterAct2Town(); else this.enterTown();
+      }
       return false;
     } finally {
       this._enteringTessarielKeep = false;
@@ -1794,36 +1800,58 @@ export const game = {
     if (!world || world.kind !== 'dungeon') throw new Error('The saved Hearthstone destination is unavailable.');
     keepTileSets(world.tileset);
     if (world.biome) await loadBiomeArt(world.biome);
+    if (world.keep) {
+      // Leaving Tessariel's Keep releases its rendered decor and baked atlas.
+      // Restore those assets for the exact cached world; do not rebuild its
+      // layout or replace its NPC, decoration, or progression state.
+      await loadKeepArt();
+      warmBaked(G.ctx);
+      warmKeepHeroes(world);
+    } else if (world.map?.castleVariant) {
+      const variant = CASTLE_VARIANTS.findIndex((entry) => entry.id === world.map.castleVariant);
+      if (variant < 0) throw new Error(`Unknown Castle renderer variant: ${world.map.castleVariant}`);
+      await loadCastle3D(variant);
+      if (!castle3dState(variant)) throw new Error('The Castle renderer was not restored for this dungeon instance.');
+      warmBaked(G.ctx);
+    } else if (world.map?.sky) {
+      await loadBaked('assets/tiles/skyship/');
+      if (!castle3dState()) throw new Error('The Sky Lanes renderer was not restored for this dungeon instance.');
+      warmBaked(G.ctx);
+    } else if (world.map?.c3struct) {
+      await loadCastle3D(0);
+      if (!castle3dState(0)) throw new Error('The baked architecture renderer was not restored for this dungeon instance.');
+      warmBaked(G.ctx);
+    }
     if (world.cave?.cv) {
       const variant = Math.max(0, CAVE_VARIANTS.indexOf(world.cave.cv.v));
       await loadCave3D(variant);
-      if (!caveScene()) await buildCave3D(world.cave.cv);
-      if (!caveScene()) throw new Error('The Depth\'s Edge Caverns renderer was not restored.');
+      if (caveScene()?.cv !== world.cave.cv) await buildCave3D(world.cave.cv);
+      if (caveScene()?.cv !== world.cave.cv) throw new Error('The Depth\'s Edge Caverns renderer was not restored for this dungeon instance.');
     }
     if (world.cave?.dv) {
       await loadDunes3D();
-      if (!dunesScene()) await buildDunes3D(world.cave.dv);
-      if (!dunesScene()) throw new Error('The Sea of Sand renderer was not restored.');
+      if (dunesScene()?.dv !== world.cave.dv) await buildDunes3D(world.cave.dv);
+      if (dunesScene()?.dv !== world.cave.dv) throw new Error('The Sea of Sand renderer was not restored for this dungeon instance.');
     }
     if (world.cave?.av) {
       await loadAlpine3D();
-      if (!alpineScene()) buildAlpine3D(world.cave.av);
-      if (!alpineScene()) throw new Error('The alpine renderer was not restored.');
+      if (alpineScene()?.av !== world.cave.av) buildAlpine3D(world.cave.av);
+      if (alpineScene()?.av !== world.cave.av) throw new Error('The alpine renderer was not restored for this dungeon instance.');
     }
     if (world.tower?.g) {
       await loadTower3D();
-      if (!towerScene()) await buildTower3D(world.tower.g);
-      if (!towerScene()) throw new Error('The Serpentine Tower renderer was not restored.');
+      if (towerScene()?.g !== world.tower.g) await buildTower3D(world.tower.g);
+      if (towerScene()?.g !== world.tower.g) throw new Error('The Serpentine Tower renderer was not restored for this dungeon instance.');
     }
     if (world.tower?.sp && world.tower.gen) {
-      if (!spiresScene()) await buildSpires3D(world.tower.gen);
-      if (!spiresScene()) throw new Error('The Broken Spires renderer was not restored.');
+      if (spiresScene()?.sp !== world.tower.sp) await buildSpires3D(world.tower.gen);
+      if (spiresScene()?.sp !== world.tower.sp) throw new Error('The Broken Spires renderer was not restored for this dungeon instance.');
     }
     if (world.seaRun) {
       await loadSea3D();
       // setWorld retains the active Hearthstone world's sea scene and its live
       // ship handles. Rebuild only if a renderer was genuinely lost.
-      if (!seaScene()) throw new Error('The active sea battle scene was lost and cannot be resumed safely.');
+      if (seaScene()?.owner !== world) throw new Error('The active sea battle renderer no longer belongs to the suspended dungeon instance.');
     }
     const ids = [...(world.creatures || []).map((m) => m?.art).filter(Boolean), ...(world.looks?.ids ? world.looks.ids() : [])];
     if (ids.length) await loadArtFor(ids, true);
@@ -3971,7 +3999,7 @@ export const game = {
       // rendering continues normally. Keep the timer decaying for compatibility,
       // but always advance gameplay by the real frame delta below.
       if (G.hitStop > 0) G.hitStop = Math.max(0, G.hitStop - dt);
-      if (!G.paused) {
+      if (!G.paused && G.hearthSuspendedWorld !== w) {
         controls.update(dt);
         // A click may have taken the hero through a portal: the world he left stops here, or its rules run on
         // him in the new one (the Breach's wards put him back at his last Breach spot, off the edge of town: a black town)
