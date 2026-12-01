@@ -84,6 +84,21 @@ async function waitFor(expression, timeoutMs = 90000) {
     assert.deepEqual(keepResources,{keepArt:true,keepBake:true},
       `Hearthstone restores released Tessariel Keep rendering assets: ${JSON.stringify(keepResources)}`);
     console.log('PASS Tessariel Keep render resource restoration');
+    const bakedResources = await evaluate(`(async()=>{
+      const {game}=window.VELSCOUR;
+      const baked=await import('/src/gfx/castle3dart.js');
+      const {CASTLE_VARIANTS}=await import('/src/data/castles.js');
+      const castleId=CASTLE_VARIANTS[0].id;
+      baked.releaseCastle3D();
+      await game.prepareWorldForHearthReturn({kind:'dungeon',map:{castleVariant:castleId},creatures:[]});
+      const castle=baked.castle3dState(0)?.dir;
+      baked.releaseCastle3D();
+      await game.prepareWorldForHearthReturn({kind:'dungeon',map:{sky:true},creatures:[]});
+      return {castleLoaded:!!castle,skyLoaded:baked.castle3dState()?.dir==='assets/tiles/skyship/'};
+    })()`);
+    assert.deepEqual(bakedResources,{castleLoaded:true,skyLoaded:true},
+      `Hearthstone restores Castle and Sky Lanes baked render resources: ${JSON.stringify(bakedResources)}`);
+    console.log('PASS Castle and Sky Lanes render resource restoration');
     const transitionSamples = [];
 
     const townCases = process.env.HEARTH_ACTS
