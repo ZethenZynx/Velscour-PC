@@ -52,6 +52,13 @@ assert.ok(enter.indexOf('const biome = BIOME_BY_ID[destination.id]') < enter.ind
 assert.ok(enter.indexOf('if (!biome)') < enter.indexOf('c.cleared[depth - 1] = true'));
 const campaignClear = enter.indexOf('c.cleared[depth - 1] = true', enter.indexOf('const isStarterDepth'));
 assert.ok(enter.indexOf('this.buildDungeon(depth, biome, mix, isStarterDepth)') < campaignClear, 'campaign progression commits only after generation succeeds');
+assert.ok(enter.indexOf('await warmLevelArt(w)') < campaignClear, 'campaign progression commits only after destination preparation succeeds');
+assert.match(enter, /return new Promise\(\(resolve\) => setTimeout/);
+assert.match(enter, /resolve\(!!activeDungeonWorld && G\.world === activeDungeonWorld\)/);
+assert.match(enter, /stage: 'required-assets'/);
+assert.match(enter, /stage: 'generation'/);
+assert.match(enter, /stage: 'entry-handoff'/);
+assert.match(enter, /recordDeveloperDiagnosticEvent\('dungeon-entry-failed'/);
 assert.match(enter, /did not create a dungeon at Depth/);
 assert.match(enter, /could not be prepared\. No depth completion or dungeon rewards were granted/);
 assert.match(enter, /could not be generated\. No depth completion or dungeon rewards were granted/);
