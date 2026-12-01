@@ -9,6 +9,7 @@ import { itemLook } from '../core/gearart.js';
 import { heldIconKey } from '../gfx/heldart.js';
 import { SUMMONS } from '../data/summons.js';
 import { SKILLS } from '../data/skills.js';
+import { sharedIconAssetForText } from '../data/shared-icon-library.mjs';
 import { itemIcon } from '../game/loot.js';
 import { enemyImage } from '../core/enemyart.js';
 import { NOTES } from '../data/notation.js';
@@ -488,6 +489,9 @@ export function buffIconURL(buff) {
   const spec = resolveBuffIcon(buff);
   if (spec.type === 'skill') return skillIconURL(spec.skill);
   if (spec.type === 'item') return itemIconURL(spec.item);
+  const addedElements = Object.keys(buff?.stats?.addedElementalDamage || buff?.stats?.elemental || {}).join(' ');
+  const shared = sharedIconAssetForText(`${spec.key} ${buff?.id || ''} ${buff?.name || ''} ${buff?.description || ''} ${spec.element || ''} ${addedElements}`);
+  if (shared) return shared;
   return effectBuffIcon(spec);
 }
 

@@ -3,24 +3,24 @@ import { escapeHtml, el, fmtInt } from '../core/util.js';
 import { UI, $ } from './ui.js';
 import { sfx, playEndgameAwardRevealSound } from '../core/audio.js';
 import { CLASSES } from '../data/classes.js';
-import { ART_BY_ID } from '../data/bestiary.js';
+import { ART_BY_ID, BESTIARY, MIMIC_ART } from '../data/bestiary.js';
 import { AWARD_REGISTRY, AWARD_FAMILIES } from '../data/endgame-awards.js';
 import { LEGACY_ACHIEVEMENTS, LEGACY_ACHIEVEMENT_BY_ID, LEGACY_CATEGORIES, LEGACY_CREATURES, LEGACY_ENVIRONMENTS } from '../data/legacy-achievements.mjs';
 import { legacyAchievementProgress, legacyAwardRecord, legacyCategoryRows, legacyCategorySummary, legacyCreatureRecord, legacySnapshot, pendingLegacyNotifications, acknowledgeLegacyNotification, acknowledgeLegacyMigrationSummary } from '../game/legacy.mjs';
-import { enemyImage, loadEnemyArt, loadEnemySheets } from '../core/enemyart.js';
+import { enemyImage, loadArtFor } from '../core/enemyart.js';
+import { skillIconURL } from './icons.js';
+import { SKILLS } from '../data/skills.js';
+import { BIOMES, campaignBiomeForDepth } from '../data/biomes.js';
+import { legacyAwardCriteria } from '../data/legacy-award-criteria.mjs';
+import { sharedIconAssetForText, sharedLegacyIconAsset, stampedIconAssetURL } from '../data/shared-icon-library.mjs';
+import { legacyCelebrationPreset } from '../data/legacy-celebrations.mjs';
+import { IMP_SPRITE_PATH } from '../data/treasureimps.js';
 
 const PAGE_SIZE = 48;
 const CREATURES = LEGACY_CREATURES;
 let selectedCategory = 'character', selectedFamily = '', selectedId = '', filterMode = 'all', query = '', page = 0;
 let notificationTimer = 0, notificationBusy = false, notificationBound = false;
-const CELEBRATIONS = Object.freeze({
-  5:{duration:1000,style:'soft orchestral chime',timbre:'bright-metal',intensity:.34,rootHz:523,partialHz:[784,1046],particles:5},
-  10:{duration:1500,style:'light strings and bells',timbre:'airy-noise',intensity:.42,rootHz:587,partialHz:[784,988],particles:8},
-  25:{duration:2000,style:'distinguished strings and brass',timbre:'bright-metal',intensity:.52,rootHz:659,partialHz:[880,1175],particles:12},
-  50:{duration:2500,style:'heroic brass and percussion',timbre:'rough-impact',intensity:.62,rootHz:587,partialHz:[740,988],particles:16},
-  100:{duration:3500,style:'glorious choir, brass and strings',timbre:'airy-noise',intensity:.72,rootHz:659,partialHz:[880,1318],particles:22},
-  250:{duration:5000,style:'grand cinematic orchestral fanfare',timbre:'bright-metal',intensity:.82,rootHz:784,partialHz:[988,1568],particles:30},
-});
+const legacyImageLoads = new Map();
 const cardById = (id) => LEGACY_ACHIEVEMENT_BY_ID[id] || null;
 const totalSummary = () => legacyCategorySummary();
 const knownCreature = (id) => CREATURES.find((entry) => entry.id === id) || null;
@@ -56,8 +56,10 @@ function statusMatches(entry) {
   return filterMode === 'all' || (filterMode === 'completed' ? progress.complete : !progress.complete);
 }
 function matchesQuery(entry) {
-  if (entry.hidden && !legacyAchievementProgress(entry).complete) return false;
   const q=query.trim().toLocaleLowerCase();
+  // Hidden collections still need a silhouette card before discovery. Only
+  // suppress them when a search would otherwise disclose their identity.
+  if (entry.hidden && !legacyAchievementProgress(entry).complete) return !q;
   return !q || `${entry.name} ${entry.description} ${entry.category}`.toLocaleLowerCase().includes(q);
 }
 function currentEntries() {
@@ -90,11 +92,79 @@ function familyButtons() {
   }
   return [...groups.values()].filter((group)=>!['awards','bestiary'].includes(selectedCategory)||group.earned>0).sort((a,b)=>a.name.localeCompare(b.name));
 }
+const SKILLS_BY_CLASS = new Map(Object.values(SKILLS).reduce((map, skill) => {
+  if (skill?.classId) map.set(skill.classId, [...(map.get(skill.classId) || []), skill]);
+  return map;
+}, new Map()));
+function resolveCreatureArtId(id, seed = id) {
+  if (ART_BY_ID[id]) return id;
+  if (String(id).startsWith('treasure_imp_')) return id;
+  const matches = BESTIARY.filter((entry) => entry.arch === id);
+  return matches[stableIndex(seed, matches.length)]?.id || BESTIARY[stableIndex(seed, BESTIARY.length)]?.id || MIMIC_ART.id;
+}
+function stableIndex(value, length) {
+  let hash = 2166136261;
+  for (const char of String(value || '')) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return length ? (hash >>> 0) % length : 0;
+}
+function secretArt(entry) {
+  if (entry.id.includes('mimic')) return { kind: 'creature', id: MIMIC_ART.id };
+  if (entry.id.includes('imp')) return { kind: 'creature', id: 'imp' };
+  if (entry.id.includes('bestiary')) return { kind: 'creature', id: BESTIARY[stableIndex(entry.id, BESTIARY.length)]?.id };
+  if (entry.id.includes('all_awards')) return { kind: 'image', src: stampedIconAssetURL('assets/ui/endgame-awards/combined_materials/09.webp') };
+  if (entry.id.includes('completion_chest')) return { kind: 'image', src: stampedIconAssetURL('assets/props/completion-chest.png') };
+  if (entry.id.includes('greed') || entry.id.includes('gold') || entry.id.includes('reliquary')) return { kind: 'image', src: stampedIconAssetURL(`assets/ui/endgame-awards/fortune/${String(1 + stableIndex(entry.id, 9)).padStart(2, '0')}.webp`) };
+  if (entry.id.includes('castle')) return { kind: 'image', src: stampedIconAssetURL(`assets/ui/endgame-awards/fantasy_metals/${String(1 + stableIndex(entry.id, 9)).padStart(2, '0')}.webp`) };
+  if (entry.id.includes('boss')) { const bosses = BESTIARY.filter((creature) => creature.boss); return { kind: 'creature', id: bosses[stableIndex(entry.id, bosses.length)]?.id || MIMIC_ART.id }; }
+  const shared = sharedLegacyIconAsset(entry);
+  if (shared) return { kind: 'image', src: shared };
+  return { kind: 'skill', skill: Object.values(SKILLS)[stableIndex(entry.id, Object.keys(SKILLS).length)] };
+}
+export function achievementArt(entry) {
+  if (entry.collectionKind === 'creature' && entry.creature?.treasureImp || entry.iconKind === 'creature' && String(entry.creatureId || '').startsWith('treasure_imp_')) {
+    const id = entry.collectionId || entry.creatureId;
+    return { kind: 'image', src: stampedIconAssetURL(IMP_SPRITE_PATH(id.replace(/^treasure_imp_/, ''))), silhouette: entry.collectionKind === 'creature' ? !entry.discovered : !!entry.hidden && !legacyAchievementProgress(entry).complete };
+  }
+  if (entry.collectionKind === 'creature' || entry.iconKind === 'creature') return { kind: 'creature', id: entry.collectionId || entry.creatureId || entry.artId };
+  if (entry.collectionKind === 'award') return { kind: 'image', src: entry.discovered ? entry.award.asset : entry.award.asset.replace('assets/ui/endgame-awards/', 'assets/ui/legacy/award-silhouettes/'), silhouette: !entry.discovered };
+  if (entry.category === 'secrets') return secretArt(entry);
+  if (entry.skillId && SKILLS[entry.skillId]) return { kind: 'skill', skill: SKILLS[entry.skillId] };
+  if (entry.classId) {
+    const skills = SKILLS_BY_CLASS.get(entry.classId) || [];
+    if (skills.length) return { kind: 'skill', skill: skills[stableIndex(entry.id, skills.length)] };
+  }
+  // Environment and campaign records borrow a portrait from the actual roster
+  // assigned to that region/depth, so their art remains tied to the content.
+  const biome = entry.environmentId ? BIOMES.find((candidate) => candidate.id === entry.environmentId)
+    : Number.isFinite(entry.depth) ? BIOMES.find((candidate) => candidate.id === campaignBiomeForDepth(entry.depth)) : null;
+  if (biome?.roster?.length) {
+    const rosterId = biome.roster[stableIndex(`${entry.id}:${entry.requirement?.target}`, biome.roster.length)];
+    return { kind: 'creature', id: resolveCreatureArtId(rosterId, entry.id) };
+  }
+  if (entry.eventId) return { kind: 'image', src: sharedIconAssetForText(`${entry.eventId} ${entry.name} ${entry.description}`) || stampedIconAssetURL(`assets/ui/endgame-awards/fortune/${String(1 + stableIndex(entry.eventId, 9)).padStart(2, '0')}.webp`) };
+  if (entry.shrineId || entry.altarId) return { kind: 'image', src: sharedIconAssetForText(`${entry.shrineId || entry.altarId} ${entry.name} ${entry.description}`) || stampedIconAssetURL(`assets/ui/endgame-awards/fantasy_power/${String(1 + stableIndex(entry.shrineId || entry.altarId, 9)).padStart(2, '0')}.webp`) };
+  if (/damage\.(fire|cold|light|lightning|poison|holy|arcane|shadow|phys)/.test(entry.requirement?.stat || '')) {
+    const element = entry.requirement.stat.split('.').at(-1);
+    const skillElement = ({ lightning: 'light', physical: 'phys' })[element] || element;
+    const candidates = Object.values(SKILLS).filter((skill) => skill.el === skillElement);
+    if (candidates.length) return { kind: 'skill', skill: candidates[stableIndex(entry.id, candidates.length)] };
+  }
+  return { kind: 'image', src: sharedLegacyIconAsset(entry) || entry.icon || 'assets/ui/menu_legacy.webp' };
+}
+function tierClass(entry) {
+  const points = entry.points || 5;
+  return points >= 250 ? 6 : points >= 100 ? 5 : points >= 50 ? 4 : points >= 25 ? 3 : points >= 10 ? 2 : 1;
+}
 function cardIcon(entry) {
-  if (entry.collectionKind==='award') return `<img loading="lazy" src="${escapeHtml(entry.award.asset)}" class="legacy-icon ${entry.discovered?'':'legacy-silhouette'}" alt="">`;
-  if (entry.collectionKind==='creature' || entry.iconKind==='creature') return `<canvas class="legacy-creature-icon" data-creature-icon="${escapeHtml(entry.collectionId||entry.creatureId||entry.artId)}" aria-hidden="true"></canvas>`;
-  const icon=entry.icon || (entry.classId ? `assets/sprites/classes/${entry.classId}.webp` : 'assets/ui/menu_legacy.webp');
-  return `<img loading="lazy" src="${escapeHtml(icon)}" class="legacy-icon" alt="" onerror="this.onerror=null;this.src='assets/ui/menu_legacy.webp'">`;
+  const art = achievementArt(entry), frame = `legacy-art-frame legacy-art-tier-${tierClass(entry)}`;
+  if (art.kind === 'skill') {
+    const data = art.skill ? skillIconURL(art.skill) : 'assets/ui/menu_legacy.webp';
+    return `<span class="${frame}"><img loading="lazy" src="${escapeHtml(data)}" class="legacy-icon" alt=""><i aria-hidden="true"></i></span>`;
+  }
+  if (art.kind === 'creature') return `<span class="${frame}"><canvas class="legacy-creature-icon" data-creature-icon="${escapeHtml(art.id)}" data-silhouette="${entry.collectionKind === 'creature' && !entry.discovered || entry.iconKind === 'creature' && entry.hidden && !legacyAchievementProgress(entry).complete || entry.category === 'secrets' && entry.hidden && !legacyAchievementProgress(entry).complete ? 'true' : 'false'}" aria-hidden="true"></canvas><i aria-hidden="true"></i></span>`;
+  const silhouette = art.silhouette || entry.category === 'secrets' && entry.hidden && !legacyAchievementProgress(entry).complete;
+  if (entry.collectionKind === 'award' && silhouette) return `<span class="${frame}"><img loading="lazy" src="${escapeHtml(art.src)}" class="legacy-icon legacy-silhouette" alt=""><i aria-hidden="true"></i></span>`;
+  return `<span class="${frame}"><canvas class="legacy-image-icon" data-legacy-image-icon="${escapeHtml(art.src)}" data-silhouette="${silhouette ? 'true' : 'false'}" aria-hidden="true"></canvas><i aria-hidden="true"></i></span>`;
 }
 function categoryMenu() {
   const stats=legacyCategoryRows();
@@ -115,7 +185,7 @@ function detailHtml(entry) {
   const icon=cardIcon(entry);
   return `<div class="legacy-detail-icon">${icon}</div><div class="legacy-detail-category">${escapeHtml(LEGACY_CATEGORIES.find((item)=>item.id===entry.category)?.name||entry.category)}</div>
     <h3>${escapeHtml(name)}</h3><p>${escapeHtml(description)}</p>
-    ${entry.collectionKind==='award'?`<p class="legacy-detail-note">Lifetime earned: ${entry.lifetimeCount.toLocaleString()}</p>`:''}
+    ${entry.collectionKind==='award'?`<p class="legacy-award-criteria"><b>${escapeHtml(Number.isInteger(entry.award.rank)?`Rank ${entry.award.rank}`:'Special award')}</b><br>${escapeHtml(legacyAwardCriteria(entry.award))}</p><p class="legacy-detail-note">Lifetime earned: ${entry.lifetimeCount.toLocaleString()} time${entry.lifetimeCount===1?'':'s'}</p>`:''}
     ${entry.collectionKind==='creature'?`<p class="legacy-detail-note">Mastery progress: ${escapeHtml(entry.mastery)}</p>`:''}
     ${entry.collectionKind?'<p class="legacy-detail-note">Collection record is account-wide.</p>':`<div class="legacy-detail-progress"><div><span>${progress.complete?'Completed':'Progress'}</span><b>${fmtInt(progress.value)} / ${fmtInt(progress.target)}</b></div><span class="legacy-progress-track"><i style="width:${Math.round(progress.pct*100)}%"></i></span></div>`}
     <strong class="legacy-point-value">${points.toLocaleString()} Legacy points</strong>`;
@@ -127,8 +197,9 @@ function renderGridRow(entry, index) {
   const description=entry.hidden&&!progress?.complete?'':entry.collectionKind==='award'?(entry.discovered?(entry.award.description||`Earn the ${entry.award.name} Dungeon Award through its listed performance criteria.`):''):entry.description||'';
   const points=entry.points||0;
   const buttonDisabled=entry.hidden&&!progress?.complete;
+  if (entry.collectionKind === 'award' && !entry.discovered) return `<div class="legacy-collection-card undiscovered" aria-hidden="true">${cardIcon(entry)}</div>`;
   if (entry.collectionKind) return `<button class="legacy-collection-card ${isSelected?'selected':''} ${entry.discovered?'discovered':'undiscovered'}" data-legacy-select="${escapeHtml(entry.id)}" data-collection-kind="${entry.collectionKind}" data-collection-id="${escapeHtml(entry.collectionId)}" ${buttonDisabled?'disabled':''}>
-    ${cardIcon(entry)}<b>${escapeHtml(name)}</b><small>${entry.collectionKind==='award'?(entry.discovered?`Earned ${entry.lifetimeCount} time${entry.lifetimeCount===1?'':'s'} · ${points} points`:''):(entry.discovered?`${escapeHtml(entry.mastery)} · ${entry.lifetimeCount.toLocaleString()} defeated · ${points} points`:'')}</small></button>`;
+    ${cardIcon(entry)}<b>${escapeHtml(name)}</b><small>${entry.collectionKind==='award'?(entry.discovered?`${Number.isInteger(entry.award.rank)?`Rank ${entry.award.rank} · `:''}Earned ${entry.lifetimeCount} time${entry.lifetimeCount===1?'':'s'} · ${points} Legacy points`:''):(entry.discovered?`${escapeHtml(entry.mastery)} · ${entry.lifetimeCount.toLocaleString()} defeated · ${points} points`:'')}</small></button>`;
   if(buttonDisabled) return `<div class="legacy-achievement-card undiscovered" aria-label="Undiscovered Legacy entry">${cardIcon(entry)}<span class="legacy-achievement-card-copy"><b>Undiscovered</b><small>Complete other journeys to reveal this entry.</small></span></div>`;
   return `<button class="legacy-achievement-card ${progress.complete?'earned':''} ${isSelected?'selected':''} ${entry.hidden&&!progress.complete?'undiscovered':''}" data-legacy-select="${escapeHtml(entry.id)}" ${buttonDisabled?'disabled':''}>
     ${cardIcon(entry)}<span class="legacy-achievement-card-copy"><b>${escapeHtml(name)}</b><small>${escapeHtml(description)}</small><small>${progress.complete?'Complete':`${fmtInt(progress.value)} / ${fmtInt(progress.target)}`} · ${points} points</small></span><span class="legacy-card-progress"><span class="legacy-progress-track"><i style="width:${Math.round(progress.pct*100)}%"></i></span></span></button>`;
@@ -160,19 +231,43 @@ function bindLegacyControls(body) {
   body.querySelector('[data-legacy-notifications]')?.addEventListener('change',(event)=>{G.settings.legacyNotifications=event.target.checked;saveSettings();});
 }
 async function loadVisibleCreatureArt(body, rows) {
-  const list=rows.filter((entry)=>entry.collectionKind==='creature'||entry.iconKind==='creature');
-  if (!list.length) return;
-  await loadEnemyArt();
-  const sheets=[...new Set(list.map((entry)=>ART_BY_ID[entry.collectionId]?.sheet).filter(Boolean))];
-  await loadEnemySheets(sheets);
-  for (const entry of list) {
-    const creatureId=entry.collectionId||entry.creatureId||entry.artId;
-    const canvas=body.querySelector(`[data-creature-icon="${CSS.escape(creatureId)}"]`);
-    if (!canvas) continue;
-    const image=enemyImage(creatureId,null,entry.discovered?'':'dark');
+  const list = rows.map((entry) => ({ entry, art: achievementArt(entry) })).filter(({ art }) => art.kind === 'creature');
+  const ids = [...new Set(list.map(({ art }) => art.id).filter(Boolean))];
+  if (ids.length) await loadArtFor(ids);
+  const contain = (context, image, width, height) => {
+    const scale = Math.min((width - 8) / image.width, (height - 8) / image.height);
+    const w = image.width * scale, h = image.height * scale;
+    context.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+  };
+  const prepared = new Set();
+  for (const { art } of list) {
+    if (prepared.has(art.id)) continue;
+    prepared.add(art.id);
+    const image = enemyImage(art.id);
     if (!image) continue;
-    canvas.width=64;canvas.height=64;const context=canvas.getContext('2d');context.clearRect(0,0,64,64);context.drawImage(image,5,4,54,56);
+    for (const canvas of body.querySelectorAll(`[data-creature-icon="${CSS.escape(art.id)}"]`)) {
+      if (canvas.dataset.ready === 'true') continue;
+      canvas.width = 64; canvas.height = 64;
+      const context = canvas.getContext('2d'); context.clearRect(0, 0, 64, 64); contain(context, image, 64, 64);
+      const hidden = canvas.dataset.silhouette === 'true';
+      if (hidden) { context.globalCompositeOperation = 'source-in'; context.fillStyle = '#403c36'; context.fillRect(0, 0, 64, 64); context.globalCompositeOperation = 'source-over'; }
+      canvas.dataset.ready = 'true';
+    }
   }
+  const staticIcons = [...body.querySelectorAll('canvas[data-legacy-image-icon]')].filter((canvas) => canvas.dataset.ready !== 'true');
+  await Promise.all(staticIcons.map(async (canvas) => {
+    const src = canvas.dataset.legacyImageIcon;
+    if (!legacyImageLoads.has(src)) legacyImageLoads.set(src, new Promise((resolve) => {
+      const image = new Image(); image.decoding = 'async';
+      image.onload = () => resolve(image); image.onerror = () => resolve(null); image.src = src;
+    }));
+    const image = await legacyImageLoads.get(src);
+    if (!image || !canvas.isConnected) return;
+    canvas.width = 64; canvas.height = 64;
+    const context = canvas.getContext('2d'); context.clearRect(0, 0, 64, 64); contain(context, image, 64, 64);
+    if (canvas.dataset.silhouette === 'true') { context.globalCompositeOperation = 'source-in'; context.fillStyle = '#403c36'; context.fillRect(0, 0, 64, 64); context.globalCompositeOperation = 'source-over'; }
+    canvas.dataset.ready = 'true';
+  }));
 }
 export function openLegacy({ achievementId = '' } = {}) {
   selectedCategory=achievementId?(cardById(achievementId)?.category||'character'):'character';
@@ -183,13 +278,30 @@ export function openLegacy({ achievementId = '' } = {}) {
 }
 export function toggleLegacy() { if(UI.isOpen('legacy')){UI.closePanel('legacy');sfx('ui');return false;} return openLegacy(); }
 
-function celebrationFor(points) { return CELEBRATIONS[Math.max(5,[5,10,25,50,100,250].filter((value)=>value<=points).pop()||5)]; }
 function ensureNotificationHost() {
   let host=$('#legacy-notification');
   if(host)return host;
   host=document.createElement('aside');host.id='legacy-notification';host.className='legacy-notification-host';host.setAttribute('aria-live','polite');host.setAttribute('aria-atomic','true');
-  host.innerHTML='<div class="legacy-notification-card"><div class="legacy-notification-art"></div><div class="legacy-notification-copy"><small class="legacy-notification-category"></small><b class="legacy-notification-name"></b><span class="legacy-notification-description"></span><strong class="legacy-notification-points"></strong></div><span class="legacy-notification-spell" aria-hidden="true"></span></div>';
+  host.innerHTML='<span class="legacy-notification-spell" aria-hidden="true"></span><div class="legacy-notification-card"><div class="legacy-notification-art"></div><div class="legacy-notification-copy"><small class="legacy-notification-category"></small><b class="legacy-notification-name"></b><span class="legacy-notification-description"></span><strong class="legacy-notification-points"></strong></div></div>';
   document.body.appendChild(host);return host;
+}
+function celebrationMarkup(points) {
+  const composition = legacyCelebrationPreset(points);
+  const rings = Array.from({ length: composition.rings }, (_, index) => `<i class="legacy-spell-ring ring-${index + 1}"></i>`).join('');
+  const bursts = Array.from({ length: composition.bursts }, (_, index) => `<i class="legacy-spell-burst burst-${index + 1}" style="--burst-angle:${index * 137.5}deg;--burst-delay:${index * 110}ms"></i>`).join('');
+  const sparks = Array.from({ length: composition.sparks }, (_, index) => `<i class="legacy-spell-spark" style="--spark-angle:${index * 137.508}deg;--spark-delay:${(index % 8) * 55}ms;--spark-distance:${38 + (index % 5) * 13}px"></i>`).join('');
+  const runes = Array.from({ length: composition.runes }, (_, index) => `<i class="legacy-spell-rune" style="--rune-angle:${index * (360 / Math.max(1, composition.runes))}deg;--rune-delay:${index * 80}ms"></i>`).join('');
+  return `${rings}${bursts}${sparks}${runes}`;
+}
+function refreshDefaultNotificationAnchor() {
+  const host = $('#legacy-notification'), bar = $('#hud-bar');
+  if (!host || !bar || G.uiLayoutCustomizer?.hasSavedPosition?.('legacy-notification')) return;
+  const rect = bar.getBoundingClientRect();
+  const card = host.querySelector('.legacy-notification-card');
+  const height = card?.getBoundingClientRect().height || 104;
+  const top = Math.max(8, rect.top - height - Math.max(12, innerHeight * .014));
+  document.documentElement.style.setProperty('--legacy-notification-default-left', `${rect.left + rect.width / 2}px`);
+  document.documentElement.style.setProperty('--legacy-notification-default-top', `${top}px`);
 }
 function displayNextNotification() {
   if(notificationBusy)return;
@@ -197,7 +309,7 @@ function displayNextNotification() {
   if(!id)return;
   const achievement=cardById(id);if(!achievement){acknowledgeLegacyNotification(id);displayNextNotification();return;}
   notificationBusy=true;
-  const host=ensureNotificationHost(), preset=celebrationFor(achievement.points), art=host.querySelector('.legacy-notification-art');
+  const host=ensureNotificationHost(), preset=legacyCelebrationPreset(achievement.points), art=host.querySelector('.legacy-notification-art');
   art.innerHTML=`<img src="${escapeHtml(achievement.icon||'assets/ui/menu_legacy.webp')}" alt="">`;
   host.querySelector('.legacy-notification-category').textContent=LEGACY_CATEGORIES.find((entry)=>entry.id===achievement.category)?.name||'Legacy';
   host.querySelector('.legacy-notification-name').textContent=achievement.name;
@@ -205,15 +317,21 @@ function displayNextNotification() {
   host.querySelector('.legacy-notification-points').textContent=`+${achievement.points} Legacy points`;
   host.classList.remove('legacy-celebration-5','legacy-celebration-10','legacy-celebration-25','legacy-celebration-50','legacy-celebration-100','legacy-celebration-250');
   host.classList.add('legacy-visible',`legacy-celebration-${achievement.points}`);
-  const spell=host.querySelector('.legacy-notification-spell');spell.innerHTML=Array.from({length:preset.particles},(_,index)=>`<i style="--i:${index};--angle:${index*137.5}deg"></i>`).join('');
+  const spell=host.querySelector('.legacy-notification-spell');spell.innerHTML=celebrationMarkup(achievement.points);
+  refreshDefaultNotificationAnchor();
   playEndgameAwardRevealSound({id:`legacy-${achievement.points}-${id}`,durationMs:preset.duration,category:'legacy',...preset},0.58);
-  host.onclick=()=>{acknowledgeLegacyNotification(id);host.classList.remove('legacy-visible');clearTimeout(notificationTimer);notificationBusy=false;openLegacy({achievementId:id});};
+  host.onclick=()=>{acknowledgeLegacyNotification(id);host.classList.remove('legacy-visible');clearTimeout(notificationTimer);notificationBusy=false;openLegacy({achievementId:id});setTimeout(displayNextNotification,300);};
   clearTimeout(notificationTimer);
-  notificationTimer=setTimeout(()=>{acknowledgeLegacyNotification(id);host.classList.remove('legacy-visible');notificationBusy=false;setTimeout(displayNextNotification,300);},Math.max(5000,preset.duration+700));
+  notificationTimer=setTimeout(()=>{acknowledgeLegacyNotification(id);host.classList.remove('legacy-visible');notificationBusy=false;setTimeout(displayNextNotification,300);},Math.max(3200,preset.duration+1200));
 }
 export function initLegacyUI() {
   if(notificationBound)return;notificationBound=true;
   ensureNotificationHost();
+  refreshDefaultNotificationAnchor();
+  window.addEventListener('resize', refreshDefaultNotificationAnchor, { passive: true });
+  const bar = $('#hud-bar');
+  if (bar && typeof MutationObserver !== 'undefined') new MutationObserver(refreshDefaultNotificationAnchor).observe(bar, { attributes: true, attributeFilter: ['style', 'class'] });
+  if (bar && typeof ResizeObserver !== 'undefined') new ResizeObserver(refreshDefaultNotificationAnchor).observe(bar);
   window.addEventListener('velscour-legacy-unlock',displayNextNotification);
   const summary=acknowledgeLegacyMigrationSummary();
   if(summary?.credited){UI.centerMsg('LEGACY RECORD RESTORED',`${summary.credited} verifiable accomplishment${summary.credited===1?'':'s'} recognized.`,4,{soundVolume:0});}

@@ -119,6 +119,27 @@ export function migrateMinimapSquareBounds(state) {
   return true;
 }
 
+/** Move the untouched historical Legacy notification default above the action bar. */
+export function migrateLegacyNotificationPosition(state) {
+  let changed = false;
+  const migrate = (layouts, fields = null) => {
+    const entry = layouts?.['legacy-notification'];
+    if (!entry || Number(entry.x) !== 0.5 || Number(entry.y) !== 0.16) return;
+    entry.x = null; entry.y = null;
+    if (fields?.['legacy-notification']) {
+      fields['legacy-notification'] = fields['legacy-notification'].filter((field) => field !== 'x' && field !== 'y');
+    }
+    changed = true;
+  };
+  for (const profile of Object.values(state?.profiles || {})) {
+    migrate(profile.layouts);
+    for (const [characterId, layouts] of Object.entries(profile.characterOverrides || {})) {
+      migrate(layouts, profile.characterOverrideFields?.[characterId]);
+    }
+  }
+  return changed;
+}
+
 /** Move the two fixed-preset HUD panels off legacy freeform dimensions and onto the nearest preset. */
 export function migrateHudSizePresets(state, baseSizes = {}) {
   let changed = false;

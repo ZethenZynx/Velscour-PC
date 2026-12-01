@@ -27,6 +27,9 @@ const ironExpressWhistleSources = new Set();
 const endgameAwardRevealSources = new Set();
 const endgameAwardRevealVoices = new Set();
 let endgameAwardNoiseBuffer = null;
+const legacyCelebrationBuffers = new Map();
+const legacyCelebrationVoices = new Set();
+let activeLegacyCelebrationVoice = null;
 let fanfareEnd = 0;
 let notificationDuckUntil = 0;
 let audioDiagnosticSink = null, currentDiagnostic = null, nextDiagnosticId = 0;
@@ -36,6 +39,14 @@ let diagnosticStackSamples = new Map();
 let lastDiagnosticStackIds = new Map();
 const last = {};
 const AUDIO = 'assets/audio/';
+const LEGACY_FANFARE_ASSETS = Object.freeze({
+  5: 'assets/audio/legacy-celebrations/legacy-5.ogg',
+  10: 'assets/audio/legacy-celebrations/legacy-10.ogg',
+  25: 'assets/audio/legacy-celebrations/legacy-25.ogg',
+  50: 'assets/audio/legacy-celebrations/legacy-50.ogg',
+  100: 'assets/audio/legacy-celebrations/legacy-100.ogg',
+  250: 'assets/audio/legacy-celebrations/legacy-250.ogg',
+});
 let manifest = null;               // assets/audio/audio.json
 const buffers = {};                // sample slug -> AudioBuffer
 const voices = {};                 // sound name -> live sample voices (capped)
@@ -172,6 +183,7 @@ export function playEndgameAwardRevealSound(config, volume = 0.72) {
   const legacyCelebration = category === 'legacy';
   const audioSettings = normalizeAudioSettings(G.settings.audio);
   if (audioSettings.muted?.[category] || (Number(audioSettings.volumes?.[category]) || 0) <= 0) return null;
+  if (legacyCelebration) return playLegacyCelebrationSample(config, volume, audioSettings);
   // Reveals arrive every 275 ms. Keep at most two short voices overlapping so
   // large award sets remain clear without creating a notification wall.
   while (endgameAwardRevealVoices.size >= 2) {
@@ -183,10 +195,8 @@ export function playEndgameAwardRevealSound(config, volume = 0.72) {
     try { oldest.masterGain.disconnect(); } catch {}
     endgameAwardRevealVoices.delete(oldest);
   }
-  const duration = legacyCelebration
-    ? Math.max(1, Math.min(5, (Number(config.durationMs) || 1000) / 1000))
-    : Math.max(0.24, Math.min(0.8, (Number(config.durationMs) || 420) / 1000));
-  const token = beginAudioVoice('endgame-award:' + config.id, category, config.category === 'legacy' ? 'Legacy achievement celebration' : 'Infinite Endgame award reveal', duration);
+  const duration = Math.max(0.24, Math.min(0.8, (Number(config.durationMs) || 420) / 1000));
+  const token = beginAudioVoice('endgame-award:' + config.id, category, 'Infinite Endgame award reveal', duration);
   if (!token) return null;
   const now = ac.currentTime, strength = Math.max(0.2, Math.min(1, Number(config.intensity) || 0.5));
   const attack = Math.max(0.004, Math.min(0.05, (Number(config.attackMs) || 10) / 1000));
@@ -201,16 +211,16 @@ export function playEndgameAwardRevealSound(config, volume = 0.72) {
     : config.timbre === 'bright-metal' || /forge|metal|clang|blade|coin|crystal|chime/i.test(identity) ? 'sawtooth'
     : (['sine','triangle','sawtooth'].includes(config.waveform) ? config.waveform : 'sine');
   const notes = [Number(config.rootHz) || 392, ...(Array.isArray(config.partialHz) ? config.partialHz : [])].slice(0, 3);
-  const offsets = legacyCelebration ? notes.map((_, index) => duration * index * 0.105) : [0, 0.045, 0.09];
+  const offsets = [0, 0.045, 0.09];
   for (let index = 0; index < notes.length; index++) {
     const oscillator = ac.createOscillator(), gain = ac.createGain();
-    const start = now + offsets[index], stop = Math.min(now + duration, start + (legacyCelebration ? duration * (index === 0 ? 0.96 : 0.72) : duration * (index === 0 ? 0.76 : 0.56)));
+    const start = now + offsets[index], stop = Math.min(now + duration, start + duration * (index === 0 ? 0.76 : 0.56));
     if (stop <= start + 0.02) continue;
-    oscillator.type = legacyCelebration ? (index === 0 ? 'triangle' : index === 1 ? 'sine' : 'sawtooth') : wave;
+    oscillator.type = wave;
     oscillator.frequency.setValueAtTime(Math.max(45, notes[index]), start);
-    const ratio = legacyCelebration ? (index === 0 ? 0.998 : 1.001) : config.timbre === 'rough-impact' || /impact|explosion|drum|growl|roar/i.test(identity) ? 0.48 : index === 0 ? 0.995 : 1.012;
+    const ratio = config.timbre === 'rough-impact' || /impact|explosion|drum|growl|roar/i.test(identity) ? 0.48 : index === 0 ? 0.995 : 1.012;
     oscillator.frequency.exponentialRampToValueAtTime(Math.max(35, notes[index] * ratio), stop);
-    gain.gain.setValueAtTime(legacyCelebration ? (index === 0 ? 0.5 : index === 1 ? 0.23 : 0.12) : (index === 0 ? 0.65 : index === 1 ? 0.25 : 0.13), start);
+    gain.gain.setValueAtTime(index === 0 ? 0.65 : index === 1 ? 0.25 : 0.13, start);
     gain.gain.exponentialRampToValueAtTime(0.0001, stop);
     oscillator.connect(gain); gain.connect(masterGain);
     oscillator.onended = () => { sources.delete(oscillator); endgameAwardRevealSources.delete(oscillator); try { gain.disconnect(); } catch {} };
@@ -251,6 +261,58 @@ export function playEndgameAwardRevealSound(config, volume = 0.72) {
   return voice;
 }
 
+function legacyCelebrationTier(config) {
+  const points = Number(config.points) || Number(String(config.id || '').match(/^legacy-(\d+)-/)?.[1]) || 5;
+  return [5, 10, 25, 50, 100, 250].filter((tier) => tier <= points).pop() || 5;
+}
+
+async function playLegacyCelebrationSample(config, volume, audioSettings) {
+  const tier = legacyCelebrationTier(config), asset = LEGACY_FANFARE_ASSETS[tier];
+  let pending = legacyCelebrationBuffers.get(tier);
+  if (!pending) {
+    pending = fetch(asset, { cache: 'force-cache' }).then((response) => {
+      if (!response.ok) throw new Error(`Legacy fanfare request failed: ${response.status}`);
+      return response.arrayBuffer();
+    }).then((data) => ac.decodeAudioData(data.slice(0)));
+    legacyCelebrationBuffers.set(tier, pending);
+    pending.catch(() => legacyCelebrationBuffers.delete(tier));
+  }
+  let buffer;
+  try { buffer = await pending; }
+  catch (error) { console.error('Legacy orchestral fanfare could not be loaded.', error); return null; }
+  if (!ac || ac.state === 'closed' || G.settings.sfx <= 0 || audioSettings.muted?.legacy || !(Number(audioSettings.volumes?.legacy) > 0)) return null;
+  const duration = buffer.duration;
+  const token = beginAudioVoice(`legacy-fanfare-${tier}`, 'legacy', `Legacy achievement fanfare (${tier} points)`, duration);
+  if (!token) return null;
+  const now = ac.currentTime;
+  if (activeLegacyCelebrationVoice) {
+    const previous = activeLegacyCelebrationVoice;
+    for (const source of previous.sources) { try { source.stop(now + 0.025); } catch {} }
+    try { previous.gain.gain.cancelScheduledValues(now); previous.gain.gain.setTargetAtTime(0.0001, now, 0.008); } catch {}
+    finishAudioVoice(previous.token, 'legacy-fanfare-replaced');
+    try { previous.gain.disconnect(); } catch {}
+    legacyCelebrationVoices.delete(previous);
+  }
+  const source = ac.createBufferSource(), gain = ac.createGain();
+  source.buffer = buffer;
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(Math.max(0.25, Math.min(0.58, Number(volume) || 0.5)), now + 0.035);
+  gain.gain.setValueAtTime(Math.max(0.25, Math.min(0.58, Number(volume) || 0.5)), Math.max(now + 0.04, now + duration - 0.16));
+  gain.gain.linearRampToValueAtTime(0.0001, now + duration);
+  source.connect(gain); gain.connect(audioOut('legacy'));
+  source.onended = () => {
+    legacyCelebrationVoices.delete(voice);
+    if (activeLegacyCelebrationVoice === voice) activeLegacyCelebrationVoice = null;
+    finishAudioVoice(token);
+    try { gain.disconnect(); } catch {}
+  };
+  const voice = { token, gain, sources: new Set([source]) };
+  legacyCelebrationVoices.add(voice); activeLegacyCelebrationVoice = voice;
+  source.start(now);
+  registerAudioVoiceSource(token, source, now, now + duration);
+  return voice;
+}
+
 /** Stop scheduled award tones when a reveal is skipped or its window closes. */
 export function cancelEndgameAwardRevealSounds() {
   if (!ac) { endgameAwardRevealVoices.clear(); endgameAwardRevealSources.clear(); return; }
@@ -263,6 +325,16 @@ export function cancelEndgameAwardRevealSounds() {
   }
   endgameAwardRevealVoices.clear();
   endgameAwardRevealSources.clear();
+  if (ac) {
+    const now = ac.currentTime;
+    for (const voice of legacyCelebrationVoices) {
+      for (const source of voice.sources) { try { source.stop(now); } catch {} }
+      try { voice.gain.gain.cancelScheduledValues(now); voice.gain.gain.setTargetAtTime(0.0001, now, 0.008); } catch {}
+      finishAudioVoice(voice.token, 'legacy-fanfare-cancelled');
+      try { voice.gain.disconnect(); } catch {}
+    }
+  }
+  legacyCelebrationVoices.clear(); activeLegacyCelebrationVoice = null;
 }
 
 /** Add a real Web Audio source to a registered voice's diagnostics after scheduling it. */

@@ -9,6 +9,7 @@ import { MAX_LEVEL } from '../game/player.js';
 import { SKILLS } from '../data/skills.js';
 import { skillIconURL } from './icons.js';
 import { IMP_SPRITE_PATH } from '../data/treasureimps.js';
+import { sharedInfernalMarkIcon, stampedIconAssetURL } from '../data/shared-icon-library.mjs';
 
 const fmt = (v) => Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 const defaultPanel = { x: null, y: null, w: 1080, h: 700, category: 'offensive', selected: 'might' };
@@ -22,7 +23,9 @@ function savePanel(p) {
   saveSettings();
 }
 function iconFor(u, size = 54) {
-  if (['impHunter', 'impFortune'].includes(u.id)) return `<img class="mk-icon" width="${size}" height="${size}" src="${IMP_SPRITE_PATH('treasure')}" alt="Treasure Imp">`;
+  if (['impHunter', 'impFortune'].includes(u.id)) return `<img class="mk-icon" width="${size}" height="${size}" src="${stampedIconAssetURL(IMP_SPRITE_PATH('treasure'))}" alt="Treasure Imp">`;
+  const shared = sharedInfernalMarkIcon(u.id, 5);
+  if (shared) return `<img class="mk-icon" width="${size}" height="${size}" src="${shared}" alt="">`;
   const skill = SKILLS[u.icon];
   if (skill) return `<img class="mk-icon" width="${size}" height="${size}" src="${skillIconURL(skill)}" alt="">`;
   const glyphs = { treasureHunter: '▣', riftHunter: '◉', riftSlayer: '✦', breachMastery: '◈' };

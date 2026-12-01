@@ -10,6 +10,7 @@ import { DUNGEON_AFFIXES } from './dungeonaffixes.js';
 import { HERESIES } from './heresies.js';
 import { DUNGEON_EVENTS } from './dungeon-events.js';
 import { COVENANTS } from './relics.js';
+import { LEGACY_CATEGORY_ICON_FAMILY, sharedIconAsset } from './shared-icon-library.mjs';
 
 export const LEGACY_CATEGORIES = Object.freeze([
   ['character', 'Character Progression'], ['mastery', 'Class Mastery'], ['campaign', 'Campaign'],
@@ -17,7 +18,7 @@ export const LEGACY_CATEGORIES = Object.freeze([
   ['combat', 'Combat'], ['bestiary', 'Bestiary'], ['equipment', 'Equipment'], ['loot', 'Loot and Treasure'],
   ['economy', 'Wealth and Economy'], ['shrines', 'Shrines, Altars and Events'], ['affixes', 'Affixes and Difficulty'],
   ['survival', 'Survival and Death'], ['towns', 'Towns and Miscellaneous'], ['secrets', 'Secret Legacy'],
-].map(([id, name]) => Object.freeze({ id, name, icon:`assets/ui/menu_${({character:'character',mastery:'mastery',campaign:'journal',endgame:'velscour',awards:'legacy',exploration:'journal',combat:'mastery',bestiary:'legacy',equipment:'inventory',loot:'inventory',economy:'inventory',shrines:'aptitude',affixes:'configuration',survival:'velscour',towns:'character',secrets:'velscour'})[id]||'legacy'}.webp` })));
+].map(([id, name]) => Object.freeze({ id, name, icon:sharedIconAsset(LEGACY_CATEGORY_ICON_FAMILY[id]||'prestige', 5) })));
 
 const categories = new Set(LEGACY_CATEGORIES.map((entry) => entry.id));
 const definitions = [];

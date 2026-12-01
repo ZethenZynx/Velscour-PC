@@ -3,6 +3,7 @@
 import { DUNGEON_AFFIXES } from '../data/dungeonaffixes.js';
 import { SKILLS } from '../data/skills.js';
 import { skillIconURL } from './icons.js';
+import { sharedIconAssetForText } from '../data/shared-icon-library.mjs';
 
 const SPELLS = Object.values(SKILLS).sort((a, b) => a.id.localeCompare(b.id));
 const ELEMENT_HINTS = [
@@ -103,6 +104,11 @@ export function dungeonAffixSkill(id) {
 }
 
 export function dungeonAffixIconURL(id) {
+  const affix = typeof id === 'string' ? DUNGEON_AFFIXES.find((entry) => entry.id === id) : id;
+  if (affix) {
+    const shared = sharedIconAssetForText(affixText(affix));
+    if (shared) return shared;
+  }
   const skill = dungeonAffixSkill(id);
   return skill ? skillIconURL(skill) : '';
 }
