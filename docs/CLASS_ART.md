@@ -1,15 +1,25 @@
-# Class art: Grim Nocturne gear (hero look) and class art packs (weapons, effects)
+# Class art: armor looks, high-resolution player sprites, and class art packs
 
 Two kinds of art drive a class's look:
-- **Grim Nocturne gear** (all 16 classes, October 18-19, 2026): 26 body armors per class (Common and Uncommon two,
-  Rare seven, Epic six, Legendary four, Mythic five) and 15 enclosed helmets per class in three sets (set 01 Common to
-  Legendary; sets 02 and 03 Common to Epic plus Mythic), all recoloured by 69 finishes (`src/data/gear.js`). Built from the
-  user's style-locked zips by `tools/nocturnegear.py`. It replaced the `assets/FinalClasses/<class>.zip` libraries
-  (80 armors) and the Common/Rare helmet atlases; those zips stay in the repo as source but are no longer read.
-- **Class art packs** (`assets/source/classes/<class>/`, Paladin only so far): weapon/shield catalog items and the
-  60 ability effects.
+- **Armor looks** (all 19 classes): the pixel atlas provides normal-resolution equipment art, with visual design pools
+  in `gear.json`. These pools only select an appearance. Equipment identity, eligibility, and progression use the
+  fork's independent Tier 1-20 system in `src/data/items.js`.
+- **Class art packs** (`assets/source/classes/<class>/`, Paladin and other imported packs): weapon/shield catalog items
+  and ability effects.
+
+## High-resolution art and Magitek (November 30, 2026)
+PR #321 adds 128 Magitek designs (eight each for the original 16 classes), high-resolution armor frames for all 19
+classes, standard and martial helmet atlases, and painted selection portraits for all 19 classes. Armor designs 27-34
+are appended to the original classes; the Monk, Rogue, and Ninja keep their expanded martial-art libraries. Source
+filenames retain historical collection/range labels, but those labels are not equipment tiers or drop categories.
+`tools/hiresgear.py <dirs>` builds the 4x frames (`gear/<class>/hd/NN.webp`, 512 x 768), helmet atlases, and portrait
+assets. Settings > High-Resolution Player Sprites (`G.settings.hiResHero`) is opt-in and off by default. While enabled,
+`heroLook` in `src/core/gearart.js` loads only the worn armor and helmet; the bounded decoded-image cache and pixel-art
+fallback avoid preloading high-resolution art for unequipped items. The hero preview uses painted portraits on demand.
+Recolor masks, held weapons, animation anchors, helmet placement and saved item looks remain shared with the pixel path.
 
 ## Grim Nocturne gear
+
 ### Source zips (kept outside the repo; F:\!  VELSCOUR\...)
 - `Grim_Nocturne_All_16_Classes_Artwork.zip`: 96 high-res armors (6 rarities x 16), bare-headed, empty-handed.
 - `Grim_Nocturne_All_16_Classes_Game_Exports.zip`: their 128 x 192 natives. Only used to place each class's head:

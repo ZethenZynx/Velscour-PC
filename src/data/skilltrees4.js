@@ -32,7 +32,7 @@ export const TREE4 = {
   ],
   wizard: [
     'Prism Bolt|proj|arcane|orb|free wc=0.7',
-    'Chromatic Orb|proj|arcane|orb|bounce=3 exp r=1',
+    'Prismatic Refractor|proj|arcane|prism|refract pierce', // a crystal that splits white light into seven rays on its first foe
     'Spectral Blades|melee|arcane|slash|cleave n=3 dmg=0.7',
     'Prismatic Ward|buff|arcane|shield|buff=res,armor amt=40 dur=22 cd=25',
     'Disintegrate Beam|beam|arcane|laser|dur=2 range=1.15',

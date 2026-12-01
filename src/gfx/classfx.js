@@ -2,10 +2,13 @@
 // the Slime Lord's blue goo, the Paladin's holy motes...), growing with skill ranks 5/10/15/20.
 // Also the Lancer's huge elemental energy lance (EnergyLance) and its tower shields (drawn by shapes.js 'tshield').
 import { G } from '../state.js';
-import { camera } from '../core/view.js';
+import { camera, isoX, isoY } from '../core/view.js';
 import { rand, TAU, chance } from '../core/util.js';
-import { spawn, smoke, addEffect, Ring, Column, Bolt, addLight, addDecal, elem } from './vfx.js';
+import { spawn, smoke, addEffect, Ring, Column, Bolt, addLight, addDecal, elem, glowSprite } from './vfx.js';
 import { glyphSprite } from './notation.js';
+import { castOrigin } from './heldart.js';
+import { spellOf, spellOn } from './spellfx.js';
+import { SKILLS } from '../data/skills.js';
 
 const P = (o) => spawn(o);
 // a mote that rises from (x,y)
@@ -91,20 +94,42 @@ const THEMES = {
 const DEF = THEMES.paladin;
 export const CLASS_THEMES = THEMES;
 
+/** Glow that hugs the hero for a moment after each cast, brighter and bigger at higher skill ranks. */
+class HeroGlow {
+  constructor(p, c, k, dur, motes = true) { Object.assign(this, { p, c, k, t: 0, dur, motes }); }
+  update(dt) { this.t += dt; if (this.p.dead) return false; if (this.motes && chance(dt * 30 * this.k)) rise(this.p.x, this.p.y, 6, chance(0.5) ? this.c[0] : this.c[1], this.k * 0.7, 0.35); return this.t < this.dur; }
+  draw(ctx) { // a soft breath over the body, the bright part where the spell left the weapon (gfx/heldart.js castOrigin)
+    const f = 1 - this.t / this.dur, px = isoX(this.p.x, this.p.y), py = isoY(this.p.x, this.p.y) - 26, s = 26 * this.k * (1 + Math.sin(G.time * 12) * 0.08);
+    const [ox, oy, oz] = castOrigin(this.p, this.p.facing), tx = isoX(ox, oy), ty = isoY(ox, oy) - oz;
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, f * 1.4) * 0.12;
+    ctx.drawImage(glowSprite(this.c[0]), px - s, py - s * 1.3, s * 2, s * 2.6);
+    const tip = Math.min(10, s * 0.4); // <= 10 px, like the muzzle flash
+    ctx.globalAlpha = Math.min(1, f * 1.4) * 0.4;
+    ctx.drawImage(glowSprite(this.c[0]), tx - tip, ty - tip, tip * 2, tip * 2);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+}
 const tierOf = (L) => (L >= 20 ? 4 : L >= 15 ? 3 : L >= 10 ? 2 : L >= 5 ? 1 : 0);
 const NAMES = ['', 'Empowered', 'Exalted', 'Ascendant', 'Godlike'];
 export const tierName = (L) => NAMES[tierOf(L)];
 
 /** The class flourish on a cast: at the hero, and again where the skill lands. */
 export function classCastFx(p, sk, L, tx, ty) {
+  if (spellOf(sk)?.quiet) return; // a spell effect that already supplies the complete cast moment
   const T = THEMES[p.classId] || DEF, tier = tierOf(L), k = 1 + tier * 0.22;
   const E = T.el ? elem(sk.el) : { glow: T.c[0], core: T.c[1], dark: T.c[2] };
-  const n = Math.round((6 + L * 0.9) * (G.touch ? 0.55 : 1));
+  const shot = sk.kind === 'proj' || sk.kind === 'beam' || sk.kind === 'chain';
+  const on = spellOn(), own = on && (sk.kind === 'buff' || sk.kind === 'heal' || sk.kind === 'summon' || sk.kind === 'curse' || sk.kind === 'melee');
+  const n = Math.round((6 + L * 0.9) * (G.touch ? 0.55 : 1) * (shot ? 0.35 : own ? 0.2 : 0.55));
+  const [ox, oy] = castOrigin(p, Math.atan2(ty - p.y, tx - p.x));
   // The Paladin already has a separate seven-rune signature and bespoke skill
   // particles. Keep this shared cast flourish from stacking a cloud at high ranks.
   const castN = p.classId === 'paladin' ? Math.min(n, 8) : n;
-  T.fx(p.x, p.y, castN, k, 'cast', E);
-  if (tier >= 1) addEffect(new Ring(p.x, p.y, 0.1, 0.9 + tier * 0.3, 0.45, T.c[0], 2 + tier));
+  T.fx(ox, oy, castN, k, 'cast', E);
+  const g = p._classGlow;
+  if (g && g.t < g.dur) { g.t = 0; g.k = Math.max(g.k, k); g.motes = !own; } else addEffect(p._classGlow = new HeroGlow(p, T.c, k, 0.45 + tier * 0.12, !own)); // (no rising motes where a spell family draws the cast)
+  // (shots, beams and chains flare at the weapon instead: no rings on the floor under him)
+  if (tier >= 1 && !shot && !own) addEffect(new Ring(p.x, p.y, 0.1, 0.9 + tier * 0.3, 0.45, T.c[0], 2 + tier));
   const bard = p.classId === 'bard'; // the Bard's ranks show on his notes and staves instead of a bloom over him
   if (tier >= 2 && !bard) { addEffect(new Ring(p.x, p.y, 0.05, 0.6 + tier * 0.2, 0.55, T.c[1], 2, { fill: true })); addLight(p.x, p.y, 3 + tier, 0.6); }
   const far = Math.hypot(tx - p.x, ty - p.y) > 0.8 && Math.hypot(tx - p.x, ty - p.y) < 14;
@@ -120,7 +145,8 @@ export function classHitFx(p, tgt, skId, el) {
   if (hitBudget-- <= 0) return;
   const T = THEMES[p.classId] || DEF, L = (p.char && p.char.skills[skId]) || 1, tier = tierOf(L), k = 0.8 + tier * 0.15;
   const E = T.el ? elem(el) : { glow: T.c[0], core: T.c[1], dark: T.c[2] };
-  T.fx(tgt.x, tgt.y, Math.round((3 + tier * 2) * (G.touch ? 0.6 : 1)), k, 'hit', E);
+  const melee = spellOn() && SKILLS[skId]?.kind === 'melee';
+  T.fx(tgt.x, tgt.y, Math.round((3 + tier * 2) * (G.touch ? 0.6 : 1) * (melee ? 0.25 : 1)), k, 'hit', E);
 }
 
 // ===================================================================== the Lancer's energy lance

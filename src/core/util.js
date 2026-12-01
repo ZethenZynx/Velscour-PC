@@ -214,6 +214,12 @@ export function makeCanvas(w, h) {
   return c;
 }
 
+// Compatibility helpers used by imported spell-effect modules. This fork keeps
+// its established HTML-canvas renderer and bounded caches; finishing a cached
+// sprite is therefore a no-op instead of transferring ownership to ImageBitmap.
+export const spriteCanvas = (w, h, _from = null) => makeCanvas(w, h);
+export const frozen = (canvas) => canvas;
+
 /**
  * A loaded image as a decoded ImageBitmap, for atlases that palette swaps read on the CPU (recolor): Chrome may drop
  * an <img>'s decoded pixels, and every swap of a level then decoded the whole multi-MB sheet again (100+ ms on a

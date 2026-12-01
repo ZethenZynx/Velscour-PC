@@ -15,6 +15,7 @@ import { effectOutsideView } from './effectvisibility.mjs';
 import { insertCappedParticle } from './particlecap.mjs';
 import { OBJECT_LIFETIMES } from '../core/objectlifetimes.mjs';
 import { allowParticleType, particleBudget } from '../core/performancequality.mjs';
+import { drawFxParticle, fxK } from './fxkit.js';
 
 export const ELEM = {
   phys: { name: 'Physical', core: '#ffffff', glow: '#e0d8c8', dark: '#7a7060', sfx: 'phys' },
@@ -51,7 +52,7 @@ function bake(d) {
   if (bakedDecals.length > BAKED_MAX) bakedDecals.shift();
 }
 export const effects = [];
-const effectsByLayer = { ground: [], top: [] };
+const effectsByLayer = { ground: [], top: [], emissive: [] };
 const ONE_SHOT_IMPACTS = new Set(['Ring', 'Slash', 'Beam', 'Column', 'Flash', 'Sprite', 'ArtFx', 'Bolt']);
 export const texts = [];
 export const lights = [];
@@ -967,7 +968,7 @@ export function clearVfx() {
     for (const particle of particles) trackVfxRemove(particle, 'clear');
     for (const effect of effects) trackVfxRemove(effect, 'clear');
   }
-  particles.length = 0; spriteGibs = 0; evict = 0; dead = 0; decals.length = 0; goreDecals.length = 0; bakedDecals.length = 0; effects.length = 0; effectsByLayer.ground.length = effectsByLayer.top.length = 0; texts.length = 0; lights.length = 0;
+  particles.length = 0; spriteGibs = 0; evict = 0; dead = 0; decals.length = 0; goreDecals.length = 0; bakedDecals.length = 0; effects.length = 0; effectsByLayer.ground.length = effectsByLayer.top.length = effectsByLayer.emissive.length = 0; texts.length = 0; lights.length = 0;
   goreClock = 0;
 }
 
@@ -1069,7 +1070,7 @@ export function updateVfx(dt, world) {
   if (effectWrite > 0) effects.copyWithin(0, effectWrite, effectEnd);
   if (addedCount > 0) effects.copyWithin(survivorCount, effectEnd, effectEnd + addedCount);
   effects.length = survivorCount + addedCount;
-  effectsByLayer.ground.length = effectsByLayer.top.length = 0;
+  effectsByLayer.ground.length = effectsByLayer.top.length = effectsByLayer.emissive.length = 0;
   for (const effect of effects) {
     const bucket = effectsByLayer[effect.layer];
     if (bucket) bucket.push(effect);
@@ -1193,17 +1194,37 @@ export function drawEffects(ctx, layer) {
 }
 
 const FIRE = ['#fff4c0', '#ffd860', '#ff9a28', '#ff5a10', '#d02008', '#7a0a04']; // a 'flame' particle's colour over its life
-export function drawParticles(ctx, vr, countVisible = false) {
+/** emissive: false draws the ordinary particles (before the lighting), true only the hot motes marked p.em (after it) */
+// Additive glows are queued by sprite and drawn last, colour by colour: adding commutes, and a fight's thousand glows in
+// forty colours were a GPU batch each (a sprite is a texture), where now a colour is one.
+const glowQ = new Map(), glowPool = [];
+export function queueGlow(img, a, x, y, s) {
+  let q = glowQ.get(img);
+  if (!q) glowQ.set(img, (q = glowPool.pop() || []));
+  q.push(a, x - s, y - s, s * 2);
+}
+function flushGlows(ctx) {
+  if (!glowQ.size) return;
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [img, q] of glowQ) {
+    for (let i = 0; i < q.length; i += 4) { ctx.globalAlpha = q[i]; ctx.drawImage(img, q[i + 1], q[i + 2], q[i + 3], q[i + 3]); }
+    q.length = 0; glowPool.push(q);
+  }
+  glowQ.clear();
+}
+export function hasLayer(layer) { return !!effectsByLayer[layer]?.some((e) => !e.done); }
+export function drawParticles(ctx, vr, countVisible = false, emissive = false) {
   let mode = 'source-over';
   let visibleCount = 0;
   const B = ctx.getTransform(), ba = B.a, bb = B.b, bc = B.c, bd = B.d, be = B.e, bf = B.f; // rotated particles reset to it (cheaper than a full save/restore each)
   for (const p of particles) {
-    if (p.life <= 0) continue;
+    if (p.life <= 0 || (!!p.em !== emissive)) continue;
     const px = isoX(p.x, p.y), py = isoY(p.x, p.y) - p.z;
     if (px < vr.x0 - 20 || px > vr.x1 + 20 || py < vr.y0 - 40 || py > vr.y1 + 20) continue;
     if (countVisible) visibleCount++;
     const k = 1 - p.life / p.max;
     const size = p.size + (p.size1 - p.size) * k;
+    if (p.add && p.type === 'glow') { queueGlow(glowSprite(p.color), Math.min(1, p.life / p.max * 1.5) * fxK(), px, py, size * 3); continue; } // (the additive budget: gfx/fxkit.js)
     const want = p.add ? 'lighter' : 'source-over';
     if (want !== mode) { ctx.globalCompositeOperation = want; mode = want; }
     switch (p.type) {
@@ -1265,12 +1286,17 @@ export function drawParticles(ctx, vr, countVisible = false) {
         ctx.globalAlpha = 1 - k;
         ctx.drawImage(p.img, px - size / 2, py - size / 2, size, size);
         break;
+      case 'spark': case 'puff': case 'ember': case 'flake': case 'tongue': case 'pop':
+        drawFxParticle(ctx, p, px, py, k, size, B);
+        break;
       default:
         ctx.globalAlpha = p.type === 'blood' ? 1 : 1 - k * 0.6;
         ctx.fillStyle = p.color;
-        ctx.fillRect(px - size / 2, py - size / 2, size, size);
+        if (size > 2.4) ctx.drawImage(discSprite(p.color), px - size / 2, py - size / 2, size, size); // (big dots round: square chips read as confetti)
+        else ctx.fillRect(px - size / 2, py - size / 2, size, size);
     }
   }
+  flushGlows(ctx);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   return countVisible ? visibleCount : 0;

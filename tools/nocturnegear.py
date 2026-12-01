@@ -335,10 +335,10 @@ def build():
         meta = {
             'class': c, 'style': 'grim_nocturne', 'frame': [FW, FH], 'cols': cols, 'anchor': [64, CROWN], 'feet': SOLE,
             'headTop': CROWN, 'helmPin': list(PIN),
-            # bands: the armor ids (1-based) each rarity rolls from
-            'armor': {'n': len(files), 'bands': {r: [i + 1 for i, f in enumerate(files) if f.stem.split('_')[2] == r]
-                                                 for r in RARITIES},
-                      'names': [f.stem for f in files], 'box': boxes,
+            # Appearance pools are presentation metadata only; equipment power and drops use Tier 1-20.
+            'armor': {'n': len(files), 'designPools': [[i + 1 for i, f in enumerate(files) if f.stem.split('_')[2] == r]
+                                                        for r in RARITIES],
+                      'names': [f'design_{i + 1:02d}' for i in range(len(files))], 'box': boxes,
                       'head': heads},  # [dx, dy] of each armor's head from armor 1's: the helmet follows it
         }
         (od / 'gear.json').write_text(json.dumps(meta, separators=(',', ':')))
@@ -351,8 +351,8 @@ def build():
     Image.fromarray(helm_atlas).save(hd / 'atlas.webp', lossless=True, quality=100, method=6)
     index = {
         'frame': [C, C], 'cols': len(CLASSES), 'classes': CLASSES,
-        'designs': [{'id': k + 1, 'rarity': RARITIES.index(r), 'set': int(key[3:5] or 1), 'name': r.title() + ' Helm',
-                     'catalog': r.title() + (' ' + key[3:5] if key else '')} for k, (key, r) in enumerate(helms)],
+        'designs': [{'id': k + 1, 'designPool': RARITIES.index(r), 'set': int(key[3:5] or 1), 'name': f'Helmet design {k + 1:02d}'}
+                    for k, (key, r) in enumerate(helms)],
         # the cell (40x40 hero px at 1/HD) has its top left on the hero frame at (45,63) (crown y75); nudges: placements.json
         'fit': {'scaleX': 1 / HD, 'scaleY': 1 / HD, 'xAnchor': PIN[0] + CELL / 2, 'baselineOffset': PIN[1] - CROWN, 'sourceBaseline': 0},
     }

@@ -13,6 +13,7 @@ import { GEMS, EQUIPMENT_TIERS, shownEquip, equipmentTierOf } from '../data/item
 import { paletteLuts, itemLook, finishOf, gearMeta } from '../core/gearart.js';
 import { fxColor, drawHeldFx, drawGearSparkle } from './heldfx.js';
 import { addLight } from './vfx.js';
+import { isoX, isoY, screenDirToTile } from '../core/view.js';
 
 const BASE = 'assets/sprites/held/', LOOK_GEN = 2, W = 128;
 let index = null, indexP = null, version = 0;
@@ -251,6 +252,32 @@ export function heldPortraitArgs(base, cls, equip) {
   return [h.img, [Math.max(0, b[0]), Math.max(0, b[1]), Math.min(W, b[2]), Math.min(192, b[3])]];
 }
 
+// ------------------------------------------------------------------ where spells leave from
+// A wand's or staff's tip, a gun's muzzle, a blade's head, a bow's riser, else the fist: where the hero's spells,
+// shots, beams and chains start (castOrigin). Kept as an offset from his feet in unflipped art, so a turn the same
+// frame as a cast still starts on the right side.
+const FROM_TIP = new Set(['firestaves', 'totemstaves', 'crooks', 'bonewands', 'starwands', 'pistols', 'crossbows', 'scythes']);
+function castPoint(p, held, map, sgn) {
+  const pcs = held?.pieces || [];
+  const pc = pcs.find((q) => q.item?.slot === 'weapon' || !q.behind) || pcs[0];
+  let pt = null;
+  if (pc) pt = FROM_TIP.has(pc.set) ? pc.pts.tip || pc.pts.head : pc.pts.head || pc.pts.tip;
+  if (!pt) { const F = heldFists(p.classId, shownEquip(p.char || {}) || {}); if (F) pt = F.R; }
+  if (!pt) return;
+  const [wx, wy] = map(pt[0], pt[1]), gx = isoX(p.x, p.y), gy = isoY(p.x, p.y);
+  p.castOff = [(wx - gx) * sgn, gy - wy];
+}
+/** Where `p`'s spell leaves from, cast toward angle `ang` (tiles): [x, y, z px]. Without held art: [x, y, 30]. */
+export function castOrigin(p, ang = null) {
+  const c = p && p.isPlayer && G.settings.heldGear !== false ? p.castOff : null;
+  if (!c) return [p.x, p.y, 30];
+  let flip = p.flip;
+  if (ang != null) { const sx = Math.cos(ang) - Math.sin(ang); if (Math.abs(sx) > 0.15) flip = sx < 0; }
+  const [dx, dy] = screenDirToTile(c[0] * (flip ? -1 : 1), 0);
+  const x = p.x + dx, y = p.y + dy;
+  return p.world && !p.world.map.isFloor(x, y) ? [p.x, p.y, Math.max(8, c[1])] : [x, y, Math.max(8, c[1])];
+}
+
 // ------------------------------------------------------------------ effects
 const spots = new WeakMap(); // hero image -> { body, head }: opaque art px of the armor and the helmet
 function sparkleSpots(base, cls) {
@@ -284,6 +311,7 @@ export function drawHeldLayer(ctx, p, held, base, where) {
     return [where.x + sgn * (lx * cos - ly * sin), where.y + lx * sin + ly * cos];
   };
   const s = HD * where.k, t = G.time || 0;
+  castPoint(p, held, map, sgn);
   let top = -1;
   for (const [i, pc] of (held?.pieces || []).entries()) {
     drawHeldFx(ctx, pc, t, map, s, { fx, seed: i * 13 + 1, size: 1.4, quality: G.lowFx ? 0.5 : 1 });

@@ -399,22 +399,58 @@ void main() {
   sc.root.add(mesh);
 }
 
+/** A standing brazier (tile units, foot at 0): a stepped stone plinth, a fluted bronze shaft banded in gold with an
+ *  enamel knop, a flared bowl ringed by gilded spikes and heaped with glowing coals; its bowl's top is BRAZIER_TOP. */
+const BRZ = 0.84;
+export const BRAZIER_TOP = 1.78 * BRZ;
+function brazierModel(m) {
+  const g = new T.Group(), add = (geo, mat, y, f) => { const o = new T.Mesh(geo, mat); o.position.y = y; if (f) f(o); g.add(o); return o; };
+  add(new T.BoxGeometry(0.78, 0.16, 0.78), m.stone, 0.08);
+  add(new T.BoxGeometry(0.58, 0.14, 0.58), m.stone, 0.23);
+  for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) add(new T.ConeGeometry(0.07, 0.22, 4), m.gold, 0.41, (o) => { o.position.x = dx * 0.2; o.position.z = dz * 0.2; o.rotation.set(dz * 0.5, 0, -dx * 0.5); });   // gilded claws over the plinth
+  add(new T.CylinderGeometry(0.16, 0.2, 0.12, 12), m.bronze, 0.36);
+  add(new T.CylinderGeometry(0.075, 0.1, 1.04, 8), m.bronze, 0.92);
+  for (const y of [0.52, 0.86, 1.3]) add(new T.CylinderGeometry(0.11, 0.11, 0.05, 12), m.gold, y);
+  add(new T.SphereGeometry(0.14, 12, 8), m.blue, 1.08, (o) => o.scale.set(1, 0.8, 1));
+  add(new T.CylinderGeometry(0.22, 0.08, 0.16, 12), m.gold, 1.44);
+  const pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(new T.Vector2(0.1 + 0.36 * Math.pow(t, 0.7) + (t > 0.85 ? 0.05 : 0), t * 0.28)); }
+  add(new T.LatheGeometry(pts, 16), m.bronze, 1.5, (o) => { o.material = m.bronzeD; });
+  add(new T.CylinderGeometry(0.47, 0.44, 0.06, 16), m.blue, 1.66);
+  const TOP = 1.78;
+  add(new T.TorusGeometry(0.5, 0.035, 6, 20), m.gold, TOP - 0.02, (o) => { o.rotation.x = Math.PI / 2; });
+  for (let i = 0; i < 8; i++) {   // spikes round the rim, leaning out
+    const a = i / 8 * Math.PI * 2 + Math.PI / 8;
+    add(new T.ConeGeometry(0.04, i % 2 ? 0.22 : 0.34, 5), m.gold, TOP + (i % 2 ? 0.08 : 0.14), (o) => { o.position.x = Math.cos(a) * 0.5; o.position.z = Math.sin(a) * 0.5; o.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); });
+  }
+  for (let i = 0; i < 7; i++) { const a = i * 2.4, r = i ? 0.22 : 0; add(new T.IcosahedronGeometry(0.1 + (i % 3) * 0.02, 0), m.coal, TOP - 0.03 + (i ? 0 : 0.05), (o) => { o.position.x = Math.cos(a) * r; o.position.z = Math.sin(a) * r; o.rotation.set(i, i * 2, 0); }); }
+  g.scale.setScalar(BRZ);
+  return g;
+}
+function brazierMats(stone) {
+  return {
+    stone, gold: new T.MeshStandardMaterial({ color: 0xe0b050, roughness: 0.3, metalness: 0.55, emissive: 0x2a1800 }),
+    bronze: new T.MeshStandardMaterial({ color: 0xa87038, roughness: 0.4, metalness: 0.45 }),
+    bronzeD: new T.MeshStandardMaterial({ color: 0x8a5a2c, roughness: 0.45, metalness: 0.45, side: T.DoubleSide }),
+    blue: new T.MeshStandardMaterial({ color: 0x2a5aa8, roughness: 0.35, metalness: 0.2 }),
+    coal: new T.MeshStandardMaterial({ color: 0x401008, roughness: 0.9, emissive: 0xff4a10, emissiveIntensity: 1.2 }),
+  };
+}
+
 function buildTorches(sc, dv, inside) {
   const v = dv.v, color = inside ? v.pyramid.torch : '#ffb050', iron = new T.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.6, metalness: 0.5 });
-  const bronze = new T.MeshStandardMaterial({ color: 0x9a6a30, roughness: 0.4, metalness: 0.7 });
   const arm = new T.BoxGeometry(0.07, 0.07, 0.34), cup = new T.CylinderGeometry(0.11, 0.06, 0.16, 8), stick = new T.CylinderGeometry(0.035, 0.045, 0.3, 6);
-  const post = new T.CylinderGeometry(0.09, 0.14, 1.1, 8), bowl = new T.CylinderGeometry(0.32, 0.14, 0.22, 10);
+  let bm = null;
   const wood = new T.MeshStandardMaterial({ color: 0x3a2618, roughness: 0.9 });
   for (const t of dv.torches) {
     if ((t.x >= dv.OXI - 2) !== inside) continue;
     const g = new T.Group();
     if (t.stand) {
+      sc.lightSrc.push({ p: [t.x, t.h + BRAZIER_TOP + 0.3, t.y], c: color, i: inside ? 1.2 : 0.8, r: 10 });
+      if (t.sprite) continue;   // drawn as a baked sprite with a live flame (game/dunes.js drawProp)
       g.position.set(t.x, t.h, t.y);
-      const p = new T.Mesh(post, bronze); p.position.y = 0.55; g.add(p);
-      const b = new T.Mesh(bowl, bronze); b.position.y = 1.18; g.add(b);
-      const f1 = glow(col(color), 1.6, 0.9), f2 = glow(0xfff0c0, 0.6, 1); f1.position.set(0, 1.55, 0); f2.position.set(0, 1.42, 0); g.add(f1, f2);
+      g.add(brazierModel(bm || (bm = brazierMats(worldMat(S.M.glyph, { color: 0xffffff })))));
+      const f1 = glow(col(color), 1.6, 0.9), f2 = glow(0xfff0c0, 0.6, 1); f1.position.set(0, BRAZIER_TOP + 0.35, 0); f2.position.set(0, BRAZIER_TOP + 0.2, 0); g.add(f1, f2);
       sc.flick.push({ o: f1, base: 1.6 }, { o: f2, base: 0.6 });
-      sc.lightSrc.push({ p: [t.x, t.h + 1.7, t.y], c: color, i: inside ? 1.2 : 0.8, r: 10 });
     } else {
       g.position.set(t.x, t.h, t.y); g.rotation.y = Math.atan2(t.nx, t.ny);
       const a = new T.Mesh(arm, iron); a.position.set(0, -0.12, -0.12); g.add(a);
@@ -474,7 +510,12 @@ function bakeProps(dv) {
     group.traverse((o) => o.geometry && o.geometry.dispose());
     return { img: c, sx: 0, sy: 0, w, h, ox: x0, oy: y0 };
   };
-  const out = { obelisk: [], pillar: [], urn: [], sarcophagus: [] };
+  const out = { obelisk: [], pillar: [], urn: [], sarcophagus: [], brazier: [] };
+  {   // the braziers out on the dunes (their flames are drawn live: drawBrazierFlame)
+    const bm = brazierMats(stone);
+    out.brazier.push(bake(brazierModel(bm)));
+    for (const k of ['gold', 'bronze', 'bronzeD', 'blue', 'coal']) bm[k].dispose();
+  }
   for (let k = 0; k < 3; k++) {   // obelisks: tall tapered shafts with a gilded pyramidion
     const g = new T.Group(), hgt = k === 2 ? 7.5 : 5 + k, r0 = k === 2 ? 0.55 : 0.42, r1 = r0 * 0.62;
     const shaft = new T.Mesh(new T.CylinderGeometry(r1 * Math.SQRT2, r0 * Math.SQRT2, hgt, 4, 1), stone); shaft.rotation.y = Math.PI / 4; shaft.position.y = hgt / 2; g.add(shaft);

@@ -651,11 +651,11 @@ export const TALENT_DATA_1 = {
           name: 'Frostfire Singularity',
           stats: { firePct: 5, coldPct: 5 },
           morph: {
-            skills: ['Frozen Orb', 'Chromatic Orb'],
+            skills: ['Frozen Orb', 'Prismatic Refractor'],
             burn: true, slow: true, dmgPct: 12,
             label: (r) => `Inflicts both Burn & Chill (+${r * 12}% Orb Damage)`,
           },
-          desc: (r) => `<b>Morph — Frozen Orb & Chromatic Orb:</b> Fuses ice and flame to inflict both Burn and Chill while dealing +${r * 12}% damage. +${r * 5}% Fire & Cold Damage.`,
+          desc: (r) => `<b>Morph — Frozen Orb & Prismatic Refractor:</b> Fuses ice and flame to inflict both Burn and Chill while dealing +${r * 12}% damage. +${r * 5}% Fire & Cold Damage.`,
         },
         {
           key: 'eternal_winter', row: 4, choice: 'A', maxRank: 1, el: 'cold', fx: 'frost',
@@ -1681,22 +1681,22 @@ export const TALENT_DATA_1 = {
           name: 'Lightning Overload',
           stats: { lightPct: 5 },
           morph: {
-            skills: ['Elemental Shock', 'Lightning Bolt', 'Chain Lightning'],
+            skills: ['Elemental Shock', 'Thunderroot', 'Storm Lattice'],
             extraBounce: 2, stun: true, dmgPct: 7,
             label: (r) => `+${r * 2} Chain Jumps, Stun chance & +${r * 7}% Dmg`,
           },
-          desc: (r) => `<b>Morph — Elemental Shock, Lightning Bolt & Chain Lightning:</b> Jumps to <b>+${r * 2}</b> extra targets, stuns foes, and deals +${r * 7}% damage.`,
+          desc: (r) => `<b>Morph — Elemental Shock, Thunderroot & Storm Lattice:</b> Jumps to <b>+${r * 2}</b> extra targets, stuns foes, and deals +${r * 7}% damage.`,
         },
         {
           key: 'glacial_shock', row: 1, choice: 'B', maxRank: 3, el: 'cold', fx: 'frost',
           name: 'Permafrost Surge',
           stats: { coldPct: 6 },
           morph: {
-            skills: ['Elemental Shock', 'Lava Burst', 'Earthquake'],
+            skills: ['Elemental Shock', 'Lava Burst', 'Thunderhead'],
             el: 'cold', freeze: true, slow: true, dmgPct: 8,
             label: (r) => `Frost conversion, Freezes packs (+${r * 8}% Damage)`,
           },
-          desc: (r) => `<b>Morph — Elemental Shock, Lava Burst & Earthquake:</b> Converts to <b>Glacial Cold</b>, chilling and freezing enemies while dealing +${r * 8}% damage.`,
+          desc: (r) => `<b>Morph — Elemental Shock, Lava Burst & Thunderhead:</b> Converts to <b>Glacial Cold</b>, chilling and freezing enemies while dealing +${r * 8}% damage.`,
         },
         {
           key: 'elemental_harmony', row: 2, maxRank: 5, el: 'fire', fx: 'fireball',
@@ -1710,11 +1710,11 @@ export const TALENT_DATA_1 = {
           name: 'Magma Chamber',
           stats: { firePct: 6 },
           morph: {
-            skills: ['Lava Burst', 'Primal Stomp', 'Earthquake'],
+            skills: ['Lava Burst', 'Primal Stomp', 'Thunderhead'],
             trail: 'fire', burn: true, extraNPerRank: 1, dmgPct: 8,
             label: (r) => `+${r} Lava Burst/Pulse & leaves molten ground`,
           },
-          desc: (r) => `<b>Morph — Lava Burst, Primal Stomp & Earthquake:</b> Launches +${r} extra burst, leaves burning magma pools, and deals +${r * 8}% damage.`,
+          desc: (r) => `<b>Morph — Lava Burst, Primal Stomp & Thunderhead:</b> Launches +${r} extra burst, leaves burning magma pools, and deals +${r * 8}% damage.`,
         },
         {
           key: 'maelstrom_wall', row: 3, choice: 'B', maxRank: 3, el: 'light', fx: 'lightning',

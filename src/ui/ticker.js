@@ -3,9 +3,13 @@
 // QUEST (gold: quest, bounty, scenario and trial updates) and NOTICE (slate: everything else). The bar drops in while
 // anything is crawling and goes back up when the last call has gone off the left edge.
 // Settings: `ticker` (off = the old centre message + log lines) and `tickerSize` (scale). UI.centerMsg/UI.log feed it.
+// It must never run non-stop (user request): warnings and quest calls always ride it, but everyday notices have a budget
+// (LOW_BUDGET per LOW_WINDOW seconds, at most LOW_WAIT queued) and the rest drop to the small log lines; a call is cut to its
+// first sentence (MAX_LEN), a near copy of one shown lately (the headline + log line of one event) is not run again, a
+// newer count ("wave 3/5") replaces the queued one, and auto-play and loot messages stay in the log unless switched on.
 import { G } from '../state.js';
 
-const SPEED = 12, GAP = 3.4, RUSH = 2.6, MAX_WAIT = 8;
+const SPEED = 12, GAP = 3.4, RUSH = 3, MAX_WAIT = 5, LOW_WAIT = 1, LOW_BUDGET = 3, LOW_WINDOW = 30, MAX_LEN = 96;
 const KINDS = {
   warn: { tag: 'Warning', bar: 'linear-gradient(#c0170f,#8a0a07 42%,#5c0505)', ink: '#ffd23a', em: '#ffdca0' },
   quest: { tag: 'Quest', bar: 'linear-gradient(#7a5410,#4e3306 50%,#2e1d02)', ink: '#ffe08a', em: '#fff0c0' },
@@ -16,7 +20,8 @@ const KINDS = {
 const RANK = { auto: 0, info: 0, loot: 0, quest: 1, warn: 2 };
 // Settings > HUD: which kinds ride the bar (the rest show the old way, as centre messages and log lines).
 export const TICKER_KINDS = [['warn', 'tkWarn', 'warnings (enemy attack patterns, ambushes, enrages)'], ['quest', 'tkQuest', 'quest, bounty and scenario updates'],
-  ['loot', 'tkLoot', 'loot, gold and trading'], ['auto', 'tkAuto', 'auto-play messages'], ['info', 'tkInfo', 'general messages']];
+  ['loot', 'tkLoot', 'loot, gold and trading', false], ['auto', 'tkAuto', 'auto-play messages', false], ['info', 'tkInfo', 'general messages']];
+export const tickerShows = (k) => { const e = TICKER_KINDS.find((x) => x[0] === k) || []; return (G.settings[e[1]] ?? e[3]) !== false; };
 const WARN_RE = /\b(beware|incoming|dodge|get (behind|out|away|clear|close)|stand (in|on|behind|near|still)|move (out|away)|run from|spread out|interrupt|ambush|charg(es|ing)|quake|enrag|frenzy|breath|gaze|beam|nova|slam|sealed|nemesis|danger|collapse|break (its|the) shield|look away)/i;
 const LOOT_RE = /\b(\d+ gold|picked up|loot|sold|bought|stash|bag is full|socket|gem|enchant|upgrade)/i;
 const QUEST_RE = /\b(quest|bounty|bounties|scenario|trial|objective|complete|cleared|reward|shrine|depth \d|level up|unlocked|portal|heart|summit|treasure|challenge|paid|victory|defeated|slain)\b/i;
@@ -26,6 +31,13 @@ export function tickerKind(text, color) {
   if (WARN_RE.test(text) && !/madness/i.test(text)) return 'warn';
   return QUEST_RE.test(text) ? 'quest' : LOOT_RE.test(text) ? 'loot' : 'info';
 }
+// (The bar carries the gist: the first sentence, cut at a word under MAX_LEN; the Quest Log and panels hold the rest.)
+export function gist(t, max = MAX_LEN) {
+  t = String(t || '').trim(); if (t.length <= max) return t;
+  const m = t.slice(0, max + 1).match(/^.{24,}?[.!?](?=\s)/); if (m) return m[0];
+  const cut = t.slice(0, max); return cut.slice(0, Math.max(cut.lastIndexOf(' '), max * 0.6 | 0)).replace(/[\s,;:·-]+$/, '') + '…';
+}
+const words = (t) => new Set(t.toLowerCase().replace(/\d+/g, '#').match(/[a-z#']{3,}/g) || []);
 const plain = (html) => { const d = document.createElement('div'); d.innerHTML = String(html || ''); return d.textContent.replace(/\s+/g, ' ').trim(); };
 
 const CSS = `
@@ -75,18 +87,37 @@ class Ticker {
     this.el.style.setProperty('--tk-bar', K.bar); this.el.style.setProperty('--tk-ink', K.ink);
     this.tagText.textContent = K.tag;
   }
+  // Returns false when the call is turned away (over the budget): the caller shows it as a log line instead.
   push(head, rest = '', kind = 'info') {
-    head = String(head || ''); if (kind !== 'info') head = head.toUpperCase(); rest = String(rest || '');
-    if (!head) return;
+    head = gist(String(head || '')); rest = gist(String(rest || ''), Math.max(24, MAX_LEN - head.length));
+    if (kind !== 'info') head = head.toUpperCase();
+    if (!head) return true;
     this.placeBelowHud();
     this.el.style.setProperty('--tk-s', G.settings.tickerSize || 1);
-    const key = `${head}|${rest}`;
-    // (The same line again within a few seconds is not run twice.)
-    const now = performance.now(); if ((this.seen.get(key) || -1e9) > now - 6000) return; this.seen.set(key, now);
-    if (this.seen.size > 80) for (const [k, t] of this.seen) if (t < now - 6000) this.seen.delete(k);
-    // (A flood of notices never holds back a warning: the oldest waiting notices are dropped.)
-    const waiting = this.calls.filter((c) => c.x > (this.lane.clientWidth || 0));
-    if (waiting.length >= MAX_WAIT) { const drop = waiting.find((c) => c.kind === 'info'); if (!drop && kind === 'info') return; if (drop) this.drop(drop); }
+    const key = `${head}|${rest}`.toLowerCase(), now = performance.now(), low = RANK[kind] === 0, laneW = this.lane.clientWidth || 0;
+    // (The same line again within a while is not run twice, nor a near copy: most of its words in a call shown lately.)
+    const hold = low ? 20000 : 8000;
+    if ((this.seen.get(key)?.t || -1e9) > now - hold) return true;
+    // (A newer count of the same call, "wave 3/5" after "wave 2/5", takes the place of the one still queued.)
+    const shape = key.replace(/\d[\d,.]*/g, '#');
+    const twin = this.calls.find((c) => c.x > laneW && c.shape === shape);
+    if (twin) { this.drop(twin); if (low) this.lowAt?.pop(); }
+    const W = words(`${head} ${rest}`);
+    if (!twin && kind !== 'warn') for (const [, r] of this.seen) {
+      if (r.t < now - hold || !W.size || !r.w.size) continue;
+      let n = 0; for (const w of W) if (r.w.has(w)) n++;
+      if (Math.min(W.size, r.w.size) >= 4 && n / Math.min(W.size, r.w.size) >= 0.6 && RANK[kind] <= RANK[r.kind]) return false;
+    }
+    this.seen.set(key, { t: now, w: W, kind });
+    if (this.seen.size > 60) for (const [k, r] of this.seen) if (r.t < now - 20000) this.seen.delete(k);
+    const waiting = this.calls.filter((c) => c.x > laneW);
+    if (low) { // (everyday notices: a few at a time, the rest to the log)
+      this.lowAt = (this.lowAt || []).filter((t) => t > now - LOW_WINDOW * 1000);
+      if (this.lowAt.length >= LOW_BUDGET || waiting.filter((c) => RANK[c.kind] === 0).length >= LOW_WAIT) return false;
+      this.lowAt.push(now);
+    }
+    // (A flood never holds back a warning: the oldest waiting notice is dropped.)
+    if (waiting.length >= MAX_WAIT) { const drop = waiting.find((c) => RANK[c.kind] < RANK[kind]) || (!low && waiting.find((c) => c.kind !== 'warn')); if (!drop) return low ? false : true; this.drop(drop); }
     const K = KINDS[kind] || KINDS.info;
     const el = document.createElement('div'); el.className = 'tk-call';
     el.style.setProperty('--c', K.ink); el.style.setProperty('--e', K.em);
@@ -96,13 +127,14 @@ class Ticker {
     if (!this.el.classList.contains('on')) { this.el.classList.add('on'); }
     if (kind === 'warn') this.flash();
     this.said.textContent = `${head} ${rest}`;
-    const em = parseFloat(getComputedStyle(this.lane).fontSize) || 16, laneW = this.lane.clientWidth;
+    const em = parseFloat(getComputedStyle(this.lane).fontSize) || 16;
     const tail = this.calls.at(-1);
-    const call = { key, kind, el, x: Math.max(laneW, tail ? tail.x + tail.w + GAP * em : -Infinity), w: el.offsetWidth };
+    const call = { key, shape, kind, el, x: Math.max(laneW, tail ? tail.x + tail.w + GAP * em : -Infinity), w: el.offsetWidth };
     el.style.transform = `translate3d(${call.x}px,0,0)`;
     this.calls.push(call);
     this.recolor();
     if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame(this.tick); }
+    return true;
   }
   placeBelowHud() {
     // Keep the ticker outside the boss banner and its objective card when either is open.
@@ -118,7 +150,8 @@ class Ticker {
   drop(c) {
     const i = this.calls.indexOf(c); if (i < 0) return;
     this.calls.splice(i, 1); c.el.remove();
-    for (let j = i; j < this.calls.length; j++) this.calls[j].x -= c.w + GAP * 16; // (close the gap)
+    const em = parseFloat(getComputedStyle(this.lane).fontSize) || 16, laneW = this.lane.clientWidth || 0;
+    for (let j = i; j < this.calls.length; j++) this.calls[j].x = Math.max(laneW, this.calls[j].x - c.w - GAP * em); // (close the gap)
   }
   recolor() { // the bar takes the colour of the most urgent call on screen
     const laneW = this.lane.clientWidth || 1;
@@ -144,18 +177,17 @@ class Ticker {
     this.el.classList.remove('alert', 'flash'); void this.el.offsetWidth; this.el.classList.add('alert');
     if (!G.settings.reduceFlashing) this.el.classList.add('flash');
   }
-  clear() { for (const c of this.calls) c.el.remove(); this.calls = []; if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.el.classList.remove('on', 'flash'); }
+  clear() { for (const c of this.calls) c.el.remove(); this.calls = []; this.seen.clear(); this.lowAt = []; if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.el.classList.remove('on', 'flash'); }
 }
 
 let T = null;
 export const tickerOn = () => G.settings.ticker === true && G.mode === 'game' && typeof document !== 'undefined';
 export function ticker() { return (T ||= new Ticker()); }
 // UI.centerMsg(title, sub): a headline. UI.log(html, color): a line.
-const shown = (k) => G.settings[(TICKER_KINDS.find((e) => e[0] === k) || [])[1]] !== false;
-// (false: this kind is switched off for the bar, so the caller shows it the old way)
-export function tickHeadline(title, sub, kind) { kind ||= tickerKind(`${title} ${sub}`); if (!shown(kind)) return false; ticker().push(title, sub, kind); }
+// (false: this kind is switched off for the bar, so the caller shows it the old way; 'log': over the bar's budget, a log line)
+export function tickHeadline(title, sub, kind) { kind ||= tickerKind(`${title} ${sub}`); if (!tickerShows(kind)) return false; return ticker().push(title, sub, kind) ? true : 'log'; }
 export function tickLine(html, color, kind) {
   const t = plain(html); if (!t) return;
-  kind ||= tickerKind(t, color); if (!shown(kind)) return false;
-  ticker().push(t, '', kind);
+  kind ||= tickerKind(t, color); if (!tickerShows(kind)) return false;
+  return ticker().push(t, '', kind) ? true : 'log';
 }

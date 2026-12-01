@@ -100,8 +100,48 @@ export function preloadSkillSheets(classId) {
   ]);
 }
 
+// the spell-effect pass's new skills (docs/SPELL_FX.md) took over painted icons drawn for other skills: they draw their own
+const RAINBOW7 = ['#ff3030', '#ff9020', '#ffe830', '#40ff60', '#30c8ff', '#4060ff', '#b040ff'];
+function jagLine(x, pts, rough, seed) {
+  let r = seed;
+  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647 - 0.5);
+  x.beginPath(); x.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+    for (let k = 1; k <= 3; k++) x.lineTo(ax + (bx - ax) * k / 4 + rnd() * rough, ay + (by - ay) * k / 4 + rnd() * rough);
+    x.lineTo(bx, by);
+  }
+}
+const OWN_ICON = {
+  Thunderroot(x, E, stroke) { // a bolt drops from the staff and runs off along the floor in branches
+    jagLine(x, [[0, -26], [-2, 4]], 6, 11); stroke(6, E.glow); jagLine(x, [[0, -26], [-2, 4]], 6, 11); stroke(2, '#fff');
+    for (const [ex, ey, sd] of [[-24, 14, 3], [22, 18, 7], [-6, 24, 9], [12, 6, 13], [-18, 2, 17]]) { jagLine(x, [[-2, 4], [ex, ey]], 7, sd); stroke(3, E.glow); jagLine(x, [[-2, 4], [ex, ey]], 7, sd); stroke(1, '#fff'); }
+  },
+  'Storm Lattice'(x, E, stroke) { // a web strung between five foes
+    const N = [[-18, -16], [16, -20], [22, 10], [-4, 22], [-22, 8]];
+    for (let i = 0; i < N.length; i++) for (const j of [i + 1, i + 2]) { const b = N[j % N.length]; jagLine(x, [N[i], b], 5, 7 + i * 3 + j); stroke(3, E.glow); jagLine(x, [N[i], b], 5, 7 + i * 3 + j); stroke(1, '#fff'); }
+    for (const [a, b] of N) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = '#fff'; x.fill(); }
+  },
+  Thunderhead(x, E, stroke) { // a dark cloud and its strike
+    jagLine(x, [[2, -6], [-6, 10], [4, 14], [-2, 26]], 4, 5); stroke(7, E.glow); jagLine(x, [[2, -6], [-6, 10], [4, 14], [-2, 26]], 4, 5); stroke(2.5, '#fff');
+    for (const [a, b, r] of [[-14, -14, 10], [0, -18, 13], [14, -13, 10], [-4, -8, 11], [10, -6, 8]]) { x.beginPath(); x.arc(a, b, r, 0, TAU); x.fillStyle = '#1c2030'; x.fill(); }
+    x.beginPath(); x.arc(0, -16, 9, 0, TAU); x.fillStyle = rgba(E.glow, 0.35); x.fill();
+  },
+  'Prismatic Refractor'(x, E, stroke) { // white light in, seven rays out
+    x.beginPath(); x.moveTo(-28, 4); x.lineTo(-6, 0); stroke(3, '#fff');
+    RAINBOW7.forEach((c, i) => { x.beginPath(); x.moveTo(4, 0); x.lineTo(28, -18 + i * 6); stroke(2.2, c); });
+    x.beginPath(); x.moveTo(-8, 14); x.lineTo(0, -16); x.lineTo(10, 14); x.closePath(); x.fillStyle = rgba('#e8f4ff', 0.55); x.fill(); stroke(1.5, '#fff');
+  },
+  'Wyrmflame Serpent'(x, E, stroke) { // a serpent of fire weaving toward the corner
+    x.beginPath(); x.moveTo(-26, 22); x.bezierCurveTo(-30, 0, 0, 14, -2, -2); x.bezierCurveTo(-4, -18, 18, -6, 18, -18);
+    stroke(9, '#c02008'); stroke(5, E.glow); stroke(1.5, '#fff4c0');
+    x.beginPath(); x.ellipse(20, -20, 7, 5, -0.6, 0, TAU); x.fillStyle = '#ffd060'; x.fill();
+    x.fillStyle = '#fff'; x.fillRect(20, -23, 2.5, 2.5);
+  },
+};
+
 function sheetCellFor(sk) {
-  if (!sk) return null;
+  if (!sk || OWN_ICON[sk.name]) return null;
   if (sk.isTalent && sk.classId && Number.isInteger(sk.sheetRow) && Number.isInteger(sk.sheetCol)) {
     if (sk.sheetRow >= 0 && sk.sheetRow < 3 && sk.sheetCol >= 0 && sk.sheetCol < 8) {
       return { kind: 'talents', classId: sk.classId, row: sk.sheetRow, col: sk.sheetCol, rows: 3, cols: 8 };
@@ -191,7 +231,8 @@ export function skillIcon(sk, size = 64) {
   x.lineCap = 'round'; x.lineJoin = 'round';
   const core = E.core, glow = E.glow;
   const stroke = (w, col = core) => { x.lineWidth = w; x.strokeStyle = col; x.stroke(); };
-  switch (sk.kind) {
+  if (OWN_ICON[sk.name]) OWN_ICON[sk.name](x, E, stroke);
+  else switch (sk.kind) {
     case 'proj': case 'rain': {
       const n = sk.kind === 'rain' ? 3 : Math.min(3, sk.m.n || 1);
       for (let i = 0; i < n; i++) {

@@ -42,13 +42,17 @@ export function artStrip(cls, path) {
   if (s) return s instanceof Image ? s : null;
   packs.strips[key] = loadImage(`${BASE}${cls}/${path}.webp`).then((img) => {
     packs.strips[key] = img;
-    if (onLoad && !loadT) loadT = setTimeout(() => { loadT = 0; onLoad(); }, 120);
+    artLoaded();
   }).catch(() => { packs.strips[key] = 'missing'; });
   return null;
 }
 let onLoad = null, loadT = 0;
 /** Call `fn` (batched) whenever a strip finishes loading, e.g. to redraw open panels that show armor icons. */
 export function onArtLoad(fn) { onLoad = fn; }
+/** Batch redraw notifications for asynchronously loaded class or gear art. */
+export function artLoaded() {
+  if (onLoad && !loadT) loadT = setTimeout(() => { loadT = 0; onLoad(); }, 120);
+}
 
 /** Start loading strips ahead of use (e.g. the effects of the skills on the bar). */
 export function preloadStrips(cls, paths) { for (const p of paths) artStrip(cls, p); }

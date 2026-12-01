@@ -505,6 +505,9 @@ export function generateDunes(depth, biome, seed, force = null) {
   for (const [ox, oy] of [[-1, -1], [0, -1], [-1, 0], [0, 0], [-1, 1], [0, 1]]) blockT(chamber.cx + ox, chamber.cy + oy);
   for (const s of [-1, 1]) torches.push({ x: chamber.cx + s * 5, y: chamber.cy + 4, h: chH, stand: true }, { x: chamber.cx + s * 5, y: chamber.cy - 4, h: chH, stand: true });
   for (const s of [-1, 1]) torches.push({ x: treasury.cx + s * 2.5, y: treasury.cy, h: treasury.h, stand: true });
+  // out on the dunes the braziers are baked sprites in the sorted pass (gfx/dunes3d.js 'brazier'), so an obelisk sprite
+  // never paints over one standing in front of it; one that ground in front would cover stays in the 3D scene
+  for (const t of torches) if (t.stand && !inside(t.x) && inView(t.x, t.y, 76)) { t.sprite = true; props.push({ x: t.x, y: t.y, caveProp: 'brazier', m: 0, flip: false, torch: t }); }
 
   // ---------------------------------------------------------------- spawns and chests
   const spawns = [], chests = [];

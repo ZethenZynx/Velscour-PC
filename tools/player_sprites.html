@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VELSCOUR player sprites</title>
+<!-- Every hero sprite and helm in the game by class, visual design pool and import batch, read live from assets/sprites/.
+     Serve the repo root (python -m http.server 8123) and open /tools/player_sprites.html -->
+<style>
+  :root { --bg: #14110f; --panel: #1c1815; --line: #38302a; --ink: #e9e0d2; --dim: #a39685; --hot: #d8a24a; --z: 1; }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; scroll-padding-top: 0; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, 'Segoe UI', sans-serif; display: grid; grid-template-columns: 252px 1fr; min-height: 100vh; }
+  aside { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 18px 16px; border-right: 1px solid var(--line); background: var(--panel); }
+  h1 { font: 600 21px/1.15 Georgia, serif; margin: 0 0 4px; }
+  #count { color: var(--dim); margin: 0 0 16px; font-variant-numeric: tabular-nums; }
+  fieldset { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
+  legend { padding: 0; margin-bottom: 5px; color: var(--dim); font-size: 12px; }
+  button, select { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 3px; cursor: pointer; }
+  select { width: 100%; padding: 6px 8px; background: var(--bg); }
+  .opt { display: flex; gap: 8px; align-items: center; width: 100%; padding: 4px 7px; border-color: transparent; text-align: left; }
+  .opt:hover { background: #ffffff0c; }
+  .opt[aria-pressed=false] { color: #74695d; }
+  .opt[aria-pressed=false] i { opacity: .25; }
+  .opt i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--c); }
+  .opt b { font-weight: 400; flex: 1; }
+  .opt small { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .mini { padding: 1px 7px; font-size: 12px; color: var(--dim); margin-left: 6px; }
+  :focus-visible { outline: 2px solid var(--hot); outline-offset: 1px; }
+  input[type=range] { width: 100%; accent-color: var(--hot); }
+  main { padding: 0 24px 80px; min-width: 0; }
+  section > h2 { position: sticky; top: 0; z-index: 2; margin: 0 -24px; padding: 14px 24px 9px; background: var(--bg); border-bottom: 1px solid var(--line); font: 600 23px/1.1 Georgia, serif; color: var(--c, var(--ink)); }
+  h2 small, h3 small { font: 400 13px system-ui, sans-serif; color: var(--dim); margin-left: 8px; }
+  h3 { margin: 18px 0 8px; font-size: 15px; font-weight: 600; color: var(--c, var(--ink)); }
+  .grid { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+  .card { width: calc(var(--z) * 118px); padding: 0; display: flex; flex-direction: column; background: var(--panel); border-color: var(--line); border-bottom: 2px solid var(--c); text-align: left; overflow: hidden; }
+  .card:hover { background: #26201b; }
+  .card .pic { height: calc(var(--z) * 168px); flex: none; display: grid; grid-template: 100% / 100%; place-items: center; background: radial-gradient(ellipse at 50% 45%, #3a332d, #211c18 75%); }
+  .card canvas { max-width: 92%; max-height: 94%; }
+  canvas.px { image-rendering: pixelated; }
+  .card .t { padding: 5px 7px 6px; font-size: 12px; line-height: 1.3; }
+  .card .t span { display: block; color: var(--dim); }
+  .card .t em { display: block; font-style: normal; color: var(--c); }
+  #empty { padding: 60px 0; color: var(--dim); }
+  dialog { border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); padding: 0; width: min(860px, 94vw); max-height: 94vh; }
+  dialog::backdrop { background: #000b; }
+  .dlg { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+  .dlg .pic { display: grid; place-items: center; min-height: 540px; padding: 16px; background: radial-gradient(ellipse at 50% 45%, #453c35, #211c18 75%); }
+  .dlg .pic canvas { max-width: 100%; max-height: 76vh; }
+  .dlg .info { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .dlg h2 { margin: 0; font: 600 22px/1.15 Georgia, serif; }
+  dl { margin: 0; display: grid; grid-template-columns: 74px 1fr; gap: 6px 8px; font-size: 13px; }
+  dt { color: var(--dim); } dd { margin: 0; overflow-wrap: anywhere; }
+  .nav { margin-top: auto; display: flex; gap: 8px; } .nav button { flex: 1; padding: 8px; }
+  label.lab { font-size: 12px; color: var(--dim); display: grid; gap: 4px; }
+  @media (max-width: 800px) {
+    body { display: block; } aside { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    main { padding: 0 12px 60px; } section > h2 { margin: 0 -12px; padding: 12px; }
+    .dlg { grid-template-columns: 1fr; } .dlg .pic { min-height: 300px; } .dlg .pic canvas { max-height: 48vh; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <h1>VELSCOUR player sprites</h1>
+  <p id="count">Loading…</p>
+  <fieldset><legend>List by</legend><select id="order" aria-label="List by">
+    <option value="class,pool,batch">Class, design pool, batch</option>
+    <option value="class,batch,pool">Class, batch, design pool</option>
+    <option value="pool,class,batch">Design pool, class, batch</option>
+    <option value="pool,batch,class">Design pool, batch, class</option>
+    <option value="batch,class,pool">Batch, class, design pool</option>
+    <option value="batch,pool,class">Batch, design pool, class</option>
+  </select></fieldset>
+  <fieldset><legend>Class</legend><select id="cls" aria-label="Class"></select></fieldset>
+  <fieldset><legend>Show <button class="mini" data-all="type">all</button></legend><div id="f-type"></div></fieldset>
+  <fieldset><legend>Visual design pool <button class="mini" data-all="pool">all</button></legend><div id="f-pool"></div></fieldset>
+  <fieldset><legend>Import batch <button class="mini" data-all="batch">all</button></legend><div id="f-batch"></div></fieldset>
+  <fieldset><legend>Helms</legend><select id="worn" aria-label="Helms">
+    <option value="0">On their own</option><option value="1">Worn by the class</option></select></fieldset>
+  <fieldset><legend>Art</legend><select id="hd" aria-label="Art">
+    <option value="0">Pixel art</option><option value="1">High resolution</option></select></fieldset>
+  <fieldset><legend>Size</legend><input id="zoom" type="range" min=".7" max="2" step=".1" value="1" aria-label="Size"></fieldset>
+</aside>
+<main id="list"></main>
+<dialog id="dlg" aria-labelledby="d-name"><div class="dlg"><div class="pic"><canvas id="d-c"></canvas></div><div class="info">
+  <h2 id="d-name"></h2><dl id="d-dl"></dl><label class="lab"><span id="d-lab"></span><select id="d-with"></select></label>
+  <div class="nav"><button id="d-prev">Previous</button><button id="d-next">Next</button><button id="d-close">Close</button></div>
+</div></div></dialog>
+
+<script type="module">
+import { CLASSES } from '../src/data/classes.js';
+import { resolveHelmetFit } from '../src/core/helmetfit.js';
+
+const $ = (id) => document.getElementById(id);
+const GEAR = '../assets/sprites/gear/', SPR = '../assets/sprites/';
+const bust = '?t=' + Date.now(); // a browser must not pair an old gear.json with a new atlas
+// The import batches, oldest first. `zip`: the user's delivery (docs/CLASS_ART.md); `date`: when it went into the game.
+const BATCHES = {
+  orig:  { name: 'Original class sheets', c: '#8c8378', date: 'by October 15, 2026', zip: 'classes_sheet.webp and All 16 Classes.png', by: 'tools/process_assets.py' },
+  gn:    { name: 'Grim Nocturne', c: '#d8a24a', date: 'October 18, 2026', zip: 'Grim_Nocturne_All_16_Classes_Artwork.zip', by: 'tools/nocturnegear.py import' },
+  add:   { name: 'Additional 96', c: '#6fae8f', date: 'October 18, 2026', zip: 'VELSCOUR_96_Additional_Armor_Source_Artwork.zip', by: 'tools/nocturnegear.py import' },
+  h1:    { name: 'Helmet Set 01', c: '#7fa7d8', date: 'October 18, 2026 (re-cut from the high-res art October 20)', zip: 'VELSCOUR_80_Helmets_Game_Exports.zip; high-res: VELSCOUR_All_16_Classes_80_Enclosed_Helmets.zip', by: 'tools/nocturnegear.py import, hires' },
+  c02:   { name: 'Collection 02', c: '#c46f5a', date: 'October 19, 2026', zip: 'VELSCOUR_Collection_02_96_Armor_Source_Artwork.zip', by: 'tools/nocturnegear.py import2' },
+  h2:    { name: 'Helmet Set 02', c: '#58c4cc', date: 'October 19, 2026 (re-cut from the high-res art October 20)', zip: 'VELSCOUR_Helmet_Set_02_Game_Exports.zip; high-res: VELSCOUR_Helmet_Set_02_All_80_Artwork.zip', by: 'tools/nocturnegear.py import2, hires' },
+  h3:    { name: 'Helmet Set 03', c: '#a78be0', date: 'October 19, 2026 (re-cut from the high-res art October 20)', zip: 'VELSCOUR_Helmet_Set_03_Game_Exports.zip; high-res: VELSCOUR_Helmet_Set_03_All_80_Artwork.zip', by: 'tools/nocturnegear.py import2, hires' },
+  c04:   { name: 'Nocturne Collection 04', c: '#d070a8', date: 'October 21, 2026', zip: 'VELSCOUR_Nocturne_Collection_04_128_Armor_Source_Artwork.zip', by: 'tools/nocturnegear.py import4' },
+  c03:   { name: 'Magitek Collection 03', c: '#4fd0b0', date: 'November 30, 2026', zip: 'VELSCOUR_Magitek_128_Armor_Source_Artwork.zip', by: 'tools/hiresgear.py' },
+  c05:   { name: 'Collection 05', c: '#b7c25a', date: 'November 18, 2026', zip: 'assets/martialarts/', by: 'tools/martialgear.py' },
+  h5:    { name: 'Collection 05 helmets', c: '#e58f4f', date: 'November 18, 2026', zip: 'assets/newhelms/', by: 'tools/martialhelms.py' },
+};
+const TYPES = { armor: { name: 'Hero sprites', one: 'Hero sprite' }, helm: { name: 'Helms', one: 'Helm' }, menu: { name: 'Menu and base sprites', one: 'Menu or base sprite' } };
+const MARTIAL = new Set(['monk', 'rogue', 'ninja']);
+const DESIGN_POOLS = [
+  { name: 'Design set 1', color: '#8c8378' }, { name: 'Design set 2', color: '#6fae8f' },
+  { name: 'Design set 3', color: '#7fa7d8' }, { name: 'Design set 4', color: '#c46f5a' },
+  { name: 'Design set 5', color: '#a78be0' }, { name: 'Design set 6', color: '#d8a24a' },
+];
+const armorBatch = (id, cls) => MARTIAL.has(cls) ? 'c05' : id >= 27 ? 'c03' : id >= 19 ? 'c04' : id >= 13 ? 'c02' : id >= 7 ? 'add' : 'gn';
+
+const json = (u) => fetch(u + bust).then((r) => { if (!r.ok) throw new Error('Could not load ' + u); return r.json(); });
+const image = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Could not load ' + u)); i.src = u + bust; });
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+const gear = {}, helms = {}, items = [];
+async function load() {
+  const order = await json(GEAR + 'classes.json');
+  const classes = Object.keys(CLASSES).filter((c) => order.includes(c));
+  for (const c of order) if (!classes.includes(c)) classes.push(c);
+  await Promise.all([
+    ...classes.map(async (c) => { const [meta, img] = await Promise.all([json(GEAR + c + '/gear.json'), image(GEAR + c + '/armor.webp')]); gear[c] = { meta, img }; }),
+    ...[['std', 'helmets'], ['martial', 'helmets_martial']].map(async ([k, d]) => {
+      const [meta, img, placements] = await Promise.all([json(`${GEAR}${d}/index.json`), image(`${GEAR}${d}/atlas.webp`), json(`${GEAR}${d}/placements.json`)]);
+      helms[k] = { meta, img, placements, dir: d };
+    }),
+  ]);
+  for (const cls of classes) {
+    const { meta } = gear[cls], pools = {};
+    meta.armor.designPools.forEach((ids, pool) => ids.forEach((i) => { pools[i] = pool; }));
+    meta.armor.names.forEach((n, i) => items.push({ type: 'armor', cls, id: i + 1, pool: pools[i + 1] ?? 0, batch: armorBatch(i + 1, cls), title: 'Armor ' + (i + 1),
+      file: `assets/sprites/gear/${cls}/armor.webp`, cell: `armor.webp, cell ${i + 1}` }));
+    const h = helms[MARTIAL.has(cls) ? 'martial' : 'std'];
+    if (h.meta.classes.includes(cls)) for (const d of h.meta.designs) items.push({ type: 'helm', cls, id: d.id, pool: d.designPool, batch: 'h' + d.set, title: 'Helm ' + d.id, armor: d.armor,
+      file: `assets/sprites/gear/${h.dir}/atlas.webp`,
+      cell: `${h.dir}/atlas.webp, row ${d.id}` });
+    const late = MARTIAL.has(cls);
+    for (const [dir, title, b] of [['select/nocturne', 'Select portrait', late ? 'c05' : 'gn'], ['select', 'Painted portrait', late ? 'c05' : 'orig'], ['classes', 'Base sprite', late ? 'c05' : 'orig']]) {
+      items.push({ type: 'menu', cls, id: title, pool: -1, batch: b, title, src: `${SPR}${dir}/${cls}.webp`, file: `assets/sprites/${dir}/${cls}.webp`, px: dir === 'select/nocturne',
+        note: dir === 'select/nocturne' ? 'Armor 1 as the hero select screen shows it' : dir === 'select' ? 'Cutscenes and adventurers' : 'Stands in when the gear art cannot load, and for some NPCs' });
+    }
+  }
+  return classes;
+}
+
+// ---- drawing (the same placement as heroLook in src/core/gearart.js, at 4 px per hero px)
+const HD = 4;
+const hd = () => $('hd').value === '1';
+const hdGot = new Map();
+const hdImage = (u) => { if (!hdGot.has(u)) hdGot.set(u, image(u)); return hdGot.get(u); };
+async function drawHero(cls, armor, helm) {
+  const { meta, img } = gear[cls], [fw, fh] = meta.frame, c = canvas(fw * HD, fh * HD), x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  if (hd()) x.drawImage(await image(`${GEAR}${cls}/hd/${String(armor).padStart(2, '0')}.webp`), 0, 0);
+  else x.drawImage(img, ((armor - 1) % meta.cols) * fw, Math.floor((armor - 1) / meta.cols) * fh, fw, fh, 0, 0, fw * HD, fh * HD);
+  if (helm) {
+    const H = helms[MARTIAL.has(cls) ? 'martial' : 'std'], hc = await helmCell(cls, helm), [x0, y0, x1, y1] = hc.box;
+    const f = resolveHelmetFit(H.meta, H.placements, cls, helm, meta.headTop), [hx, hy] = meta.armor.head?.[armor - 1] || [0, 0];
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    x.scale(HD, HD); x.translate(f.x + cx * f.scaleX + hx, f.y + cy * f.scaleY + hy); x.rotate((f.rotation || 0) * Math.PI / 180); x.scale(f.scaleX, f.scaleY);
+    x.drawImage(hc.c, -cx, -cy);
+  }
+  return trim(c);
+}
+const cells = new Map();
+async function helmCell(cls, id) {
+  const key = cls + id + hd(); let r = cells.get(key);
+  if (r) return r;
+  const H = helms[MARTIAL.has(cls) ? 'martial' : 'std'], { meta } = H, [w, h] = meta.frame, c = canvas(w, h), img = hd() ? await hdImage(`${GEAR}${H.dir}/atlas_hd.webp`) : H.img;
+  c.getContext('2d').drawImage(img, meta.classes.indexOf(cls) * w, (id - 1) * h, w, h, 0, 0, w, h);
+  cells.set(key, r = { c, box: bounds(c) });
+  return r;
+}
+function bounds(c) {
+  const { width: w, height: h } = c, d = c.getContext('2d').getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+  return x1 ? [x0, y0, x1, y1] : [0, 0, w, h];
+}
+function trim(c, b = bounds(c)) {
+  const t = canvas(b[2] - b[0], b[3] - b[1]);
+  t.getContext('2d').drawImage(c, -b[0], -b[1]);
+  return t;
+}
+async function art(it, worn, other) {
+  if (it.type === 'armor') return drawHero(it.cls, it.id, other || 0);
+  if (it.type === 'helm') return worn || other ? drawHero(it.cls, other || it.armor || firstArmor(it), it.id) : (({ c, box }) => trim(c, box))(await helmCell(it.cls, it.id));
+  const i = await image(hd() && it.px ? it.src.replace('nocturne', 'hd') : it.src), c = canvas(i.naturalWidth, i.naturalHeight);
+  c.getContext('2d').drawImage(i, 0, 0);
+  return c;
+}
+const firstArmor = (it) => gear[it.cls].meta.armor.designPools[it.pool]?.[0] || 1;
+
+// ---- listing
+const poolName = (pool) => pool < 0 ? 'No design pool' : DESIGN_POOLS[pool]?.name || 'Design pool';
+const poolColor = (pool) => pool < 0 ? '#a39685' : DESIGN_POOLS[pool]?.color || '#a39685';
+const off = { type: new Set(), pool: new Set(), batch: new Set() };
+const bKeys = Object.keys(BATCHES), poolKeys = [0, 1, 2, 3, 4, 5, -1], tKeys = Object.keys(TYPES);
+let classes = [], shown = [], cur = -1;
+const DIM = {
+  class: { keys: () => classes, of: (i) => i.cls, name: (k) => CLASSES[k]?.name || k, col: () => '' },
+  pool: { keys: () => poolKeys, of: (i) => i.pool, name: poolName, col: poolColor },
+  batch: { keys: () => bKeys, of: (i) => i.batch, name: (k) => BATCHES[k].name, col: (k) => BATCHES[k].c },
+};
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const plural = (l) => tKeys.map((t) => [t, l.filter((i) => i.type === t).length]).filter(([, n]) => n).map(([t, n]) => `${n} ${(n === 1 ? TYPES[t].one : TYPES[t].name).toLowerCase()}`).join(', ');
+
+const io = new IntersectionObserver((es) => es.forEach(async (e) => {
+  if (!e.isIntersecting) return;
+  io.unobserve(e.target);
+  const it = shown[e.target.dataset.i], pic = e.target.firstChild;
+  try { const c = await art(it, $('worn').value === '1'); size(c, it); pic.replaceChildren(c); } catch (err) { pic.textContent = 'Missing'; console.error(err); }
+}), { rootMargin: '500px' });
+const pixelated = (it) => !hd() && (it.type !== 'menu' || it.px);
+function size(c, it) { c.className = pixelated(it) ? 'px' : ''; c.style.width = it.type === 'helm' && $('worn').value !== '1' ? '62%' : 'auto'; c.style.height = it.type === 'helm' && $('worn').value !== '1' ? 'auto' : '94%'; }
+
+function render() {
+  const cls = $('cls').value, order = $('order').value.split(','), [A, B, C] = order.map((k) => DIM[k]);
+  const pass = (i, skip) => (!cls || i.cls === cls) && ['type', 'pool', 'batch'].every((k) => k === skip || !off[k].has(String(i[k])));
+  const rank = (d) => { const m = new Map(d.keys().map((k, n) => [k, n])); return (i) => m.get(d.of(i)); };
+  const ra = rank(A), rb = rank(B), rc = rank(C);
+  shown = items.filter((i) => pass(i)).sort((a, b) => ra(a) - ra(b) || rb(a) - rb(b) || tKeys.indexOf(a.type) - tKeys.indexOf(b.type) || rc(a) - rc(b) || (a.id > b.id ? 1 : -1));
+  $('count').textContent = `${shown.length} of ${items.length}: ${plural(shown) || 'nothing'}`;
+  for (const k of ['type', 'pool', 'batch']) for (const b of $('f-' + k).children) {
+    b.setAttribute('aria-pressed', !off[k].has(b.dataset.k));
+    b.lastChild.textContent = items.filter((i) => String(i[k]) === b.dataset.k && pass(i, k)).length;
+  }
+  io.disconnect();
+  const out = document.createDocumentFragment();
+  let i = 0;
+  while (i < shown.length) {
+    const a = A.of(shown[i]), secItems = shown.filter((x) => A.of(x) === a), sec = el('section');
+    const h2 = el('h2', {}, A.name(a), el('small', { textContent: plural(secItems) })); h2.style.setProperty('--c', A.col(a) || 'var(--ink)');
+    sec.append(h2);
+    if (A === DIM.batch) sec.append(el('p', { textContent: `${BATCHES[a].date}. ${BATCHES[a].zip}`, style: 'color:var(--dim);margin:10px 0 0' }));
+    while (i < shown.length && A.of(shown[i]) === a) {
+      const b = B.of(shown[i]), g = el('div', { className: 'grid' }), n0 = i;
+      while (i < shown.length && A.of(shown[i]) === a && B.of(shown[i]) === b) {
+        const it = shown[i], card = el('button', { className: 'card' }, el('div', { className: 'pic' }),
+          el('div', { className: 't' }, it.title, el('em', { textContent: it.pool < 0 ? '' : poolName(it.pool) }), el('span', { textContent: BATCHES[it.batch].name }),
+            ...(order[0] !== 'class' && order[1] !== 'class' ? [el('span', { textContent: DIM.class.name(it.cls) })] : [])));
+        card.style.setProperty('--c', poolColor(it.pool)); card.dataset.i = i;
+        g.append(card); io.observe(card); i++;
+      }
+      const h3 = el('h3', {}, B.name(b), el('small', { textContent: plural(shown.slice(n0, i)) })); h3.style.setProperty('--c', B.col(b) || 'var(--ink)');
+      sec.append(h3, g);
+    }
+    out.append(sec);
+  }
+  $('list').replaceChildren(shown.length ? out : el('p', { id: 'empty', textContent: 'Nothing matches these filters. Turn a design pool, batch or type back on.' }));
+}
+
+// ---- detail
+async function open(i) {
+  cur = (i + shown.length) % shown.length;
+  const it = shown[cur], b = BATCHES[it.batch];
+  $('d-name').textContent = `${CLASSES[it.cls]?.name || it.cls}: ${it.title}`;
+  const rows = [['Type', TYPES[it.type].one], ['Visual design pool', poolName(it.pool)], ['Batch', b.name], ['Imported', b.date], ['Delivery', it.px ? 'Rendered from armor 1' : b.zip], ['Importer', it.px && it.batch !== 'c05' ? 'tools/selectportraits.js' : b.by], ['Source', it.file]];
+  if (it.cell) rows.push(['In game', it.cell]);
+  if (it.note) rows.push(['Used for', it.note]);
+  $('d-dl').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })]));
+  const sel = $('d-with'), mate = it.type === 'armor' ? 'helm' : 'armor';
+  sel.parentElement.hidden = it.type === 'menu'; sel.parentElement.style.display = it.type === 'menu' ? 'none' : '';
+  $('d-lab').textContent = it.type === 'armor' ? 'Try a helm on it' : 'Try it on';
+  sel.replaceChildren(el('option', { value: 0, textContent: it.type === 'armor' ? 'Bare head' : 'On its own' }),
+    ...items.filter((x) => x.type === mate && x.cls === it.cls).map((x) => el('option', { value: x.id, textContent: `${x.title}, ${poolName(x.pool)}, ${BATCHES[x.batch].name}` })));
+  await paint();
+  if (!$('dlg').open) $('dlg').showModal();
+}
+async function paint() {
+  const it = shown[cur], other = +$('d-with').value, c = await art(it, false, other), t = $('d-c');
+  if (shown[cur] !== it) return;
+  t.width = c.width; t.height = c.height; t.getContext('2d').drawImage(c, 0, 0);
+  t.className = pixelated(it) ? 'px' : '';
+  const bare = it.type === 'helm' && !other;
+  t.style.height = bare ? 'auto' : 'min(76vh, 620px)'; t.style.width = bare ? '68%' : 'auto';
+}
+
+try {
+  classes = await load();
+  $('cls').append(el('option', { value: '', textContent: `All ${classes.length} classes` }), ...classes.map((c) => el('option', { value: c, textContent: DIM.class.name(c) })));
+  const opt = (k, key, name, col) => { const b = el('button', { className: 'opt' }, el('i'), el('b', { textContent: name }), el('small')); b.dataset.k = key; b.style.setProperty('--c', col);
+    b.onclick = () => { off[k].has(String(key)) ? off[k].delete(String(key)) : off[k].add(String(key)); render(); }; $('f-' + k).append(b); };
+  tKeys.forEach((t) => opt('type', t, TYPES[t].name, '#a39685'));
+  poolKeys.forEach((pool) => opt('pool', pool, poolName(pool), poolColor(pool)));
+  bKeys.forEach((b) => opt('batch', b, BATCHES[b].name, BATCHES[b].c));
+  // "all" turns everything on; when it already is, everything off (then pick the one you want)
+  document.querySelectorAll('[data-all]').forEach((b) => { b.onclick = () => { const k = b.dataset.all, keys = { type: tKeys, pool: poolKeys, batch: bKeys }[k]; off[k] = off[k].size ? new Set() : new Set(keys.map(String)); render(); }; b.textContent = 'all / none'; });
+  for (const id of ['order', 'cls', 'worn', 'hd']) $(id).onchange = () => { render(); scrollTo(0, 0); };
+  $('zoom').oninput = () => $('list').style.setProperty('--z', $('zoom').value);
+  $('list').onclick = (e) => { const c = e.target.closest('.card'); if (c) open(+c.dataset.i); };
+  $('d-with').onchange = paint; $('d-prev').onclick = () => open(cur - 1); $('d-next').onclick = () => open(cur + 1); $('d-close').onclick = () => $('dlg').close();
+  $('dlg').onclick = (e) => { if (e.target === $('dlg')) $('dlg').close(); };
+  addEventListener('keydown', (e) => { if ($('dlg').open && e.target.tagName !== 'SELECT' && /^Arrow(Left|Right)$/.test(e.key)) open(cur + (e.key === 'ArrowRight' ? 1 : -1)); });
+  render();
+  window.SPRITES = { items, gear, helms, art, get shown() { return shown; } };
+} catch (e) { $('count').textContent = e.message; console.error(e); }
+</script>
+</body>
+</html>

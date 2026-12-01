@@ -56,7 +56,15 @@ export class CutLine {
     if (t < 0) return;
     const k = t / this.dur, grow = Math.min(1, k * 5), px = isoX(this.x, this.y), py = isoY(this.x, this.y) - this.z;
     const dx = Math.cos(this.a) * this.len * 0.5, dy = Math.sin(this.a) * this.len * 0.5, h = -1 + 2 * grow;
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.save(); ctx.lineCap = 'round';
+    if (this.color === BLOOD) { // a blood cut is a dark wet gash with a short red tick, never a white-cored neon line
+      ctx.globalAlpha = 0.75 * (1 - k * k); ctx.strokeStyle = '#2a0006'; ctx.lineWidth = Math.max(0.5, this.width * 1.3 * (1 - k * 0.7));
+      ctx.beginPath(); ctx.moveTo(px - dx, py - dy); ctx.lineTo(px + dx * h, py + dy * h); ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6 * (1 - k); ctx.strokeStyle = '#ff3040'; ctx.lineWidth = Math.max(0.5, this.width * 0.35);
+      ctx.beginPath(); ctx.moveTo(px - dx * 0.3, py - dy * 0.3); ctx.lineTo(px + dx * 0.3 * h, py + dy * 0.3 * h); ctx.stroke();
+      ctx.restore(); return;
+    }
+    ctx.globalCompositeOperation = 'lighter';
     for (const [w, col, al] of [[this.width * 2.2, this.color, 0.35], [this.width, this.color, 0.9], [this.width * 0.4, '#ffffff', 1]]) {
       ctx.globalAlpha = al * (1 - k * k); ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.5, w * (1 - k * 0.7));
       ctx.beginPath(); ctx.moveTo(px - dx, py - dy); ctx.lineTo(px + dx * h, py + dy * h); ctx.stroke();

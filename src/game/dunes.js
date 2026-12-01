@@ -14,17 +14,50 @@ import { sfx, setAmbience } from '../core/audio.js';
 import { VZ } from '../world/caverns.js';
 import { DREG } from '../world/dunes.js';
 import { DUNE_ROSTER } from '../data/dunes.js';
-import { drawDunes3D, tickDunes3D, buildDunes3D, disposeDunes3D, duneSprite, dunesScene, openSeal } from '../gfx/dunes3d.js';
+import { drawDunes3D, tickDunes3D, buildDunes3D, disposeDunes3D, duneSprite, dunesScene, openSeal, BRAZIER_TOP } from '../gfx/dunes3d.js';
 import { makeMonster } from './monster.js';
 import { makeRaidBoss, RAID_BOSSES } from './raid.js';
 import { depthLevel } from '../data/depth.js';
-import { addEffect, Ring, Column, Telegraph, burst, smoke, floatText, addLight, spawn, sparkle } from '../gfx/vfx.js';
+import { addEffect, Ring, Column, Telegraph, burst, smoke, floatText, addLight, spawn, sparkle, glowSprite } from '../gfx/vfx.js';
 import { hit } from './combat.js';
 import { enter } from './mayhem.js';
 import { dropChest } from './loot.js';
 import { ART_BY_ID } from '../data/bestiary.js';
 
 const K = HH / VZ;   // rise per tile of depth seen edge-on
+
+/** A brazier's live fire (x, y: the bowl's middle on screen): a heat bloom, then tongues from dark red to a white core,
+ *  each swaying and leaping on its own beat, and a spray of sparks. */
+function brazierFlame(ctx, x, y, t, s, a) {
+  const op = ctx.globalCompositeOperation, ga = ctx.globalAlpha;
+  ctx.globalCompositeOperation = 'lighter';
+  const pul = 0.8 + 0.2 * Math.sin(t * 11 + s) * Math.sin(t * 4.3 + s * 2);
+  ctx.globalAlpha = a * 0.55 * pul; ctx.drawImage(glowSprite('#ff7020'), x - 46, y - 52, 92, 70);
+  ctx.globalAlpha = a * 0.5; ctx.drawImage(glowSprite('#ffd080'), x - 18, y - 10, 36, 16);   // the coals' bed
+  const tongue = (cx, w, h, lean, c, al) => {
+    const by = y + 1, tx = cx + lean, ty = by - h;
+    ctx.globalAlpha = a * al; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(cx - w, by);
+    ctx.bezierCurveTo(cx - w * 1.15, by - h * 0.45, tx - w * 0.35 - lean * 0.3, by - h * 0.72, tx, ty);
+    ctx.bezierCurveTo(tx + w * 0.35 - lean * 0.3, by - h * 0.72, cx + w * 1.15, by - h * 0.45, cx + w, by);
+    ctx.quadraticCurveTo(cx, by + w * 0.45, cx - w, by); ctx.fill();
+  };
+  const L = [['#c8240a', 1.0, 0.55], ['#ff6a14', 0.8, 0.6], ['#ffb030', 0.6, 0.65], ['#ffe880', 0.4, 0.75], ['#fffbe8', 0.22, 0.8]];
+  for (let i = 0; i < L.length; i++) {
+    const [c, f, al] = L[i];
+    for (let j = -1; j <= 1; j++) {
+      if (i === L.length - 1 && j) continue;
+      const ph = s + j * 2.1 + i * 0.7, lp = 0.5 + 0.5 * Math.sin(t * (7 + j) + ph);   // each tongue leaps on its own
+      const h = (40 - Math.abs(j) * 11) * f * (0.75 + 0.35 * lp * Math.sin(t * 13.7 + ph * 1.3) + 0.2 * lp);
+      tongue(x + j * 7 * f, (j ? 5 : 8) * f + 1, h, Math.sin(t * 3.1 + ph) * 4 * f + j * 2, c, al);
+    }
+  }
+  for (let i = 0; i < 5; i++) {   // sparks spiralling up out of it
+    const life = (t * 0.9 + i * 0.2 + s * 0.13) % 1, r = 1 - life;
+    ctx.globalAlpha = a * r * 0.9; ctx.fillStyle = life < 0.5 ? '#fff0a0' : '#ff8030';
+    ctx.fillRect(x + Math.sin(t * 2 + i * 1.9 + life * 6) * (4 + life * 9) - 1, y - 22 - life * 46, 2, 2);
+  }
+  ctx.globalCompositeOperation = op; ctx.globalAlpha = ga;
+}
 
 /** The checkpoints' fights and the tomb's (name, what the quest log says). */
 export const ENCOUNTERS = {
@@ -139,6 +172,7 @@ export function createDuneRun(world, gen, biome, onSuccess) {
       if (a < 1) ctx.globalAlpha = a;
       if (o.flip) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(spr.img, spr.sx || 0, spr.sy || 0, spr.w, spr.h, spr.ox * k, ry, rw, rh); ctx.restore(); }
       else ctx.drawImage(spr.img, spr.sx || 0, spr.sy || 0, spr.w, spr.h, rx, ry, rw, rh);
+      if (o.caveProp === 'brazier') brazierFlame(ctx, x, y - BRAZIER_TOP * VZ * k + 2, world.time, o.x * 1.7 + o.y, a);
       if (a < 1) ctx.globalAlpha = 1;
     },
     frame(dt, snap = false) {
@@ -680,7 +714,7 @@ export function createDuneRun(world, gen, biome, onSuccess) {
       if (tomb(t.x) !== cr.inside) continue;
       const px = isoX(t.x, t.y), py = isoY(t.x, t.y);
       if (px < vr.x0 || px > vr.x1 || py < vr.y0 - 80 || py > vr.y1 + 80) continue;
-      const z = (t.h - groundT(t.x, t.y)) * VZ + (t.stand ? 64 : 16);
+      const z = (t.h - groundT(t.x, t.y)) * VZ + (t.stand ? BRAZIER_TOP * VZ + 14 : 16);
       if (cr.inside || v.sky.night) addLight(t.x, t.y, t.stand ? 7 : 6 + Math.sin(world.time * 9 + t.x) * 0.3, 0.95, z, cr.inside ? v.pyramid.torch : '#ffb050');
       if (chance(dt * 5)) spawn({ type: 'glow', x: t.x, y: t.y, z, vz: rand(15, 35), life: rand(0.3, 0.6), size: rand(1.5, 3), size1: 0.4, color: chance(0.5) ? v.pyramid.torch : '#fff0a0', add: true });
     }

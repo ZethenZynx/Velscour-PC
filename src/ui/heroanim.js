@@ -4,6 +4,7 @@
 // it gets excited: it hops with squash and stretch, cheers side to side, and glows with sparks in its class colour.
 // The portrait is redrawn in thin horizontal strips so the feet stay planted while the body bends above them.
 import { CLASSES } from '../data/classes.js';
+import { hiResOn } from '../core/gearart.js';
 
 const imgs = {};
 const live = new Set();
@@ -13,6 +14,11 @@ const AURA = { death_knight: '#7ab8ff' }; // where the art's colour differs from
 
 function portrait(id) {
   if (!imgs[id]) { imgs[id] = new Image(); imgs[id].src = `assets/sprites/select/nocturne/${id}.webp`; }
+  if (hiResOn()) {
+    const key = `hd/${id}`;
+    if (!imgs[key]) { imgs[key] = new Image(); imgs[key].src = `assets/sprites/select/hd/${id}.webp`; }
+    if (imgs[key].complete && imgs[key].naturalWidth) return imgs[key];
+  }
   return imgs[id];
 }
 /** Start fetching all portraits (the class grid needs them at once). */
@@ -64,7 +70,8 @@ export function heroCanvas(id, cls = 'hero-cv') {
       if (!cw || !ch) return;
       if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
       ctx.clearRect(0, 0, cw, ch);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = hiResOn();
+      if (ctx.imageSmoothingEnabled) ctx.imageSmoothingQuality = 'high';
       if (!nw || !nh) return;
       this.t += dt;
       this.burstT = Math.max(0, this.burstT - dt);

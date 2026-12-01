@@ -1,4 +1,5 @@
 // In-game HUD built on top of the provided skill-bar art.
+import { effects, particles } from '../gfx/vfx.js';
 import { G } from '../state.js';
 import { el, fmt, fmtInt, fmtDmg, escapeHtml, clamp, drawFiltered } from '../core/util.js';
 import { shownDmg, heroDmgLevel } from '../data/depth.js';
@@ -12,7 +13,7 @@ import { POTION_INFO } from '../data/items.js';
 import { SKILLS, effLevel, manaCost, rageCost, whirlwindRageCost, cooldown, CLASS_SKILLS } from '../data/skills.js';
 import { xpToNext } from '../game/player.js';
 import { drawMinimap } from '../game/render.js';
-import { assign, SLOT_LABELS } from './skills.js';
+import { assign, SLOT_LABELS, skillBriefTip } from './skills.js';
 import { pickTaunt } from '../data/taunts.js';
 import { isPlayerTargetable } from '../game/targeting.js';
 import { enemyImage } from '../core/enemyart.js';
@@ -100,8 +101,8 @@ function bindMenuTooltip(button, item) {
 // HUD art index -> bar index (skills) or potion kind: LMB, 1-9 0 - =, potions, RMB.
 const SLOT_MAP = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 'hp', 'mp', 'rejuv', 'fury', 13];
 
-/** [x, y, w, h] of a sprite's non-transparent pixels, memoised per image for the live target panel. */
-const boxes = new WeakMap();
+/** [x, y, w, h] of a sprite's non-transparent pixels (monster sheets carry lots of padding), memoised per image. */
+const boxes = new WeakMap(), sizeBox = new Map();
 const pct = (v, total) => (v / total) * 100 + '%';
 function opaqueBox(img) {
   let b = boxes.get(img);
@@ -260,10 +261,10 @@ export const HUD = {
       const entry = { d, icon, cd, cdt, cnt, nomana, map, last: {} };
       this.slots.push(entry);
       if (typeof map === 'string') {
-        d.title = { hp: 'Healing Potion (Z)', mp: 'Mana Potion (X)', rejuv: 'Rejuvenation Potion (R)', fury: 'Elixir of Fury (V)' }[map];
+        d.setAttribute('aria-label', { hp: 'Healing Potion (Z)', mp: 'Mana Potion (X)', rejuv: 'Rejuvenation Potion (R)', fury: 'Elixir of Fury (V)' }[map]);
         d.addEventListener('pointerdown', (e) => { e.stopPropagation(); G.player && G.player.usePotion(map); });
       } else {
-        d.title = `Skill slot ${SLOT_LABELS[map]}`;
+        d.setAttribute('aria-label', `Skill slot ${SLOT_LABELS[map]}`);
         let pressT = 0, longT = null;
         d.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
@@ -952,18 +953,27 @@ export const HUD = {
       const timedEntry = (b, index) => {
         const source = b.iconItem || b.sourceItem || b.equipmentItem || {};
         const maximum = Number.isFinite(Number(b.max)) && Number(b.max) > 0 ? Number(b.max) : null;
+        const skillId = b.iconSkill || b.skillId || b.sourceSkill || b.fromSkill || null;
+        const name = b.name || 'Effect', description = buffDescription(b);
+        const tip = () => {
+          const remaining = effectRemainingSeconds(b);
+          const duration = remaining != null ? `<div class="dim">Remaining: ${formatEffectDuration(remaining)}</div>` : '';
+          const detail = `<div style="margin:4px 0">${escapeHtml(description)}</div>${duration}`;
+          return SKILLS[skillId] ? skillBriefTip(SKILLS[skillId], detail) : `<b style="color:var(--gold-bright)">${escapeHtml(name)}</b>${detail}`;
+        };
         return {
           key: `${b.id || b.name || 'effect'}:${index}:${b.iconKey || ''}:${b.iconSkill || ''}:${source.type || ''}:${source.kind || ''}:${source.icon || ''}:${source.base || ''}:${source.art || ''}`,
-          icon: buffIconURL(b), name: b.name || 'Effect', description: buffDescription(b),
+          icon: buffIconURL(b), name, description, tooltip: tip,
           t: effectRemainingSeconds(b), max: maximum, stack: stackCount(b),
         };
       };
-      const simpleEntry = (key, icon, title, count, minion = false) => ({ key, icon, title, count, minion });
+      const simpleEntry = (key, icon, title, count, minion = false, tooltip = null) => ({ key, icon, title, count, minion, tooltip });
       const buffsShown = [...buffs, ...potionEffects];
       const toTimed = (arr) => arr.map(timedEntry);
       const helpful = [
         ...extra.map((x) => simpleEntry(`extra:${x.id}`, buffIconURL(x), x.name, x.n)),
-        ...[...mins].map(([id, n]) => simpleEntry(`minion:${id}`, skillIconURL(SKILLS[id]), `${SKILLS[id].name}: ${n} out`, n, true)),
+        ...[...mins].map(([id, n]) => simpleEntry(`minion:${id}`, skillIconURL(SKILLS[id]), `${SKILLS[id].name}: ${n} out`, n, true,
+          () => skillBriefTip(SKILLS[id], `<div class="dim">Active summons: ${n}</div>`))),
       ];
       const helpfulTimed = toTimed(buffsShown), harmfulTimed = toTimed([...debuffs, ...statusEffects, ...curseEffects]);
       const updateRow = (target, entries, rowKey) => {
@@ -973,6 +983,7 @@ export const HUD = {
             const im = new Image(); im.draggable = false; im.alt = ''; im.src = x.icon; im.style.width = '100%'; im.style.height = '100%'; d.appendChild(im);
             const time = el('span', 'buff-time'); d.appendChild(time);
             const stack = el('span', 'buff-stack'); d.appendChild(stack);
+            if (x.tooltip) UI.tip(d, x.tooltip, { key: `hud-effect:${x.key}` });
             return d;
           }));
           target.dataset.renderKey = rowKey;
@@ -980,7 +991,7 @@ export const HUD = {
         for (let i = 0; i < entries.length; i++) {
           const x = entries[i], node = target.children[i];
           const title = x.t != null ? `${x.name}: ${x.description} · ${formatEffectDuration(x.t)} remaining` : x.title;
-          if (node.title !== title) node.title = title;
+          node.setAttribute('aria-label', title || x.name || 'Effect');
           const time = node.querySelector('.buff-time'), stack = node.querySelector('.buff-stack');
           const duration = x.t != null ? formatEffectDuration(x.t) : '';
           if (time.textContent !== duration) time.textContent = duration;
@@ -1177,10 +1188,16 @@ export const HUD = {
     if (noPic || (dead && !historical)) return; // preserve the live target's last living art; history keeps its recorded artwork
     const img = historical ? this.historyImage(historical) : t.spriteImage && t.spriteImage();
     const imageKey = historical ? historical.key : t;
-    if (!img || !img.width || (this.tbImg === img && this.tbFor === imageKey)) return;
+    const busy = effects.length > 6 || particles.length > 250;
+    const sameImage = this.tbImg === img && this.tbFor === imageKey;
+    const refreshRough = sameImage && this.tbRough && !busy;
+    if (!img || !img.width || (sameImage && !refreshRough)) return;
+    this.tbRough = busy && !boxes.has(img);
     this.tbImg = img; this.tbFor = imageKey;
     const cv = $('#tb-pic'), g = cv.getContext('2d'), S = cv.width, pad = Math.round(S * 0.05);
-    const [bx, by, bw, bh] = opaqueBox(img);
+    const last = sizeBox.get(t.look || t.name) || [], box0 = last[0] === img.width && last[1] === img.height ? last[2] : null;
+    const bx4 = this.tbRough ? box0 || [0, 0, img.width, img.height] : opaqueBox(img), [bx, by, bw, bh] = bx4;
+    if (!this.tbRough) { if (sizeBox.size > 200) sizeBox.clear(); sizeBox.set(t.look || t.name, [img.width, img.height, bx4]); }
     const k = Math.min((S - pad * 2) / bw, (S - pad * 2) / bh);
     const dw = bw * k, dh = bh * k;
     g.clearRect(0, 0, S, S);
@@ -1268,7 +1285,8 @@ function slotTip(map) {
   const id = G.char.bar[map];
   if (!id) return `<b>Empty slot [${SLOT_LABELS[map]}]</b><div class="dim">Click to choose a skill, or drag one here from Mastery (K).</div>`;
   const sk = SKILLS[id];
-  return `<b style="color:#ffe2a0">${escapeHtml(sk.name)}</b> <span class="dim">[${SLOT_LABELS[map]}]</span><div class="dim">Click to change</div>`;
+  if (!sk) return `<b>Unavailable skill</b><div class="dim">Slot ${SLOT_LABELS[map]} can be reassigned from Mastery.</div>`;
+  return skillBriefTip(sk, `<div class="dim">Action bar slot ${SLOT_LABELS[map]} · Click to change</div>`);
 }
 
 /** Pick a learned skill for a bar slot. */

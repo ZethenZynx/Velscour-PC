@@ -1,22 +1,24 @@
-// Gear art (Grim Nocturne): per class 26 body armors (two to seven per rarity) and one shared atlas of enclosed helmets
-// (three sets), a column per class and a row per design (each design has a rarity). Built by tools/nocturnegear.py.
-import { makeCanvas, hexToRgb, clamp, pick, chance } from './util.js';
+// Gear art: class armor designs and shared helmet atlases. The six appearance pools
+// in gear.json only choose art; equipment progression and drops use Tier 1-20.
+import { makeCanvas, spriteCanvas, hexToRgb, clamp, pick, chance } from './util.js';
 import { G } from '../state.js';
-import { EQUIPMENT_TIERS, shownEquip, equipmentTierOf } from '../data/items.js';
+import { artLoaded } from './classart.js';
+import { shownEquip, equipmentTierOf } from '../data/items.js';
 import { PALETTES, GEAR_FX, FX_CHANCE } from '../data/gear.js';
 import { resolveHelmetFit } from './helmetfit.js';
 
 const BASE = 'assets/sprites/gear/';
-const HELMET_DIR = { helmet: BASE + 'helmets/' };
-const S = { list: null, cls: null, meta: null, armor: null, amask: null, helmetHelms: null };
-const helmetPromises = { helmet: null };
+const HELMET_DIR = { helmet: BASE + 'helmets/', martial: BASE + 'helmets_martial/' };
+const MARTIAL_HELMS = new Set(['monk', 'rogue', 'ninja']);
+const helmetDirOf = (cls) => MARTIAL_HELMS.has(cls) ? 'martial' : 'helmet';
+const S = { list: null, cls: null, meta: null, armor: null, amask: null, helmetHelms: null, martialHelms: null };
+const helmetPromises = { helmet: null, martial: null };
 const LOOK_GEN = 2; // item.look[3]: looks rolled before the Grim Nocturne library are rerolled
 // Bumped with every rebuild of the gear art: a browser that kept an older gear.json beside a newer atlas read armors
 // past the atlas's end, and the hero went invisible once he put one on.
-const V = '?v=nocturne-9';
-// New class armor packs do not include their own helmet columns. Use the existing Barbarian column for previews,
-// while Rogue and Ninja keep their intended bare-headed silhouettes in world rendering.
-const BORROWED_HELMS = new Set(['monk', 'rogue', 'ninja']);
+const V = '?v=nocturne-11';
+// Classes with dedicated martial helmet art use that atlas; Rogue and Ninja retain
+// the fork's intended bare-headed world silhouettes.
 
 // Saved companion previews are drawn repeatedly in the Keep. On desktop Chromium, hand the cropped sprite to the GPU
 // as an ImageBitmap once; mobile and other browsers retain the existing HTML-canvas path for compatibility.
@@ -124,14 +126,15 @@ async function loadClassGear(cls) {
   const dir = BASE + cls + '/';
   const [meta, a, am, helmetHelms] = await Promise.all([
     fetch(dir + 'gear.json' + V).then((r) => { if (!r.ok) throw new Error('gear ' + cls); return r.json(); }),
-    loadImage(dir + 'armor.webp' + V), loadImage(dir + 'armor_mask.png' + V), loadHelmetSet('helmet'),
+    loadImage(dir + 'armor.webp' + V), loadImage(dir + 'armor_mask.png' + V), loadHelmetSet(helmetDirOf(cls)),
   ]);
   const [fw, fh] = meta.frame, rows = Math.ceil(meta.armor.n / meta.cols);
   if (a.width < meta.cols * fw || a.height < rows * fh || am.width !== a.width || am.height !== a.height) {
     throw new Error(cls + ' armor atlas does not match its gear.json');
   }
-  if (!helmetHelms.meta.classes.includes(cls) && !BORROWED_HELMS.has(cls)) throw new Error('No helmet art for ' + cls);
-  return { cls, meta, armor: pixels(a), amask: channel(am), helmetHelms };
+  if (!helmetHelms.meta.classes.includes(cls)) throw new Error('No helmet art for ' + cls);
+  const helmetDir = helmetDirOf(cls);
+  return { cls, meta, armor: pixels(a), amask: channel(am), helmetHelms, [helmetDir + 'Helms']: helmetHelms };
 }
 
 const classGearCache = new Map();
@@ -167,53 +170,79 @@ export async function loadGearArt(cls, isPrimary = true) {
 export const gearSrc = (cls) => (cls && classGearCache.get(cls)?.meta ? classGearCache.get(cls) : S);
 export const gearMeta = (cls) => (S.cls === cls && S.meta ? S.meta : classGearCache.get(cls)?.meta || null);
 
+// Optional painted 4x artwork is fetched only for the worn armor and helmet. The bounded
+// decoded-image cache avoids loading high-resolution art for every class or item at once.
+export const hiResOn = () => G.settings?.hiResHero === true;
+const hdImages = new Map();
+function hdImage(url) {
+  let entry = hdImages.get(url);
+  if (entry) { hdImages.delete(url); hdImages.set(url, entry); return entry; }
+  entry = { image: null, failed: false };
+  entry.promise = loadImage(url + V)
+    .then((image) => image.decode().then(() => image, () => image))
+    .then((image) => { entry.image = image; artLoaded(); })
+    .catch(() => { entry.failed = true; });
+  hdImages.set(url, entry);
+  if (hdImages.size > 14) hdImages.delete(hdImages.keys().next().value);
+  return entry;
+}
+const hdArmor = (cls, id, meta) => hdImage(BASE + cls + '/hd/' + String(clamp(id | 0, 1, meta.armor.n)).padStart(2, '0') + '.webp');
+const hdHelmets = (cls) => hdImage(HELMET_DIR[helmetDirOf(cls)] + 'atlas_hd.webp');
+export async function hiResReady(cls, body, head) {
+  const src = classGearCache.get(cls);
+  if (!hiResOn() || !src?.meta) return;
+  const worn = body && itemLook(body, src);
+  await Promise.all([hdArmor(cls, worn?.[0] || 1, src.meta).promise, head && !NO_HELM.has(cls) ? hdHelmets(cls).promise : null]);
+}
+
 // ------------------------------------------------------------------ looks of items
-const rarityName = (r) => ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'][Math.min(5, Math.max(0, r | 0))];
-function finishFor(rarity, forcePalette = false) {
+// These six pools are art collections only. The equipment system itself uses the
+// independent Tier 1–20 identity; higher tiers share the last available art finish.
+const visualPool = (equipmentTier) => clamp(equipmentTier | 0, 0, 5);
+function finishFor(visualTier, forcePalette = false) {
   if (!forcePalette && chance(0.1)) return 0; // armor may keep its original colours
-  const ok = PALETTES.map((p, i) => i).filter((i) => i && PALETTES[i].tier <= rarity && PALETTES[i].tier >= rarity - 2);
+  const ok = PALETTES.map((p, i) => i).filter((i) => i && PALETTES[i].tier <= visualTier && PALETTES[i].tier >= visualTier - 2);
   return pick(ok);
 }
-function fxFor(rarity) {
-  if (!chance(FX_CHANCE[rarity])) return -1;
-  const tier = rarity >= 3 && chance(0.2) ? rarity - 1 : rarity; // now and then one tier down
+function fxFor(visualTier) {
+  if (!chance(FX_CHANCE[visualTier])) return -1;
+  const tier = visualTier >= 3 && chance(0.2) ? visualTier - 1 : visualTier; // now and then one art set down
   const ok = GEAR_FX.map((f, i) => i).filter((i) => GEAR_FX[i].tier === Math.min(5, tier));
   return ok.length ? pick(ok) : -1;
 }
 
 /**
  * The look of a body armor or helm for the played class: [design, finish, effect] (effect -1 = none). Rolled on
- * first use from the item's rarity and level and kept on the item (so saves keep it); null without gear art.
+ * first use from the item's equipment tier and kept on the item (so saves keep it); null without gear art.
  */
 export function itemLook(item, src = S) {
   if (!item || item.type !== 'gear' || (item.slot !== 'body' && item.slot !== 'head')) return null;
   if (typeof src === 'string') src = gearSrc(src);
-  // The Monk's 48-look atlas reassigns indices by rarity. Reroll old Monk looks once, preserving rarity and effects.
+  // The Monk's expanded appearance atlas gets a one-time look migration; equipment tier and effects are preserved.
   const lookGen = src?.cls === 'monk' ? LOOK_GEN + 1 : LOOK_GEN;
   if (!src || !src.meta) {
     return Array.isArray(item.look) && item.look[3] === lookGen ? item.look : null;
   }
   if (item.slot === 'head') {
-    const designs = src.helmetHelms?.meta.designs;
+      const designs = src[helmetSet(item, src.cls) + 'Helms']?.meta.designs;
     if (!designs?.length) return Array.isArray(item.look) && item.look[3] === lookGen ? item.look : null;
     if (!item.look || item.look[3] !== lookGen || item.look[0] > designs.length) {
-      // a design of the helm's rarity (three sets each). Sets 02/03 have Mythic in Legendary's place, so a Legendary helm
-      // also rolls those Mythics: three designs, while Mythic keeps its own two.
-      const artTier = Math.min(5, equipmentTierOf(item)), top = Math.max(...designs.map((d) => d.rarity)), r = Math.min(artTier, top);
-      const ok = designs.filter((d) => d.rarity === r || (r === 4 && d.rarity === 5));
-      item.look = [pick(ok.length ? ok : designs).id, finishFor(equipmentTierOf(item), true), -1, lookGen];
+      // Helmet appearance designs stay associated with their original visual pool; no gameplay tier is changed here.
+      const artTier = visualPool(equipmentTierOf(item)), top = Math.max(...designs.map((d) => d.designPool ?? 0)), r = Math.min(artTier, top);
+      const ok = designs.filter((d) => d.designPool === r || (r === 4 && d.designPool === 5));
+      item.look = [pick(ok.length ? ok : designs).id, finishFor(artTier, true), -1, lookGen];
     }
   } else {
     const lib = src.meta.armor;
     if (!item.look || item.look[3] !== lookGen || item.look[0] > lib.n) {
-      const equipmentTier = equipmentTierOf(item);
-      const band = lib.bands[rarityName(equipmentTier)] || lib.bands.common; // six-band artwork is retained; tier controls the art band only
-      item.look = [pick(band), finishFor(equipmentTier), item.look?.[2] ?? fxFor(equipmentTier), lookGen];
+      const artTier = visualPool(equipmentTierOf(item));
+      const pool = lib.designPools?.[artTier] || lib.designPools?.[0] || [1];
+      item.look = [pick(pool), finishFor(artTier), item.look?.[2] ?? fxFor(artTier), lookGen];
     }
   }
   return item.look;
 }
-const helmetSet = () => 'helmet';
+const helmetSet = (_item, cls = S.cls) => helmetDirOf(cls);
 export const finishOf = (item, cls = null) => { const l = itemLook(item, cls || S); return l && l[1] ? PALETTES[l[1]] : null; };
 export const gearFxOf = (item, cls = null) => { const l = itemLook(item, cls || S); return l && l[2] >= 0 ? GEAR_FX[l[2]] || null : null; };
 
@@ -287,9 +316,36 @@ function armorPixels(id, pi, src = S) {
   return out;
 }
 
+/** Smooth 4x painted armor with the existing pixel-art skin mask applied at matching coordinates. */
+function hdArmorCanvas(image, id, pi, src) {
+  const { meta, armor, amask } = src, [fw, fh] = meta.frame, w = fw * HD, h = fh * HD;
+  const palette = PALETTES[pi] || PALETTES[0], canvas = spriteCanvas(w, h), ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0, w, h);
+  if (!palette.k) return canvas;
+  const work = makeCanvas(w, h).getContext('2d', { willReadFrequently: true });
+  work.drawImage(image, 0, 0, w, h);
+  const pixels = work.getImageData(0, 0, w, h), data = pixels.data, lut = luts(pi), k = palette.k * (FINISH_K[src.cls] ?? 1);
+  id = clamp(id | 0, 1, meta.armor.n);
+  const ox = ((id - 1) % meta.cols) * fw, oy = Math.floor((id - 1) / meta.cols) * fh;
+  const maskAt = (x, y) => amask[(oy + clamp(y, 0, fh - 1)) * armor.width + ox + clamp(x, 0, fw - 1)] / 255;
+  for (let y = 0; y < h; y++) {
+    const v = (y + 0.5) / HD - 0.5, y0 = Math.floor(v), fy = v - y0;
+    for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      if (!data[o + 3]) continue;
+      const u = (x + 0.5) / HD - 0.5, x0 = Math.floor(u), fx = u - x0;
+      const skin = (maskAt(x0, y0) * (1 - fx) + maskAt(x0 + 1, y0) * fx) * (1 - fy) +
+        (maskAt(x0, y0 + 1) * (1 - fx) + maskAt(x0 + 1, y0 + 1) * fx) * fy;
+      if (skin < 0.99) recolorPx(data, o, pi, lut, k * (1 - skin));
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+  return canvas;
+}
+
 const recolouredHelms = new Map();
 /** The shared atlas cell for this class and design, with the item's finish applied. */
-function helmetPixels(cls, id, pi, set, src = S) {
+function helmetPixels(cls, id, pi, set, src = S, hdImageAsset = null) {
   const actualSrc = (src && src.cls) ? src : (S.cls ? S : classGearCache.get(cls) || S);
   const data = actualSrc?.[set + 'Helms'] || S[set + 'Helms'];
   if (!data?.meta || !data?.atlas) return { px: new Uint8ClampedArray(0), box: [0, 0, 0, 0] };
@@ -297,18 +353,33 @@ function helmetPixels(cls, id, pi, set, src = S) {
   const helmCls = data.meta.classes.includes(cls) ? cls : 'barbarian';
   const col = data.meta.classes.indexOf(helmCls), sx = Math.max(0, col) * cw, sy = (id - 1) * ch, aw = data.atlas.width;
   if (col < 0) return { px: new Uint8ClampedArray(cw * ch * 4), box: [0, 0, 0, 0] };
-  const key = set + '|' + cls + '|' + id + '|' + pi;
+  const key = set + '|' + cls + '|' + id + '|' + pi + (hdImageAsset ? '|hd' : '');
   let result = recolouredHelms.get(key);
   if (result) return result;
   const out = new Uint8ClampedArray(cw * ch * 4), pal = PALETTES[pi] || PALETTES[0], L = pal.k ? luts(pi) : null;
-  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
-    const si = (sy + y) * aw + sx + x, o = (y * cw + x) * 4;
-    if (!data.atlas.data[si * 4 + 3]) continue;
-    out[o] = data.atlas.data[si * 4]; out[o + 1] = data.atlas.data[si * 4 + 1];
-    out[o + 2] = data.atlas.data[si * 4 + 2]; out[o + 3] = data.atlas.data[si * 4 + 3];
+  let canvas = null;
+  let art = data.atlas.data, artW = aw, artX = sx, artY = sy;
+  if (hdImageAsset) {
+    // The painted cells already use the indexed atlas's 160px resolution (4x the
+    // in-world helmet). Keep that detail through the 4x outfit composite.
+    const w = cw, h = ch;
+    const hd = makeCanvas(w, h), hx = hd.getContext('2d', { willReadFrequently: true });
+    hx.drawImage(hdImageAsset, sx, sy, w, h, 0, 0, w, h);
+    if (L) {
+      const image = hx.getImageData(0, 0, w, h), pixels = image.data;
+      for (let o = 0; o < pixels.length; o += 4) if (pixels[o + 3]) recolorPx(pixels, o, pi, L, pal.k);
+      hx.putImageData(image, 0, 0);
+    }
+    canvas = hd;
+  }
+  if (!canvas) for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    const si = (artY + y) * artW + artX + x, o = (y * cw + x) * 4;
+    if (!art[si * 4 + 3]) continue;
+    out[o] = art[si * 4]; out[o + 1] = art[si * 4 + 1];
+    out[o + 2] = art[si * 4 + 2]; out[o + 3] = art[si * 4 + 3];
     if (L) recolorPx(out, o, pi, L, pal.k);
   }
-  result = { px: out, box: data.boxes[(id - 1) * data.meta.cols + col] || [0, 0, cw, ch] };
+  result = { px: out, canvas, box: data.boxes[(id - 1) * data.meta.cols + col] || [0, 0, cw, ch] };
   if (recolouredHelms.size >= 24) recolouredHelms.delete(recolouredHelms.keys().next().value);
   recolouredHelms.set(key, result);
   return result;
@@ -363,26 +434,31 @@ export function heroLook(cls, body, head, src = null, outCache = looks) {
   if (!actualSrc || !actualSrc.meta || actualSrc.cls !== cls) return null;
   const bl = (body && itemLook(body, actualSrc)) || [1, 0, -1];
   const hl = head && !NO_HELM.has(cls) ? itemLook(head, actualSrc) : null;
-  const set = head ? helmetSet(head) : 'common';
-  const key = cls + '|' + bl[0] + '|' + bl[1] + '|' + (hl ? set + '|' + hl[0] + '|' + hl[1] : '-');
+  const set = head ? helmetSet(head, cls) : 'common';
+  const hdAEntry = hiResOn() ? hdArmor(cls, bl[0], actualSrc.meta) : null;
+  const hdHEntry = hiResOn() && hl ? hdHelmets(cls) : null;
+  const hdA = hdAEntry?.image || null, hdH = hdHEntry?.image || null;
+  const key = cls + '|' + bl[0] + '|' + bl[1] + '|' + (hl ? set + '|' + hl[0] + '|' + hl[1] : '-') + (hdA ? '|hdA' : '') + (hdH ? '|hdH' : '');
   let c = outCache.get(key);
   if (c) return c;
   const { meta } = actualSrc, [fw, fh] = meta.frame;
   c = makeCanvas(fw * HD, fh * HD);
   const x = c.getContext('2d');
   x.imageSmoothingEnabled = false;
-  x.drawImage(toCanvas(armorPixels(bl[0], bl[1], actualSrc), fw, fh), 0, 0, fw * HD, fh * HD);
+  if (hdA) x.drawImage(hdArmorCanvas(hdA, bl[0], bl[1], actualSrc), 0, 0);
+  else x.drawImage(toCanvas(armorPixels(bl[0], bl[1], actualSrc), fw, fh), 0, 0, fw * HD, fh * HD);
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
   x.scale(HD, HD);
   c._res = HD;
   if (hl && actualSrc?.[set + 'Helms']?.meta) {
-    const { px: hp, box } = helmetPixels(cls, hl[0], hl[1], set, actualSrc);
+    const { px: hp, canvas: hCanvas, box } = helmetPixels(cls, hl[0], hl[1], set, actualSrc, hdH);
     const place = helmetPlacement(meta, box, hl[0], set, actualSrc), [x0,y0,x1,y1] = box;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const [hdx, hdy] = meta.armor?.head?.[bl[0] - 1] || [0, 0]; // the helmet follows this armor's head
     x.save(); x.translate(place.center[0] + hdx, place.center[1] + hdy); x.rotate(place.rotation * Math.PI / 180);
     x.scale(place.dw / actualSrc[set + 'Helms'].meta.frame[0], place.dh / actualSrc[set + 'Helms'].meta.frame[1]);
-    x.drawImage(toCanvas(hp, ...actualSrc[set + 'Helms'].meta.frame), -cx, -cy); x.restore();
+    const [hw, hh] = actualSrc[set + 'Helms'].meta.frame;
+    x.drawImage(hCanvas || toCanvas(hp, hw, hh), -cx, -cy, hw, hh); x.restore();
   }
   if (outCache.size >= 32) outCache.delete(outCache.keys().next().value);
   outCache.set(key, c);
@@ -409,7 +485,7 @@ function fitCanvas(src, box, w, h) {
 export function gearIcon(item, w = 48, h = w) {
   const l = itemLook(item);
   if (!l) return null;
-  const set = helmetSet(item);
+  const set = helmetSet(item, S.cls);
   const key = item.slot + set + l[0] + '|' + l[1] + '|' + w + 'x' + h;
   let c = icons.get(key);
   if (!c) {
@@ -446,7 +522,7 @@ export function heroPortrait(cls, body, head, w, h, over = null, extra = null) {
   const ab = m.armor.box[(body ? itemLook(body, actualSrc)?.[0] || 1 : 1) - 1] || [0, 0, m.frame?.[0] || 128, m.frame?.[1] || 192];
   b[0] = ab[0]; b[1] = ab[1]; b[2] = ab[2]; b[3] = ab[3];
   if (head) {
-    const set = helmetSet(head);
+    const set = helmetSet(head, cls);
     const hl = itemLook(head, actualSrc);
     if (hl && (actualSrc?.[set + 'Helms'] || S[set + 'Helms'])) {
       const { box } = helmetPixels(cls, hl[0], hl[1], set, actualSrc);

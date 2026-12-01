@@ -530,6 +530,10 @@ export const UI = {
       try { listener(html, color, meta); } catch (error) { console.warn('Game log listener failed', error); }
     }
     if (tickerOn()) tickLine(html, color);
+    this.logLine(html, color);
+  },
+  /** Add a fading log line without routing it back through the ticker. */
+  logLine(html, color) {
     if (!this.logEl) return;
     const d = el('div', '', html);
     if (color) d.style.color = color;
@@ -546,13 +550,20 @@ export const UI = {
     for (const listener of this.logListeners) {
       try { listener(event.text, event.color || '', meta); } catch (error) { console.warn('Game event listener failed', error); }
     }
-    if (tickerOn()) tickLine(event.text, event.color || '');
+    if (tickerOn() && tickLine(event.text, event.color || '') === 'log') this.logLine(escapeHtml(event.text), event.color || '');
   },
   /** A centred banner; o.top puts it in the band under the boss bar, smaller (a fight's running banners). */
   centerMsg(title, sub = '', dur = 2.6, o = {}) {
     // All Iron Express center banners share the environment notification sound route.
     notificationSfx(null, o.soundVolume ?? 1);
-    if (tickerOn() && tickHeadline(title, sub)) return;
+    if (tickerOn()) {
+      const result = tickHeadline(title, sub, o.kind);
+      if (result === true) return;
+      if (result === 'log') {
+        this.logLine(`<b>${escapeHtml(title)}</b>${sub ? ` ${escapeHtml(sub)}` : ''}`);
+        return;
+      }
+    }
     this.msgEl.innerHTML = `${escapeHtml(title)}${sub ? `<small>${escapeHtml(sub)}</small>` : ''}`;
     const lu = this.hud && this.hud.lu;
     this.msgEl.classList.toggle('top', !!o.top);

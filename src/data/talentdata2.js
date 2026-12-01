@@ -1228,11 +1228,11 @@ export const TALENT_DATA_2 = {
           name: 'Glacial Wyrmfire',
           stats: { coldPct: 6 },
           morph: {
-            skills: ['Dragon Fang Strike', 'Fire Breath', 'Inferno Breath', 'Flame Nova'],
+            skills: ['Dragon Fang Strike', 'Fire Breath', 'Wyrmflame Serpent', 'Flame Nova'],
             el: 'cold', freeze: true, slow: true, dmgPct: 8,
             label: (r) => `Frostwyrm conversion, Freezes packs (+${r * 8}% Dmg)`,
           },
-          desc: (r) => `<b>Morph — Dragon Fang Strike, Fire Breath, Flame Nova & Inferno Breath:</b> Breathes <b>Glacial Frost</b> instead of fire, freezing enemies (+${r * 8}% damage).`,
+          desc: (r) => `<b>Morph — Dragon Fang Strike, Fire Breath, Flame Nova & Wyrmflame Serpent:</b> Breathes <b>Glacial Frost</b> instead of fire, freezing enemies (+${r * 8}% damage).`,
         },
         {
           key: 'napalm_spit', row: 1, choice: 'B', maxRank: 3, el: 'fire', fx: 'fireball',
@@ -1257,11 +1257,11 @@ export const TALENT_DATA_2 = {
           name: 'Chromatic Breath',
           stats: { arcanePct: 6, lightPct: 6 },
           morph: {
-            skills: ['Prism Breath', 'Inferno Breath', 'Cataclysm of Flame'],
+            skills: ['Prism Breath', 'Wyrmflame Serpent', 'Cataclysm of Flame'],
             pierce: true, leech: true, areaPct: 16, dmgPct: 9,
             label: (r) => `Leeches Life, +${r * 16}% Cone/AoE & +${r * 9}% Dmg`,
           },
-          desc: (r) => `<b>Morph — Inferno Breath, Prism Breath & Cataclysm of Flame:</b> Leeches Life, widens breath/blast by +${r * 16}%, and deals +${r * 9}% damage.`,
+          desc: (r) => `<b>Morph — Wyrmflame Serpent, Prism Breath & Cataclysm of Flame:</b> Leeches Life, widens breath/blast by +${r * 16}%, and deals +${r * 9}% damage.`,
         },
         {
           key: 'immolation_mantle', row: 3, choice: 'B', maxRank: 3, el: 'fire', fx: 'nova',

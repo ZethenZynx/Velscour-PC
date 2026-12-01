@@ -80,7 +80,7 @@ export function rogueCast(p, sk, L, tx, ty, C) {
       return undefined;
     case 'eviscerate': case 'rupture': { // the X of a finisher, wider for every point
       const r = 1.2 + cp * 0.12;
-      for (const f of [0, 1]) addEffect(new Slash(p.x, p.y, C.ang + (f ? 0.5 : -0.5), 2.4, r, 0.22, f ? '#ffffff' : CRIMSON, { width: 9 + cp, flip: !!f }));
+      for (const f of [0, 1]) addEffect(new Slash(p.x, p.y, C.ang + (f ? 0.5 : -0.5), 2.4, r, 0.22, f ? '#ffb0b8' : CRIMSON, { width: 9 + cp, flip: !!f }));
       bloodBurst(p.x + Math.cos(C.ang) * 0.9, p.y + Math.sin(C.ang) * 0.9, 3 + cp, blood(w), 1.2 + cp * 0.15);
       if (m.rog === 'rupture') o.rupture = 1 + cp * 0.5;
       return undefined;

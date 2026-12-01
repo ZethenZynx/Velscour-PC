@@ -286,12 +286,12 @@ export const SKILLDATA = {
     // Tree 2: Earth & Storm (Shamanic Elements & Overloads)
     [
       'Elemental Shock|proj|light|spark|free wc=0.85',
-      'Lightning Bolt|beam|light|lightning|range=1.15',
-      'Chain Lightning|chain|light|lightning|n=5',
+      'Thunderroot|beam|light|lightning|range=1.15 root', // lightning crawls the floor as a branching Lichtenberg figure (gfx/spellfx_storm.js)
+      'Storm Lattice|chain|light|lightning|n=5 lattice', // a crackling web strung between every foe in reach
       'Primal Stomp|nova|phys|shock|stun knock r=1.3 cd=3',
       'Lava Burst|proj|fire|fireball|exp burn dmg=1.6',
       'Thunderstorm|summon|light|cloud|sum=stormcloud max=1 dur=15 cd=14',
-      'Earthquake|aoe|phys|eruption|r=2 dur=3.5 slow cd=4',
+      'Thunderhead|aoe|light|thunderhead|r=1.9 delay=1.1 stun cd=4', // a storm cloud gathers, then one great forked strike
       'Earthen Wall|wall|phys|earth|block dur=7 cd=6',
       'Avatar of Storms|buff|light|transform|transform buff=dmg,as,cdr amt=45 dur=16 cd=45',
     ],
@@ -572,7 +572,7 @@ export const SKILLDATA = {
       'Molten Fissure|fissure|fire|fire|range=1.4 burn',
       'Fire Aura|buff|fire|aura|pulse buff=dmg amt=25 dur=18 cd=26',
       'Magma Geyser|aoe|fire|eruption|n=4 r=1.2 dur=2 burn knock cd=4',
-      'Inferno Breath|beam|fire|breath|cone dur=2.2 dmg=1.45 burn cd=5',
+      'Wyrmflame Serpent|proj|fire|serpent|pierce burn spd=0.65 range=1.2 dmg=1.5 cd=4', // a serpent of fire slithers through the pack
       'Cataclysm of Flame|rain|fire|meteor|n=18 r=2.3 dur=3 burn cd=9',
     ],
     // Tree 1: Scale (Carapace, Defense & Tail Sweeps)

@@ -20,6 +20,8 @@ import { Heresies } from './ui/heresies.js';
 import { Marks } from './ui/marks.js';
 import { MacrosUI } from './ui/macros.js';
 import { game } from './game/game.js';
+import './gfx/spellfx_all.js'; // the spell effects join their hooks (docs/SPELL_FX.md)
+import { effects } from './gfx/vfx.js';
 import { dropBakes } from './game/render.js';
 import { controls } from './game/controls.js';
 import { initSpectate } from './game/spectate.js';
@@ -45,6 +47,7 @@ function resize() {
   // A minimum 0.75 DPR could otherwise
   // undo the cap on large phones/tablets and silently allocate oversized buffers.
   G.dpr = Math.max(0.5, Math.min(dpr * (G.resScale || 1), Math.sqrt(maxPixels / (G.W * G.H))));
+  G.dprFull = Math.max(0.5, dpr); // (what it is at full resolution: the floor chunks are baked at that, whatever resScale does)
   G.canvas.width = Math.round(G.W * G.dpr);
   G.canvas.height = Math.round(G.H * G.dpr);
   camera.computeZoom();
