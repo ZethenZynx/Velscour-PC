@@ -232,6 +232,24 @@ function copyContactValue(value) {
   try { return structuredClone(value); } catch { return JSON.parse(JSON.stringify(value)); }
 }
 
+let dungeonEntrySequence = 0;
+function dungeonEntryContext(character, depth, biome, extra = {}) {
+  return {
+    entryId: extra.entryId || null,
+    entryMethod: extra.entryMethod || 'depth-transition',
+    characterId: character?.id || null,
+    classId: character?.classId || null,
+    depth: Number.isFinite(Number(depth)) ? Number(depth) : null,
+    deepest: Number.isFinite(Number(character?.deepest)) ? Number(character.deepest) : 0,
+    highestUnlockedDepth: Number.isFinite(Number(character?.endgameHighestUnlockedDepth)) ? Number(character.endgameHighestUnlockedDepth) : null,
+    campaignFinaleCleared: !!character?.cleared?.[FINAL_DEPTH],
+    biome: typeof biome === 'string' ? biome : biome?.id || null,
+    greed: greedOf(character),
+    affixes: Array.isArray(character?.nextAffixes) ? [...character.nextAffixes] : [],
+    ...extra,
+  };
+}
+
 const VELSCOUR_TAUNT_STARTS = [
   'WHY ARE YOU TRYING TO CONTACT VELSCOUR', 'WHAT MADE YOU THINK VELSCOUR WANTS TO HEAR FROM YOU',
   'DID YOU REALLY EXPECT VELSCOUR TO ANSWER', 'WHO TOLD YOU VELSCOUR TAKES MESSAGES',
@@ -1530,6 +1548,10 @@ export const game = {
 
   /** Step through the town portal onto a chosen floor (1 .. deepest reached). */
   enterDungeonAt(depth, affixes) {
+    // A town/exit portal can receive repeated clicks while its transition is
+    // still preparing. Keep one transition in flight and avoid mutating the
+    // selected destination while that transition is underway.
+    if (this._dungeonEntryPromise) return this._dungeonEntryPromise;
     const c = G.char, current = c.depth || 1;
     const requestedDepth = Number(depth);
     depth = clamp(Number.isFinite(requestedDepth) ? Math.floor(requestedDepth) : 1, 1, this.maxPortalFloor(c));
@@ -1856,6 +1878,7 @@ export const game = {
   },
 
   enterDungeon() {
+    if (this._dungeonEntryPromise) return this._dungeonEntryPromise;
     closeHearthPortals();
     const entryPrepareStarted = profileStart();
     const c = G.char;
@@ -1906,6 +1929,11 @@ export const game = {
       return true;
     }
     const isStarterDepth = depth === 1;
+    const entryId = `dungeon-entry-${++dungeonEntrySequence}-${Date.now()}`;
+    const entryMethod = G.contactTravel ? 'contact-password' : 'portal';
+    const entryDetails = (stage, extra = {}) => dungeonEntryContext(c, depth, biome, {
+      entryId, entryMethod, stage, worldId: G.world?.id || null, ...extra,
+    });
     if (depth <= FINAL_DEPTH) {
       c.dungeonAffixes = [];
       c.nextAffixes = [];
@@ -1919,8 +1947,9 @@ export const game = {
       progress: 15,
     });
     sfx('portal');
+    recordDeveloperDiagnosticEvent('dungeon-entry-started', entryDetails('loading'), 'info');
     // fetch this biome's art first (about 1 MB); if that fails the default set stands in
-    return new Promise((resolve) => setTimeout(() => {
+    const transition = new Promise((resolve) => setTimeout(() => {
       void (async () => {
       let activeDungeonWorld = null;
       let failure = null;
@@ -1938,6 +1967,7 @@ export const game = {
         failure = e;
         c.nextBiome = biome.id;
         recordDeveloperDiagnosticEvent('dungeon-entry-failed', {
+          ...entryDetails('required-assets'),
           stage: 'required-assets', mode: depth > FINAL_DEPTH ? 'infinite-endgame' : 'campaign',
           depth, biome: biome.id, greed: greedOf(c), affixes: [...(c.nextAffixes || [])],
           message: String(e?.message || e || 'Unknown dungeon asset loading failure').slice(0, 500),
@@ -1992,6 +2022,7 @@ export const game = {
         failure = e;
         c.nextBiome = biome.id;
         recordDeveloperDiagnosticEvent('dungeon-entry-failed', {
+          ...entryDetails('generation'),
           stage: 'generation', mode: depth > FINAL_DEPTH ? 'infinite-endgame' : 'campaign',
           depth, biome: biome.id, greed: greedOf(c), affixes: [...(c.nextAffixes || [])],
           message: String(e?.message || e || 'Unknown dungeon generation failure').slice(0, 500),
@@ -2013,10 +2044,21 @@ export const game = {
         this.autosave();
         if (autosaveStarted) profileExternalTiming('dungeon.entryAutosave', autosaveStarted, { depth, biome: biome.id });
       }
-      if (failure) resolve(false);
-      else resolve(!!activeDungeonWorld && G.world === activeDungeonWorld);
+      const entered = !failure && !!activeDungeonWorld && G.world === activeDungeonWorld;
+      if (entered) {
+        recordDeveloperDiagnosticEvent('dungeon-entry-succeeded', entryDetails('arrived', {
+          worldId: activeDungeonWorld.id || null,
+        }), 'info');
+      } else if (!failure) {
+        recordDeveloperDiagnosticEvent('dungeon-entry-failed', entryDetails('world-handoff', {
+          message: 'Dungeon generation completed without retaining the generated world as the active world.',
+          generatedWorldId: activeDungeonWorld?.id || null,
+        }), 'error');
+      }
+      resolve(entered);
       })().catch((error) => {
         recordDeveloperDiagnosticEvent('dungeon-entry-failed', {
+          ...entryDetails('entry-handoff'),
           stage: 'entry-handoff', mode: depth > FINAL_DEPTH ? 'infinite-endgame' : 'campaign',
           depth, biome: biome.id, greed: greedOf(c), affixes: [...(c.nextAffixes || [])],
           message: String(error?.message || error || 'Unknown dungeon entry failure').slice(0, 500),
@@ -2027,6 +2069,12 @@ export const game = {
         resolve(false);
       });
     }, 40));
+    let guardedTransition;
+    guardedTransition = transition.finally(() => {
+      if (this._dungeonEntryPromise === guardedTransition) this._dungeonEntryPromise = null;
+    });
+    this._dungeonEntryPromise = guardedTransition;
+    return guardedTransition;
   },
 
   buildDungeon(depth, biome, mix = null, isStarterDepth = false, { practiceFinalBoss = false, contactTravel = false, contactTravelSnapshot = null } = {}) {

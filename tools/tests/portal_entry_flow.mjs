@@ -48,13 +48,18 @@ assert.ok(pool.every((id) => BIOME_BY_ID[id]), 'every endgame entry resolves thr
 const gameSource = readFileSync(new URL('../../src/game/game.js', import.meta.url), 'utf8');
 const enter = gameSource.slice(gameSource.indexOf('  enterDungeon()'), gameSource.indexOf('  buildDungeon('));
 assert.match(enter, /const contactTravel = !!G\.contactTravel;/);
+assert.match(enter, /if \(this\._dungeonEntryPromise\) return this\._dungeonEntryPromise;/, 'entry attempts share one in-flight transition');
+assert.match(enter, /dungeon-entry-started/);
+assert.match(enter, /dungeon-entry-succeeded/);
+assert.match(enter, /guardedTransition = transition\.finally/);
 assert.ok(enter.indexOf('const biome = BIOME_BY_ID[destination.id]') < enter.indexOf('c.cleared[depth - 1] = true'));
 assert.ok(enter.indexOf('if (!biome)') < enter.indexOf('c.cleared[depth - 1] = true'));
 const campaignClear = enter.indexOf('c.cleared[depth - 1] = true', enter.indexOf('const isStarterDepth'));
 assert.ok(enter.indexOf('this.buildDungeon(depth, biome, mix, isStarterDepth)') < campaignClear, 'campaign progression commits only after generation succeeds');
 assert.ok(enter.indexOf('await warmLevelArt(w)') < campaignClear, 'campaign progression commits only after destination preparation succeeds');
-assert.match(enter, /return new Promise\(\(resolve\) => setTimeout/);
-assert.match(enter, /resolve\(!!activeDungeonWorld && G\.world === activeDungeonWorld\)/);
+assert.match(enter, /const transition = new Promise\(\(resolve\) => setTimeout/);
+assert.match(enter, /const entered = !failure && !!activeDungeonWorld && G\.world === activeDungeonWorld;/);
+assert.match(enter, /resolve\(entered\)/);
 assert.match(enter, /stage: 'required-assets'/);
 assert.match(enter, /stage: 'generation'/);
 assert.match(enter, /stage: 'entry-handoff'/);
@@ -64,6 +69,7 @@ assert.match(enter, /could not be prepared\. No depth completion or dungeon rewa
 assert.match(enter, /could not be generated\. No depth completion or dungeon rewards were granted/);
 assert.match(enter, /Dungeon Entry Failed/);
 assert.match(gameSource, /return this\.enterDungeon\(\);/);
+assert.match(gameSource, /enterDungeonAt\(depth, affixes\) \{\s*\/\/ A town\/exit portal can receive repeated clicks[\s\S]*?if \(this\._dungeonEntryPromise\) return this\._dungeonEntryPromise;/);
 assert.match(gameSource, /Portal to the Depths could not start dungeon entry/);
 
 console.log(`PASS: Portal destination validation covers ${FINAL_DEPTH} campaign depths, ${pool.length} endgame pool entries, legacy rotation migration and Greed 0–5.`);

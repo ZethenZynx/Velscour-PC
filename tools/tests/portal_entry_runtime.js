@@ -26,11 +26,44 @@ const { openGame, report } = require('./harness');
       const { getGreedAffixPreview } = await import(greedUrl.href);
       c.nextAffixes = getGreedAffixPreview(c, 200, c.nextBiome, 5);
       c.dungeonAffixes = [...c.nextAffixes];
+      const loadLevelArt = game.loadLevelArt;
+      let failOneAssetLoad = true;
+      game.loadLevelArt = function (...args) {
+        if (failOneAssetLoad) {
+          failOneAssetLoad = false;
+          return Promise.reject(new Error('Regression test injected asset failure'));
+        }
+        return loadLevelArt.apply(this, args);
+      };
+      const enterDungeonAt = game.enterDungeonAt;
+      game.enterDungeonAt = function (...args) {
+        const first = enterDungeonAt.apply(this, args);
+        const repeated = enterDungeonAt.apply(this, args);
+        window.__duplicateEntrySharedPromise = first === repeated;
+        return first;
+      };
       game.confirmDungeon('campaign');
     });
     await page.waitForSelector('.floor-pick-go');
     assert.match(await page.locator('.floor-pick-go').textContent(), /Enter Depth 200/);
     await page.click('.floor-pick-go');
+    assert.equal(await page.evaluate(() => window.__duplicateEntrySharedPromise), true,
+      'overlapping portal requests must share the same in-flight transition');
+    await page.waitForFunction(() => [...document.querySelectorAll('.dialog-box h2')]
+      .some((heading) => heading.textContent === 'Dungeon Entry Failed'), null, { timeout: 120000 });
+    const failureRecovery = await page.evaluate(() => {
+      const { G, game } = window.VELSCOUR;
+      return { townRestored: G.world?.kind === 'town', lockReleased: game._dungeonEntryPromise === null,
+        previousDepthNotCleared: G.char.cleared?.[199] !== true };
+    });
+    assert.deepEqual(failureRecovery, { townRestored: true, lockReleased: true, previousDepthNotCleared: true },
+      'a failed asset preparation must leave progression untouched and allow a retry');
+    await page.locator('.dialog-box').filter({ hasText: 'Dungeon Entry Failed' })
+      .getByRole('button', { name: 'Return to Portal' }).click();
+    await page.waitForSelector('.floor-pick-go');
+    await page.click('.floor-pick-go');
+    assert.equal(await page.evaluate(() => window.__duplicateEntrySharedPromise), true,
+      'retry requests must also share one in-flight transition');
     await page.waitForFunction(() => {
       const { G } = window.VELSCOUR;
       return G.world?.kind === 'dungeon' && G.world?.depth === 200 && G.world?.biome?.id === 'castle_velscour_floor_088'
@@ -53,6 +86,12 @@ const { openGame, report } = require('./harness');
     assert.equal(state.affixes.length, 5);
     assert.deepEqual(state.affixes, ['doom_clock', 'teleporting', 'summoning_bosses', 'multishot', 'bloodmoon']);
     console.log('PASS: the Portal to the Depths entered Castle Velscour Floor 88 at Depth 200 with Greed 5 and all five displayed affixes.');
+    const expectedInjectedFailure = errors.filter((message) => message.includes('Regression test injected asset failure'));
+    assert.equal(expectedInjectedFailure.length, 1, 'the injected asset failure should be handled once and reported');
+    for (let i = errors.length - 1; i >= 0; i--) {
+      if (errors[i].includes('Regression test injected asset failure')) errors.splice(i, 1);
+    }
+    console.log('PASS: injected asset failure preserved progression, released the entry guard, and allowed a successful retry.');
     if (/github\.io$/i.test(new URL(process.env.BASE_URL || 'http://localhost:8123').hostname)) {
       const live = await page.evaluate(async () => {
         const versionUrl = new URL('src/data/build-version.js', document.baseURI);
