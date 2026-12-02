@@ -65,11 +65,13 @@ G.cine = false;
   assert.equal(summon.status.poison.t, before.poison); assert.equal(summon.buffs[0], before.buff);
   assert.equal(summon.foe, null); assert.equal(summon.aggro, null); assert.equal(summon.nav, null);
   // Recreate the closed-gate setup and exercise Monster.update itself.
-  const case2 = actors(dividedMap()); Object.assign(case2.summon, { _summonStrandedSince: 0.5, world: case2.world });
+  const case2 = actors(dividedMap()); Object.assign(case2.summon, { _summonStrandedSince: 0.5, world: case2.world,
+    state: 'windup', action: { kind: 'melee', t: 0, windup: 0.5 } });
   case2.world.time = 1; case2.world.player = case2.owner;
   case2.summon.update(1 / 60);
   assert.ok(case2.world.map.movementCanReach([case2.owner.x, case2.owner.y], [case2.summon.x, case2.summon.y], bodyR(case2.summon)),
-    'the normal monster update recovers a stranded mobile summon');
+    'the normal monster update recovers a stranded mobile summon even while combat AI has an active windup');
+  assert.equal(case2.summon.action, null, 'stale attack intent is canceled so the summon reacquires a valid encounter target');
 }
 
 // A route through a nearby opening must win over teleportation, even after a stall.
