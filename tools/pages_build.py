@@ -29,9 +29,13 @@ THREE_ADDON_MODULE = re.compile(
 )
 CSS_URL = re.compile(r"url\(\s*(?P<quote>[\"']?)(?P<url>[^\"')]+)(?P=quote)\s*\)", re.IGNORECASE)
 FLEET_BLOCK = re.compile(r"export\s+const\s+FLEET\s*=\s*\{(?P<body>.*?)\n\};", re.DOTALL)
-MOD_URL_BLOCK = re.compile(r"const\s+MOD_URL\s*=\s*\{(?P<body>.*?)\};", re.DOTALL)
+MOD_URL_BLOCK = re.compile(r"(?:export\s+)?const\s+RUNTIME_MODULE_URLS\s*=\s*\{(?P<body>.*?)\};", re.DOTALL)
 FLEET_MODULE_ID = re.compile(r"\[\s*['\"](?P<module>(?:sea|airship)[A-Za-z0-9_]+)['\"]\s*,")
+CORE_MODULE_LIST = re.compile(r"SEA3D_CORE_MODULE_IDS\s*=\s*\[(?P<body>.*?)\]", re.DOTALL)
+CORE_MODULE_ID = re.compile(r"['\"](?P<module>(?:sea|airship)[A-Za-z0-9_]+)['\"]")
 MOD_URL_ENTRY = re.compile(r"(?P<module>(?:sea|airship)[A-Za-z0-9_]+)\s*:\s*['\"](?P<url>[^'\"]+\.m?js)(?:\?[^'\"]*)?['\"]")
+AIRSHIP_TEXTURES = re.compile(r"export\s+const\s+TEX\s*=\s*\{(?P<body>.*?)\n\};", re.DOTALL)
+AIRSHIP_TEXTURE_ENTRY = re.compile(r"\b\w+\s*:\s*['\"](?P<path>[^'\"]+)['\"]")
 DYNAMIC_IMPORT = re.compile(r"\bimport\s*\(\s*(['\"])(?P<url>[^'\"\r\n]+)\1\s*\)")
 STATIC_IMPORT = re.compile(r"\b(?:import|export)\s+[^;'\"]*?\s+from\s+(['\"])(?P<url>[^'\"\r\n]+)\1")
 
@@ -41,10 +45,11 @@ def validate_runtime_module_graph(source_root: Path, deployed_root: Path) -> Non
     game_module = source_root / "src/gfx/seabattle3d.js"
     text = game_module.read_text(encoding="utf-8")
     fleet = FLEET_BLOCK.search(text)
+    core_modules = CORE_MODULE_LIST.search(text)
     mod_urls = MOD_URL_BLOCK.search(text)
-    if not fleet or not mod_urls:
+    if not fleet or not core_modules or not mod_urls:
         raise SystemExit("Could not audit the Pirate Seas fleet's runtime module registry")
-    required = set(FLEET_MODULE_ID.findall(fleet.group("body")))
+    required = set(FLEET_MODULE_ID.findall(fleet.group("body"))) | set(CORE_MODULE_ID.findall(core_modules.group("body")))
     mapped = {match.group("module"): match.group("url") for match in MOD_URL_ENTRY.finditer(mod_urls.group("body"))}
     missing_mappings = sorted(required - mapped.keys())
     if missing_mappings:
@@ -86,6 +91,21 @@ def validate_runtime_module_graph(source_root: Path, deployed_root: Path) -> Non
             if not (deployed_root / relative).is_file():
                 raise SystemExit(f"Runtime module dependency is missing from the Pages artifact: {relative.as_posix()} (from {module.relative_to(source_root)})")
             queue.append(dependency)
+
+    # Pirate Seas shares the airship material pack. TextureLoader requests these names at runtime.
+    airship_art = source_root / "tools/airship3d.js"
+    art_text = airship_art.read_text(encoding="utf-8")
+    texture_block = AIRSHIP_TEXTURES.search(art_text)
+    if not texture_block:
+        raise SystemExit("Could not audit Pirate Seas airship texture registrations")
+    texture_paths = {f"assets/source/airship/textures/{match.group('path')}.png" for match in AIRSHIP_TEXTURE_ENTRY.finditer(texture_block.group("body"))}
+    if not texture_paths:
+        raise SystemExit("Pirate Seas runtime texture registry is empty")
+    for texture_path in sorted(texture_paths):
+        if not (source_root / texture_path).is_file():
+            raise SystemExit(f"Pirate Seas runtime texture is missing from source: {texture_path}")
+        if not (deployed_root / texture_path).is_file():
+            raise SystemExit(f"Pirate Seas runtime texture is missing from the Pages artifact: {texture_path}")
 
 
 def validate_deployed_module_references(deployed_root: Path) -> None:

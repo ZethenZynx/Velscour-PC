@@ -70,6 +70,10 @@ class PagesBuildStampingTests(unittest.TestCase):
             "airship3d_ironclad.js", "airship3d_skiffs.js",
         }
         self.assertFalse(expected & pages_build.deployment_ignore(str(tools), sorted(expected)))
+        source = (root / "src/gfx/seabattle3d.js").read_text(encoding="utf-8")
+        self.assertIn("sea3d: '../../tools/sea3d.js'", source)
+        self.assertIn("seaship3d: '../../tools/seaship3d.js'", source)
+        self.assertIn("SEA3D_CORE_MODULE_IDS = ['sea3d', 'seaship3d'", source)
         with tempfile.TemporaryDirectory() as temp_dir:
             with self.assertRaisesRegex(SystemExit, "missing from the Pages artifact"):
                 pages_build.validate_runtime_module_graph(root, Path(temp_dir))

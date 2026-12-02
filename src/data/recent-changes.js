@@ -3,8 +3,8 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-01",
-    "title": "Restore Pirate Seas fleet modules in Pages builds",
-    "summary": "Ship the full runtime fleet module graph, validate dynamic modules and local dependencies before Pages upload, and add a bounded cache-busted retry with unified import-failure diagnostics."
+    "title": "Fix Pirate Seas runtime module resolution",
+    "summary": "Register the sea and ship core modules alongside fleet modules, reject invalid paths before import, execute the stamped module graph before Pages upload, and report module resolution and import failures through unified diagnostics."
   },
   {
     "date": "2026-12-01",

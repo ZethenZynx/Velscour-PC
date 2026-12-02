@@ -15,7 +15,24 @@ async function inspectResponse(url, fetchImpl) {
 /** Import one runtime module, making at most one cache-busted retry for recoverable fetch failures. */
 export async function importRuntimeModule({ moduleId, url, baseUrl, buildId, context = {},
   importModule = (specifier) => import(specifier), fetchImpl = globalThis.fetch, recordEvent = null }) {
-  const resolvedUrl = new URL(url, baseUrl).href;
+  let resolvedUrl;
+  try {
+    if (typeof url !== 'string' || !url.trim() || /^(?:undefined|null)$/i.test(url.trim())) {
+      throw new TypeError('Runtime module URL is missing or empty');
+    }
+    resolvedUrl = new URL(url, baseUrl).href;
+    const pathname = new URL(resolvedUrl).pathname;
+    if (/\/(?:undefined|null)$/i.test(pathname)) throw new TypeError(`Runtime module URL resolves to an invalid filename: ${pathname}`);
+  } catch (error) {
+    const details = { ...context, stage: 'runtime-module-registry', moduleId: String(moduleId),
+      suppliedUrl: typeof url === 'string' ? url : String(url), resolvedUrl: resolvedUrl || null, attempts: 0, buildId,
+      resolutionFailure: messageOf(error) };
+    recordEvent?.('runtime-module-resolution-failed', details, 'error');
+    const failure = new TypeError(`Runtime module ${String(moduleId)} has no valid registered path. ${messageOf(error)}`, { cause: error });
+    failure.dungeonEntryContext = details;
+    throw failure;
+  }
+  recordEvent?.('runtime-module-resolved', { ...context, moduleId, suppliedUrl: url, resolvedUrl, buildId }, 'runtime');
   try { return await importModule(resolvedUrl); }
   catch (firstError) {
     const response = await inspectResponse(resolvedUrl, fetchImpl);
