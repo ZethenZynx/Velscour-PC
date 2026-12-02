@@ -6,7 +6,7 @@ import { SEA_VARIANTS } from '../../src/data/seabattle.js';
 const artifactRoot = path.resolve(process.argv[2] || '');
 assert.ok(artifactRoot && path.isAbsolute(artifactRoot), 'pass the prepared Pages artifact directory');
 const registryUrl = pathToFileURL(path.join(artifactRoot, 'src/gfx/seabattle3d.js')).href;
-const [{ FLEET, RUNTIME_MODULE_URLS, SEA3D_CORE_MODULE_IDS }, { GAME_BUILD_ID }, { importRuntimeModule }] = await Promise.all([
+const [{ FLEET, RUNTIME_MODULE_URLS, SEA3D_CORE_MODULE_IDS, loadFleet, fleetReady, sea3dReady }, { GAME_BUILD_ID }, { importRuntimeModule }] = await Promise.all([
   import(registryUrl), import(pathToFileURL(path.join(artifactRoot, 'src/data/build-version.js')).href),
   import(pathToFileURL(path.join(artifactRoot, 'src/gfx/runtime-module-loader.mjs')).href),
 ]);
@@ -34,4 +34,27 @@ assert.equal(typeof namespaces.get('seaship3d')?.seaMaterials, 'function', 'seas
 for (const [kind, [moduleId, builder]] of Object.entries(FLEET)) {
   assert.equal(typeof namespaces.get(moduleId)?.[builder], 'function', `${kind} resolves to ${moduleId}.${builder}`);
 }
-console.log(`Production module execution passed: ${moduleIds.length} stamped runtime modules evaluated, all fleet builders resolved.`);
+
+// Exercise the shipped Pirate Seas preparation path in Node: the real Three.js
+// materials and module registry run, while texture pixels are stubbed to avoid a GPU.
+const THREE = await import('three');
+globalThis.document = {
+  createElement(tag) {
+    assert.equal(tag, 'canvas');
+    return { width: 1, height: 1, getContext: () => ({
+      drawImage() {}, fillRect() {}, clearRect() {},
+      createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+      getImageData: (x, y, width = 1, height = 1) => ({ data: new Uint8ClampedArray(width * height * 4).fill(96) }),
+      putImageData() {},
+    }) };
+  },
+};
+THREE.TextureLoader.prototype.loadAsync = async () => {
+  const texture = new THREE.Texture({ width: 1, height: 1 });
+  texture.repeat.set(1, 1);
+  return texture;
+};
+await loadFleet(Object.keys(FLEET), { biomeId: 'pirate_seas', variantId: 'runtime-smoke', depth: 1, mode: 'campaign' });
+assert.equal(sea3dReady(), true, 'the sea material initialization completed');
+for (const kind of Object.keys(FLEET)) assert.equal(fleetReady(kind), true, `${kind} is ready after actual loadFleet preparation`);
+console.log(`Production module execution passed: ${moduleIds.length} stamped modules evaluated and Pirate Seas loadFleet prepared every fleet kind.`);
