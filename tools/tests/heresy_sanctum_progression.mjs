@@ -110,8 +110,8 @@ assert.equal(ambiguous.cleared[100], undefined);
 assert.equal(Endgame.endgame().unlocked, 123456, 'account-wide victory/unlock remains untouched');
 assert.equal(JSON.parse(storage.get(`velscour_saves_v1_sanctum_recovery_backup_v1_${encodeURIComponent(ambiguous.id)}`)).character.depth, 101);
 
-// The uniquely identified Level 56 Ranger from the campaign-depth incident is
-// repaired on load, with an exact pre-migration copy and no account-wide edits.
+// The Level 56 Ranger signature may describe a legitimate hero, so migration
+// backs up the exact record and requests character-specific confirmation.
 const rangerRepair = character('affected-level-56-ranger', 101, 100, { 1: true, 25: true, 50: true, 75: true, 100: true });
 rangerRepair.rebalancedV1 = true;
 rangerRepair.nextBiome = 'catacombs';
@@ -134,11 +134,16 @@ Endgame.resetEndgameCache();
 assert.equal(Endgame.endgameUnlocked(rangerRepair), true, 'the false per-character Depth 100 clear grants Endgame access before repair');
 const deployedVictory = Endgame.endgame().unlocked;
 const restoredRanger = Save.migrate(rangerRepair);
+assert.equal(restoredRanger.depth, 101, 'an ambiguous historical signature is not automatically reset');
+assert.equal(restoredRanger.deepest, 100);
+assert.equal(restoredRanger.cleared[100], true);
+assert.equal(Save.rangerAct2RepairReview(restoredRanger).available, true, 'the affected character receives an explicit recovery option');
+assert.equal(Save.repairRangerAct2Progression(restoredRanger), true, 'the character-specific confirmation applies the requested repair');
 assert.equal(restoredRanger.depth, 26);
 assert.equal(restoredRanger.deepest, 25);
 assert.deepEqual(restoredRanger.cleared, { 1: true, 25: true }, 'only Act I clears and the Act I finale remain complete');
 assert.equal(Endgame.endgameUnlocked(restoredRanger), false, 'removing the false per-character final clear removes its Endgame access');
-assert.equal(restoredRanger.endgameHighestUnlockedDepth, undefined, 'the targeted recovery also removes the Endgame boundary derived from the false finale clear');
+assert.equal(restoredRanger.endgameHighestUnlockedDepth, undefined, 'the confirmed recovery removes the boundary derived from the false finale clear');
 assert.equal(restoredRanger.lastTown, 'act2');
 assert.equal(restoredRanger.visitedAct2Town, true);
 assert.equal(restoredRanger.act2AutoTravelDone, true);
@@ -166,9 +171,10 @@ assert.equal(restoredRanger.marks.spent.life, preserveRangerFields.marks.spent.l
 assert.equal(restoredRanger.sanctumRangerAct2RestoreV1, 1);
 const rangerBackupKey = `velscour_saves_v1_sanctum_ranger_act2_backup_v1_${encodeURIComponent(restoredRanger.id)}`;
 const rangerBackup = JSON.parse(storage.get(rangerBackupKey));
-assert.equal(rangerBackup.character.depth, 101, 'exact original Ranger save is backed up before repair');
+assert.equal(rangerBackup.character.depth, 101, 'exact original Ranger save is backed up before any confirmation');
 assert.deepEqual(rangerBackup.character.cleared, preserveRangerFields.cleared);
 assert.equal(rangerBackup.character.level, 56);
+assert.equal(rangerBackup.character.endgameHighestUnlockedDepth, undefined, 'backup captures original field state before migration normalization');
 const savedAfterRangerRepair = JSON.parse(storage.get('velscour_saves_v1'));
 assert.equal(savedAfterRangerRepair.find((hero) => hero.id === otherHero.id).name, otherHero.name,
   'other character remains untouched by the targeted save write');
@@ -231,4 +237,4 @@ assert.match(settingsSource, /sanctumRecoveryReview\(G\.char\)[\s\S]*?data-sanct
 assert.match(settingsSource, /rangerAct2RepairReview\(G\.char\)[\s\S]*?data-ranger-act2-recovery/,
   'ambiguous affected Rangers expose a character-specific Depth 26 confirmation');
 
-console.log('Forbidden Sanctum progression regression checks passed: challenge origin/death/return paths, reload recovery, uniquely targeted Ranger repair and backup, ambiguous confirmation, other-character preservation, and account unlock preservation.');
+console.log('Forbidden Sanctum progression regression checks passed: challenge origin/death/return paths, reload recovery, confirmation-gated Ranger repair and exact backup, other-character preservation, and account unlock preservation.');

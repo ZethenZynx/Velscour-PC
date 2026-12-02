@@ -110,11 +110,12 @@ export function repairRangerAct2Progression(character) {
 
 function prepareAffectedRangerRepair(c) {
   if (!isAffectedRangerSanctumSave(c)) return { auto: false, ambiguous: false };
-  const matches = readAll().filter(isAffectedRangerSanctumSave);
-  if (matches.length !== 1 || matches[0]?.id !== c.id) return { auto: false, ambiguous: matches.length > 1 };
-  // This is called before normal save migration mutates any field, so the backup
-  // contains the exact original local character record.
-  return { auto: backupRangerAct2Repair(c), ambiguous: false };
+  // The signature identifies a possible historical incident, not a specific
+  // person: a legitimate Level 56 Ranger could also have reached Depth 101.
+  // Preserve the exact record and require the character-specific confirmation
+  // screen instead of silently reducing campaign progression on load.
+  const backedUp = backupRangerAct2Repair(c); // before ordinary migration mutates any fields
+  return { auto: false, ambiguous: true, backedUp };
 }
 
 /** Move newly incompatible equipped weapons without changing the saved item object. */

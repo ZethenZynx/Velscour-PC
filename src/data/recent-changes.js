@@ -4,7 +4,7 @@ export const RECENT_CHANGES = [
   {
     "date": "2026-12-01",
     "title": "Scale Forbidden Sanctums to each character's progression",
-    "summary": "Use the same character-only depth boundary as the town portal, refresh cached challenge worlds when the character or depth changes, restore the character's Endgame unlock boundary on return, and prevent Sanctum raid encounters from dropping Abyssal Keys."
+    "summary": "Use the same character-only depth boundary as the town portal, refresh cached challenge worlds when the character or depth changes, restore progression safely, prevent Sanctum raid encounters from dropping Abyssal Keys, and require confirmation before repairing ambiguous legacy Ranger progression."
   },
   {
     "date": "2026-12-01",
