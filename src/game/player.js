@@ -440,10 +440,10 @@ export class Player extends Creature {
     const gain = Math.round(n * pen * (1 + (this.st.xpPct + (this.world?.xpBonusPct || 0)) / 100));
     if (gain > 0 && c.level < MAX_LEVEL) G.ui?.event?.({ category: 'experience.gained', text: `Gained ${gain} experience.`, meta: { data: { amount: gain } } });
     if (c.level >= MAX_LEVEL) {
-      if (gain > 0) G.ui?.event?.({ category: 'experience.milestone', text: `Added ${gain} progress toward an Infernal Mark.`, meta: { data: { amount: gain, target: 'Infernal Mark' } } });
+      if (gain > 0) G.ui?.event?.({ category: 'experience.milestone', text: `Added ${gain} shared account progress toward an Infernal Mark.`, meta: { data: { amount: gain, target: 'Infernal Mark', characterId: String(c.id || ''), classId: String(c.classId || '') } } });
       gainMarkXp(gain, this.world, c);
       return;
-    } // post-cap XP always advances this hero's experience-earned Marks
+    } // eligible post-cap XP advances the shared account progression
     c.xp += gain;
     while (c.level < MAX_LEVEL && c.xp >= xpToNext(c.level)) {
       c.xp -= xpToNext(c.level);

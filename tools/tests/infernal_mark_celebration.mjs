@@ -14,7 +14,7 @@ resetEndgameCache();
 const marks = await import('../../src/game/marks.js');
 const vfx = await import('../../src/gfx/vfx.js');
 const { infernalMarkRewardSfx } = await import('../../src/core/audio.js');
-G.char = { id: 'celebration-hero', name: 'Celebration Hero', level: 100, experienceMarks: { earned: 0, xp: 0 } };
+G.char = { id: 'celebration-hero', name: 'Celebration Hero', level: 100, depth: 101, experienceMarks: { earned: 0, xp: 0 } };
 G.world = { kind: 'dungeon', depth: 101 };
 G.player = { x: 4, y: 6, recompute() {} };
 G.ui = null;

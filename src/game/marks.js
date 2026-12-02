@@ -1,11 +1,11 @@
-// Account-wide Infernal Mark currency/upgrades plus per-character XP progression.
+// Account-wide Infernal Mark currency, upgrades, and level-100 XP progression.
 import { G } from '../state.js';
 import { endgame, saveEndgame, MARK_CATS, canEarnInfernalMarks } from './endgame.js';
 import { INFERNAL_UPGRADES, INFERNAL_UPGRADE_BY_ID, MARK_CATEGORIES, bonusFor, purchaseCost, maxPurchasable } from '../data/infernalupgrades.js';
 import { xpToNext, MAX_LEVEL } from './player.js';
-import { writeSave } from './save.js';
 import { sfx, infernalMarkRewardSfx } from '../core/audio.js';
 import { floatText, addEffect, Ring, Sigil, Column, sparkle } from '../gfx/vfx.js';
+import { developerRecordingActive, recordDeveloperEvent } from '../core/developer-session.js';
 
 export {
   INFERNAL_UPGRADES, INFERNAL_UPGRADE_BY_ID, MARK_CATEGORIES,
@@ -17,9 +17,17 @@ export const CATS = Object.freeze(Object.fromEntries(INFERNAL_UPGRADES.map((u) =
   desc: u.description, icon: u.icon,
 }])));
 const nonNegativeFinite = (v) => Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0;
-const experienceEarned = (c) => Math.max(0, Math.floor(nonNegativeFinite(c?.experienceMarks?.earned)));
-/** The next Mark costs the next step of the existing hero-level XP curve. */
-export const markXp = (earned = experienceEarned(G.char)) => xpToNext(MAX_LEVEL + Math.max(0, Math.floor(nonNegativeFinite(earned))));
+/** The one authoritative post-cap progression record is stored beside the shared Mark wallet. */
+export function accountMarkProgress() {
+  const marks = endgame().marks;
+  const p = marks.experienceProgress && typeof marks.experienceProgress === 'object' && !Array.isArray(marks.experienceProgress)
+    ? marks.experienceProgress : (marks.experienceProgress = { earned: 0, xp: 0 });
+  p.earned = Math.max(0, Math.floor(nonNegativeFinite(p.earned)));
+  p.xp = nonNegativeFinite(p.xp);
+  return p;
+}
+/** The next Mark costs the next step of the unchanged hero-level XP curve. */
+export const markXp = (earned = accountMarkProgress().earned) => xpToNext(MAX_LEVEL + Math.max(0, Math.floor(nonNegativeFinite(earned))));
 export const eff = (n) => 140 * (Math.sqrt(1 + Math.max(0, n) / 100) - 1);
 export const worthNext = (n) => 1 / Math.sqrt(1 + Math.max(0, n) / 100);
 export const bonusAt = (k, n) => bonusFor(k, n);
@@ -175,37 +183,9 @@ export function autoSpend() {
 
 export const riftMarks = (tier) => Math.max(1, Math.ceil(tier / 10));
 let xpDirty = false, xpSaved = 0;
-/**
- * Per-character progression replaces the old shared XP remainder. The old remainder can be migrated only once,
- * to the first level-100 hero that enters after this update. Its historical lifetime count was never recorded, so
- * we intentionally do not infer one from the shared Mark wallet.
- */
+/** Character-specific eligibility gates access; the returned progression belongs to the account. */
 export function prepareCharacterMarkProgress(c = G.char) {
-  if (!c) return null;
-  const progress = c.experienceMarks && typeof c.experienceMarks === 'object' && !Array.isArray(c.experienceMarks)
-    ? c.experienceMarks : (c.experienceMarks = { earned: 0, xp: 0 });
-  const earned = Math.max(0, Math.floor(nonNegativeFinite(progress.earned))), xp = nonNegativeFinite(progress.xp);
-  if (progress.earned !== earned) progress.earned = earned;
-  if (progress.xp !== xp) progress.xp = xp;
-  let dirty = false;
-  if (c.level >= MAX_LEVEL && Number(c.xp) > 0) {
-    progress.xp = Math.min(Number.MAX_VALUE, progress.xp + nonNegativeFinite(c.xp));
-    c.xp = 0;
-    dirty = true;
-  }
-  if (c.level >= MAX_LEVEL) {
-    const record = endgame();
-    if (!record.markXpMigrationV1) {
-      const legacy = nonNegativeFinite(record.marks.xp);
-      if (legacy > 0) progress.xp = Math.min(Number.MAX_VALUE, progress.xp + legacy);
-      record.marks.xp = 0;
-      record.markXpMigrationV1 = true;
-      saveEndgame(true);
-      dirty = true;
-    }
-  }
-  if (dirty) xpDirty = true;
-  return progress;
+  return c && Number(c.level) >= MAX_LEVEL ? accountMarkProgress() : null;
 }
 
 // Exact summation is cheap for ordinary payouts. For artificial, extremely large test/reward values use the
@@ -247,19 +227,32 @@ function affordableMarkCount(progressXp, earned) {
   }
   return low;
 }
-/** Award experience-earned Marks from any legitimate XP source once this character reaches level 100. */
+/** Apply eligible XP to an account progress record, retaining overflow across rising thresholds. */
+export function applyMarkProgressXp(progress, xp) {
+  if (!progress || typeof progress !== 'object') return 0;
+  progress.earned = Math.max(0, Math.floor(nonNegativeFinite(progress.earned)));
+  progress.xp = Math.min(Number.MAX_VALUE, nonNegativeFinite(progress.xp) + nonNegativeFinite(xp));
+  const n = affordableMarkCount(progress.xp, progress.earned);
+  if (n > 0) {
+    const cost = cumulativeMarkCost(progress.earned, n);
+    progress.xp = Math.max(0, progress.xp - cost);
+    progress.earned += n;
+  }
+  return n;
+}
+/** Award level-100 experience-earned Marks to the shared account progression. */
 export function gainMarkXp(xp, _world = G.world, character = G.char) {
   if (!character || character.level < MAX_LEVEL) return 0;
   const progress = prepareCharacterMarkProgress(character);
   const amount = nonNegativeFinite(xp);
   if (!progress || amount <= 0) return 0;
-  progress.xp = Math.min(Number.MAX_VALUE, progress.xp + amount);
-  const earned = progress.earned;
-  const n = affordableMarkCount(progress.xp, earned);
+  const before = { earned: progress.earned, xp: progress.xp, need: markXp(progress.earned) };
+  const n = applyMarkProgressXp(progress, amount);
+  if (developerRecordingActive()) recordDeveloperEvent('infernal-mark-experience', {
+    characterId: String(character.id || ''), classId: String(character.classId || ''), level: Number(character.level),
+    eligibleXp: amount, before, after: { earned: progress.earned, xp: progress.xp, need: markXp(progress.earned) }, marksAwarded: n,
+  }, 'progression');
   if (n > 0) {
-    const cost = cumulativeMarkCost(earned, n);
-    progress.xp = Math.max(0, progress.xp - cost);
-    progress.earned += n;
     endgame().marks.pts += n;
     xpDirty = true;
     changed();
@@ -269,42 +262,25 @@ export function gainMarkXp(xp, _world = G.world, character = G.char) {
     xpDirty = true;
     if (Date.now() - xpSaved > 5000) saveMarkXp();
   }
+  G.ui?.refresh?.();
   return n;
 }
 export function saveMarkXp() {
   if (!xpDirty) return true;
-  const charSaved = G.char ? writeSave(G.char) : true;
   const endgameSaved = saveEndgame(true);
-  if (!charSaved || !endgameSaved) return false;
+  if (!endgameSaved) return false;
   xpDirty = false; xpSaved = Date.now();
   return true;
 }
 
-/** Apply only XP already present in a saved level-cap progress field but not yet converted into Marks. */
-export function reconcileRecordedMarkXp(character) {
-  if (!character || Number(character.level) < MAX_LEVEL) return { added: 0, beforeEarned: experienceEarned(character), afterEarned: experienceEarned(character), xp: nonNegativeFinite(character?.experienceMarks?.xp) };
-  const progress = character.experienceMarks && typeof character.experienceMarks === 'object' && !Array.isArray(character.experienceMarks)
-    ? character.experienceMarks : (character.experienceMarks = { earned: 0, xp: 0 });
-  progress.earned = experienceEarned(character);
-  progress.xp = nonNegativeFinite(progress.xp);
-  const beforeEarned = progress.earned;
-  const cappedXp = nonNegativeFinite(character.xp);
-  if (cappedXp > 0) {
-    progress.xp = Math.min(Number.MAX_VALUE, progress.xp + cappedXp);
-    character.xp = 0;
-  }
-  const added = affordableMarkCount(progress.xp, progress.earned);
-  if (added > 0) {
-    const cost = cumulativeMarkCost(progress.earned, added);
-    progress.xp = Math.max(0, progress.xp - cost);
-    progress.earned += added;
-  }
-  return { added, beforeEarned, afterEarned: progress.earned, xp: progress.xp };
+/** UI panels can read account progress even when the selected hero is below level 100. */
+export function accountMarkXp() {
+  const progress = accountMarkProgress();
+  return { xp: progress.xp, need: markXp(progress.earned), earned: progress.earned };
 }
 export const capXp = (c = G.char) => {
   if (!c || c.level < MAX_LEVEL) return null;
-  const progress = prepareCharacterMarkProgress(c);
-  return progress ? { xp: progress.xp, need: markXp(progress.earned), earned: progress.earned } : null;
+  return accountMarkXp();
 };
 
 export function grantMarks(n, why = '', world = G.world) {

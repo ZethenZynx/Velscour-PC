@@ -1,8 +1,8 @@
 // Infernal Marks (docs/ENDGAME.md section 4: game/marks.js, ui/marks.js, the shared record in game/endgame.js):
 //  1. XP past the cap: a level-2999 hero's spare XP at level 3000 (MAX_LEVEL) becomes Marks; a level-3000 paladin kills a
 //     whole depth-6500 level (god mode) through combat.kill -> Player.gainXp: Marks rise one per markXp(), nothing is lost
-//     (every XP point lands in pts or marks.xp), a float text and a log line; a Mark is saved at once, XP alone at most
-//     every 5 s and on autosave, and marks.xp survives a page reload; the HUD XP bar and the sheet's XP line show the
+//     (every XP point lands in pts or the shared experienceProgress.xp), a float text and a log line; a Mark is saved at once, XP alone at most
+//     every 5 s and on autosave, and account XP survives a page reload; the HUD XP bar and the sheet's XP line show the
 //     progress to the next Mark at the cap.
 //  2. Spending: free count, +n, more than free, reset, autoSpend spreads, the bonuses on the hero (100 Vitality =
 //     x1.232 maxHp (a multiplier of its own), 500 = x1.81 (no cap: the 454th point still adds +0.12), +3.48 crit inside
@@ -42,7 +42,7 @@ const { openGame, report } = require('./harness');
       const n = xpToNext(MAX_LEVEL - 1) + markXp() * 2.5, g = Math.round(n * (1 + p.st.xpPct / 100)), left = g - xpToNext(MAX_LEVEL - 1);
       p.gainXp(n, true);
       const m = endgame().marks;
-      return { cap: MAX_LEVEL, level: c.level, cxp: c.xp, pts: m.pts, xp: m.xp, want: Math.floor(left / markXp()), wantXp: left % markXp(), cost: markXp() };
+      return { cap: MAX_LEVEL, level: c.level, cxp: c.xp, pts: m.pts, xp: m.experienceProgress.xp, want: Math.floor(left / markXp()), wantXp: left % markXp(), cost: markXp() };
     });
     check(spare.level === spare.cap && spare.cxp === 0 && spare.pts === spare.want && Math.abs(spare.xp - spare.wantXp) < 1,
       `level ${spare.cap - 1} -> ${spare.cap}: the last level's spare XP counts (${spare.pts} Marks + ${Math.round(spare.xp)} XP; one Mark = ${spare.cost.toLocaleString()} XP)`);
@@ -60,8 +60,8 @@ const { openGame, report } = require('./harness');
       game.buildDungeon(6500, BIOME_BY_ID.catacombs);
       const w = G.world, cost = markXp(), m = endgame().marks;
       const pen = Math.max(0.1, 1 - (c.level - depthLevel(6500) - 5) * 0.1), mul = 1 + p.st.xpPct / 100;
-      const total = () => m.pts * cost + m.xp;
-      m.xp = Math.max(m.xp, cost - 4e6);   // the next Mark a few million XP away: the kills earn it
+      const total = () => m.pts * cost + m.experienceProgress.xp;
+      m.experienceProgress.xp = Math.max(m.experienceProgress.xp, cost - 4e6);   // the next Mark a few million XP away: the kills earn it
       const t0 = total(), pts0 = m.pts, raw = localStorage.getItem('velscour_endgame_v1');
       let want = 0, rawXp = 0, n = 0, rose = [];
       // the rate: a full clear's XP in Marks at depths where the level-3000 hero out-levels the monsters, and where he doesn't
@@ -83,7 +83,7 @@ const { openGame, report } = require('./harness');
       }
       const saved = JSON.parse(localStorage.getItem('velscour_endgame_v1') || '{}');
       const log = document.querySelector('#log').textContent;
-      return { n, rawXp, want, got: total() - t0, pts0, pts: m.pts, xp: m.xp, cost, pen, mul, rose: rose.length, savedPts: saved.marks && saved.marks.pts, rawChanged: raw !== localStorage.getItem('velscour_endgame_v1'),
+      return { n, rawXp, want, got: total() - t0, pts0, pts: m.pts, xp: m.experienceProgress.xp, cost, pen, mul, rose: rose.length, savedPts: saved.marks && saved.marks.pts, rawChanged: raw !== localStorage.getItem('velscour_endgame_v1'),
         log: /\+\d+ Infernal Marks? from the abyss/.test(log), mlvl: depthLevel(6500), at: rates };
     });
     console.log(`  depth 6500 (monster level ${run.mlvl}): ${run.n} kills, ${Math.round(run.rawXp).toLocaleString()} XP before the out-levelling penalty (x${run.pen}, XP find x${run.mul.toFixed(2)}) -> ${Math.round(run.got).toLocaleString()} XP = ${(run.got / run.cost).toFixed(2)} Marks per full-cleared depth`);
@@ -101,13 +101,13 @@ const { openGame, report } = require('./harness');
       const { G, game } = window.VELSCOUR;
       const { endgame } = await import('/src/game/endgame.js');
       const { gainMarkXp, markXp } = await import('/src/game/marks.js');
-      const disk = () => JSON.parse(localStorage.getItem('velscour_endgame_v1')).marks.xp;
+      const disk = () => JSON.parse(localStorage.getItem('velscour_endgame_v1')).marks.experienceProgress.xp;
       const m = endgame().marks;
-      if (m.xp > markXp() * 0.9) m.xp = 0;
+      if (m.experienceProgress.xp > markXp() * 0.9) m.experienceProgress.xp = 0;
       gainMarkXp(1);                     // within 5 s of the last save: kept in memory
-      const a = [m.xp, disk()];
+      const a = [m.experienceProgress.xp, disk()];
       game.autosave();                   // the game's autosave writes it
-      return { held: a[0] !== a[1], afterAutosave: disk() === m.xp };
+      return { held: a[0] !== a[1], afterAutosave: disk() === m.experienceProgress.xp };
     });
     check(cad.held && cad.afterAutosave, 'XP alone waits for the 5 s window or the autosave (then it is on disk)');
     await page.waitForTimeout(5100);
@@ -115,7 +115,7 @@ const { openGame, report } = require('./harness');
       const { endgame } = await import('/src/game/endgame.js');
       const { gainMarkXp } = await import('/src/game/marks.js');
       gainMarkXp(7);
-      return JSON.parse(localStorage.getItem('velscour_endgame_v1')).marks.xp === endgame().marks.xp;
+      return JSON.parse(localStorage.getItem('velscour_endgame_v1')).marks.experienceProgress.xp === endgame().marks.experienceProgress.xp;
     });
     check(late, 'XP gained 5 s after the last save is written at once');
 
@@ -124,7 +124,7 @@ const { openGame, report } = require('./harness');
       const { G } = window.VELSCOUR;
       const { endgame } = await import('/src/game/endgame.js');
       const { gainMarkXp, markXp } = await import('/src/game/marks.js');
-      const m = endgame().marks; m.xp = 0; gainMarkXp(Math.round(markXp() * 0.42));
+      const m = endgame().marks; m.experienceProgress.xp = 0; gainMarkXp(Math.round(markXp() * 0.42));
       G.world.creatures.filter((x) => x.team === 'enemy').forEach((x) => { x.dead = true; });
     });
     await page.waitForTimeout(400);
@@ -148,17 +148,17 @@ const { openGame, report } = require('./harness');
     check(sheet.row && sheet.btn, 'the sheet has the Infernal Marks row and button');
     await snap(shot, 'marks_sheet');
 
-    // reload: marks.xp and pts survive (beforeunload -> game.autosave)
+    // reload: account XP progress and pts survive (beforeunload -> game.autosave)
     const before = await page.evaluate(async () => {
       const { endgame } = await import('/src/game/endgame.js');
       const { gainMarkXp } = await import('/src/game/marks.js');
       gainMarkXp(3);                     // unsaved: within the 5 s window
       const m = endgame().marks;
-      return { pts: m.pts, xp: m.xp, disk: JSON.parse(localStorage.getItem('velscour_endgame_v1')).marks.xp };
+      return { pts: m.pts, xp: m.experienceProgress.xp, disk: JSON.parse(localStorage.getItem('velscour_endgame_v1')).marks.experienceProgress.xp };
     });
     await page.reload();
     await page.waitForFunction(() => window.VELSCOUR && document.querySelector('#loading').classList.contains('hidden'), null, { timeout: 30000 });
-    const after = await page.evaluate(async () => { const { endgame } = await import('/src/game/endgame.js'); const m = endgame().marks; return { pts: m.pts, xp: m.xp }; });
+    const after = await page.evaluate(async () => { const { endgame } = await import('/src/game/endgame.js'); const m = endgame().marks; return { pts: m.pts, xp: m.experienceProgress.xp }; });
     check(before.disk !== before.xp && after.pts === before.pts && after.xp === before.xp, `a reload keeps the Marks and the XP towards the next (${after.pts} Marks, ${after.xp} XP; ${before.xp - before.disk} XP were not on disk before it)`);
 
     // ---------------------------------------------- 2. spending and the bonuses
@@ -200,7 +200,7 @@ const { openGame, report } = require('./harness');
       localStorage.setItem('velscour_endgame_v1', JSON.stringify({ v: 1, unlocked: 'x', marks: { pts: 5, xp: -3, spent: { life: 99, crit: 'x', mf: -4, rift: 2 } }, bests: { wizard: { tier: 'q' } }, keysFound: -2 }));
       E.resetEndgameCache();
       const d = E.endgame();
-      o.damaged = { pts: d.marks.pts, xp: d.marks.xp, spent: d.marks.spent, sum: M.marksSpent(), bests: Object.keys(d.bests).length, keys: d.keysFound, unlocked: d.unlocked };
+      o.damaged = { pts: d.marks.pts, xp: d.marks.experienceProgress.xp, spent: d.marks.spent, sum: M.marksSpent(), bests: Object.keys(d.bests).length, keys: d.keysFound, unlocked: d.unlocked };
       M.resetMarks();
       return o;
     });

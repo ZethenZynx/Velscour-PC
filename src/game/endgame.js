@@ -1,6 +1,5 @@
-// The shared account record: endgame unlock, Infernal Mark currency/upgrades, and legacy best-run records. Per-hero
-// experience-earned Mark counts and their XP remainder live in each character save. This record lives in
-// its own localStorage key beside the heroes' saves and the Reliquary.
+// The shared account record owns Infernal Mark currency, upgrades, and all XP-earned Mark progression. It lives
+// in its own localStorage key beside the character saves and the Reliquary.
 import { G } from '../state.js';
 import { FINAL_DEPTH } from '../data/depth.js';
 import { INFERNAL_UPGRADES } from '../data/infernalupgrades.js';
@@ -10,7 +9,7 @@ const MARKS_RESET_VERSION = 2;
 export const MARK_CATS = INFERNAL_UPGRADES.map((u) => u.id);
 let E = null;
 
-function blank() { return { v: 1, marksResetVersion: MARKS_RESET_VERSION, markXpMigrationV1: false, infernalMarksReconciliationV1: null, unlocked: 0, heresySelection: [], heresySelectionSet: false, marks: { pts: 0, xp: 0, spentValue: 0, rewardRemainder: 0, legacyFerocity: 0, spent: Object.fromEntries(MARK_CATS.map((id) => [id, 0])) }, storageRefundV1: { heroes: {}, reliquary: false }, bests: {}, keysFound: 0, unboundWins: 0 }; }
+function blank() { return { v: 1, marksResetVersion: MARKS_RESET_VERSION, markXpMigrationV1: false, infernalMarksReconciliationV1: null, accountMarkProgressMigrationV2: null, unlocked: 0, heresySelection: [], heresySelectionSet: false, marks: { pts: 0, xp: 0, experienceProgress: { earned: 0, xp: 0 }, spentValue: 0, rewardRemainder: 0, legacyFerocity: 0, spent: Object.fromEntries(MARK_CATS.map((id) => [id, 0])) }, storageRefundV1: { heroes: {}, reliquary: false }, bests: {}, keysFound: 0, unboundWins: 0 }; }
 /** A record with every field present and sane (a damaged one keeps what it can). */
 export function fixEndgame(r) {
   const o = blank();
@@ -20,6 +19,15 @@ export function fixEndgame(r) {
   o.marksResetVersion = MARKS_RESET_VERSION;
   o.markXpMigrationV1 = !!r.markXpMigrationV1;
   o.infernalMarksReconciliationV1 = r.infernalMarksReconciliationV1?.version === 1 ? r.infernalMarksReconciliationV1 : null;
+  const markMigration = r.accountMarkProgressMigrationV2;
+  o.accountMarkProgressMigrationV2 = markMigration?.version === 2 && Array.isArray(markMigration.processedCharacterIds)
+    ? {
+      version: 2,
+      processedCharacterIds: [...new Set(markMigration.processedCharacterIds.filter((id) => typeof id === 'string' && id))],
+      processedCharacterKeys: Array.isArray(markMigration.processedCharacterKeys) ? [...new Set(markMigration.processedCharacterKeys.filter((key) => typeof key === 'string' && key))] : [],
+      report: markMigration.report || null,
+    }
+    : null;
   o.unlocked = Number(r.unlocked) > 0 ? Number(r.unlocked) : 0;
   o.heresySelection = Array.isArray(r.heresySelection) ? [...new Set(r.heresySelection.filter((id) => typeof id === 'string'))] : [];
   o.heresySelectionSet = !!r.heresySelectionSet;
@@ -29,6 +37,12 @@ export function fixEndgame(r) {
   o.marks.pts = resetLegacyMarks ? 0 : Math.max(0, Math.floor(Number(m.pts) || 0));
   const legacyXp = Number(m.xp);
   o.marks.xp = resetLegacyMarks || !Number.isFinite(legacyXp) ? 0 : Math.max(0, legacyXp);
+  const progress = m.experienceProgress && typeof m.experienceProgress === 'object' && !Array.isArray(m.experienceProgress) ? m.experienceProgress : {};
+  const earnedProgress = Number(progress.earned), xpProgress = Number(progress.xp);
+  o.marks.experienceProgress = {
+    earned: Number.isFinite(earnedProgress) ? Math.max(0, Math.floor(earnedProgress)) : 0,
+    xp: Number.isFinite(xpProgress) ? Math.max(0, xpProgress) : 0,
+  };
   if (!resetLegacyMarks && version < 2) {
     const old = m.spent && typeof m.spent === 'object' ? m.spent : {};
     const oldLife = Math.max(0, Math.floor(Number(old.life) || 0));
@@ -56,7 +70,7 @@ export function fixEndgame(r) {
     o.marks.rewardRemainder = Math.max(0, Math.min(0.999999, Number(m.rewardRemainder) || 0));
     o.marks.legacyFerocity = Math.max(0, Number(m.legacyFerocity) || 0);
   }
-  if (resetLegacyMarks) { o.marks.pts = 0; o.marks.xp = 0; o.marks.spentValue = 0; }
+  if (resetLegacyMarks) { o.marks.pts = 0; o.marks.xp = 0; o.marks.experienceProgress = { earned: 0, xp: 0 }; o.marks.spentValue = 0; }
   const sumRanks = MARK_CATS.reduce((sum, id) => sum + o.marks.spent[id], 0);
   // A v2 record missing spentValue is repaired using legacy one-Mark-per-rank accounting.
   if (o.marks.spentValue === 0 && sumRanks > 0 && version >= 2) o.marks.spentValue = sumRanks;

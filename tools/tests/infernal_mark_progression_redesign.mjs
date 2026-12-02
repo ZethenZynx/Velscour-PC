@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { G } from '../../src/state.js';
 
 const data = new Map();
@@ -10,112 +11,140 @@ globalThis.localStorage = {
   get length() { return data.size; },
 };
 data.set('velscour_campaign_overhaul_reset_v1', '1');
+data.set('velscour_saves_v1', '[]');
 data.set('velscour_endgame_v1', JSON.stringify({
   marksResetVersion: 2, unlocked: 0, markXpMigrationV1: false,
   marks: { pts: 10, xp: 42, spentValue: 0, spent: {}, rewardRemainder: 0 },
 }));
 
 const { MAX_LEVEL, xpToNext, Player } = await import('../../src/game/player.js');
+const { CLASSES } = await import('../../src/data/classes.js');
 const Marks = await import('../../src/game/marks.js');
 const Endgame = await import('../../src/game/endgame.js');
 const Save = await import('../../src/game/save.js');
+const { migrateAccountWideMarkProgression } = await import('../../src/game/mark-reconciliation.mjs');
 G.settings = {};
 G.ui = { event() {}, refresh() {}, log() {} };
-G.world = { kind: 'town', depth: 1 };
-const hero = { id: 'progress-hero', name: 'Progress Hero', level: MAX_LEVEL, xp: 0, depth: 503, deepest: 502, experienceMarks: { earned: 0, xp: 0 } };
+G.world = { kind: 'town', depth: 1, xpBonusPct: 0 };
+
+const migration = migrateAccountWideMarkProgression();
+assert.equal(migration.ok, true);
+assert.equal(migration.migrated, true);
+const hero = { id: 'progress-hero', name: 'Progress Hero', classId: 'ranger', level: MAX_LEVEL, xp: 0, depth: 503, deepest: 502, experienceMarks: { earned: 0, xp: 0 } };
 G.char = hero;
 G.player = { x: 2, y: 3, recompute() {} };
 
-assert.equal(Marks.markXp(0), xpToNext(MAX_LEVEL), 'the first Mark continues the level-100 XP curve');
-for (let earned = 0; earned < 100; earned++) {
-  assert.ok(Marks.markXp(earned + 1) > Marks.markXp(earned), `cost rises after experience-earned Mark ${earned + 1}`);
+assert.equal(Marks.markXp(), xpToNext(MAX_LEVEL), 'the first Mark continues the existing level-100 XP curve');
+for (let earned = 0; earned < 100; earned++) assert.ok(Marks.markXp(earned + 1) > Marks.markXp(earned), `cost rises after account Mark ${earned + 1}`);
+assert.equal(Marks.accountMarkXp().xp, 42, 'legacy shared XP remains account-owned through migration');
+assert.equal(Endgame.endgame().marks.xp, 0, 'legacy shared remainder is moved once into the canonical progression field');
+assert.equal(Endgame.endgame().markXpMigrationV1, true);
+assert.equal(Marks.gainMarkXp(Marks.markXp(0) - 42, G.world, hero), 1, 'level-100 XP earns Marks through the shared progression');
+assert.equal(Marks.accountMarkXp().earned, 1);
+assert.equal(Marks.accountMarkXp().xp, 0);
+assert.equal(hero.experienceMarks.earned, 0, 'current account progression no longer mutates per-character counters');
+assert.equal(Endgame.endgame().marks.pts, 11, 'earned XP Mark is added to the existing account wallet');
+assert.equal(hero.depth, 503);
+assert.equal(hero.deepest, 502);
+
+// Exercise the real Player.gainXp award route for all 19 class definitions.
+const classIds = Object.keys(CLASSES);
+assert.equal(classIds.length, 19, 'the test covers every registered character class');
+for (const classId of classIds) {
+  const c = { id: `class-${classId}`, classId, level: MAX_LEVEL, xp: 0, experienceMarks: { earned: 0, xp: 0 } };
+  G.char = c;
+  const player = Object.create(Player.prototype);
+  player.char = c; player.world = G.world; player.st = { xpPct: 0 };
+  player.recompute = () => {};
+  player.levelUp = () => { throw new Error('level-cap XP must not level the character past 100'); };
+  G.player = player;
+  const before = Marks.accountMarkXp();
+  player.gainXp(Marks.markXp(before.earned) - before.xp, true);
+  assert.equal(Marks.accountMarkXp().earned, before.earned + 1, `${classId} advances the shared account counter`);
+  assert.equal(Marks.accountMarkXp().xp, 0, `${classId} shares exact threshold handling`);
 }
-assert.equal(Marks.prepareCharacterMarkProgress(hero).xp, 42, 'legacy shared XP remainder is preserved for one level-100 hero');
-assert.equal(Endgame.endgame().marks.xp, 0, 'legacy shared remainder is cleared after transfer');
-assert.equal(Endgame.endgame().markXpMigrationV1, true, 'legacy remainder transfer is recorded once');
-Marks.prepareCharacterMarkProgress(hero);
-assert.equal(hero.experienceMarks.xp, 42, 're-entering does not duplicate migrated XP');
 
-const firstCost = Marks.markXp(0);
-assert.equal(Marks.gainMarkXp(firstCost - 42, G.world, hero), 1, 'level-100 XP earns Marks before Velscour or the Altar is unlocked');
-assert.equal(hero.experienceMarks.earned, 1, 'experience-earned lifetime count is per character');
-assert.equal(hero.experienceMarks.xp, 0, 'exact threshold consumes exactly its requirement');
-assert.equal(hero.level, MAX_LEVEL, 'virtual Mark levels never raise the character level');
-assert.equal(hero.depth, 503, 'earning Infernal Marks never changes current dungeon depth');
-assert.equal(hero.deepest, 502, 'earning Infernal Marks never changes completed-depth progression');
-assert.equal(Endgame.endgame().marks.pts, 11, 'earned XP Mark is added to the existing account-wide currency');
+const accountAfterNineteenClasses = Marks.accountMarkXp();
+G.char = { id: 'switch-to', classId: classIds[1], level: MAX_LEVEL, experienceMarks: { earned: 900, xp: 900 } };
+assert.deepEqual(Marks.capXp(G.char), accountAfterNineteenClasses, 'switching heroes cannot restore stale character counters');
+assert.deepEqual(Marks.accountMarkXp(), accountAfterNineteenClasses, 'newly eligible heroes inherit current account progress');
 
-const nextNeed = Marks.markXp(1), thirdNeed = Marks.markXp(2);
-assert.ok(nextNeed > firstCost && thirdNeed > nextNeed, 'virtual levels keep increasing after the character level cap');
-assert.equal(Marks.gainMarkXp(nextNeed + thirdNeed + 7, G.world, hero), 2, 'one large award can cross multiple rising thresholds');
-assert.equal(hero.experienceMarks.earned, 3, 'both threshold crossings count toward this character lifetime');
-assert.equal(hero.experienceMarks.xp, 7, 'experience beyond the final threshold is retained');
-assert.equal(hero.depth, 503, 'multi-Mark virtual XP awards remain independent of dungeon depth');
-assert.equal(hero.deepest, 502, 'multi-Mark virtual XP awards remain independent of completed depth');
-assert.equal(Marks.capXp(hero).need, Marks.markXp(3), 'the HUD-facing progress uses the next virtual level');
+const belowCap = { id: 'below-cap', classId: 'ranger', level: MAX_LEVEL - 1, xp: 0, experienceMarks: { earned: 0, xp: 0 } };
+G.char = belowCap;
+const ordinaryPlayer = Object.create(Player.prototype);
+ordinaryPlayer.char = belowCap; ordinaryPlayer.world = G.world; ordinaryPlayer.st = { xpPct: 0 };
+ordinaryPlayer.recompute = () => {};
+ordinaryPlayer.levelUp = function () { this.char.level++; };
+G.player = ordinaryPlayer;
+const beforeBelowCap = Marks.accountMarkXp();
+ordinaryPlayer.gainXp(1, true);
+assert.equal(belowCap.xp, 1, 'below-cap heroes keep ordinary character XP');
+assert.deepEqual(Marks.accountMarkXp(), beforeBelowCap, 'below-cap XP never enters account Mark progression');
 
-const secondHero = { id: 'second-hero', name: 'Second Hero', level: 99, xp: xpToNext(99) - 10, experienceMarks: { earned: 0, xp: 0 } };
-G.char = secondHero;
-G.world = { kind: 'dungeon', depth: 100 };
-const player = Object.create(Player.prototype);
-player.char = secondHero;
-player.world = G.world;
-player.st = { xpPct: 0 };
-player.levelUp = function () { this.char.level++; };
-G.player = player;
-player.gainXp(14, true);
-assert.equal(secondHero.level, 100, 'normal leveling remains capped at 100');
-assert.equal(secondHero.xp, 0, 'excess character XP is moved into post-cap progress');
-assert.equal(secondHero.experienceMarks.xp, 4, 'overflow at the level-100 transition is carried forward');
-assert.equal(secondHero.experienceMarks.earned, 0, 'a different hero starts its own experience-earned count');
+const nextNeed = Marks.markXp(accountAfterNineteenClasses.earned);
+const preOverflow = Marks.accountMarkXp().xp;
+G.char = { id: 'level-transition', classId: 'ranger', level: MAX_LEVEL - 1, xp: xpToNext(MAX_LEVEL - 1) - 10, experienceMarks: { earned: 0, xp: 0 } };
+const transition = Object.create(Player.prototype);
+transition.char = G.char; transition.world = G.world; transition.st = { xpPct: 0 };
+transition.recompute = () => {};
+transition.levelUp = function () { this.char.level++; };
+G.player = transition;
+transition.gainXp(14, true);
+assert.equal(G.char.level, MAX_LEVEL);
+assert.equal(G.char.xp, 0);
+assert.equal(Marks.accountMarkXp().xp, preOverflow + 4, 'level-100 overflow carries into shared account progress');
+assert.ok(nextNeed > 0);
 
-G.char = hero;
-G.player = { x: 2, y: 3, recompute() {} };
-G.world = { kind: 'dungeon', depth: 101 };
+// Existing XP modifiers remain part of the amount entering the account progression.
+const modifiedHero = { id: 'modified', classId: 'mage', level: MAX_LEVEL, xp: 0, depth: 101 };
+G.char = modifiedHero; G.world = { kind: 'dungeon', depth: 101, xpBonusPct: 30 };
+const modified = Object.create(Player.prototype);
+modified.char = modifiedHero; modified.world = G.world; modified.st = { xpPct: 20 };
+modified.recompute = () => {};
+modified.gainXp(100, true);
+assert.equal(Marks.accountMarkXp().xp, preOverflow + 154, 'existing player and world XP modifiers apply unchanged to post-cap XP');
+
+// Spending Marks and non-XP rewards affect only currency, not the account-wide XP curve.
 Endgame.endgame().unlocked = Date.now();
-const walletBeforeUnlockedXp = Marks.marksTotal();
-assert.equal(Marks.gainMarkXp(Marks.markXp(3) - hero.experienceMarks.xp, G.world, hero), 1, 'XP progression remains active after the Altar unlocks');
-assert.equal(Marks.marksTotal(), walletBeforeUnlockedXp + 1, 'experience-earned currency remains account-wide after unlocking');
-assert.equal(hero.experienceMarks.earned, 4, 'post-unlock XP advances only this hero counter');
-assert.equal(Marks.grantMarks(2, 'Rift reward', G.world), 2, 'non-XP sources still grant account-wide Marks');
-assert.equal(hero.experienceMarks.earned, 4, 'non-XP rewards do not raise the virtual level');
-const beforeSpend = hero.experienceMarks.earned;
-assert.equal(Marks.purchaseUpgrade('might', 1), 1, 'currency can still be spent on upgrades');
-assert.ok(Marks.refundUpgrade('might', 1), 'upgrade refund remains available');
-assert.equal(hero.experienceMarks.earned, beforeSpend, 'spending and refunding do not change XP progression');
+const earnedBeforeDirect = Marks.accountMarkXp().earned, xpBeforeDirect = Marks.accountMarkXp().xp;
+assert.equal(Marks.grantMarks(2, 'direct reward', G.world), 2);
+assert.equal(Marks.accountMarkXp().earned, earnedBeforeDirect);
+assert.equal(Marks.accountMarkXp().xp, xpBeforeDirect);
+assert.equal(Marks.purchaseUpgrade('might', 1), 1);
+assert.ok(Marks.refundUpgrade('might', 1));
+assert.equal(Marks.accountMarkXp().earned, earnedBeforeDirect, 'spending/refunding does not move the XP progression');
 
-assert.equal(Save.writeSave(hero), true, 'character progression saves normally');
-const saved = JSON.parse(data.get('velscour_saves_v1')).find((entry) => entry.id === hero.id);
-assert.deepEqual(saved.experienceMarks, hero.experienceMarks, 'lifetime count and XP remainder persist in the character save');
-assert.equal(saved.depth, 503, 'save writes keep campaign depth separate from virtual Mark progress');
-assert.equal(saved.deepest, 502, 'save writes keep completed depth separate from virtual Mark progress');
-const legacyShape = Save.newCharData('ranger', 'Migration Hero');
-legacyShape.id = 'migration-hero';
-legacyShape.level = MAX_LEVEL;
-legacyShape.depth = 503;
-legacyShape.deepest = 502;
-legacyShape.experienceMarks = JSON.parse(JSON.stringify(saved.experienceMarks));
-const restored = Save.migrate(legacyShape);
-assert.deepEqual(restored.experienceMarks, hero.experienceMarks, 'save migration preserves the new per-character fields');
-assert.equal(restored.depth, 503, 'save migration preserves independently stored campaign depth');
-assert.equal(restored.deepest, 502, 'save migration preserves independently stored completed depth');
-assert.equal(Marks.capXp(restored).earned, 4, 'restored character retains its lifetime display value');
-for (const virtualEarned of [1000, 1e6, 1e12, Number.MAX_SAFE_INTEGER]) {
-  assert.ok(Number.isFinite(Marks.markXp(virtualEarned)) && Marks.markXp(virtualEarned) > 0, `XP remains finite at virtual rank ${virtualEarned}`);
-}
-const largeRewardHero = { id: 'large-reward-hero', name: 'Large Reward Hero', level: MAX_LEVEL, xp: 0, experienceMarks: { earned: 0, xp: 0 } };
-G.char = largeRewardHero; G.player = { x: 0, y: 0, recompute() {} };
-const largeAward = Marks.gainMarkXp(1e30, G.world, largeRewardHero);
-assert.ok(largeAward > 50000 && Number.isFinite(largeRewardHero.experienceMarks.xp), 'very large XP rewards are processed without per-Mark runaway loops or non-finite progress');
-assert.ok(largeRewardHero.experienceMarks.xp < Marks.markXp(largeRewardHero.experienceMarks.earned), 'large rewards retain a remainder below the next rising requirement');
-G.char = hero;
+const bigHero = { id: 'big', classId: 'mage', level: MAX_LEVEL, xp: 0 };
+G.char = bigHero; G.player = { x: 0, y: 0, recompute() {} };
+const largeAward = Marks.gainMarkXp(1e30, G.world, bigHero);
+assert.ok(largeAward > 50000, 'one large XP award correctly crosses many rising account thresholds');
+assert.ok(Number.isFinite(Marks.accountMarkXp().xp) && Marks.accountMarkXp().xp < Marks.markXp(), 'large awards retain a finite sub-threshold remainder');
 
-const milestones = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 5000, 10000];
-const table = milestones.map((target) => {
-  let cumulative = 0n;
-  for (let i = 0; i < target; i++) cumulative += BigInt(xpToNext(MAX_LEVEL + i));
-  return { mark: target, individualXP: xpToNext(MAX_LEVEL + target - 1), cumulativeXP: cumulative.toString() };
-});
-console.log('Post-level-100 Infernal Mark XP milestone table:');
-console.table(table);
-console.log('Infernal Mark per-character scaling, pre-Altar earning, overflow, multi-awards, migration, wallet independence and save/load passed.');
+assert.equal(Save.writeSave(bigHero), true, 'character saves remain writable independently of account progress');
+const saved = JSON.parse(data.get('velscour_saves_v1')).find((entry) => entry.id === bigHero.id);
+assert.ok(saved, 'the character save pipeline persists the active character');
+const savedAccount = JSON.parse(data.get('velscour_endgame_v1'));
+const accountSnapshot = structuredClone(savedAccount.marks.experienceProgress);
+Endgame.resetEndgameCache();
+assert.deepEqual(Marks.accountMarkXp(), { xp: accountSnapshot.xp, earned: accountSnapshot.earned, need: Marks.markXp(accountSnapshot.earned) }, 'account progression survives a save reload');
+const progressBeforeDelete = Marks.accountMarkXp();
+Save.deleteSave(bigHero.id);
+assert.deepEqual(Marks.accountMarkXp(), progressBeforeDelete, 'deleting a character cannot delete account progression');
+assert.equal(Save.listSaves().some((entry) => entry.id === bigHero.id), false, 'the character deletion itself still succeeds');
+
+const newHero = Save.newCharData('ranger', 'New Hero');
+assert.equal(newHero.experienceMarksAccountMigrationV2, true, 'new characters do not enter the historical migration');
+assert.deepEqual(newHero.experienceMarks, { earned: 0, xp: 0 }, 'new characters carry no independent progression counters');
+for (const value of [0, 1, 1000, 1e6, 1e12, Number.MAX_SAFE_INTEGER]) assert.ok(Number.isFinite(Marks.markXp(value)) && Marks.markXp(value) > 0, 'the unchanged requirement curve remains finite');
+
+const [hudSource, inventorySource, marksUiSource] = await Promise.all([
+  readFile(new URL('../../src/ui/hud.js', import.meta.url), 'utf8'),
+  readFile(new URL('../../src/ui/inventory.js', import.meta.url), 'utf8'),
+  readFile(new URL('../../src/ui/marks.js', import.meta.url), 'utf8'),
+]);
+assert.match(hudSource, /account-wide experience Marks/, 'the HUD explains account-wide progression');
+assert.match(inventorySource, /Next shared Infernal Mark/, 'Character information reads shared progress');
+assert.match(marksUiSource, /const xpProgress = accountMarkXp\(\)/, 'the Marks panel remains populated from below-cap characters');
+assert.match(marksUiSource, /share one account progression/, 'the Marks panel tells players progress is shared');
+
+console.log('Account-wide Infernal Mark progression: all 19 Player.gainXp paths, eligibility, XP modifiers, shared switching, overflow, multiple awards, currency independence, migration, persistence, and UI-source checks passed.');

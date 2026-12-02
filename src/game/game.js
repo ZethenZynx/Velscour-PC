@@ -422,7 +422,7 @@ export const game = {
     hideScreen();
     initializeCharacterLootFilters(c);
     G.char = c;
-    prepareCharacterMarkProgress(c); // turn capped-level XP and legacy shared remainder into this hero's progress once
+    prepareCharacterMarkProgress(c); // eligible heroes attach to the same already-migrated account progress
     applyUILayoutSettings();
     preloadSkillSheets(c.classId);
     setRingContext(c.classId, c.skills);
@@ -462,7 +462,7 @@ export const game = {
     const saveStart = developerRecordingActive() ? profileStart() : 0;
     this.snapshotEndgameRun(G.char);
     const characterSaved = writeSave(G.char);
-    const marksSaved = saveMarkXp();   // post-level-cap per-hero XP progress (game/marks.js)
+    const marksSaved = saveMarkXp();   // shared post-level-cap XP progress (game/marks.js)
     saveT = 0;
     if (saveStart) profileRecord('save', profileEnd(saveStart));
     return characterSaved && marksSaved;

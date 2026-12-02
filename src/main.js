@@ -30,7 +30,7 @@ import { performanceProfilerEnabled, profileBeginFrame, profileEnd, profileFinis
 import { observeAdaptivePerformance, performanceTier } from './core/performancequality.mjs';
 import { applyPerformanceQuality } from './gfx/vfx.js';
 import { ensureJewelBoxMigration } from './game/jewelboxstorage.mjs';
-import { reconcileInfernalMarksOnce } from './game/mark-reconciliation.mjs';
+import { migrateAccountWideMarkProgression } from './game/mark-reconciliation.mjs';
 import { renderResolutionScale } from './core/render-resolution.mjs';
 import { healthBarSettings } from './ui/healthbars.mjs';
 
@@ -366,7 +366,13 @@ async function boot() {
     if (message) message.textContent = `The shared Jewel Box could not be migrated safely. Your character saves and migration backup are preserved. Reload to retry. ${jewelBoxMigration.error?.message || ''}`;
     return;
   }
-  reconcileInfernalMarksOnce();
+  const markProgressMigration = migrateAccountWideMarkProgression();
+  if (!markProgressMigration.ok) {
+    console.error('Account-wide Infernal Mark progression migration was stopped safely.', markProgressMigration.error);
+    const message = $('#loading-text');
+    if (message) message.textContent = `Infernal Mark progress could not be migrated safely. Your character saves and recovery backup are preserved. Reload to retry. ${markProgressMigration.error?.message || ''}`;
+    return;
+  }
   HUD.init();
   applyUILayoutSettings();
   applyVolumes();

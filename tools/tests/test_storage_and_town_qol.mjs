@@ -281,20 +281,20 @@ G.game = game;
   assert.deepEqual(reloadedExpander.gemBag[0], savedGem, 'stored gems survive save/load');
   assert.equal(reloadedExpander.gold, c.gold, 'the post-purchase gold balance survives save/load');
 
-  // Direct clear rewards remain gated, but all capped-level XP sources now progress this hero's Marks.
+  // Direct clear rewards remain gated, while capped-level XP advances shared account Mark progression.
   G.world = { kind: 'dungeon', depth: 100 };
   assert.equal(grantMarks(3, 'campaign test'), 0, 'direct Mark rewards are blocked in campaign depths');
   game.awardFloorClear(51);
   assert.equal(marksFree(), m0, 'campaign depth-clear rewards cannot grant Marks');
   c.level = 100;
-  const { gainMarkXp, markXp } = await import('../../src/game/marks.js');
+  const { gainMarkXp, markXp, accountMarkXp } = await import('../../src/game/marks.js');
   const player = new Player(c); G.player = player;
-  const earnedBefore = c.experienceMarks?.earned || 0;
-  const oldProgressXp = c.experienceMarks?.xp || 0;
+  const earnedBefore = accountMarkXp().earned;
+  const oldProgressXp = accountMarkXp().xp;
   player.gainXp(markXp(), true);
   assert.equal(marksFree(), m0 + 1, 'level-100 campaign XP can award an experience-earned Mark before endgame unlock');
-  assert.equal(c.experienceMarks.earned, earnedBefore + 1, 'the earned lifetime count belongs to this character');
-  assert.equal(c.experienceMarks.xp, oldProgressXp, 'overflow is carried into the next, higher virtual-level threshold');
+  assert.equal(accountMarkXp().earned, earnedBefore + 1, 'the earned lifetime count advances account-wide');
+  assert.equal(accountMarkXp().xp, oldProgressXp, 'exact XP pays the current shared threshold');
   G.world = { kind: 'dungeon', depth: 101 };
   game.awardFloorClear(101);
   assert.equal(marksFree(), m0 + 2, 'an eligible endgame depth clear still grants its direct Mark reward');

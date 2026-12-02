@@ -2,6 +2,11 @@
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
   {
+    "date": "2026-12-01",
+    "title": "Share Infernal Mark experience progression across characters",
+    "summary": "Move level-100 XP-earned Mark thresholds and progress into the account save, with a backed-up migration that preserves lifetime counters and avoids summing partial remainders."
+  },
+  {
     "date": "2026-11-17",
     "title": "Align altar collision with marked base point",
     "summary": "Move the altar collision from the front of the floor seal to the lower-center stone base."

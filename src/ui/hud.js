@@ -776,16 +776,16 @@ export const HUD = {
     set('xpmk', !!mk, (v) => { $('#xp-fill').classList.toggle('mk-xp', v); });
     const clsName = (CLASSES[c.classId] && CLASSES[c.classId].name) || (p && p.cls && p.cls.name) || 'Hero';
     const xpPct = Math.floor(clamp((xpNow / (need || 1)), 0, 1) * 100);
-    const shortText = mk ? `✦ Mark ${xpPct}% · ${fmtInt(mk.earned)} earned` : `Level ${c.level} ${clsName}`;
+    const shortText = mk ? `✦ Account Mark ${xpPct}% · ${fmtInt(mk.earned)} earned` : `Level ${c.level} ${clsName}`;
     const fullText = mk
-      ? `✦ ${fmtInt(mk.earned)} experience-earned Marks · ${fmtInt(xpNow)} / ${fmtInt(need)} XP · ${xpPct}% to the next Mark`
+      ? `✦ ${fmtInt(mk.earned)} account-wide experience Marks · ${fmtInt(xpNow)} / ${fmtInt(need)} XP · ${xpPct}% to the next Mark`
       : `Level ${c.level} ${clsName} · ${fmtInt(xpNow)} / ${fmtInt(need)} XP (${xpPct}%)`;
     set('xpt', `${shortText}|${fullText}`, () => {
       const elText = $('#xp-text');
       if (elText) {
         elText.innerHTML = `<span class="xp-text-short">${escapeHtml(shortText)}</span><span class="xp-text-full">${escapeHtml(fullText)}</span>`;
         elText.title = mk
-          ? `Level 100 reached. ${fmtInt(xpNow)} of ${fmtInt(need)} XP (${xpPct}%) toward the next Infernal Mark. Lifetime XP-earned Marks for ${c.name}: ${fmtInt(mk.earned)}. Marks accumulate now and can be spent after the Infernal Marks interface is unlocked.`
+          ? `Level 100 reached. ${fmtInt(xpNow)} of ${fmtInt(need)} shared account XP (${xpPct}%) toward the next Infernal Mark. Lifetime experience-earned Marks across this account: ${fmtInt(mk.earned)}. Any level-100 character can continue this progression.`
           : 'Experience toward the next character level.';
       }
     });
