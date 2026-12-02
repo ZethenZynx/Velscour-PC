@@ -69,11 +69,15 @@ for (let seed = 1; seed <= count; seed++) {
 const forestGuardian = { rank: 'boss', team: 'enemy', dead: false };
 if (createDarkForestRun({ boss: forestGuardian }, { seed: 1 }, biome).type !== 'forest') throw Error('Dark Forest run behavior changed');
 const guardian = { rank: 'boss', team: 'enemy', dead: false, x: 320.5, y: 15.5 };
-const camp = { castleObjective: 'camp', dead: false, x: 20, y: 20 }, graveyard = { castleObjective: 'graveyard', dead: false, x: 30, y: 30 };
-const world = { boss: guardian, creatures: [guardian, camp, graveyard], portals: [], map: { castleGateUnlocked: false } };
+const camp = { castleObjective: 'siege', castleGateGuardianId: 'castle-gate-guardian:siege', rank: 'unique', dead: false, hp: 100, x: 20, y: 20 };
+const graveyard = { castleObjective: 'graveyard', castleGateGuardianId: 'castle-gate-guardian:graveyard', rank: 'unique', dead: false, hp: 100, x: 30, y: 30 };
+const map = { castleGateUnlocked: false, castleGateLocked: true, block: [], castlePosternTiles: [],
+  movementCanReach: () => true, walkable: () => true, circleFree: () => true };
+const world = { boss: guardian, creatures: [guardian, camp, graveyard], portals: [], map };
 let opened = false;
-const run = createCastleRun(world, { seed: 1, castleObjectives: [
-  { key: 'camp', label: 'Siege Camp' }, { key: 'graveyard', label: 'Graveyard' },
+const run = createCastleRun(world, { seed: 1, start: [0, 0], castleObjectives: [
+  { key: 'siege', guardianId: 'castle-gate-guardian:siege', label: 'Siege Commander', x: 20, y: 20 },
+  { key: 'graveyard', guardianId: 'castle-gate-guardian:graveyard', label: 'Graveyard Hexer', x: 30, y: 30 },
 ] }, biome, () => { opened = true; });
 if (run.objectives.length !== 2 || world.portals.length !== 2) throw Error('both outside Castle objectives should register as accessible markers');
 guardian.dead = true;

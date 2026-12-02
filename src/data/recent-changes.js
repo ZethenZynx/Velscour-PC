@@ -2,6 +2,11 @@
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
   {
+    "date": "2026-12-02",
+    "title": "Make Castle gate objective guardians Unique",
+    "summary": "Promote only the Siege Commander and Graveyard Hexer to the existing Unique rank, validate their reachable placements across Castle variants, bind gate completion to stable guardian IDs, and preserve gate and guardian state when restoring the same encounter."
+  },
+  {
     "date": "2026-12-01",
     "title": "Replace Phoenix Shrine resurrection with a companion",
     "summary": "Summon one 60-second floor-bound Phoenix that follows and attacks hostiles, scales from character weapon and damage stats plus Infinite Endgame depth, refreshes instead of duplicating, ignores summon affixes and capacity, and cleans up on expiry, death, or area change."

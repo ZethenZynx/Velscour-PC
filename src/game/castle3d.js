@@ -5,6 +5,7 @@
 import { G } from '../state.js';
 import { UI } from '../ui/ui.js';
 import { sfx } from '../core/audio.js';
+import { recordDeveloperDiagnosticEvent } from '../core/developer-diagnostics.js';
 
 const LOWER_S = 2.6, NEAR_GATE = 11, NEAR_DOOR = 2.8;
 
@@ -25,7 +26,7 @@ export function castle3dTick(world, dt) {
       UI.centerMsg('THE DRAWBRIDGE', 'comes down with a rattle of chains', 2.2);
       sfx('door');
     }
-    if (D.lowering) {
+    if (D.lowering && !D.down) {
       D.t = Math.min(1, D.t + dt / LOWER_S);
       if (D.t >= 1) {
         D.down = true;
@@ -47,6 +48,13 @@ export function castle3dTick(world, dt) {
             o._occ = null;
           }
         }
+        recordDeveloperDiagnosticEvent('castle-gate-opened', {
+          environmentId: world.biome?.id || 'castle', variantId: world.environmentVariant || map.castleVariantId || null,
+          depth: world.depth ?? null, gateId: 'castle-main-drawbridge',
+          guardianId: map.castleGateUnlockGuardianId || null,
+          drawbridgeCollisionRemaining: D.tiles.filter((i) => map.block[i]).length,
+          drawbridgeDown: D.down, progressState: map.castleGateUnlocked ? 'unlocked' : 'not-unlocked',
+        }, 'info');
       }
     }
   }

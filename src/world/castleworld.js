@@ -22,6 +22,7 @@ import { HS } from '../gfx/terrain.js';
 import { darkForestTree, darkTreeK, darkForestTreesReady } from '../gfx/darkforest.js';
 import { SCENARIOS, CASTLE_SCENARIOS } from '../game/overworld.js';
 import { CASTLE_VARIANTS, castleVariant } from '../data/castles.js';
+import { recordDeveloperDiagnosticEvent } from '../core/developer-diagnostics.js';
 
 export const CASTLE_SIZE=Object.freeze([336,304]);
 const W=336,H=304;
@@ -655,6 +656,12 @@ export function generateCastle(depth,biome,seed,variant=null){
   const spawnOK=(p)=>ok(p)&&!onSealedCrossing(p);
   const near=(p,r=3)=>{if(ok(p))return p;for(let k=0;k<200;k++){const t=[p[0]+rng.range(-r,r),p[1]+rng.range(-r,r)];if(ok(t))return t;}
     for(let rr=1;rr<14;rr++)for(let k=0;k<40;k++){const a=k/40*Math.PI*2,t=[p[0]+Math.cos(a)*rr,p[1]+Math.sin(a)*rr];if(ok(t))return t;}return p;};
+  const validGateGuardianPoint=(p)=>{
+    if(!p||!Number.isFinite(p[0])||!Number.isFinite(p[1]))return false;
+    const x=Math.floor(p[0]),y=Math.floor(p[1]);
+    return inb(x,y)&&reach[I(x,y)]===1&&spawnOK(p)&&dist(p[0],p[1],ENTRY)>=20
+      &&mat[I(x,y)]!==MAT.water;
+  };
   const hallC=(id)=>{const r=rooms.find(r=>r.id===id).tiles;return [(r[0]+r[2]+1)/2,(r[1]+r[3]+1)/2];};
   // The Castle is a boss dungeon: the throne-room guardian replaces all shrine objectives.
   const sites=[];
@@ -681,11 +688,46 @@ export function generateCastle(depth,biome,seed,variant=null){
     ['graveyard','Graveyard Hexer',P.graveyard,'cultist'],
   ]){
     if(!center)throw new Error('Castle variant '+V.id+' is missing its '+key+' objective area.');
-    const at=near([center[0],center[1]+(key==='siege'?4:0)],14);
-    if(!ok(at)||dist(at[0],at[1],ENTRY)<20||mat[I(Math.floor(at[0]),Math.floor(at[1]))]===MAT.water)
+    const desired=[center[0],center[1]+(key==='siege'?4:0)];
+    let at=near(desired,14);
+    const initialAt=at&&[...at];
+    // Choose a second collision- and route-validated point in the same landmark area
+    // if the first candidate landed on a disconnected floor patch or sealed crossing.
+    if(!validGateGuardianPoint(at)){
+      at=null;
+      for(let attempt=0;attempt<1200&&!at;attempt++){
+        const candidate=[desired[0]+rng.range(-14,14),desired[1]+rng.range(-14,14)];
+        if(validGateGuardianPoint(candidate))at=candidate;
+      }
+      if(!at){
+        let nearest=null,nearestD=Infinity;
+        for(let radius=.5;radius<=14;radius+=.5)for(let step=0;step<64;step++){
+          const angle=step*Math.PI/32,candidate=[desired[0]+Math.cos(angle)*radius,desired[1]+Math.sin(angle)*radius];
+          if(!validGateGuardianPoint(candidate))continue;
+          const d=dist(candidate[0],candidate[1],desired[0],desired[1]);
+          if(d<nearestD){nearest=candidate;nearestD=d;}
+        }
+        at=nearest;
+      }
+    }
+    const guardianId=`castle-gate-guardian:${key}`;
+    if(!validGateGuardianPoint(at)){
+      recordDeveloperDiagnosticEvent('castle-gate-guardian-placement-failed', {
+        environment:'castle',variantId:V.id,guardianId,rank:'unique',intendedPosition:desired,
+        attemptedPosition:at||null,accessibleBeforeGate:false,gateId:'castle-outer-drawbridge',seed,
+      },'error');
       throw new Error('Castle '+key+' objective is not reachable outside the gate; '+V.id+' seed '+seed);
-    const objective={key,label,x:at[0],y:at[1]};castleObjectives.push(objective);
-    spawns.push({x:at[0],y:at[1],arch,n:1,rank:'champion',look:looks.pick(arch),name:label,castleObjective:key});
+    }
+    if(!initialAt||Math.hypot(at[0]-initialAt[0],at[1]-initialAt[1])>1e-6){
+      recordDeveloperDiagnosticEvent('castle-gate-guardian-placement-recovered', {
+        environment:'castle',variantId:V.id,guardianId,rank:'unique',intendedPosition:desired,
+        initialPosition:initialAt||null,finalPosition:at,accessibleBeforeGate:true,gateId:'castle-outer-drawbridge',seed,
+      });
+    }
+    const objective={key,guardianId,label,x:at[0],y:at[1]};castleObjectives.push(objective);
+    // Only the two named, gate-unlocking objective leads are Unique. Other
+    // Champion patrols retain their existing rank and behavior.
+    spawns.push({x:at[0],y:at[1],arch,n:1,rank:'unique',look:looks.pick(arch),name:label,castleObjective:key,castleGateGuardianId:guardianId});
   }
   const bossArch=rng.pick(biome.roster);
   spawns.push({x:bossPoint[0],y:bossPoint[1],arch:bossArch,n:1,rank:'boss',look:looks.pick(bossArch),name:'Castle Guardian'});
@@ -889,7 +931,8 @@ export function generateCastle(depth,biome,seed,variant=null){
     if(x>=B.x0&&x<=B.x1&&y>=B.far&&y<B.near){map.castlePosternTiles.push(i);map.block[i]=1;}
   });}
   map.castleGateTiles=[...map.drawbridge.tiles,...map.castlePosternTiles];
-  map.castleObjectives=castleObjectives;map.castleGateLocked=true;map.castleGateUnlocked=false;map.castleEnvironmentalPackCount=environmentalPacks;
+  map.castleVariantId=V.id;map.castleObjectives=castleObjectives;map.castleGateLocked=true;map.castleGateUnlocked=false;
+  map.castleGateCompletedGuardians=[];map.castleGateUnlockGuardianId=null;map.castleEnvironmentalPackCount=environmentalPacks;
   map.castleKeep={x:KEEP[0],y:KEEP[1]};map.castleGarden=GDN;map.castleSiege=SG;map.castleVillage=[vx,vy];
   // the story's people: the herald by the road where the hero arrives, the lord in the keep's council chamber
   const council=room3('council').tiles;

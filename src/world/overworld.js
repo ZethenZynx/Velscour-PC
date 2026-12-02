@@ -15,6 +15,7 @@ import { wallHangingAtBuilding } from '../gfx/wallhangings.js';
 import { seaOfSandFloorTiles, seaOfSandObject, seaOfSandCliff, seaOfSandFrames } from '../gfx/seaofsand.js';
 import { SAND_BOSSES } from '../data/seaofsand.js';
 import { generateCastle } from './castleworld.js';
+import { recordDeveloperDiagnosticEvent } from '../core/developer-diagnostics.js';
 
 const W = 72, H = 72, N = W * H;
 const K = TW / 160; // town-pack source 160 x 80 base tiles
@@ -93,6 +94,31 @@ export function generateOverworld(depth,biome,seed,variant=null) {
     const before = map.movementReachable(gen.start, playerRadius, beforeGate);
     const pointReachable = (reach, at, radius = 0) => map.movementCanReach(gen.start, at, playerRadius, reach)
       || !!nearestReachableStand(map, reach, at, radius, playerRadius);
+    for (const objective of gen.castleObjectives || []) {
+      if (pointReachable(before, [objective.x, objective.y], 1.4)) continue;
+      const requestedGuardianPosition = [objective.x, objective.y];
+      const candidate = nearestReachableStand(map, before, [objective.x, objective.y], 14, playerRadius);
+      const other = (gen.castleObjectives || []).find((entry) => entry !== objective);
+      if (!candidate || (other && Math.hypot(candidate[0] - other.x, candidate[1] - other.y) < 5)) {
+        recordDeveloperDiagnosticEvent('castle-gate-guardian-placement-failed', {
+          environment:'castle',variantId:gen.variant?.id||null,guardianId:objective.guardianId||`castle-gate-guardian:${objective.key}`,
+          rank:'unique',intendedPosition:requestedGuardianPosition,accessibleBeforeGate:false,
+          gateId:'castle-outer-drawbridge',recoveryRadius:14,reason:candidate?'relocation-too-close-to-other-guardian':'no-reachable-stand-found',seed,
+        },'error');
+        continue;
+      }
+      objective.x = candidate[0]; objective.y = candidate[1];
+      const guardianSpawn = (gen.spawns || []).find((spawn) => spawn.castleGateGuardianId === objective.guardianId
+        || (!spawn.castleGateGuardianId && spawn.castleObjective === objective.key));
+      if (!guardianSpawn) throw new Error(`Castle ${objective.guardianId || objective.key} has no designated gate guardian spawn to relocate.`);
+      guardianSpawn.x = candidate[0]; guardianSpawn.y = candidate[1];
+      recordDeveloperDiagnosticEvent('castle-gate-guardian-placement-recovered', {
+        environment:'castle',variantId:gen.variant?.id||null,guardianId:objective.guardianId||`castle-gate-guardian:${objective.key}`,
+        rank:'unique',intendedPosition:requestedGuardianPosition,initialPosition:requestedGuardianPosition,
+        finalPosition:[candidate[0],candidate[1]],accessibleBeforeGate:true,gateId:'castle-outer-drawbridge',
+        recoveryRadius:14,seed,
+      });
+    }
     const sideAreasReachable = (gen.castleObjectives || []).every((o) => pointReachable(before, [o.x, o.y], 1.4));
     const siegeCampReachable = !map.castleSiege || !!nearestReachableStand(map, before, map.castleSiege, 8, playerRadius);
     map.block = afterGate;

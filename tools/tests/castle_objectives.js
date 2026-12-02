@@ -40,7 +40,15 @@ const { openGame, report } = require('./harness');
         game.buildDungeon(12, BIOME_BY_ID.castle); G.castleVariant = undefined;
         const w = G.world, map = w.map, p = G.player, run = w.overworldScenario, D = map.drawbridge;
         if (!run || run.objectives?.length !== 2) throw new Error(`${id}: both outside objectives were not created`);
-        for (const o of run.objectives) if (!reachable(map, [p.x, p.y], [o.x, o.y])) throw new Error(`${id}: ${o.key} cannot be reached before opening the gate`);
+        for (const o of run.objectives) {
+          if (o.target.rank !== 'unique' || o.target.castleGateGuardianId !== `castle-gate-guardian:${o.key}`)
+            throw new Error(`${id}: ${o.key} did not initialize as its designated Unique gate guardian`);
+          if (!(o.target.maxHp > 0 && o.target.dmg > 0 && o.target.xp > 0 && o.target.scale >= 1.3 && o.target.aura === '#ffb030' && o.target.affixes?.length))
+            throw new Error(`${id}: ${o.key} is missing existing Unique-rank combat attributes`);
+          if (!reachable(map, [p.x, p.y], [o.x, o.y])) throw new Error(`${id}: ${o.key} cannot be reached before opening the gate`);
+        }
+        if (!w.creatures.some((enemy) => enemy.rank === 'champion' && !enemy.castleGateGuardianId))
+          throw new Error(`${id}: unrelated Castle Champion patrols were not preserved`);
         if (!D.tiles.length || D.tiles.some((i) => !map.block[i])) throw new Error(`${id}: main drawbridge does not start sealed`);
         if (!map.castlePosternTiles.length || map.castlePosternTiles.some((i) => !map.block[i])) throw new Error(`${id}: postern bypass is not sealed`);
 
@@ -77,13 +85,22 @@ const { openGame, report } = require('./harness');
         // Alternate the completion branch across all variants to verify each objective alone unlocks it.
         const completed = run.objectives[v % 2];
         const optional = run.objectives[(v + 1) % 2];
-        completed.target.dead = true; completed.target.hp = 0; run.update(0);
+        if (v % 2) { completed.target.hp = 0; completed.target.dead = false; } // HP-only death path, as used by ticking damage sources
+        else { completed.target.dead = true; completed.target.hp = 0; }
+        run.update(0);
         if (!map.castleGateUnlocked || map.castleGateLocked) throw new Error(`${id}: ${completed.key} did not unlock the gate`);
+        if (map.castleGateUnlockGuardianId !== completed.guardianId || !map.castleGateCompletedGuardians.includes(completed.guardianId))
+          throw new Error(`${id}: gate unlock was not bound to the defeated guardian instance`);
         if (!optional.target.dead || !run.objectives.includes(optional)) throw new Error(`${id}: the second objective was not left optional`);
         if (map.castlePosternTiles.some((i) => map.block[i])) throw new Error(`${id}: unlocked postern remains blocked`);
         castle3dTick(w, 3);
         if (!D.down || D.tiles.some((i) => map.block[i])) throw new Error(`${id}: drawbridge did not visibly open after objective completion`);
-        out.push({ id, objectives: run.objectives.map((o) => o.key), openedBy: completed.key, gateOpen: D.down });
+        const restoredRun = (await import('/src/game/darkforest.js')).createCastleRun(w, { start: [p.x, p.y], castleObjectives: map.castleObjectives, variant: { id } }, BIOME_BY_ID.castle);
+        if (!map.castleGateUnlocked || map.castleGateLocked || restoredRun.objectives.find((o) => o.guardianId === completed.guardianId)?.complete !== true)
+          throw new Error(`${id}: restoring the active Castle closed the gate or revived its defeated guardian`);
+        if (restoredRun.objectives.find((o) => o.guardianId === completed.guardianId)?.marker && w.portals.includes(restoredRun.objectives.find((o) => o.guardianId === completed.guardianId).marker))
+          throw new Error(`${id}: defeated guardian marker reappeared after restoration`);
+        out.push({ id, objectives: run.objectives.map((o) => o.key), openedBy: completed.key, gateOpen: D.down, uniqueRank: completed.target.rank });
       }
       return out;
     });
