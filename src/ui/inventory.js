@@ -12,6 +12,7 @@ import {
   legendaryDesc, augTarget, powerLevel,
 } from '../data/items.js';
 import { AUGMENTS } from '../data/rings.js';
+import { colossusDamagePercent } from '../data/skill-capabilities.mjs';
 import { buildEquipmentStatReport } from '../game/statbreakdown.mjs';
 import { CLASSES, ATTRS } from '../data/classes.js';
 import { allocateAttrs } from '../game/attrs.js';
@@ -995,7 +996,18 @@ function statsBlock() {
       if (glyphPower && POWERS[glyphPower.power]) descriptions.push(`${glyphPower.glyph}: ${powerText(POWERS[glyphPower.power], powerLevel(glyphPower.ilvl, 5))}`);
       for (const aug of item.augments || []) {
         const A = AUGMENTS[aug.id];
-        if (A) descriptions.push(`${A.name} (${augTarget(aug)}): ${A.desc(aug.pow || 1)}`);
+        if (A) {
+          let text = A.desc(aug.pow || 1);
+          if (aug.id === 'colossus') {
+            const itemLevel = Math.max(1, Number(aug.itemLevel) || 1), damage = colossusDamagePercent(itemLevel) * 100;
+            text += ` iLvl ${itemLevel} contributes ${damage.toFixed(1)}% summon damage; combined cap 25%.`;
+          }
+          if (aug.id === 'multiply') {
+            const target = G.player?.summonTargetForAugment?.(aug);
+            text += target ? ` Allocated to ${target} only (+1 capacity).` : ' Allocated to one learned, bounded summon ability.';
+          }
+          descriptions.push(`${A.name} (${augTarget(aug)}): ${text}`);
+        }
       }
       const source = el('div', 'character-power-source');
       source.append(el('span', 'character-power-slot', escapeHtml(SLOT_NAMES[slot] || slot)), el('b', 'character-power-item', escapeHtml(itemName(equipped))), el('span', 'character-power-description', escapeHtml(descriptions.join(' '))));

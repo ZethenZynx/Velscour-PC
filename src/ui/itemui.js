@@ -5,6 +5,7 @@ import { shownWeapon, shownDmg, heroDmgLevel } from '../data/depth.js';
 import { SKILLS, effLevel } from '../data/skills.js';
 import { itemName, itemBaseLine, itemColor, itemStats, itemDmg, itemArmor, statLabel, EQUIPMENT_TIERS, equipmentTierOf, GEMS, gemStats, gemName, LEGENDARY, legendaryDesc, powerLevel, itemSellValue, SLOT_NAMES, POTION_INFO, MAX_GEM_TIER, augTarget, itemReqStat, charEffectiveStat, STAT_NAMES, slotFor, RING_SLOTS, equipmentClassIds } from '../data/items.js';
 import { AUGMENTS } from '../data/rings.js';
+import { colossusDamagePercent } from '../data/skill-capabilities.mjs';
 import { elem } from '../gfx/vfx.js';
 import { CLASSES } from '../data/classes.js';
 import { itemIconURL } from './icons.js';
@@ -137,6 +138,15 @@ export function itemTooltip(item, opts = {}) {
       if (item.aug) for (const a of item.aug) {
         const A = AUGMENTS[a.id], col = elem(A.el).glow, has = !a.sk || (p && p.char.skills[a.sk]);
         h += `<div class="tt-aug" style="border-left:3px solid ${col};padding-left:6px;margin:4px 0"><b style="color:${col}">${A.name}</b> <span class="dim">· ${escapeHtml(augTarget(a))}${has ? '' : ' (not learned)'}</span><div style="color:#e8d8b8;font-size:12px">${escapeHtml(A.desc(a.pow))}</div>${augDamage(p, a, A)}</div>`;
+      }
+      for (const [sourceIndex, augment] of (item.aug || []).entries()) {
+        if (augment.id === 'colossus') h += `<div class="dim">This item (iLvl ${Number(item.ilvl) || 1}) adds ${(colossusDamagePercent(item.ilvl) * 100).toFixed(1)}% summon damage; Colossus damage bonuses cap at 25% combined.</div>`;
+        if (augment.id === 'multiply' && p?.summonTargetForAugment) {
+          const equippedSlot = RING_SLOTS.find((slot) => p.char.equip?.[slot] === item || (item.uid && p.char.equip?.[slot]?.uid === item.uid));
+          const equippedAug = equippedSlot && p.augs?.find((entry) => entry.sourceSlot === equippedSlot && entry.sourceIndex === sourceIndex);
+          const target = equippedAug && p.summonTargetForAugment(equippedAug);
+          if (target) h += `<div class="dim">This affix grants +1 maximum capacity to ${escapeHtml(target)} only.</div>`;
+        }
       }
       if (item.legendary) {
         const L = LEGENDARY[item.legendary];

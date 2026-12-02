@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-01",
+    "title": "Correct Echo, Colossus, and Multiplicity summon compatibility",
+    "summary": "Classify skills centrally; prevent Echo from repeating movement, summon, and buff abilities; give each Multiplicity affix one stable learned summon-capacity target; and apply capped item-level Colossus damage and size bonuses to living and newly created summons."
+  },
+  {
+    "date": "2026-12-01",
     "title": "Fix Pirate Seas runtime module resolution",
     "summary": "Register the sea and ship core modules alongside fleet modules, reject invalid paths before import, execute the stamped module graph before Pages upload, and report module resolution and import failures through unified diagnostics."
   },

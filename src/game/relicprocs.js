@@ -86,7 +86,12 @@ const PIT_DEMON = { name: 'Pit Demon of the Legion', look: { art: 'carmine_goreh
 export const crownWorn = (p) => Object.values(p.char.equip || {}).some((it) => it && it.relic === 'heir' && it.rid === 'crown_demon');
 function pitDemon(p) {
   const w = p.world, d = p.pitDemon, sp = 1 + (p.st.summonPct || 0) / 100, dmg = Math.max(1, (p.relicDmg || 0) * PIT_DEMON.dmg * sp);
-  if (d && !d.dead && d.world === w) { d.dmg = dmg; return; } // its blows follow the hero's (a share of the recent hit)
+  if (d && !d.dead && d.world === w) {
+    d.affixBaseDamage = dmg;
+    const colossus = p.summonColossusBonus ? p.summonColossusBonus(null) : { damage: 0 };
+    d.dmg = dmg * (1 + colossus.damage);
+    return; // its blows follow the hero's (a share of the recent hit), then receive Colossus once
+  }
   if (w.kind === 'town' || (p.pitDemonT || 0) > w.time) return;
   p.pitDemonT = w.time + 20;
   const [x, y] = w.map.randomNear(p.x, p.y, 1.8);

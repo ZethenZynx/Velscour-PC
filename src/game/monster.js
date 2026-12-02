@@ -1824,7 +1824,7 @@ export function makeElite(m, rank, depth, world) {
 }
 
 /** Build a player minion from a summon definition. */
-export function buildSummon(owner, def, key, x, y, dmg, hp, life) {
+export function buildSummon(owner, def, key, x, y, dmg, hp, life, sourceSkill = null) {
   const look = def.look || { sprite: 'skeleton', pal: {}, px: 2.3 };
   const caster = def.cast ? { cast: true, range: def.atk.range || 7 } : null;
   const m = new Monster({
@@ -1844,6 +1844,17 @@ export function buildSummon(owner, def, key, x, y, dmg, hp, life) {
   }
   if (def.slime) attachSlime(m, def);
   if (def.grub) attachGrub(m, def);
+  if (sourceSkill) m.skillId = sourceSkill.id;
+  const colossus = !sourceSkill && owner && owner.isPlayer && typeof owner.summonColossusBonus === 'function'
+    ? owner.summonColossusBonus(sourceSkill)
+    : { damage: 0, size: 0, sources: 0, itemLevels: [] };
+  m.affixBaseDamage = m.dmg; m.affixBaseScale = m.scale || 1;
+  m.dmg = m.affixBaseDamage * (1 + colossus.damage);
+  m.scale = m.affixBaseScale * (1 + colossus.size);
+  if (colossus.sources) recordDeveloperEvent('equipment-affix-colossus-applied', {
+    summonSkillId: sourceSkill?.id || null, summonType: key, itemLevelSources: colossus.itemLevels,
+    damageBonusPct: Math.round(colossus.damage * 1000) / 10, sizeBonusPct: Math.round(colossus.size * 1000) / 10,
+  }, 'debug');
   return m;
 }
 
@@ -1860,7 +1871,7 @@ export function createSummon(p, sk, L, x, y, dmgRange, corpse) {
   const sp = 1 + ((p.st && p.st.summonPct) || 0) / 100;
   const avg = (dmgRange[0] + dmgRange[1]) / 2;
   const hp = Math.max(20, p.maxHp * def.hp * (1 + 0.08 * (L - 1)) * sp);
-  const m = buildSummon(p, def, key, x, y, avg * def.dmg * sp, hp, sk.m.dur || 0);
+  const m = buildSummon(p, def, key, x, y, avg * def.dmg * sp, hp, sk.m.dur || 0, sk);
   m.skillId = sk.id;
   m.aug = p.augFor ? p.augFor(sk) : null; // ring augments ride on the minion's hits (combat.hit)
   if (p.mastery) { const M = p.mastery(sk); m.scale = (m.scale || 1) * (1 + Math.min(1, (M - 1) / 999) * 0.35); }
@@ -1879,6 +1890,13 @@ export function createSummon(p, sk, L, x, y, dmgRange, corpse) {
       m.selfLeech = (m.selfLeech || 0) + 0.15;
     }
   }
+  // Mastery is a separate existing size bonus. Keep it in the stored baseline so
+  // equipment refreshes can replace only the Colossus contribution.
+  m.affixBaseDamage = m.dmg;
+  m.affixBaseScale = m.scale || 1;
+  const colossus = p.summonColossusBonus ? p.summonColossusBonus(sk) : { damage: 0, size: 0, sources: 0 };
+  m.dmg = m.affixBaseDamage * (1 + colossus.damage);
+  m.scale = m.affixBaseScale * (1 + colossus.size);
   if (corpse) {
     m.sprite = corpse.sprite; m.pal = shiftPalette(corpse.pal || {}, { hue: 120, sat: 0.5, light: 0.05 }); m.px = corpse.px; m.fly = corpse.fly;
     if (corpse.art) { m.art = corpse.art; m.swap = REVIVED; m.artH = corpse.artH; }
@@ -1888,7 +1906,7 @@ export function createSummon(p, sk, L, x, y, dmgRange, corpse) {
   }
   // enforce per-skill maximum and a global cap
   const mine = w.creatures.filter((c) => c.summon && c.skillId === sk.id && !c.dead);
-  const max = (sk.m.max || (sk.m.dur ? 99 : (sk.m.n || 1))) + (sk.m.grow ? Math.floor((L - 1) / 5) : 0);
+  const max = (sk.m.max || (sk.m.dur ? 99 : (sk.m.n || 1))) + (sk.m.grow ? Math.floor((L - 1) / 5) : 0) + (p.summonCapacityBonus ? p.summonCapacityBonus(sk) : 0);
   while (mine.length >= max) { const old = mine.shift(); old.dead = true; burst(old.x, old.y, 20, old.el || 'arcane', 8, 2); }
   if (key.startsWith('kn_')) { // the Lancer's Knight Order: at most 4 knights in the field (+knightCapPlus with Grand Commander)
     const knCap = 4 + ((p.st && p.st.knightCapPlus) || 0);

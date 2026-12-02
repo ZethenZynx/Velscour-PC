@@ -81,10 +81,10 @@ export function castSkill(p, sk, L, tx, ty, opts = {}) {
   const baseSk = sk;
   const morph = p && p.isPlayer ? skillMorphFor(p, baseSk) : null;
   if (morph) sk = applySkillMorph(sk, morph);
-  // ring augments (Multiplicity adds to the skill's count, Colossus to its size) and mastery (bigger effects)
+  // ring augments (Multiplicity preserves native attack patterns; bounded summons receive capacity below) and mastery.
   const aug = p.augFor ? p.augFor(baseSk) : null, M = p.mastery ? p.mastery(baseSk) : 1;
   const vis = masteryVis(M) * (aug && aug.colossus ? 1 + 0.35 * aug.colossus : 1);
-  if (aug && aug.multiply) sk = withMore(sk, multN(aug.multiply));
+  if (aug && aug.multiply && !baseSk.capabilities?.summoning) sk = withMore(sk, multN(aug.multiply));
 
   const w = p.world, m = sk.m, st = p.st;
   const castSfx = p.classId === 'paladin' ? PALADIN_SKILL_SFX[baseSk.name] : null;

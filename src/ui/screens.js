@@ -1253,7 +1253,7 @@ export function helpDialog() {
     <div>Die and you restart a few depths back (the start of the previous five), keeping everything else.</div>
     <div>Reach Depth 100 and slay Demon Lord Velscour to complete the campaign and unlock the endgame.</div>
     <div><b style="color:#ffe2a0">Growing stronger</b></div>
-    <div><b>Rings</b> (four slots): each carries augments that change a skill, a kind of skill or every skill — burning or venomous hits, chain lightning, a storm tether to your orbiting weapons, meteors, extra projectiles and more. The Jeweler sells them; guardians drop them.</div>
+    <div><b>Rings</b> (four slots): augments can change eligible attacks, adding burning or venomous hits, chain lightning, Storm Tether, meteors, extra projectiles and more. Echo repeats eligible offensive skills but never movement or summons. Multiplicity adds one capacity slot per affix to a single learned, matching bounded summon ability; it does not add extra summons per cast. Colossus modestly enlarges and strengthens matching summons, with damage based on each ring's item level. The Jeweler sells rings; guardians drop them.</div>
     <div><b>Skill mastery</b>: every skill levels from 1 to 1000 as you use it and kill with it, growing stronger and its effects bigger.</div>
     <div><b>Gem Forge</b> (Gem Merchant): fuse three gems into the next grade, or refine one, up to Eternal.</div>
   </div>`;

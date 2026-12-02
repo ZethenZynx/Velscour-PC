@@ -4,13 +4,14 @@ import { CLASSES } from './classes.js';
 import { SUMMONS } from './summons.js';
 import { ELEM } from '../gfx/vfx.js';
 import { NOTES, NOTE_MODS, REGISTERS, registerOf } from './notation.js';
+import { classifySkillCapabilities } from './skill-capabilities.mjs';
 
 export const ROW_LEVELS = [1, 15, 30];
 export const MAX_SKILL_LEVEL = 20;
 export const SKILLS = {};
 export const CLASS_SKILLS = {};
 const MOVEMENT_SKILL_KINDS = new Set(['blink', 'dash', 'leap']);
-export const isMovementSkill = (sk) => !!sk && MOVEMENT_SKILL_KINDS.has(sk.kind);
+export const isMovementSkill = (sk) => !!sk && (sk.capabilities?.movement ?? MOVEMENT_SKILL_KINDS.has(sk.kind));
 
 // No skills are granted automatically; characters spend earned skill points.
 export const GRANTS = []; // Deprecated compatibility export; no automatic skill grants remain.
@@ -77,6 +78,7 @@ for (const [cls, trees] of Object.entries(SKILLDATA)) {
       };
       if (!sk.m.note && fx.startsWith('n_')) sk.m.note = fx.slice(2); // a Bard note projectile writes its own glyph
       sk.attack = ['melee', 'whirl', 'leap', 'dash'].includes(kind) || (kind === 'proj' && ATTACK_FX.has(fx)) || (kind === 'rain' && ATTACK_FX.has(fx));
+      sk.capabilities = classifySkillCapabilities(sk);
       SKILLS[sk.id] = sk;
       CLASS_SKILLS[cls].push(sk);
     });

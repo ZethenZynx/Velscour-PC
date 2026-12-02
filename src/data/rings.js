@@ -4,6 +4,7 @@
 // game/augments.js; a skill's hits carry its augments in o.aug (skillrun.castSkill), summons inherit them.
 import { pick, chance, rand } from '../core/util.js';
 import { CLASS_SKILLS } from './skills.js';
+import { colossusDamagePercent, colossusSizePercent, skillCapabilities } from './skill-capabilities.mjs';
 
 const pc = (v) => `${Math.round(v * 100)}%`;
 
@@ -21,10 +22,17 @@ export const AUGMENTS = {
   rift: { name: 'Void Rift', el: 'shadow', word: 'Hollow', desc: (p) => `${pc(Math.min(0.4, 0.1 * p))} chance on hit to tear open a void rift for 2.6s that drags enemies in and shreds those at its heart for ${pc(0.3 * p)} of the hit 3x a second (~${pc(2.7 * p)} in all).`, hit: (p) => [0.3 * p, 'a pulse, 3 a second for 2.6 s'] },
   blood: { name: 'Blood Pact', el: 'blood', word: 'Sanguine', desc: (p) => `Hits make enemies bleed for ${pc(0.25 * p)} of the hit a second for 3s, and heal you for ${(2 * p).toFixed(1)}% of the damage dealt.`, hit: (p) => [0.25 * p, 'of bleeding a second, 3 s'] },
   shatter: { name: 'Shrapnel', el: 'phys', word: 'Splintering', desc: (p) => `${pc(Math.min(0.6, 0.2 * p))} chance on hit to burst into ${4 + Math.round(p)} shards for ${pc(0.35 * p)} of the hit each.`, hit: (p) => [0.35 * p, 'a shard'] },
-  multiply: { name: 'Multiplicity', el: 'arcane', word: 'Manifold', desc: (p) => `+${multN(p)} projectiles, orbiting weapons, strikes, waves or minions.` },
-  colossus: { name: 'Colossus', el: 'arcane', word: 'Colossal', desc: (p) => `+${pc(0.35 * p)} area and size: bigger blasts, wider orbits, larger projectiles.` },
+  multiply: { name: 'Multiplicity', el: 'arcane', word: 'Manifold', desc: (p, context = {}) => {
+    const pattern = `Adds +${multN(p)} to matching non-summon ability effect patterns.`;
+    const capacity = context.summonTarget ? `Adds +1 maximum capacity to ${context.summonTarget}.` : 'If its scope matches a learned, bounded summon ability, it adds +1 maximum capacity there.';
+    return `${pattern} ${capacity} Each affix selects one summon ability; stacked affixes add one slot each.`;
+  } },
+  colossus: { name: 'Colossus', el: 'arcane', word: 'Colossal', desc: (p, itemLevel = null) => {
+    const size = colossusSizePercent(p), damage = itemLevel == null ? null : colossusDamagePercent(itemLevel);
+    return `+${pc(0.35 * p)} area/effect size. Summons from this item grow ${pc(size)}; summon damage gains ${damage == null ? '2.1%–14% based on this item’s level' : pc(damage)}. Combined Colossus summon damage caps at 25%.`;
+  } },
   haste: { name: 'Quickening', el: 'cold', word: 'Quickened', desc: (p) => `${pc(Math.min(0.6, 0.25 * p))} lower mana cost and cooldown.` },
-  echo: { name: 'Echo', el: 'arcane', word: 'Echoing', desc: (p) => `${pc(Math.min(0.6, 0.2 * p))} chance to cast the skill a second time for free.` },
+  echo: { name: 'Echo', el: 'arcane', word: 'Echoing', desc: (p) => `${pc(Math.min(0.6, 0.2 * p))} chance to cast a compatible skill a second time for free. Movement, summon, and buff abilities are excluded.` },
 };
 export const AUG_IDS = Object.keys(AUGMENTS);
 export const multN = (p) => Math.max(1, Math.round(p * 1.2));
@@ -41,12 +49,10 @@ export const KIND_NAMES = {
 
 /** Skills a ring can name: anything that deals damage (heals, plain buffs and blinks have nothing to augment). */
 export function augmentable(sk) {
-  if (!sk) return false;
-  if (sk.kind === 'heal') return false;
-  if (sk.kind === 'buff') return !!sk.m.pulse;
-  if (sk.kind === 'blink') return !!sk.m.nova;
-  if (sk.kind === 'curse') return (sk.m.curse || []).some((c) => ['decay', 'bomb', 'doom'].includes(c));
-  return true;
+  const capabilities = skillCapabilities(sk);
+  // Summon attacks receive the ring augment on their hit payload even though
+  // the summon command itself does not deal direct damage.
+  return !!sk && (capabilities.damage || capabilities.summoning || (capabilities.buff && !!sk.m?.pulse));
 }
 
 /**

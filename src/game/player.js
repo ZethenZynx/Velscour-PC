@@ -8,9 +8,10 @@ import { camera } from '../core/view.js';
 import { floatText, addEffect, Column, Ring, Sigil, SigilFlames, SkyBolts, sparkle, burst, spawn, elem, bloodSpray, smoke } from '../gfx/vfx.js';
 import { Creature } from './creature.js';
 import { CLASSES, DMG_TUNE, DMG_TUNE_AT } from '../data/classes.js';
-import { SKILLS, CLASS_SKILLS, effLevel, skillBaseDamage, manaCost, rageCost, whirlwindRageCost, cooldown, useTime, weaponCoef, skillRange, isMovementSkill } from '../data/skills.js';
+import { SKILLS, CLASS_SKILLS, effLevel, skillBaseDamage, manaCost, rageCost, whirlwindRageCost, cooldown, useTime, weaponCoef, skillRange } from '../data/skills.js';
 import { SLOTS, RING_SLOTS, itemStats, itemDmg, itemArmor, GEMS, shownEquip, DUAL_WIELD, POTION_INFO, equipmentTierOf } from '../data/items.js';
 import { augHits, augmentable } from '../data/rings.js';
+import { allocateMultiplicity, colossusDamagePercent, colossusSizePercent, isEchoCompatible } from '../data/skill-capabilities.mjs';
 import { depthLevel, fortitude, logCurve, MAX_LEVEL } from '../data/depth.js';
 import { heroBonus } from './defiance.js';
 import { MAX_MASTERY, masteryNeed, masteryMul, masteryTier, TIER_NAMES } from './augments.js';
@@ -130,7 +131,7 @@ export class Player extends Creature {
     for (const slot of SLOTS) {
       const it = c.equip[slot];
       if (!it) continue;
-      const source = equipmentBySlot[slot] = { stats: {}, armor: itemArmor(it), weapon: null, name: it.uname || it.rname || it.baseName || it.slot, legendary: it.legendary || null, augments: (Array.isArray(it.aug) ? it.aug : []).map((a) => ({ ...a })) };
+      const source = equipmentBySlot[slot] = { stats: {}, armor: itemArmor(it), weapon: null, name: it.uname || it.rname || it.baseName || it.slot, legendary: it.legendary || null, augments: (Array.isArray(it.aug) ? it.aug : []).map((a, sourceIndex) => ({ ...a, sourceSlot: slot, sourceIndex, sourceKey: `${slot}:${sourceIndex}`, itemLevel: Math.max(1, Number(it.ilvl) || 1) })) };
       for (const [k, v] of itemStats(it)) { put(k, v); addEquipment(source.stats, k, v); addEquipment(equipmentStats, k, v); }
       itemArmorSum += source.armor;
       if (source.armor) { addEquipment(source.stats, 'baseArmor', source.armor); addEquipment(equipmentStats, 'baseArmor', source.armor); }
@@ -319,14 +320,30 @@ export class Player extends Creature {
     st.talentOnKill = tb.onKill;
     st.knightCapPlus = tb.knightCapPlus || 0;
     this.st = st;
-    this.augs = RING_SLOTS.flatMap((s) => (c.equip[s] && c.equip[s].aug) || []);
+    this.augs = RING_SLOTS.flatMap((slot) => {
+      const item = c.equip[slot];
+      return (item?.aug || []).map((augment, sourceIndex) => ({ ...augment, sourceSlot: slot, sourceIndex, sourceKey: `${slot}:${sourceIndex}`, itemLevel: Math.max(1, Number(item.ilvl) || 1) }));
+    });
     this.augCache = new Map();
+    const allocation = allocateMultiplicity(this.augs, CLASS_SKILLS[this.classId], c.skills || {}, c.bar || []);
+    this.multiplicityAllocations = allocation.bonuses;
+    this.multiplicityAssignments = allocation.assignments;
+    const allocationSignature = JSON.stringify(allocation.assignments.map(({ augment, skill }) => [augment.sourceKey, skill?.id || null]));
+    if (allocationSignature !== this._multiplicityAllocationSignature) {
+      this._multiplicityAllocationSignature = allocationSignature;
+      for (const { augment, skill, reason } of allocation.assignments) recordDeveloperDiagnosticEvent('equipment-affix-multiplicity-allocation', {
+        classId: this.classId, affixSource: augment.sourceKey || null, scope: augment.all ? 'all' : augment.sk ? 'skill' : 'kind',
+        scopeTarget: augment.all ? null : augment.sk || augment.kind || null, summonSkillId: skill?.id || null,
+        summonType: skill?.m?.sum || null, addedCapacity: skill ? 1 : 0, reason,
+      }, skill ? 'info' : 'debug');
+    }
     this.morphCache = new Map();
     if (this.hp > this.maxHp) this.hp = this.maxHp;
     if (this.mana > this.maxMana) this.mana = this.maxMana;
     this.speed = 4.2 * (this.classId === 'barbarian' ? 1.25 : 1) * (1 + st.moveSpeed / 100);
     this.ghost = !!legendary.wraith && false;
     this.dirty = false;
+    this.refreshSummonAffixBonuses();
     invalidatePotionAvailability(c);
   }
 
@@ -338,9 +355,56 @@ export class Player extends Creature {
     let a = this.augCache.get(sk.id);
     if (a !== undefined) return a;
     a = null;
-    for (const x of this.augs) if (augHits(x, sk)) { a = a || {}; a[x.id] = (a[x.id] || 0) + x.pow; }
+    for (const x of this.augs) if (augHits(x, sk)) {
+      if (x.id === 'multiply' && sk.capabilities?.summoning
+        && !this.multiplicityAssignments?.some((entry) => entry.augment.sourceKey === x.sourceKey && entry.skill?.id === sk.id)) continue;
+      a = a || {}; a[x.id] = (a[x.id] || 0) + x.pow;
+    }
     this.augCache.set(sk.id, a);
     return a;
+  }
+
+  summonCapacityBonus(sk) { return Number(this.multiplicityAllocations?.[sk?.id]) || 0; }
+
+  summonColossusBonus(sk) {
+    let damage = 0, size = 0;
+    const itemLevels = [];
+    for (const augment of this.augs || []) {
+      const matches = sk ? augHits(augment, sk) : (augment.all || augment.kind === 'summon');
+      if (augment.id !== 'colossus' || !matches) continue;
+      damage += colossusDamagePercent(augment.itemLevel);
+      size += colossusSizePercent(augment.pow);
+      itemLevels.push(augment.itemLevel);
+    }
+    return { damage: Math.min(0.25, damage), size: Math.min(0.25, size), sources: itemLevels.length, itemLevels };
+  }
+
+  summonTargetForAugment(augment) {
+    const assignment = this.multiplicityAssignments?.find((entry) => entry.augment.sourceKey === augment?.sourceKey);
+    return assignment?.skill?.name || null;
+  }
+
+  _syncEchoWorldEpoch() {
+    if (this._echoObservedWorld !== this.world) {
+      this._echoObservedWorld = this.world;
+      this._echoWorldEpoch = (this._echoWorldEpoch || 0) + 1;
+    }
+    return this._echoWorldEpoch || 0;
+  }
+
+  refreshSummonAffixBonuses() {
+    for (const summon of this.world?.creatures || []) {
+      if (!summon.summon || summon.owner !== this || !Number.isFinite(summon.affixBaseDamage) || !Number.isFinite(summon.affixBaseScale)) continue;
+      const skill = SKILLS[summon.skillId] || null, bonus = this.summonColossusBonus(skill);
+      const nextDamage = summon.affixBaseDamage * (1 + bonus.damage), nextScale = summon.affixBaseScale * (1 + bonus.size);
+      if (Math.abs((summon.dmg || 0) - nextDamage) > 1e-9 || Math.abs((summon.scale || 1) - nextScale) > 1e-9) {
+        summon.dmg = nextDamage; summon.scale = nextScale;
+        recordDeveloperDiagnosticEvent('equipment-affix-colossus-recalculated', {
+          summonId: summon.id ?? null, summonSkillId: summon.skillId || null, itemLevelSources: bonus.itemLevels,
+          damageBonusPct: Math.round(bonus.damage * 1000) / 10, sizeBonusPct: Math.round(bonus.size * 1000) / 10,
+        }, 'debug');
+      }
+    }
   }
 
   // ------------------------------------------------------------------ skill mastery (1-1000, per skill)
@@ -633,7 +697,7 @@ export class Player extends Creature {
       if (!baseSk || baseSk.kind !== 'summon' || this.canUse(baseSk)) continue;
       const sk = applySkillMorph(baseSk, skillMorphFor(this, baseSk));
       const m = sk.m, L = this.skillLevel(baseSk), grow = m.grow ? Math.floor((L - 1) / 5) : 0, n = (m.n || 1) + grow;
-      const cap = (m.max || (m.dur ? 99 : (m.n || 1))) + grow; // the same cap createSummon enforces
+      const cap = (m.max || (m.dur ? 99 : (m.n || 1))) + grow + this.summonCapacityBonus(sk); // the same cap createSummon enforces
       if (mine.filter((c) => c.skillId === sk.id).length >= cap || mine.length + n > 40) continue;
       let tx = this.x + Math.cos(this.facing) * 1.2, ty = this.y + Math.sin(this.facing) * 1.2;
       if (m.sum === 'revive') {
@@ -733,8 +797,23 @@ export class Player extends Creature {
     const dl = depthLevel(this.world.depth || 1);
     this.gainMastery(sk.id, 4 * Math.pow(dl, 1.5) * (augmentable(sk) ? 0.15 : 1.2));
     const echo = (this.st.echoChance || 0) / 100 + (aug && aug.echo ? Math.min(0.6, 0.2 * aug.echo) : 0);
-    if (echo && !isMovementSkill(sk) && chance(echo) && sk.kind !== 'summon' && sk.kind !== 'buff') {
-      this.world.addHazard(new Timer(0.2, () => { if (!this.dead) { castSkill(this, sk, L, this.aim ? this.aim[0] : tx, this.aim ? this.aim[1] : ty, { echo: true, stunCooldown: effectiveCooldown }); floatText(this.x, this.y, 64, 'Echo!', '#ff80ff', 11); } }));
+    const echoCompatible = isEchoCompatible(sk);
+    if (echo && !echoCompatible) recordDeveloperDiagnosticEvent('equipment-affix-activation-rejected', {
+      affix: 'Echo', skillId: sk.id, capabilities: sk.capabilities?.tags || [],
+      reason: sk.capabilities?.movement ? 'movement ability' : sk.capabilities?.summoning ? 'summoning ability' : 'primary buff ability',
+    }, 'debug');
+    if (echo && echoCompatible && chance(echo)) {
+      const castWorld = this.world, castX = tx, castY = ty, castWorldEpoch = this._syncEchoWorldEpoch();
+      recordDeveloperDiagnosticEvent('equipment-affix-echo-scheduled', { skillId: sk.id, worldId: castWorld?.id || null, chance: echo }, 'info');
+      castWorld.addHazard(new Timer(0.2, () => {
+        const currentEpoch = this._syncEchoWorldEpoch();
+        if (this.dead || this.world !== castWorld || currentEpoch !== castWorldEpoch || castWorld.kind === 'town') {
+          recordDeveloperDiagnosticEvent('equipment-affix-echo-cancelled', { skillId: sk.id, reason: this.dead ? 'caster dead' : this.world !== castWorld || currentEpoch !== castWorldEpoch ? 'world changed' : 'town state' }, 'debug');
+          return;
+        }
+        castSkill(this, sk, L, castX, castY, { echo: true, stunCooldown: effectiveCooldown });
+        floatText(this.x, this.y, 64, 'Echo!', '#ff80ff', 11);
+      }));
     }
     this.moving = false;
     return true;
@@ -853,6 +932,7 @@ export class Player extends Creature {
   }
 
   _update(dt, timing) {
+    this._syncEchoWorldEpoch();
     const c = this.char, st = this.st;
     const recoveryStarted = profileStart();
     if (!this.dead && this.world?.map?.recoverEmbedded?.(this)) {

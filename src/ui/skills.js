@@ -39,8 +39,21 @@ function masteryHtml(sk, compact) {
     h += '<div class="dim" style="font-size:12px">Skills gain mastery when cast and (more) when their hits kill. Each level adds power; at 25, 100, 250, 500, 750 and 1000 the effects grow bigger and wilder.</div>';
     const aug = p.augFor(sk);
     if (aug) h += `<div style="margin-top:4px;font-size:12px">Ring augments: ${Object.entries(aug).map(([id, pw]) => `<b style="color:${elem(AUGMENTS[id].el).glow}">${AUGMENTS[id].name}</b> <span class="dim">(${pw.toFixed(2)})</span>`).join(', ')}</div>`;
+    h += summonAffixDetails(p, sk, aug);
   }
   return h;
+}
+
+function summonAffixDetails(player, skill, aug) {
+  if (!skill.capabilities?.summoning || !aug) return '';
+  const lines = [];
+  const capacity = player.summonCapacityBonus(skill);
+  if (capacity) lines.push(`Multiplicity: +${capacity} maximum summon capacity for this ability only.`);
+  if (aug.colossus) {
+    const bonus = player.summonColossusBonus(skill);
+    if (bonus.sources) lines.push(`Colossus: +${(bonus.damage * 100).toFixed(1)}% summon damage and +${(bonus.size * 100).toFixed(1)}% summon size (combined damage cap 25%).`);
+  }
+  return lines.map((line) => `<div class="dim" style="margin-top:3px;font-size:12px">${escapeHtml(line)}</div>`).join('');
 }
 
 export { SLOT_LABELS };
@@ -288,6 +301,7 @@ export function skillTooltip(sk) {
     h += `<div style="margin-top:5px">${masteryHtml(effSk, true)}</div>`;
     const aug = p.augFor(effSk);
     if (aug) h += `<div style="margin-top:3px;font-size:12px">Ring augments: ${Object.entries(aug).map(([id, pw]) => `<b style="color:${elem(AUGMENTS[id].el).glow}">${AUGMENTS[id].name}</b> <span class="dim">(${pw.toFixed(2)})</span>`).join(', ')}</div>`;
+    h += summonAffixDetails(p, effSk, aug);
   }
   h += `<div class="dim" style="font-size:11.5px;margin-top:4px">Synergy: +1.5% dmg per point in ${escapeHtml(CLASSES[sk.classId].trees[sk.tree])} (x${p.synergy(sk).toFixed(2)})</div>`;
 
