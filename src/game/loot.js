@@ -5,7 +5,7 @@ import { isoX, isoY, camera } from '../core/view.js';
 import { sfx } from '../core/audio.js';
 import { spawn, glowSprite, floatText, addLight, elem } from '../gfx/vfx.js';
 import { replacementIcon } from '../core/replacementart.js';
-import { pixelSprite, gemIcon, goldIcon, ringIcon } from '../gfx/pixelart.js';
+import { pixelSprite, gemIcon, goldIcon, ringIcon, hasPixelSprite } from '../gfx/pixelart.js';
 import { rollItem, rollGem, itemName, itemColor, goldPile, goldScale, MATERIALS, GEMS, potionItem, EQUIPMENT_TIERS, EQUIPMENT_TIER_COLORS, equipmentTierOf, equipmentTierAtDepth, equipmentTierAtIlvl, equipmentTierUnlock, tierOf } from '../data/items.js';
 import { potionIcon } from '../core/assets.js';
 import { artIcon } from '../core/classart.js';
@@ -16,7 +16,7 @@ import { depthLevel } from '../data/depth.js';
 import { sheetIcon } from '../gfx/notation.js';
 import { filterPasses, labelFilterPasses, shouldSuppressPotionLabelForCapacity } from './lootfilter.js';
 import { rollSigil, SIGILS } from '../data/items.js';
-import { equipmentArtworkRecord, equipmentArtworkFallback, requestEquipmentArtwork } from '../data/equipment-artwork.mjs';
+import { equipmentArtworkRecord, requestEquipmentArtwork } from '../data/equipment-artwork.mjs';
 import { maybeAccountRelic } from './reliquary.js';
 import { heresyAllows } from './heresies.js';
 import { keyChance } from './unbound.js';
@@ -47,6 +47,43 @@ export function rollGroundSigil(world = G.world, fallbackDepth = world?.depth ||
 }
 
 const ORB_COLOR = { orb_hp: '#ff2a2a', orb_mp: '#3a6aff', orb_rejuv: '#c040ff', orb_fury: '#ffa020' };
+const EQUIPMENT_FALLBACK_SPRITE = Object.freeze({ weapon: 'sword', offhand: 'shield', head: 'helm', body: 'armor', hands: 'gloves', legs: 'legs', feet: 'boots' });
+function categoryEquipmentIcon(item, size, material) {
+  const key = `equipment-category-fallback|${item.slot}|${material}|${size}`;
+  let canvas = iconCache.get(key);
+  if (canvas) return canvas;
+  canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d'), scale = size / 48;
+  ctx.save(); ctx.scale(scale, scale); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const dark = '#171216', shade = '#46352a';
+  ctx.fillStyle = dark; ctx.strokeStyle = '#171014'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  if (item.slot === 'shoulders') {
+    ctx.moveTo(5, 14); ctx.lineTo(16, 9); ctx.lineTo(23, 16); ctx.lineTo(18, 30); ctx.lineTo(7, 28); ctx.closePath();
+    ctx.moveTo(43, 14); ctx.lineTo(32, 9); ctx.lineTo(25, 16); ctx.lineTo(30, 30); ctx.lineTo(41, 28); ctx.closePath();
+  } else if (item.slot === 'bracers') {
+    ctx.roundRect(9, 11, 12, 27, 4); ctx.roundRect(27, 11, 12, 27, 4);
+  } else if (item.slot === 'belt') {
+    ctx.roundRect(5, 17, 38, 14, 4);
+  } else if (item.slot === 'cloak') {
+    ctx.moveTo(15, 8); ctx.lineTo(33, 8); ctx.lineTo(42, 37); ctx.lineTo(25, 32); ctx.lineTo(7, 37); ctx.closePath();
+  } else if (item.slot === 'trinket') {
+    ctx.moveTo(24, 7); ctx.lineTo(39, 17); ctx.lineTo(35, 36); ctx.lineTo(24, 42); ctx.lineTo(13, 36); ctx.lineTo(9, 17); ctx.closePath();
+  } else {
+    ctx.moveTo(11, 10); ctx.lineTo(37, 10); ctx.lineTo(41, 35); ctx.lineTo(24, 41); ctx.lineTo(7, 35); ctx.closePath();
+  }
+  ctx.fill(); ctx.stroke(); ctx.fillStyle = material; ctx.strokeStyle = shade; ctx.lineWidth = 1.5;
+  if (item.slot === 'belt') {
+    ctx.fillRect(20, 18, 8, 12); ctx.strokeRect(20, 18, 8, 12); ctx.fillStyle = '#bea466'; ctx.fillRect(22, 21, 4, 6);
+  } else if (item.slot === 'cloak') {
+    ctx.beginPath(); ctx.moveTo(17, 12); ctx.lineTo(31, 12); ctx.lineTo(35, 32); ctx.lineTo(25, 28); ctx.lineTo(13, 32); ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if (item.slot === 'trinket') {
+    ctx.beginPath(); ctx.arc(24, 24, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#d8c18a'; ctx.beginPath(); ctx.arc(24, 24, 3, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.moveTo(24, 13); ctx.lineTo(33, 20); ctx.lineTo(30, 31); ctx.lineTo(24, 35); ctx.lineTo(18, 31); ctx.lineTo(15, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore(); iconCache.set(key, canvas); return canvas;
+}
 const ORB_ICON = {
   orb_hp: ['orb_hp', null], orb_mp: ['orb_mp', null],
   orb_rejuv: ['orb_hp', { colorize: [282, 0.95] }], orb_fury: ['orb_hp', { colorize: [35, 0.95] }],
@@ -432,6 +469,7 @@ export function trinketIcon(item, size = 48) {
 }
 /** Inventory icon canvas for any item. */
 export function itemIcon(item, size = 48) {
+  if (!item || typeof item !== 'object') return pixelSprite('sword', {}, 4);
   if (item.type === 'gem' && GEMS[item.gem].sigil) return sigilIcon(item.tier, size);
   if (item.type === 'gem') return gemIcon(item.gem, GEMS[item.gem].color, item.tier, size);
   if (item.type === 'potion') return potionIcon(item.color || item.kind, size);
@@ -439,9 +477,9 @@ export function itemIcon(item, size = 48) {
   if (item.type === 'banner_kit') return bannerKitIcon(size);
   const equipmentTier = equipmentTierOf(item);
   const artwork = item.artId && equipmentArtworkRecord(item.artId);
-  const fallbackArtwork = item.artId && equipmentArtworkFallback(item.artId);
-  if (item.slot === 'ring' && !artwork) return ringIcon(MATERIALS[item.tier].color, elem((AUGMENTS[(item.aug && item.aug[0] || {}).id] || {}).el || 'arcane').glow, equipmentTier, size);
-  if (item.slot === 'trinket' && !artwork && fallbackArtwork?.renderer === 'trinket-medallion') return trinketIcon(item, size);
+  const material = MATERIALS[clamp(Number.isFinite(Number(item.tier)) ? Math.floor(Number(item.tier)) : 0, 0, MATERIALS.length - 1)] || MATERIALS[0];
+  if ((item.slot === 'ring' || item.slot === 'necklace') && !artwork) return ringIcon(material.color, elem((AUGMENTS[(item.aug && item.aug[0] || {}).id] || {}).el || 'arcane').glow, equipmentTier, size);
+  if (item.slot === 'trinket' && !artwork) return trinketIcon(item, size);
   if (item.art) { const a = artIcon(item, size); if (a) return a; }
   { const g = gearIcon(item, size) || heldIcon(item, size); if (g) return g; } // body/head gear art, the held weapon designs
   const key = artwork ? `equipment-art|${item.artId}|${size}` : `${item.icon}|${item.tier}|${equipmentTier}|${item.base}|${size}`;
@@ -459,12 +497,22 @@ export function itemIcon(item, size = 48) {
       return c;
     }
   }
-  const mat = MATERIALS[item.tier].color;
+  // Registered jewelry art is lazy-loaded; use the existing jewelry renderer
+  // while its image is pending or unavailable instead of asking pixelart for a
+  // legacy "ring" sprite (which was never part of that atlas).
+  if (item.slot === 'ring' || item.slot === 'necklace')
+    return ringIcon(material.color, elem((AUGMENTS[(item.aug && item.aug[0] || {}).id] || {}).el || 'arcane').glow, equipmentTier, size);
+  const mat = material.color;
   const gearTier = equipmentTier;
   const pal = { m: mat, w: '#ffffff', b: item.icon === 'shield' ? '#5a2a1a' : '#5a3a20', g: gearTier >= 4 ? '#ffd040' : '#b08a3a', c: gearTier >= 2 ? EQUIPMENT_TIER_COLORS[gearTier] : '#8a6a40', e: '#ff4040', k: '#101010' };
   if (item.icon === 'orb') { pal.c = mat; pal.e = '#c060ff'; }
   if (item.icon === 'staff' || item.icon === 'wand') { pal.c = EQUIPMENT_TIER_COLORS[equipmentTier] || '#ffffff'; pal.b = '#6a4a2a'; pal.e = '#ffffff'; }
-  c = replacementIcon('item_' + item.icon, size, mat) || pixelSprite(item.icon, pal, 4);
+  if (!hasPixelSprite(item.icon) && !EQUIPMENT_FALLBACK_SPRITE[item.slot]) {
+    c = categoryEquipmentIcon(item, size, mat);
+  } else {
+    const sprite = hasPixelSprite(item.icon) ? item.icon : EQUIPMENT_FALLBACK_SPRITE[item.slot];
+    c = replacementIcon(typeof item.icon === 'string' ? 'item_' + item.icon : '', size, mat) || pixelSprite(sprite, pal, 4);
+  }
   iconCache.set(key, c);
   return c;
 }

@@ -272,7 +272,7 @@ export function createTowerRun(world, gen, biome, onSuccess) {
     world.creatures = world.creatures.filter((c) => c === p || pets.includes(c));
     // the hero's own effects that ride with him (orbits, whirls, auras, zones that follow) come up; the rest stay below,
     // and the rope layer is made again on the roof for its climbers
-    world.hazards = world.hazards.filter((h) => h.src && h.src.team === 'player' && !h.src.dead && (h.follow || h instanceof Orbit || h instanceof Whirl || h instanceof AuraFx));
+    world.retainHazards((h) => h.src && h.src.team === 'player' && !h.src.dead && (h.follow || h instanceof Orbit || h instanceof Whirl || h instanceof AuraFx));
     world.towerRopeLayer = null; world.corpses.length = 0; tw.ropes.length = 0;
     clearVfx();
     tw.roof = true; run.phase = 'top';

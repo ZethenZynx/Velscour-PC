@@ -294,7 +294,7 @@ export function createCaveRun(world, gen, biome, onSuccess) {
       [p.x, p.y] = cv.arrive; p.path = null; p.moveTarget = null; p.attackTarget = null; p.interact = null; p.lootTarget = null;
       for (const s of pets) { [s.x, s.y] = map.randomNear(p.x, p.y, 1.6); s.aggro = null; s.foe = null; s.nav = null; s.fol = null; }
       for (const c of world.creatures) if (c.team === 'enemy' && c.awake && Math.hypot(c.x - cv.notchIn[0], c.y - cv.notchIn[1]) < 14) { c.awake = false; c.aggro = null; }
-      world.hazards = world.hazards.filter((h) => h.keep || h.fadeLayer || !h.o);
+      world.retainHazards((h) => h.keep || h.fadeLayer || !h.o);
       map.flowFrom = [-9, -9];
       run.phase = 'climb';
       cr.frame(0, true);

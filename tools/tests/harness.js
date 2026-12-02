@@ -34,7 +34,7 @@ async function openGame({ width = 1280, height = 720, mobile = false, intro = fa
   // Still runs real browser ES modules at BASE_URL (including a Pages subpath).
   if (process.env.TEST_FROM_DISK === '1') {
     const root = path.resolve(__dirname, '../..'), base = new URL(BASE_URL);
-    const mime = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json' };
+    const mime = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.html': 'text/html', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json' };
     await page.route(base.origin + '/**', async (route) => {
       let pathname = decodeURIComponent(new URL(route.request().url()).pathname);
       const prefix = base.pathname.replace(/\/$/, '');

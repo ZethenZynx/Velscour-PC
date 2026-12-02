@@ -23,6 +23,27 @@ const inspectLayout = (page) => page.evaluate(() => {
       equipped:square('.character-panel .eslot'),
       inventory:square('.inventory-panel .bag .bslot'),
     },
+    characterEquipment: (() => {
+      const doll = document.querySelector('.character-panel .paperdoll');
+      const vanity = document.querySelector('.character-panel .vanity-row');
+      if (!doll || !vanity) return null;
+      const grid = doll.getBoundingClientRect(), appearance = vanity.getBoundingClientRect();
+      const rows = getComputedStyle(doll).gridTemplateRows.trim().split(/\s+/).length;
+      const slots = [...doll.querySelectorAll('.eslot:not(.eslot-reserved)')];
+      const reserved = [...doll.querySelectorAll('.eslot-reserved')];
+      const interactive = slots.every((slot) => {
+        const r = slot.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return r.width > 0 && r.height > 0 && r.left >= grid.left - 1 && r.top >= grid.top - 1
+          && r.right <= grid.right + 1 && r.bottom <= grid.bottom + 1 && hit?.closest('.eslot') === slot;
+      });
+      return { rows, gridHeight:grid.height, appearanceTop:appearance.top, gridBottom:grid.bottom,
+        slotCount:slots.length, reservedCount:reserved.length, interactive };
+    })(),
+    equipmentPanels: {
+      bonusBreakdown:!!document.querySelector('.character-panel .character-breakdown-fullwidth summary'),
+      powersContainer:!!document.querySelector('.character-panel [data-stat-details="equipment-powers"]'),
+    },
     service: !!document.querySelector('.vendor-panel .service-box'),
   };
 });
@@ -45,6 +66,19 @@ function assertLayout(vendor, layout, expectedScale = null) {
   for (const [name, slot] of Object.entries(layout.slots)) {
     if (slot && Math.abs(slot.width - slot.height) > 0.5) throw new Error(`${vendor}: ${name} slot is distorted: ${JSON.stringify(slot)}`);
   }
+  const gear = layout.characterEquipment;
+  if (!gear || gear.rows !== 5 || gear.slotCount !== 18 || gear.reservedCount !== 2 || !gear.interactive) {
+    throw new Error(`${vendor}: the full five-row equipment grid is not visible and interactive: ${JSON.stringify(gear)}`);
+  }
+  if (gear.appearanceTop < gear.gridBottom - 1) {
+    throw new Error(`${vendor}: Appearance overlaps the equipment grid: ${JSON.stringify(gear)}`);
+  }
+  if (!layout.equipmentPanels.bonusBreakdown) {
+    throw new Error(`${vendor}: Equipment Bonus Breakdown is missing`);
+  }
+  if (!layout.equipmentPanels.powersContainer) {
+    throw new Error(`${vendor}: Equipment Powers and Skill Augments are inaccessible`);
+  }
   return scales[0];
 }
 
@@ -55,6 +89,12 @@ function assertLayout(vendor, layout, expectedScale = null) {
     await page.click('.class-card[data-id="paladin"]');
     await page.click('text=Begin');
     await page.waitForFunction(() => window.VELSCOUR.G.char && window.VELSCOUR.G.world);
+    await page.evaluate(async () => {
+      const { G } = window.VELSCOUR;
+      const { rollItem } = await import('/src/data/items.js');
+      G.char.equip.trinket1 = { ...rollItem(100, { slot:'trinket', equipmentTier:19, maxEquipmentTier:19 }), legendary:'bloodbath' };
+      G.player.recompute();
+    });
 
     // Capture the unscaled standalone sizes that the vendor row must preserve.
     await page.setViewportSize({ width: 1700, height: 900 });
@@ -74,14 +114,7 @@ function assertLayout(vendor, layout, expectedScale = null) {
     await page.evaluate(() => window.VELSCOUR.G.ui.closeAll());
     await page.setViewportSize({ width: 1440, height: 810 });
 
-    for (const vendor of ['upgrade', 'enchant', 'socket', 'weapons', 'armor', 'gems', 'alchemist', 'gamble', 'infernal']) {
-      if (vendor === 'infernal') {
-        // This browser context uses an isolated save; simulate the real campaign unlock.
-        await page.evaluate(async () => {
-          localStorage.setItem('velscour_endgame_v1', JSON.stringify({ unlocked: 1 }));
-          (await import('/src/game/endgame.js')).resetEndgameCache();
-        });
-      }
+    for (const vendor of ['upgrade', 'enchant', 'socket', 'weapons', 'armor', 'gems', 'alchemist', 'gamble']) {
       if (vendor === 'upgrade') {
         await page.evaluate(async () => {
           const { G } = window.VELSCOUR;

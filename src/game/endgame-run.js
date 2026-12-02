@@ -95,6 +95,19 @@ export function endgameRunResumeCandidate(activeRun, depth, biomeId) {
   return activeRun;
 }
 
+function retainWorldHazards(world, predicate) {
+  if (typeof world?.retainHazards === 'function') return world.retainHazards(predicate);
+  const hazards = Array.isArray(world?.hazards) ? world.hazards : [];
+  const retained = [];
+  for (const hazard of hazards) {
+    if (predicate(hazard)) { retained.push(hazard); continue; }
+    if (hazard?.world === world) hazard.world = null;
+    if (world?.lifecycle) world.lifecycle.hazardsRemoved = (world.lifecycle.hazardsRemoved || 0) + 1;
+  }
+  if (world && Array.isArray(world.hazards)) world.hazards = retained;
+  return retained;
+}
+
 /** Discard an Endgame attempt after death without touching collected character data. */
 export function abandonEndgameRunAfterDeath(character, world) {
   const run = world?.endgameRun;
@@ -107,8 +120,10 @@ export function abandonEndgameRunAfterDeath(character, world) {
   // earned progression and account storage are not touched.
   for (const loot of [...(world.loot || [])]) world.removeLoot?.(loot);
   for (const creature of [...(world.creatures || [])]) if (creature?.team === 'enemy') world.remove?.(creature);
-  for (const hazard of world.hazards || []) { hazard.dead = true; hazard.world = null; }
-  if (world.hazards) world.hazards.length = 0;
+  retainWorldHazards(world, (hazard) => {
+    hazard.dead = true;
+    return false;
+  });
   world.endgameMagnetQueue = null;
   world.endgameMagnetQueueCursor = 0;
   world.endgameCompletionApplied = false;
@@ -632,14 +647,11 @@ export function finalizeEndgameWorld(world) {
     for (const creature of [...(world.creatures || [])]) {
       if (creature?.team === 'enemy') world.remove?.(creature);
     }
-    const hazards = world.hazards || [];
-    for (let i=hazards.length-1;i>=0;i--) {
-      const hazard=hazards[i];
-      if ((hazard?.team || hazard?.src?.team || hazard?.owner?.team) !== 'enemy') continue;
-      hazard.dead = true; hazard.world = null;
-      hazards.splice(i,1);
-      if (world.lifecycle) world.lifecycle.hazardsRemoved = (world.lifecycle.hazardsRemoved || 0) + 1;
-    }
+    retainWorldHazards(world, (hazard) => {
+      if ((hazard?.team || hazard?.src?.team || hazard?.owner?.team) !== 'enemy') return true;
+      hazard.dead = true;
+      return false;
+    });
     world.endgameCompletionFinalized = true;
   }
   world.endgameLootMagnetActive = true;

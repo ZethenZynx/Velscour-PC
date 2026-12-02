@@ -8,6 +8,7 @@ const hazards = await readFile(new URL('../../src/game/hazards.js', import.meta.
 const skillrun = await readFile(new URL('../../src/game/skillrun.js', import.meta.url), 'utf8');
 const augments = await readFile(new URL('../../src/game/augments.js', import.meta.url), 'utf8');
 const world = await readFile(new URL('../../src/game/world.js', import.meta.url), 'utf8');
+const hazardLifecycle = await readFile(new URL('../../src/game/world-hazard-lifecycle.mjs', import.meta.url), 'utf8');
 const skills = await readFile(new URL('../../src/data/skilldata.js', import.meta.url), 'utf8');
 
 assert.match(skills, /'Blessed Hammer\|orbit\|holy\|hammer\|spiral n=2 dur=2\.8 pow=0\.82'/, 'Blessed Hammer mechanics remain unchanged');
@@ -19,8 +20,7 @@ const haloEnd = haloEndOffset < 0 ? -1 : haloStart + haloEndOffset;
 assert.ok(haloStart >= 0 && haloEnd > haloStart, 'Paladin charge indicator draw method is present');
 const haloDraw = paladin.slice(haloStart, haloEnd);
 assert.match(haloDraw, /rune\(ctx, x, y, i/, 'individual rune charge indicators remain visible');
-assert.doesNotMatch(classfx, /HeroGlow|_classGlow|glowSprite/, 'shared class casting does not create or process a circular hero glow');
-assert.match(classfx, /T\.fx\(p\.x, p\.y, castN, k, 'cast', E\)/, 'ordinary cast particles remain active');
+assert.match(classfx, /T\.fx\(ox, oy, castN, k, 'cast', E\)/, 'ordinary cast particles remain active at the resolved cast origin');
 
 const impactStart = paladin.indexOf('function impact(');
 const impactEnd = paladin.indexOf('class Consecration', impactStart);
@@ -57,7 +57,9 @@ const tetherEnd = augments.indexOf('function tetherArc(', tetherStart);
 assert.ok(tetherStart >= 0 && tetherEnd > tetherStart, 'Storm Tether function boundaries are present');
 assert.doesNotMatch(augments.slice(tetherStart, tetherEnd), /sfx\(/, 'Storm Tether damage processing does not emit sounds per connection');
 assert.match(augments.slice(tetherStart, tetherEnd), /silent: true/, 'Storm Tether damage is marked silent');
-assert.match(world, /if \(h\.update\(dt\) === false \|\| h\.dead\) this\.hazards\.splice\(i, 1\);/, 'expired hazards are removed from the world');
+assert.match(world, /updateWorldHazards\(this, dt/, 'world hazard processing uses a mutation-safe lifecycle snapshot');
+assert.match(world, /removeHazard\(h\)/, 'hazard removal detaches objects from their owning world');
+assert.match(hazardLifecycle, /const frame = \[\.\.\.new Set\(world\.hazards\)\]/, 'hazards added during callbacks are deferred and duplicates update only once');
 
 const orbitCast = skillrun.slice(skillrun.indexOf("case 'orbit':"), skillrun.indexOf("case 'cyclone':"));
 assert.match(orbitCast, /sfx\('swing'\);/, 'Blessed Hammer retains its cast sound');

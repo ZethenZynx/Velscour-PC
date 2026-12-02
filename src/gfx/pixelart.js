@@ -879,8 +879,14 @@ b...........w..
 
 // Parsed sprite grids
 const parsed = {};
+/** True only for a complete, registered pixel sprite name. */
+export function hasPixelSprite(name) { return typeof name === 'string' && Object.prototype.hasOwnProperty.call(SPRITES, name); }
 function parse(name) {
   if (parsed[name]) return parsed[name];
+  // Older saves and imported creatures may carry a sprite name removed from a
+  // later build. Keep the renderer usable while callers select a more specific
+  // category fallback where one exists.
+  if (!hasPixelSprite(name)) name = 'skeleton';
   const rows = SPRITES[name].replace(/^\n/, '').split('\n');
   const w = Math.max(...rows.map((r) => r.length));
   const grid = rows.map((r) => r.padEnd(w, '.'));
@@ -908,6 +914,7 @@ const cache = new Map();
  * opts.flash => solid white silhouette, opts.dark => corpse tint
  */
 export function pixelSprite(name, pal = {}, scale = 4, opts = null) {
+  if (!hasPixelSprite(name)) name = 'skeleton';
   const key = name + '|' + JSON.stringify(pal) + '|' + scale + (opts ? JSON.stringify(opts) : '');
   let c = cache.get(key);
   if (c) return c;

@@ -2469,7 +2469,7 @@ body.portrait #panels.vendor-trio-uniform {
 #panels.vendor-trio-uniform .bag { grid-template-columns: repeat(10, 44px) !important; grid-auto-rows: 44px !important; }
 #panels.vendor-trio-uniform .vendor-panel .shop-grid { grid-template-columns: repeat(8, 44px) !important; grid-auto-rows: 44px !important; }
 #panels.vendor-trio-uniform .character-panel .paperdoll {
-  grid-template-columns: repeat(4, 52px) !important; grid-template-rows: repeat(4, 52px) !important; gap: 6px !important;
+  grid-template-columns: repeat(4, 52px) !important; grid-template-rows: repeat(5, 52px) !important; gap: 6px !important;
 }
 #panels.vendor-trio-uniform .character-panel .vslot { width: 52px !important; height: 52px !important; }
 

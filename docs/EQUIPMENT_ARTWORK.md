@@ -10,7 +10,11 @@ Rings have one distinct design per rarity tier, moving from a plain band through
 
 ## Other equipment categories
 
-Shoulders, bracers, belts, cloaks, and trinkets use the existing class/catalog artwork when available and the game's category-specific item icon rendering otherwise. The centralized registry in `src/data/equipment-artwork.mjs` parses stable category, theme, material, rarity, and variant IDs and provides a renderer contract for every supported category. Dedicated art collections for these categories are deferred; a missing dedicated bitmap must continue to render a functional category-appropriate icon.
+Equipment without a registered bitmap uses existing class/catalog art when available and a temporary category-specific fallback otherwise. The centralized registry in `src/data/equipment-artwork.mjs` parses stable category, theme, material, rarity, and variant IDs. The completion checklist is `assets/equipment/completion-progress.json`; it tracks desired coverage, generation failures, temporary icons, and future work. Original generation is preferred, using transparent 3×3 sheets and the approved Thunderstone Advance / original Thunderstone / Numenera art direction. Reviewed licensed collections were not suitable, so none were integrated. Artwork counts are coverage targets and do not justify near-duplicate designs.
+
+## Outstanding artwork coverage
+
+The target is 122 sheets / 1,098 dedicated icons: two class-themed sheets for shoulders, bracers, and belts for each of 19 classes; two universal cloak sheets; two universal necklace sheets; and four universal trinket sheets. The two released necklace sheets (18 icons) are complete. Six candidate generation attempts have been rejected across three sheet slots; none were extracted or shipped. Current coverage status is 2 complete sheets / 18 complete icons, 3 rejected sheet slots, and 117 pending sheets / 1,080 pending icons. Original generation remains first priority; compatible licensed assets may be considered only after generation is exhausted or unavailable. Category fallbacks are temporary.
 
 ## Adding future artwork
 

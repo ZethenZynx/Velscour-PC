@@ -1944,7 +1944,7 @@ export function removeShrinePhoenixCompanions(player, world = player?.world, rea
     if (!creature.shrinePhoenixCompanion || creature.owner !== player || creature.dead) continue;
     creature.dead = true; removed++;
     if (creature.shrinePhoenixInstanceId) removedIds.add(creature.shrinePhoenixInstanceId);
-    if (Array.isArray(world.hazards)) world.hazards = world.hazards.filter((hazard) => hazard.src !== creature);
+    if (Array.isArray(world.hazards)) world.retainHazards((hazard) => hazard.src !== creature);
     recordDeveloperDiagnosticEvent('shrine-phoenix-removed', {
       instanceId: creature.shrinePhoenixInstanceId || null, reason,
       remainingDuration: Math.max(0, (creature.life || 0) - (creature.lifeT || 0)),

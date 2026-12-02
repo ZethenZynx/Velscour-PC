@@ -68,6 +68,15 @@ function bloodOf(c) {
 export function hit(src, tgt, amount, el = 'phys', o = {}) {
   // Reject NaN as well as non-positive hits. NaN HP never reaches the death check.
   if (!tgt || tgt.dead || tgt.invuln > 0 || !(amount > 0)) return 0;
+  // A delayed projectile can retain a reference after a transition or despawn.
+  // Such impacts must not mutate an entity in a detached/previous world.
+  const sourceWorld = src?.owner?.world || src?.world || null;
+  if (tgt.world && sourceWorld && tgt.world !== sourceWorld) return 0;
+  if (!tgt.world && tgt.team !== 'player') {
+    const candidateWorld = sourceWorld || G.world;
+    if (candidateWorld?.creatures && !candidateWorld.creatures.includes(tgt)) return 0;
+    if (candidateWorld?.creatures?.includes(tgt)) tgt.world = candidateWorld;
+  }
   // Infinite Endgame guardians are objective-gated; even forced/incidental hits
   // cannot damage them before the finite enemy-forces target activates the fight.
   if (tgt.endgameBossDormant) return 0;
@@ -606,7 +615,7 @@ export function kill(tgt, src, info = {}) {
   if (tgt.isPlayer) { tgt.hp = 0; tgt.die(src, info); return; }
   tgt.dead = true;
   tgt.hp = 0;
-  const world = tgt.world;
+  const world = tgt.world || src?.owner?.world || src?.world || (G.world?.creatures?.includes(tgt) ? G.world : null);
   const worldAffixes = new Set(Array.isArray(world && world.dungeonAffixes) ? world.dungeonAffixes : []);
   const heresyIds = world?.heresy?.ids || [];
   if (tgt.team === 'enemy' && heresyIds.includes('death_echo') && !tgt.heresyEchoed && chance(0.18)) {
@@ -743,7 +752,8 @@ export function kill(tgt, src, info = {}) {
   // elite death affix
   if (tgt.affixes && tgt.affixes.includes('fiery')) {
     explosionFx(tgt.x, tgt.y, 1.6, 'fire', 'explosion');
-    if (world.player && Math.hypot(world.player.x - tgt.x, world.player.y - tgt.y) < 1.8) hit(tgt, world.player, tgt.dmg * 1.5, 'fire', {});
+    const nearbyPlayer = world?.player;
+    if (nearbyPlayer && Math.hypot(nearbyPlayer.x - tgt.x, nearbyPlayer.y - tgt.y) < 1.8) hit(tgt, nearbyPlayer, tgt.dmg * 1.5, 'fire', {});
   }
   if (tgt.split && tgt.scale > 0.6 && tgt.spawnChild) { tgt.spawnChild(); tgt.spawnChild(); }
   if (byPlayer && world) {

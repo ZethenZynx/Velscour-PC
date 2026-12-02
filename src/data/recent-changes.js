@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-02",
+    "title": "Fix equipment icons, combat deaths, hazard updates, and vendor layouts",
+    "summary": "Keep delayed hits from damaging detached cross-world enemies, make lethal enemy effects safe after world detachment, resolve equipment icons through valid category fallbacks while artwork loads, snapshot hazard updates and route cleanup through world lifecycle methods, and restore the complete five-row equipment grid during vendor interactions."
+  },
+  {
+    "date": "2026-12-02",
     "title": "Complete the equipment tier and legendary trinket overhaul",
     "summary": "Use Tier 1–20 profiles for all equipment, add 20 ring and 18 necklace artworks, class-weighted legendary trinkets for all 19 classes, accurate gear comparisons, empty-slot silhouettes, one Enchanter stat, and backup-gated recovery of legacy gear and socket contents."
   },

@@ -16,6 +16,7 @@ import { sheerUpdate } from './sheer.js';
 import { developerRecordingActive, recordDeveloperEvent } from '../core/developer-session.js';
 import { ensureAccessibleChest } from '../core/interactable-hit.js';
 import { isEndgameForce, registerEndgameForceSpawn, finishEndgameLootMagnetAccounting } from './endgame-run.js';
+import { updateWorldHazards } from './world-hazard-lifecycle.mjs';
 
 const CELL = 2;
 const LOOT_CELL = 8;
@@ -156,11 +157,26 @@ export class World {
     return c;
   }
   addHazard(h) {
+    if (!h || typeof h.update !== 'function') throw new TypeError('World hazards must implement update(dt).');
+    if (this.hazards.includes(h)) return h;
     if (this.endgameCompletionSafe && (h?.team || h?.src?.team || h?.owner?.team) === 'enemy') {
       h.dead = true; h.world = null; h.endgameCompletionSuppressed = true;
       return h;
     }
     h.world = this; this.hazards.push(h); if (developerRecordingActive()) this.lifecycle.hazardsCreated++; return h;
+  }
+  removeHazard(h) {
+    const index = this.hazards.indexOf(h);
+    if (index !== -1) {
+      this.hazards.splice(index, 1);
+      if (developerRecordingActive()) this.lifecycle.hazardsRemoved++;
+    }
+    if (h?.world === this) h.world = null;
+    return h;
+  }
+  retainHazards(predicate) {
+    for (const hazard of [...this.hazards]) if (!predicate(hazard)) this.removeHazard(hazard);
+    return this.hazards;
   }
   addLoot(l) {
     // A newly generated world can receive transferred rewards before setWorld
@@ -538,14 +554,7 @@ export class World {
     if (profiling) profileRecord('doorUpdate', profileEnd(doorStart));
     if (profiling) profileRecord('ai', profileEnd(aiStart));
     const hazardStart = profiling ? profileStart() : 0;
-    for (let i = this.hazards.length - 1; i >= 0; i--) {
-      const h = this.hazards[i];
-      if (h.update(dt) === false || h.dead) {
-        this.hazards.splice(i, 1); if (developerRecordingActive()) this.lifecycle.hazardsRemoved++;
-        if (h.world === this) h.world = null;
-      }
-      else if (h.o && h.o.aug) augHazard(h, dt);
-    }
+    updateWorldHazards(this, dt, { isRecording: developerRecordingActive, onAugment: augHazard });
     if (profiling) profileRecord('hazard', profileEnd(hazardStart));
     collisionStart = profiling ? profileStart() : 0;
     this.separate();
