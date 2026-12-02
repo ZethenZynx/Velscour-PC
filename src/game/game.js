@@ -1897,7 +1897,10 @@ export const game = {
     if (biome.sea) {   // the scenario is picked now, so its fleet's models and its own monsters' art load with the rest
       const c = G.char, sc = pickSeaVariant(G.contactTravel ? c?.seaVariant : c?.seaVariant, c?.lastSeaVariant, c?.seaSeen || {});
       G.seaNext = sc.id;
-      return Promise.all([loadFleet([...(sc.fleet || []), 'longboat', 'cutter', 'brig']), preloadTownSheets(['05_road_guard', '25_royal_heir', '41_friar']), sc.art ? loadArtFor(sc.art) : null]);
+      return Promise.all([loadFleet([...(sc.fleet || []), 'longboat', 'cutter', 'brig'], {
+        biomeId: biome.id, variantId: sc.id, depth: Number(G.char?.depth) || null,
+        mode: G.contactTravel ? 'contact-travel' : Number(G.char?.depth) > FINAL_DEPTH ? 'infinite-endgame' : 'campaign',
+      }), preloadTownSheets(['05_road_guard', '25_royal_heir', '41_friar']), sc.art ? loadArtFor(sc.art) : null]);
     }
     if (biome.cave) { G.caveNext = G.caveVariant ?? Math.floor(Math.random() * CAVE_VARIANTS.length); return loadCave3D(G.caveNext); } // three.js and this cave's textures
     if (biome.id === 'throne') return Promise.all([loadBiomeArt(biome), loadVelscourThrone()]); // his recoloured throne
@@ -1995,8 +1998,9 @@ export const game = {
         failure = e;
         c.nextBiome = biome.id;
         recordDeveloperDiagnosticEvent('dungeon-entry-failed', {
-          ...entryDetails('required-assets'),
-          stage: 'required-assets', mode: depth > FINAL_DEPTH ? 'infinite-endgame' : 'campaign',
+          ...entryDetails(e?.dungeonEntryContext?.stage || 'required-assets'),
+          ...(e?.dungeonEntryContext || {}),
+          stage: e?.dungeonEntryContext?.stage || 'required-assets', mode: depth > FINAL_DEPTH ? 'infinite-endgame' : 'campaign',
           depth, biome: biome.id, greed: greedOf(c), affixes: [...(c.nextAffixes || [])],
           message: String(e?.message || e || 'Unknown dungeon asset loading failure').slice(0, 500),
         }, 'error');

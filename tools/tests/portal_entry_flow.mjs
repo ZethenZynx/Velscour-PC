@@ -60,7 +60,8 @@ assert.ok(enter.indexOf('await warmLevelArt(w)') < campaignClear, 'campaign prog
 assert.match(enter, /const transition = new Promise\(\(resolve\) => setTimeout/);
 assert.match(enter, /const entered = !failure && !!activeDungeonWorld && G\.world === activeDungeonWorld;/);
 assert.match(enter, /resolve\(entered\)/);
-assert.match(enter, /stage: 'required-assets'/);
+assert.match(enter, /stage: e\?\.dungeonEntryContext\?\.stage \|\| 'required-assets'/, 'asset failures preserve specific runtime module diagnostics when present');
+assert.match(enter, /\.\.\(e\?\.dungeonEntryContext \|\| \{\}\)/, 'asset failures retain module URL, build identity, HTTP status, and retry details');
 assert.match(enter, /stage: 'generation'/);
 assert.match(enter, /stage: 'entry-handoff'/);
 assert.match(enter, /recordDeveloperDiagnosticEvent\('dungeon-entry-failed'/);

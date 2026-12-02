@@ -10,6 +10,9 @@ import { G } from '../state.js';
 import { camera, HW, HH } from '../core/view.js';
 import { enemyImage } from '../core/enemyart.js';
 import { OX, OY, WL, LV } from '../world/seaship.js';
+import { GAME_BUILD_ID } from '../data/build-version.js';
+import { recordDeveloperEvent } from '../core/developer-session.js';
+import { importRuntimeModule } from './runtime-module-loader.mjs';
 
 const SC = HW * Math.SQRT2, VZ = LV * 4;   // world px a tile across the screen; a unit of height (LV levels of 4 px: 39.19)
 const byLightDistance = (a, b) => a.d - b.d;
@@ -19,9 +22,13 @@ let S = null;          // the scene being played
 const TEX = 'assets/source/airship/textures/';
 
 /** three.js, the sea, the Dawnwake and the boats' modules and the airship pack's materials. Rejects if any fails. */
-export async function loadSea3D() {
+export async function loadSea3D(context = {}) {
   if (M) return;
-  const [t, sea, kit, dawn, small] = await Promise.all([import('three'), import('../../tools/sea3d.js'), import('../../tools/seaship3d.js'), import('../../tools/seaship3d_dawnwake.js'), import('../../tools/seaship3d_small.js')]);
+  const importTool = (moduleId) => importRuntimeModule({ moduleId, url: MOD_URL[moduleId], baseUrl: import.meta.url,
+    buildId: GAME_BUILD_ID, context: { biomeId: G.world?.biome?.id || 'pirate_seas', variantId: G.world?.seaRun?.variantId || null,
+      depth: Number(G.char?.depth) || null, ...context }, recordEvent: recordDeveloperEvent });
+  const [t, sea, kit, dawn, small] = await Promise.all([import('three'), importTool('sea3d'), importTool('seaship3d'),
+    importTool('seaship3d_dawnwake'), importTool('seaship3d_small')]);
   const mats = await kit.seaMaterials(TEX);
   small.smallMaterials(mats);   // the Black Tide's flag (M.jollyRoger) for every pirate hull, the brig's ensign too
   T = t; SEA = sea; KIT = kit; DAWN = dawn; SMALL = small; M = mats;
@@ -49,15 +56,24 @@ export const FLEET = {
   hauler: ['airship3d_skiffs', 'buildSkiff', ['hauler', 1], { air: 10 }],
 };
 const MODS = {};
+const MOD_LOADS = new Map();
 const MOD_URL = { seaship3d_dawnwake: '../../tools/seaship3d_dawnwake.js', seaship3d_small: '../../tools/seaship3d_small.js', seaship3d_brig: '../../tools/seaship3d_brig.js',
   seaship3d_galleon: '../../tools/seaship3d_galleon.js', seaship3d_dreadnought: '../../tools/seaship3d_dreadnought.js', seaship3d_carrier: '../../tools/seaship3d_carrier.js',
   seaship3d_jets: '../../tools/seaship3d_jets.js', seaship3d_lightship: '../../tools/seaship3d_lightship.js', seaship3d_tender: '../../tools/seaship3d_tender.js',
   seaship3d_props: '../../tools/seaship3d_props.js', airship3d: '../../tools/airship3d.js', airship3d_ironclad: '../../tools/airship3d_ironclad.js', airship3d_skiffs: '../../tools/airship3d_skiffs.js' };
 /** Load the model modules these kinds need (a scenario's `fleet`, before buildDungeon). */
-export async function loadFleet(kinds = []) {
-  await loadSea3D();
+export async function loadFleet(kinds = [], context = {}) {
+  await loadSea3D(context);
   const files = [...new Set(kinds.map((k) => FLEET[k] && FLEET[k][0]).filter((f) => f && !MODS[f]))];
-  await Promise.all(files.map(async (f) => { MODS[f] = await import(MOD_URL[f]); }));
+  await Promise.all(files.map((f) => {
+    if (MOD_LOADS.has(f)) return MOD_LOADS.get(f);
+    const load = importRuntimeModule({ moduleId: f, url: MOD_URL[f], baseUrl: import.meta.url, buildId: GAME_BUILD_ID,
+      context: { ...context, fleetKinds: [...kinds] }, recordEvent: recordDeveloperEvent })
+      .then((module) => { MODS[f] = module; })
+      .finally(() => MOD_LOADS.delete(f));
+    MOD_LOADS.set(f, load);
+    return load;
+  }));
 }
 export const fleetReady = (kind) => !!(FLEET[kind] && MODS[FLEET[kind][0]]);
 

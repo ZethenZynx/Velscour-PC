@@ -58,6 +58,33 @@ class PagesBuildStampingTests(unittest.TestCase):
         self.assertEqual(award_ignored, {"sheets"})
         self.assertTrue((root / "assets/ui/endgame-awards/traditional_metals/01.webp").is_file())
 
+    def test_pirate_seas_dynamic_fleet_modules_and_local_dependencies_ship(self):
+        root = pages_build.ROOT
+        pages_build.validate_runtime_module_graph(root, root)
+        tools = root / "tools"
+        expected = {
+            "sea3d.js", "seaship3d.js", "seaship3d_dawnwake.js", "seaship3d_small.js",
+            "seaship3d_brig.js", "seaship3d_galleon.js", "seaship3d_dreadnought.js",
+            "seaship3d_carrier.js", "seaship3d_jets.js", "seaship3d_lightship.js",
+            "seaship3d_tender.js", "seaship3d_props.js", "airship3d.js",
+            "airship3d_ironclad.js", "airship3d_skiffs.js",
+        }
+        self.assertFalse(expected & pages_build.deployment_ignore(str(tools), sorted(expected)))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with self.assertRaisesRegex(SystemExit, "missing from the Pages artifact"):
+                pages_build.validate_runtime_module_graph(root, Path(temp_dir))
+
+    def test_deployed_module_reference_checker_detects_missing_and_case_mismatched_paths(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "src/gfx").mkdir(parents=True)
+            (root / "src/gfx/entry.js").write_text("import('./helper.mjs');", encoding="utf-8")
+            (root / "src/gfx/helper.mjs").write_text("export const ready = true;", encoding="utf-8")
+            pages_build.validate_deployed_module_references(root)
+            (root / "src/gfx/entry.js").write_text("import('./Helper.mjs');", encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, "missing or case-mismatched"):
+                pages_build.validate_deployed_module_references(root)
+
     def test_award_artwork_urls_receive_the_commit_build_stamp(self):
         build_id = "pages-0123456789abcdef"
         with tempfile.TemporaryDirectory() as temp_dir:

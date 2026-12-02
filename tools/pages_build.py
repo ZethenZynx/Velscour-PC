@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 import shutil
 import sys
+import posixpath
+from urllib.parse import unquote, urlsplit
 from pathlib import Path
 
 
@@ -26,6 +28,94 @@ THREE_ADDON_MODULE = re.compile(
     r"(?P<quote>[\"'`])(?P<url>three/addons/[^\"'`\r\n]*?\.m?js)(?P=quote)"
 )
 CSS_URL = re.compile(r"url\(\s*(?P<quote>[\"']?)(?P<url>[^\"')]+)(?P=quote)\s*\)", re.IGNORECASE)
+FLEET_BLOCK = re.compile(r"export\s+const\s+FLEET\s*=\s*\{(?P<body>.*?)\n\};", re.DOTALL)
+MOD_URL_BLOCK = re.compile(r"const\s+MOD_URL\s*=\s*\{(?P<body>.*?)\};", re.DOTALL)
+FLEET_MODULE_ID = re.compile(r"\[\s*['\"](?P<module>(?:sea|airship)[A-Za-z0-9_]+)['\"]\s*,")
+MOD_URL_ENTRY = re.compile(r"(?P<module>(?:sea|airship)[A-Za-z0-9_]+)\s*:\s*['\"](?P<url>[^'\"]+\.m?js)(?:\?[^'\"]*)?['\"]")
+DYNAMIC_IMPORT = re.compile(r"\bimport\s*\(\s*(['\"])(?P<url>[^'\"\r\n]+)\1\s*\)")
+STATIC_IMPORT = re.compile(r"\b(?:import|export)\s+[^;'\"]*?\s+from\s+(['\"])(?P<url>[^'\"\r\n]+)\1")
+
+
+def validate_runtime_module_graph(source_root: Path, deployed_root: Path) -> None:
+    """Fail the Pages build if a dynamic fleet module or one of its local imports is missing."""
+    game_module = source_root / "src/gfx/seabattle3d.js"
+    text = game_module.read_text(encoding="utf-8")
+    fleet = FLEET_BLOCK.search(text)
+    mod_urls = MOD_URL_BLOCK.search(text)
+    if not fleet or not mod_urls:
+        raise SystemExit("Could not audit the Pirate Seas fleet's runtime module registry")
+    required = set(FLEET_MODULE_ID.findall(fleet.group("body")))
+    mapped = {match.group("module"): match.group("url") for match in MOD_URL_ENTRY.finditer(mod_urls.group("body"))}
+    missing_mappings = sorted(required - mapped.keys())
+    if missing_mappings:
+        raise SystemExit(f"Pirate Seas fleet modules lack runtime URLs: {', '.join(missing_mappings)}")
+
+    queue: list[Path] = []
+    for module_id in sorted(required):
+        url = mapped[module_id].split("?", 1)[0].split("#", 1)[0]
+        source_path = (game_module.parent / url).resolve()
+        try:
+            relative = source_path.relative_to(source_root.resolve())
+        except ValueError as error:
+            raise SystemExit(f"Pirate Seas module escapes the repository: {module_id} -> {url}") from error
+        if not source_path.is_file():
+            raise SystemExit(f"Pirate Seas runtime module is missing from source: {relative.as_posix()}")
+        if not (deployed_root / relative).is_file():
+            raise SystemExit(f"Pirate Seas runtime module is missing from the Pages artifact: {relative.as_posix()}")
+        queue.append(source_path)
+
+    checked: set[Path] = set()
+    while queue:
+        module = queue.pop()
+        if module in checked:
+            continue
+        checked.add(module)
+        module_text = module.read_text(encoding="utf-8")
+        references = [match.group("url") for pattern in (STATIC_IMPORT, DYNAMIC_IMPORT) for match in pattern.finditer(module_text)]
+        for reference in references:
+            if not reference.startswith(("./", "../")):
+                continue  # package imports (e.g. three) are validated by the project's import map.
+            reference_path = reference.split("?", 1)[0].split("#", 1)[0]
+            dependency = (module.parent / reference_path).resolve()
+            try:
+                relative = dependency.relative_to(source_root.resolve())
+            except ValueError as error:
+                raise SystemExit(f"Runtime import escapes the repository: {module.relative_to(source_root)} -> {reference}") from error
+            if not dependency.is_file():
+                raise SystemExit(f"Runtime module dependency is missing from source: {relative.as_posix()} (from {module.relative_to(source_root)})")
+            if not (deployed_root / relative).is_file():
+                raise SystemExit(f"Runtime module dependency is missing from the Pages artifact: {relative.as_posix()} (from {module.relative_to(source_root)})")
+            queue.append(dependency)
+
+
+def validate_deployed_module_references(deployed_root: Path) -> None:
+    """Check literal relative JS imports across the published graph, including exact path casing."""
+    root = deployed_root.resolve()
+    modules = [path for path in root.rglob("*") if path.is_file() and path.suffix.lower() in {".js", ".mjs"}]
+    for module in modules:
+        text = module.read_text(encoding="utf-8")
+        references = [match.group("url") for pattern in (STATIC_IMPORT, DYNAMIC_IMPORT) for match in pattern.finditer(text)]
+        for reference in references:
+            if reference.startswith(("./", "../")):
+                relative_url = posixpath.normpath(posixpath.join(module.parent.relative_to(root).as_posix(), unquote(urlsplit(reference).path)))
+            elif reference.startswith("/"):
+                relative_url = posixpath.normpath(unquote(urlsplit(reference).path).lstrip("/"))
+            else:
+                continue  # bare package or remote imports are resolved by import maps / the network.
+            if relative_url == ".." or relative_url.startswith("../"):
+                raise SystemExit(f"Published module reference escapes the Pages root: {module.relative_to(root)} -> {reference}")
+            expected = Path(*relative_url.split("/"))
+            actual = root
+            for part in expected.parts:
+                try:
+                    names = {entry.name for entry in actual.iterdir()}
+                except OSError:
+                    names = set()
+                if part not in names:
+                    raise SystemExit(f"Published module reference is missing or case-mismatched: {expected.as_posix()} (from {module.relative_to(root)} via {reference})")
+                actual = actual / part
+            if not actual.is_file():
+                raise SystemExit(f"Published module reference is not a file: {expected.as_posix()} (from {module.relative_to(root)})")
 
 
 def deployment_ignore(directory: str, names: list[str]) -> set[str]:
@@ -44,13 +134,15 @@ def deployment_ignore(directory: str, names: list[str]) -> set[str]:
     }
     excluded = {name for name in names if name in ignored}
 
-    # A few scene modules live in tools/ but are imported by the game at
-    # runtime. Keep those modules; omit test suites and authoring utilities.
+    # Scene modules in tools/ are imported by the game at runtime. Keep every
+    # entry referenced by the Pirate Seas fleet registry; omit tests and authoring utilities.
     if relative == Path("tools"):
         runtime_modules = {
             "sea3d.js", "seaship3d.js", "seaship3d_dawnwake.js",
-            "seaship3d_small.js", "airship3d.js", "airship3d_ironclad.js",
-            "airship3d_skiffs.js",
+            "seaship3d_small.js", "seaship3d_brig.js", "seaship3d_galleon.js",
+            "seaship3d_dreadnought.js", "seaship3d_carrier.js", "seaship3d_jets.js",
+            "seaship3d_lightship.js", "seaship3d_tender.js", "seaship3d_props.js",
+            "airship3d.js", "airship3d_ironclad.js", "airship3d_skiffs.js",
         }
         excluded.update(name for name in names if name not in runtime_modules)
     elif relative != Path(".") and "tools" in names:
@@ -161,6 +253,8 @@ def main() -> None:
     for path in output.rglob("*"):
         if path.is_file() and path.suffix.lower() in STAMPED_SUFFIXES:
             updated += rewrite_text(path, build_id)
+    validate_runtime_module_graph(ROOT, output)
+    validate_deployed_module_references(output)
     version_file = output / "src/data/build-version.js"
     version_text = version_file.read_text(encoding="utf-8")
     if f"GAME_BUILD_ID = '{build_id}'" not in version_text:

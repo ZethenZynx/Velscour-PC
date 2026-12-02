@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-01",
+    "title": "Restore Pirate Seas fleet modules in Pages builds",
+    "summary": "Ship the full runtime fleet module graph, validate dynamic modules and local dependencies before Pages upload, and add a bounded cache-busted retry with unified import-failure diagnostics."
+  },
+  {
+    "date": "2026-12-01",
     "title": "Tessariel’s Keep frame pacing",
     "summary": "Warm seeded brazier frames and static window-light rasters during entry, optimize the Sacred Flame raster without changing pixels, crop light shafts to the visible view, and correlate Keep effect work with captured frame spikes."
   },
