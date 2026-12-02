@@ -1,6 +1,11 @@
-// Snapshot of every PR merged into this fork's main branch as of 2026-11-17.
+// Snapshot of every PR merged into this fork's main branch as of 2026-12-02.
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
+  {
+    "date": "2026-12-02",
+    "title": "Expand equipment artwork coverage and Paladin armor themes",
+    "summary": "Integrate 45 universal shoulder, bracer, belt, cloak, and magical trinket icons plus 18 Paladin shoulder, 18 bracer, and 9 belt designs. Persist stable art IDs, migrate existing equipment visually without changing stats, retain lazy loading, and document remaining artwork coverage in the manifest."
+  },
   {
     "date": "2026-12-02",
     "title": "Fix equipment icons, combat deaths, hazard updates, and vendor layouts",

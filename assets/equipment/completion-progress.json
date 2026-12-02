@@ -28,19 +28,26 @@
   "counts": {
     "sheets": {
       "desiredCoverage": 122,
-      "pending": 117,
-      "rejected": 3,
-      "validated": 2,
-      "integrated": 2,
-      "complete": 2
+      "pending": 109,
+      "rejected": 4,
+      "complete": 9
     },
     "icons": {
       "desiredCoverage": 1098,
-      "pending": 1080,
-      "rejected": 27,
-      "validated": 18,
-      "integrated": 18,
-      "complete": 18
+      "integrated": 81,
+      "pending": 981,
+      "rejected": 36
+    },
+    "categoryCoverage": {
+      "integratedSheets": 5,
+      "integratedIcons": 45,
+      "categories": {
+        "shoulders": 9,
+        "bracers": 9,
+        "belts": 9,
+        "cloaks": 9,
+        "trinkets": 9
+      }
     }
   },
   "collections": [
@@ -49,165 +56,430 @@
       "category": "shoulders",
       "theme": "paladin",
       "sheet": "a",
-      "status": "rejected",
+      "status": "complete",
       "sourceSheet": {
-        "path": "C:\\Users\\Nathan\\.codex\\generated_images\\01a1d654-7feb-7660-b086-c6256e25ed43\\exec-65179622-049a-4faf-90d2-b855ec8dfc0e.png",
-        "status": "rejected",
-        "reason": "Sheet contains a visible partially opaque brown/taupe backdrop and items are not isolated against transparent negative space; do not extract or ship."
+        "path": "assets/equipment/generated/sources/shoulders-paladin-a-replacement.png",
+        "status": "validated",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1254,
+          1254
+        ],
+        "background": "flat chroma-key green"
       },
       "icons": [
         {
           "cell": 1,
-          "materialGrade": null,
+          "materialGrade": 0,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-a:cell-1"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-0:v1",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_00_v1.png",
+          "sourceBounds": [
+            52,
+            115,
+            371,
+            336
+          ],
+          "sourceBoundaryClearancePx": 47,
+          "outputBounds": [
+            10,
+            26,
+            118,
+            101
+          ]
         },
         {
           "cell": 2,
-          "materialGrade": null,
+          "materialGrade": 1,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-a:cell-2"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-1:v1",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_01_v1.png",
+          "sourceBounds": [
+            43,
+            108,
+            374,
+            332
+          ],
+          "sourceBoundaryClearancePx": 43,
+          "outputBounds": [
+            10,
+            27,
+            118,
+            100
+          ]
         },
         {
           "cell": 3,
-          "materialGrade": null,
+          "materialGrade": 2,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-a:cell-3"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-2:v1",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_02_v1.png",
+          "sourceBounds": [
+            43,
+            110,
+            374,
+            309
+          ],
+          "sourceBoundaryClearancePx": 43,
+          "outputBounds": [
+            10,
+            31,
+            118,
+            96
+          ]
         },
         {
           "cell": 4,
-          "materialGrade": null,
+          "materialGrade": 3,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-a:cell-4"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-3:v1",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_03_v1.png",
+          "sourceBounds": [
+            45,
+            96,
+            377,
+            330
+          ],
+          "sourceBoundaryClearancePx": 41,
+          "outputBounds": [
+            10,
+            26,
+            118,
+            102
+          ]
         },
         {
           "cell": 5,
-          "materialGrade": null,
+          "materialGrade": 4,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-a:cell-5"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-4:v1",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_04_v1.png",
+          "sourceBounds": [
+            42,
+            100,
+            376,
+            321
+          ],
+          "sourceBoundaryClearancePx": 42,
+          "outputBounds": [
+            10,
+            28,
+            118,
+            99
+          ]
         },
         {
           "cell": 6,
-          "materialGrade": null,
+          "materialGrade": 5,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-a:cell-6"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-5:v1",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_05_v1.png",
+          "sourceBounds": [
+            42,
+            89,
+            375,
+            344
+          ],
+          "sourceBoundaryClearancePx": 42,
+          "outputBounds": [
+            10,
+            22,
+            118,
+            105
+          ]
         },
         {
           "cell": 7,
-          "materialGrade": null,
+          "materialGrade": 6,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-a:cell-7"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-6:v1",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_06_v1.png",
+          "sourceBounds": [
+            43,
+            90,
+            377,
+            342
+          ],
+          "sourceBoundaryClearancePx": 41,
+          "outputBounds": [
+            10,
+            23,
+            118,
+            104
+          ]
         },
         {
           "cell": 8,
-          "materialGrade": null,
+          "materialGrade": 7,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-a:cell-8"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-7:v1",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_07_v1.png",
+          "sourceBounds": [
+            42,
+            80,
+            375,
+            343
+          ],
+          "sourceBoundaryClearancePx": 42,
+          "outputBounds": [
+            10,
+            21,
+            118,
+            106
+          ]
         },
         {
           "cell": 9,
-          "materialGrade": null,
+          "materialGrade": 8,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-a:cell-9"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-8:v1",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_08_v1.png",
+          "sourceBounds": [
+            44,
+            68,
+            373,
+            361
+          ],
+          "sourceBoundaryClearancePx": 44,
+          "outputBounds": [
+            10,
+            16,
+            118,
+            112
+          ]
         }
       ],
-      "validation": null
+      "validation": {
+        "status": "passed",
+        "iconCount": 9,
+        "outputDimensions": "128x128 RGBA PNG",
+        "minimumSourceCellClearancePx": 41,
+        "outputEdgeAlphaMax": 0
+      }
     },
     {
       "id": "shoulders:paladin:b",
       "category": "shoulders",
       "theme": "paladin",
       "sheet": "b",
-      "status": "rejected",
+      "status": "complete",
       "sourceSheet": {
-        "path": "C:\\Users\\Nathan\\.codex\\generated_images\\01a1d654-7feb-7660-b086-c6256e25ed43\\exec-9b1f23d7-4b94-4737-96b2-5ac4f2e6440d.png",
-        "status": "rejected",
-        "reason": "Generated sheet has opaque checkerboard pixels instead of genuine alpha transparency; do not extract or ship."
+        "path": "assets/equipment/generated/sources/shoulders-paladin-b-replacement.png",
+        "status": "validated",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1536,
+          1024
+        ],
+        "background": "flat chroma-key green"
       },
       "icons": [
         {
           "cell": 1,
-          "materialGrade": null,
+          "materialGrade": 0,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-b:cell-1",
-          "validation": "not extracted because source sheet failed transparency validation"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-0:v2",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_00_v2.png",
+          "sourceBounds": [
+            71,
+            73,
+            442,
+            270
+          ],
+          "sourceBoundaryClearancePx": 70,
+          "outputBounds": [
+            10,
+            35,
+            118,
+            92
+          ]
         },
         {
           "cell": 2,
-          "materialGrade": null,
+          "materialGrade": 1,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-b:cell-2",
-          "validation": "not extracted because source sheet failed transparency validation"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-1:v2",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_01_v2.png",
+          "sourceBounds": [
+            70,
+            67,
+            440,
+            283
+          ],
+          "sourceBoundaryClearancePx": 58,
+          "outputBounds": [
+            10,
+            32,
+            118,
+            95
+          ]
         },
         {
           "cell": 3,
-          "materialGrade": null,
+          "materialGrade": 2,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-b:cell-3",
-          "validation": "not extracted because source sheet failed transparency validation"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-2:v2",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_02_v2.png",
+          "sourceBounds": [
+            61,
+            66,
+            449,
+            298
+          ],
+          "sourceBoundaryClearancePx": 43,
+          "outputBounds": [
+            10,
+            31,
+            118,
+            96
+          ]
         },
         {
           "cell": 4,
-          "materialGrade": null,
+          "materialGrade": 3,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-b:cell-4",
-          "validation": "not extracted because source sheet failed transparency validation"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-3:v2",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_03_v2.png",
+          "sourceBounds": [
+            68,
+            54,
+            442,
+            262
+          ],
+          "sourceBoundaryClearancePx": 54,
+          "outputBounds": [
+            10,
+            34,
+            118,
+            94
+          ]
         },
         {
           "cell": 5,
-          "materialGrade": null,
+          "materialGrade": 4,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-b:cell-5",
-          "validation": "not extracted because source sheet failed transparency validation"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-4:v2",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_04_v2.png",
+          "sourceBounds": [
+            64,
+            50,
+            445,
+            294
+          ],
+          "sourceBoundaryClearancePx": 48,
+          "outputBounds": [
+            10,
+            29,
+            118,
+            98
+          ]
         },
         {
           "cell": 6,
-          "materialGrade": null,
+          "materialGrade": 5,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-b:cell-6",
-          "validation": "not extracted because source sheet failed transparency validation"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-5:v2",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_05_v2.png",
+          "sourceBounds": [
+            51,
+            45,
+            457,
+            271
+          ],
+          "sourceBoundaryClearancePx": 45,
+          "outputBounds": [
+            10,
+            34,
+            118,
+            94
+          ]
         },
         {
           "cell": 7,
-          "materialGrade": null,
+          "materialGrade": 6,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-b:cell-7",
-          "validation": "not extracted because source sheet failed transparency validation"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-6:v2",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_06_v2.png",
+          "sourceBounds": [
+            55,
+            56,
+            457,
+            292
+          ],
+          "sourceBoundaryClearancePx": 49,
+          "outputBounds": [
+            10,
+            32,
+            118,
+            95
+          ]
         },
         {
           "cell": 8,
-          "materialGrade": null,
+          "materialGrade": 7,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-b:cell-8",
-          "validation": "not extracted because source sheet failed transparency validation"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-7:v2",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_07_v2.png",
+          "sourceBounds": [
+            61,
+            46,
+            451,
+            291
+          ],
+          "sourceBoundaryClearancePx": 46,
+          "outputBounds": [
+            10,
+            30,
+            118,
+            98
+          ]
         },
         {
           "cell": 9,
-          "materialGrade": null,
+          "materialGrade": 8,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:shoulders:paladin:sheet-b:cell-9",
-          "validation": "not extracted because source sheet failed transparency validation"
+          "status": "integrated",
+          "assetId": "equipment:shoulders:paladin:material-8:v2",
+          "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_08_v2.png",
+          "sourceBounds": [
+            48,
+            33,
+            464,
+            305
+          ],
+          "sourceBoundaryClearancePx": 33,
+          "outputBounds": [
+            10,
+            28,
+            118,
+            99
+          ]
         }
       ],
-      "validation": null,
+      "validation": {
+        "status": "passed",
+        "iconCount": 9,
+        "outputDimensions": "128x128 RGBA PNG",
+        "minimumSourceCellClearancePx": 33,
+        "outputEdgeAlphaMax": 0
+      },
       "retryAttempts": [
         {
           "path": "C:\\Users\\Nathan\\.codex\\generated_images\\01a1d654-7feb-7660-b086-c6256e25ed43\\exec-39469529-ea06-4c07-8f18-2a2ca285a622.png",
@@ -2885,148 +3157,430 @@
       "category": "bracers",
       "theme": "paladin",
       "sheet": "a",
-      "status": "pending",
-      "sourceSheet": null,
+      "status": "complete",
+      "sourceSheet": {
+        "path": "assets/equipment/generated/sources/bracers-paladin-a-replacement.png",
+        "status": "validated",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1263,
+          1246
+        ],
+        "background": "flat chroma-key green"
+      },
       "icons": [
         {
           "cell": 1,
-          "materialGrade": null,
+          "materialGrade": 0,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-a:cell-1"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-0:v1",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_00_v1.png",
+          "sourceBounds": [
+            95,
+            91,
+            365,
+            359
+          ],
+          "sourceBoundaryClearancePx": 56,
+          "outputBounds": [
+            10,
+            10,
+            118,
+            117
+          ]
         },
         {
           "cell": 2,
-          "materialGrade": null,
+          "materialGrade": 1,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-a:cell-2"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-1:v1",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_01_v1.png",
+          "sourceBounds": [
+            71,
+            89,
+            348,
+            364
+          ],
+          "sourceBoundaryClearancePx": 51,
+          "outputBounds": [
+            10,
+            10,
+            118,
+            117
+          ]
         },
         {
           "cell": 3,
-          "materialGrade": null,
+          "materialGrade": 2,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-a:cell-3"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-2:v1",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_02_v1.png",
+          "sourceBounds": [
+            51,
+            86,
+            336,
+            365
+          ],
+          "sourceBoundaryClearancePx": 50,
+          "outputBounds": [
+            10,
+            11,
+            118,
+            117
+          ]
         },
         {
           "cell": 4,
-          "materialGrade": null,
+          "materialGrade": 3,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-a:cell-4"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-3:v1",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_03_v1.png",
+          "sourceBounds": [
+            90,
+            47,
+            381,
+            341
+          ],
+          "sourceBoundaryClearancePx": 40,
+          "outputBounds": [
+            10,
+            10,
+            117,
+            118
+          ]
         },
         {
           "cell": 5,
-          "materialGrade": null,
+          "materialGrade": 4,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-a:cell-5"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-4:v1",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_04_v1.png",
+          "sourceBounds": [
+            69,
+            46,
+            355,
+            344
+          ],
+          "sourceBoundaryClearancePx": 46,
+          "outputBounds": [
+            12,
+            10,
+            116,
+            118
+          ]
         },
         {
           "cell": 6,
-          "materialGrade": null,
+          "materialGrade": 5,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-a:cell-6"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-5:v1",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_05_v1.png",
+          "sourceBounds": [
+            49,
+            45,
+            338,
+            345
+          ],
+          "sourceBoundaryClearancePx": 45,
+          "outputBounds": [
+            12,
+            10,
+            116,
+            118
+          ]
         },
         {
           "cell": 7,
-          "materialGrade": null,
+          "materialGrade": 6,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-a:cell-7"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-6:v1",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_06_v1.png",
+          "sourceBounds": [
+            98,
+            34,
+            376,
+            327
+          ],
+          "sourceBoundaryClearancePx": 34,
+          "outputBounds": [
+            13,
+            10,
+            115,
+            118
+          ]
         },
         {
           "cell": 8,
-          "materialGrade": null,
+          "materialGrade": 7,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-a:cell-8"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-7:v1",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_07_v1.png",
+          "sourceBounds": [
+            70,
+            25,
+            355,
+            331
+          ],
+          "sourceBoundaryClearancePx": 25,
+          "outputBounds": [
+            13,
+            10,
+            114,
+            118
+          ]
         },
         {
           "cell": 9,
-          "materialGrade": null,
+          "materialGrade": 8,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-a:cell-9"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-8:v1",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_08_v1.png",
+          "sourceBounds": [
+            43,
+            18,
+            355,
+            341
+          ],
+          "sourceBoundaryClearancePx": 18,
+          "outputBounds": [
+            12,
+            10,
+            116,
+            118
+          ]
         }
       ],
-      "validation": null
+      "validation": {
+        "status": "passed",
+        "iconCount": 9,
+        "outputDimensions": "128x128 RGBA PNG",
+        "minimumSourceCellClearancePx": 18,
+        "outputEdgeAlphaMax": 0
+      }
     },
     {
       "id": "bracers:paladin:b",
       "category": "bracers",
       "theme": "paladin",
       "sheet": "b",
-      "status": "pending",
-      "sourceSheet": null,
+      "status": "complete",
+      "sourceSheet": {
+        "path": "assets/equipment/generated/sources/bracers-paladin-b.png",
+        "status": "validated",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1263,
+          1246
+        ],
+        "background": "flat chroma-key green"
+      },
       "icons": [
         {
           "cell": 1,
-          "materialGrade": null,
+          "materialGrade": 0,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-b:cell-1"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-0:v2",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_00_v2.png",
+          "sourceBounds": [
+            79,
+            90,
+            363,
+            363
+          ],
+          "sourceBoundaryClearancePx": 52,
+          "outputBounds": [
+            10,
+            12,
+            118,
+            116
+          ]
         },
         {
           "cell": 2,
-          "materialGrade": null,
+          "materialGrade": 1,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-b:cell-2"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-1:v2",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_01_v2.png",
+          "sourceBounds": [
+            59,
+            89,
+            344,
+            362
+          ],
+          "sourceBoundaryClearancePx": 53,
+          "outputBounds": [
+            10,
+            12,
+            118,
+            115
+          ]
         },
         {
           "cell": 3,
-          "materialGrade": null,
+          "materialGrade": 2,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-b:cell-3"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-2:v2",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_02_v2.png",
+          "sourceBounds": [
+            42,
+            89,
+            331,
+            364
+          ],
+          "sourceBoundaryClearancePx": 42,
+          "outputBounds": [
+            10,
+            12,
+            118,
+            115
+          ]
         },
         {
           "cell": 4,
-          "materialGrade": null,
+          "materialGrade": 3,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-b:cell-4"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-3:v2",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_03_v2.png",
+          "sourceBounds": [
+            78,
+            72,
+            365,
+            353
+          ],
+          "sourceBoundaryClearancePx": 56,
+          "outputBounds": [
+            10,
+            11,
+            118,
+            117
+          ]
         },
         {
           "cell": 5,
-          "materialGrade": null,
+          "materialGrade": 4,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-b:cell-5"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-4:v2",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_04_v2.png",
+          "sourceBounds": [
+            58,
+            64,
+            347,
+            353
+          ],
+          "sourceBoundaryClearancePx": 58,
+          "outputBounds": [
+            10,
+            10,
+            118,
+            118
+          ]
         },
         {
           "cell": 6,
-          "materialGrade": null,
+          "materialGrade": 5,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-b:cell-6"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-5:v2",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_05_v2.png",
+          "sourceBounds": [
+            40,
+            63,
+            332,
+            352
+          ],
+          "sourceBoundaryClearancePx": 40,
+          "outputBounds": [
+            10,
+            10,
+            118,
+            117
+          ]
         },
         {
           "cell": 7,
-          "materialGrade": null,
+          "materialGrade": 6,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-b:cell-7"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-6:v2",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_06_v2.png",
+          "sourceBounds": [
+            74,
+            56,
+            368,
+            348
+          ],
+          "sourceBoundaryClearancePx": 53,
+          "outputBounds": [
+            10,
+            10,
+            118,
+            117
+          ]
         },
         {
           "cell": 8,
-          "materialGrade": null,
+          "materialGrade": 7,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-b:cell-8"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-7:v2",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_07_v2.png",
+          "sourceBounds": [
+            53,
+            45,
+            352,
+            348
+          ],
+          "sourceBoundaryClearancePx": 45,
+          "outputBounds": [
+            10,
+            10,
+            117,
+            118
+          ]
         },
         {
           "cell": 9,
-          "materialGrade": null,
+          "materialGrade": 8,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:bracers:paladin:sheet-b:cell-9"
+          "status": "integrated",
+          "assetId": "equipment:bracers:paladin:material-8:v2",
+          "path": "assets/equipment/generated/bracers/paladin/bracers_grade_08_v2.png",
+          "sourceBounds": [
+            31,
+            45,
+            344,
+            348
+          ],
+          "sourceBoundaryClearancePx": 31,
+          "outputBounds": [
+            10,
+            11,
+            118,
+            116
+          ]
         }
       ],
-      "validation": null
+      "validation": {
+        "status": "passed",
+        "iconCount": 9,
+        "outputDimensions": "128x128 RGBA PNG",
+        "minimumSourceCellClearancePx": 31,
+        "outputEdgeAlphaMax": 0
+      }
     },
     {
       "id": "bracers:ranger:a",
@@ -5697,148 +6251,309 @@
       "category": "belts",
       "theme": "paladin",
       "sheet": "a",
-      "status": "pending",
-      "sourceSheet": null,
+      "status": "complete",
+      "sourceSheet": {
+        "path": "assets/equipment/generated/sources/belts-paladin-a.png",
+        "status": "validated",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1254,
+          1254
+        ],
+        "background": "flat chroma-key green"
+      },
       "icons": [
         {
           "cell": 1,
-          "materialGrade": null,
+          "materialGrade": 0,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-a:cell-1"
+          "status": "integrated",
+          "assetId": "equipment:belt:paladin:material-0:v1",
+          "path": "assets/equipment/generated/belts/paladin/belt_grade_00_v1.png",
+          "sourceBounds": [
+            32,
+            120,
+            380,
+            315
+          ],
+          "sourceBoundaryClearancePx": 32,
+          "outputBounds": [
+            10,
+            33,
+            118,
+            94
+          ]
         },
         {
           "cell": 2,
-          "materialGrade": null,
+          "materialGrade": 1,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-a:cell-2"
+          "status": "integrated",
+          "assetId": "equipment:belt:paladin:material-1:v1",
+          "path": "assets/equipment/generated/belts/paladin/belt_grade_01_v1.png",
+          "sourceBounds": [
+            35,
+            106,
+            380,
+            356
+          ],
+          "sourceBoundaryClearancePx": 35,
+          "outputBounds": [
+            10,
+            25,
+            118,
+            103
+          ]
         },
         {
           "cell": 3,
-          "materialGrade": null,
+          "materialGrade": 2,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-a:cell-3"
+          "status": "integrated",
+          "assetId": "equipment:belt:paladin:material-2:v1",
+          "path": "assets/equipment/generated/belts/paladin/belt_grade_02_v1.png",
+          "sourceBounds": [
+            32,
+            101,
+            387,
+            381
+          ],
+          "sourceBoundaryClearancePx": 31,
+          "outputBounds": [
+            10,
+            21,
+            118,
+            106
+          ]
         },
         {
           "cell": 4,
-          "materialGrade": null,
+          "materialGrade": 3,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-a:cell-4"
+          "status": "integrated",
+          "assetId": "equipment:belt:paladin:material-3:v1",
+          "path": "assets/equipment/generated/belts/paladin/belt_grade_03_v1.png",
+          "sourceBounds": [
+            30,
+            95,
+            383,
+            306
+          ],
+          "sourceBoundaryClearancePx": 30,
+          "outputBounds": [
+            10,
+            31,
+            118,
+            96
+          ]
         },
         {
           "cell": 5,
-          "materialGrade": null,
+          "materialGrade": 4,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-a:cell-5"
+          "status": "integrated",
+          "assetId": "equipment:belt:paladin:material-4:v1",
+          "path": "assets/equipment/generated/belts/paladin/belt_grade_04_v1.png",
+          "sourceBounds": [
+            33,
+            78,
+            385,
+            348
+          ],
+          "sourceBoundaryClearancePx": 33,
+          "outputBounds": [
+            10,
+            22,
+            118,
+            105
+          ]
         },
         {
           "cell": 6,
-          "materialGrade": null,
+          "materialGrade": 5,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-a:cell-6"
+          "status": "integrated",
+          "assetId": "equipment:belt:paladin:material-5:v1",
+          "path": "assets/equipment/generated/belts/paladin/belt_grade_05_v1.png",
+          "sourceBounds": [
+            34,
+            84,
+            384,
+            315
+          ],
+          "sourceBoundaryClearancePx": 34,
+          "outputBounds": [
+            10,
+            28,
+            118,
+            99
+          ]
         },
         {
           "cell": 7,
-          "materialGrade": null,
+          "materialGrade": 6,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-a:cell-7"
+          "status": "integrated",
+          "assetId": "equipment:belt:paladin:material-6:v1",
+          "path": "assets/equipment/generated/belts/paladin/belt_grade_06_v1.png",
+          "sourceBounds": [
+            33,
+            69,
+            380,
+            338
+          ],
+          "sourceBoundaryClearancePx": 33,
+          "outputBounds": [
+            10,
+            22,
+            118,
+            106
+          ]
         },
         {
           "cell": 8,
-          "materialGrade": null,
+          "materialGrade": 7,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-a:cell-8"
+          "status": "integrated",
+          "assetId": "equipment:belt:paladin:material-7:v1",
+          "path": "assets/equipment/generated/belts/paladin/belt_grade_07_v1.png",
+          "sourceBounds": [
+            34,
+            65,
+            377,
+            348
+          ],
+          "sourceBoundaryClearancePx": 34,
+          "outputBounds": [
+            10,
+            19,
+            118,
+            108
+          ]
         },
         {
           "cell": 9,
-          "materialGrade": null,
+          "materialGrade": 8,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-a:cell-9"
+          "status": "integrated",
+          "assetId": "equipment:belt:paladin:material-8:v1",
+          "path": "assets/equipment/generated/belts/paladin/belt_grade_08_v1.png",
+          "sourceBounds": [
+            20,
+            41,
+            392,
+            369
+          ],
+          "sourceBoundaryClearancePx": 20,
+          "outputBounds": [
+            10,
+            16,
+            118,
+            111
+          ]
         }
       ],
-      "validation": null
+      "validation": {
+        "status": "passed",
+        "iconCount": 9,
+        "outputDimensions": "128x128 RGBA PNG",
+        "minimumSourceCellClearancePx": 20,
+        "outputEdgeAlphaMax": 0
+      }
     },
     {
       "id": "belts:paladin:b",
       "category": "belts",
       "theme": "paladin",
       "sheet": "b",
-      "status": "pending",
-      "sourceSheet": null,
+      "status": "rejected",
+      "sourceSheet": {
+        "path": "assets/equipment/generated/sources/belts-paladin-b.png",
+        "status": "rejected",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1254,
+          1254
+        ],
+        "background": "flat chroma-key green",
+        "reason": "Center cell reached the source-cell boundary (0 px clearance); extraction aborted and the partial outputs were discarded."
+      },
       "icons": [
         {
           "cell": 1,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-b:cell-1"
+          "status": "rejected",
+          "assetId": "equipment:belts:paladin:sheet-b:cell-1",
+          "rejectionReason": "Center cell reached the source-cell boundary (0 px clearance); extraction aborted and the partial outputs were discarded."
         },
         {
           "cell": 2,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-b:cell-2"
+          "status": "rejected",
+          "assetId": "equipment:belts:paladin:sheet-b:cell-2",
+          "rejectionReason": "Center cell reached the source-cell boundary (0 px clearance); extraction aborted and the partial outputs were discarded."
         },
         {
           "cell": 3,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-b:cell-3"
+          "status": "rejected",
+          "assetId": "equipment:belts:paladin:sheet-b:cell-3",
+          "rejectionReason": "Center cell reached the source-cell boundary (0 px clearance); extraction aborted and the partial outputs were discarded."
         },
         {
           "cell": 4,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-b:cell-4"
+          "status": "rejected",
+          "assetId": "equipment:belts:paladin:sheet-b:cell-4",
+          "rejectionReason": "Center cell reached the source-cell boundary (0 px clearance); extraction aborted and the partial outputs were discarded."
         },
         {
           "cell": 5,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-b:cell-5"
+          "status": "rejected",
+          "assetId": "equipment:belts:paladin:sheet-b:cell-5",
+          "rejectionReason": "Center cell reached the source-cell boundary (0 px clearance); extraction aborted and the partial outputs were discarded."
         },
         {
           "cell": 6,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-b:cell-6"
+          "status": "rejected",
+          "assetId": "equipment:belts:paladin:sheet-b:cell-6",
+          "rejectionReason": "Center cell reached the source-cell boundary (0 px clearance); extraction aborted and the partial outputs were discarded."
         },
         {
           "cell": 7,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-b:cell-7"
+          "status": "rejected",
+          "assetId": "equipment:belts:paladin:sheet-b:cell-7",
+          "rejectionReason": "Center cell reached the source-cell boundary (0 px clearance); extraction aborted and the partial outputs were discarded."
         },
         {
           "cell": 8,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-b:cell-8"
+          "status": "rejected",
+          "assetId": "equipment:belts:paladin:sheet-b:cell-8",
+          "rejectionReason": "Center cell reached the source-cell boundary (0 px clearance); extraction aborted and the partial outputs were discarded."
         },
         {
           "cell": 9,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:belts:paladin:sheet-b:cell-9"
+          "status": "rejected",
+          "assetId": "equipment:belts:paladin:sheet-b:cell-9",
+          "rejectionReason": "Center cell reached the source-cell boundary (0 px clearance); extraction aborted and the partial outputs were discarded."
         }
       ],
-      "validation": null
+      "validation": null,
+      "rejectionReason": "Center cell reached the source-cell boundary (0 px clearance); extraction aborted and the partial outputs were discarded."
     },
     {
       "id": "belts:ranger:a",
@@ -8509,148 +9224,309 @@
       "category": "cloaks",
       "theme": "universal",
       "sheet": "1",
-      "status": "pending",
-      "sourceSheet": null,
+      "status": "complete",
+      "sourceSheet": {
+        "path": "assets/equipment/generated/sources/cloak-universal-a-retry.png",
+        "status": "validated",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1261,
+          1247
+        ],
+        "background": "flat chroma-key green"
+      },
       "icons": [
         {
           "cell": 1,
-          "materialGrade": null,
+          "materialGrade": 0,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v1"
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-0:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_00_v1.png",
+          "sourceBounds": [
+            105,
+            85,
+            311,
+            357
+          ],
+          "sourceBoundaryClearancePx": 59,
+          "outputBounds": [
+            23,
+            10,
+            105,
+            118
+          ]
         },
         {
           "cell": 2,
-          "materialGrade": null,
+          "materialGrade": 1,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v2"
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-1:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_01_v1.png",
+          "sourceBounds": [
+            101,
+            84,
+            316,
+            361
+          ],
+          "sourceBoundaryClearancePx": 55,
+          "outputBounds": [
+            22,
+            10,
+            106,
+            118
+          ]
         },
         {
           "cell": 3,
-          "materialGrade": null,
+          "materialGrade": 2,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v3"
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-2:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_02_v1.png",
+          "sourceBounds": [
+            91,
+            81,
+            322,
+            360
+          ],
+          "sourceBoundaryClearancePx": 56,
+          "outputBounds": [
+            19,
+            10,
+            108,
+            118
+          ]
         },
         {
           "cell": 4,
-          "materialGrade": null,
+          "materialGrade": 3,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v4"
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-3:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_03_v1.png",
+          "sourceBounds": [
+            110,
+            70,
+            313,
+            352
+          ],
+          "sourceBoundaryClearancePx": 63,
+          "outputBounds": [
+            25,
+            10,
+            103,
+            118
+          ]
         },
         {
           "cell": 5,
-          "materialGrade": null,
+          "materialGrade": 4,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v5"
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-4:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_04_v1.png",
+          "sourceBounds": [
+            86,
+            67,
+            334,
+            356
+          ],
+          "sourceBoundaryClearancePx": 59,
+          "outputBounds": [
+            17,
+            10,
+            110,
+            118
+          ]
         },
         {
           "cell": 6,
-          "materialGrade": null,
+          "materialGrade": 5,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v6"
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-5:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_05_v1.png",
+          "sourceBounds": [
+            94,
+            72,
+            320,
+            352
+          ],
+          "sourceBoundaryClearancePx": 63,
+          "outputBounds": [
+            20,
+            10,
+            107,
+            118
+          ]
         },
         {
           "cell": 7,
-          "materialGrade": null,
+          "materialGrade": 6,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v7"
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-6:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_06_v1.png",
+          "sourceBounds": [
+            99,
+            62,
+            323,
+            351
+          ],
+          "sourceBoundaryClearancePx": 62,
+          "outputBounds": [
+            22,
+            10,
+            106,
+            118
+          ]
         },
         {
           "cell": 8,
-          "materialGrade": null,
+          "materialGrade": 7,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v8"
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-7:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_07_v1.png",
+          "sourceBounds": [
+            75,
+            64,
+            340,
+            350
+          ],
+          "sourceBoundaryClearancePx": 64,
+          "outputBounds": [
+            14,
+            10,
+            114,
+            118
+          ]
         },
         {
           "cell": 9,
-          "materialGrade": null,
+          "materialGrade": 8,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v9"
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-8:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_08_v1.png",
+          "sourceBounds": [
+            90,
+            53,
+            324,
+            353
+          ],
+          "sourceBoundaryClearancePx": 53,
+          "outputBounds": [
+            22,
+            10,
+            106,
+            118
+          ]
         }
       ],
-      "validation": null
+      "validation": {
+        "status": "passed",
+        "iconCount": 9,
+        "outputDimensions": "128x128 RGBA PNG",
+        "minimumSourceCellClearancePx": 53,
+        "outputEdgeAlphaMax": 0
+      }
     },
     {
       "id": "cloaks:universal:2",
       "category": "cloaks",
       "theme": "universal",
       "sheet": "2",
-      "status": "pending",
-      "sourceSheet": null,
+      "status": "rejected",
+      "sourceSheet": {
+        "path": "assets/equipment/generated/sources/cloak-universal-b.png",
+        "status": "rejected",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1254,
+          1254
+        ],
+        "background": "flat chroma-key green",
+        "reason": "Cell 3 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
+      },
       "icons": [
         {
           "cell": 1,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v10"
+          "status": "rejected",
+          "assetId": "equipment:cloaks:universal:v10",
+          "rejectionReason": "Cell 3 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 2,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v11"
+          "status": "rejected",
+          "assetId": "equipment:cloaks:universal:v11",
+          "rejectionReason": "Cell 3 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 3,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v12"
+          "status": "rejected",
+          "assetId": "equipment:cloaks:universal:v12",
+          "rejectionReason": "Cell 3 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 4,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v13"
+          "status": "rejected",
+          "assetId": "equipment:cloaks:universal:v13",
+          "rejectionReason": "Cell 3 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 5,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v14"
+          "status": "rejected",
+          "assetId": "equipment:cloaks:universal:v14",
+          "rejectionReason": "Cell 3 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 6,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v15"
+          "status": "rejected",
+          "assetId": "equipment:cloaks:universal:v15",
+          "rejectionReason": "Cell 3 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 7,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v16"
+          "status": "rejected",
+          "assetId": "equipment:cloaks:universal:v16",
+          "rejectionReason": "Cell 3 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 8,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v17"
+          "status": "rejected",
+          "assetId": "equipment:cloaks:universal:v17",
+          "rejectionReason": "Cell 3 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 9,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:cloaks:universal:v18"
+          "status": "rejected",
+          "assetId": "equipment:cloaks:universal:v18",
+          "rejectionReason": "Cell 3 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         }
       ],
-      "validation": null
+      "validation": null,
+      "rejectionReason": "Cell 3 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
     },
     {
       "id": "trinkets:sacred-relics:1",
@@ -8659,7 +9535,7 @@
       "sheet": "1",
       "status": "rejected",
       "sourceSheet": {
-        "path": "C:\\Users\\Nathan\\.codex\\generated_images\\01a1d654-7feb-7660-b086-c6256e25ed43\\exec-e917eac9-b570-4599-b7d3-0d06747e4f0f.png",
+        "path": "assets/equipment/generated/sources/rejected-trinket-sacred-relics.png",
         "status": "rejected",
         "reason": "True transparent canvas, but object pixels and edge effects extend to or across cell boundaries; unsafe to extract without clipping."
       },
@@ -8668,64 +9544,73 @@
           "cell": 1,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:sacred-relics:v1"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:sacred-relics:v1",
+          "rejectionReason": "Objects touched or crossed cell boundaries; generated retry also lacked safe extraction clearance."
         },
         {
           "cell": 2,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:sacred-relics:v2"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:sacred-relics:v2",
+          "rejectionReason": "Objects touched or crossed cell boundaries; generated retry also lacked safe extraction clearance."
         },
         {
           "cell": 3,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:sacred-relics:v3"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:sacred-relics:v3",
+          "rejectionReason": "Objects touched or crossed cell boundaries; generated retry also lacked safe extraction clearance."
         },
         {
           "cell": 4,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:sacred-relics:v4"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:sacred-relics:v4",
+          "rejectionReason": "Objects touched or crossed cell boundaries; generated retry also lacked safe extraction clearance."
         },
         {
           "cell": 5,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:sacred-relics:v5"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:sacred-relics:v5",
+          "rejectionReason": "Objects touched or crossed cell boundaries; generated retry also lacked safe extraction clearance."
         },
         {
           "cell": 6,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:sacred-relics:v6"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:sacred-relics:v6",
+          "rejectionReason": "Objects touched or crossed cell boundaries; generated retry also lacked safe extraction clearance."
         },
         {
           "cell": 7,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:sacred-relics:v7"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:sacred-relics:v7",
+          "rejectionReason": "Objects touched or crossed cell boundaries; generated retry also lacked safe extraction clearance."
         },
         {
           "cell": 8,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:sacred-relics:v8"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:sacred-relics:v8",
+          "rejectionReason": "Objects touched or crossed cell boundaries; generated retry also lacked safe extraction clearance."
         },
         {
           "cell": 9,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:sacred-relics:v9"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:sacred-relics:v9",
+          "rejectionReason": "Objects touched or crossed cell boundaries; generated retry also lacked safe extraction clearance."
         }
       ],
       "validation": null,
@@ -8740,155 +9625,317 @@
           "status": "rejected",
           "reason": "Edited sheet returned with opaque pale background and edge contamination."
         }
-      ]
+      ],
+      "rejectionReason": "Objects touched or crossed cell boundaries; generated retry also lacked safe extraction clearance."
     },
     {
       "id": "trinkets:dark-relics:2",
       "category": "trinkets",
       "theme": "dark-relics",
       "sheet": "2",
-      "status": "pending",
-      "sourceSheet": null,
+      "status": "rejected",
+      "sourceSheet": {
+        "path": "assets/equipment/generated/sources/trinket-dark-relics-2.png",
+        "status": "rejected",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1254,
+          1254
+        ],
+        "background": "flat chroma-key green",
+        "reason": "Cell 6 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
+      },
       "icons": [
         {
           "cell": 1,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:dark-relics:v10"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:dark-relics:v10",
+          "rejectionReason": "Cell 6 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 2,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:dark-relics:v11"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:dark-relics:v11",
+          "rejectionReason": "Cell 6 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 3,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:dark-relics:v12"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:dark-relics:v12",
+          "rejectionReason": "Cell 6 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 4,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:dark-relics:v13"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:dark-relics:v13",
+          "rejectionReason": "Cell 6 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 5,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:dark-relics:v14"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:dark-relics:v14",
+          "rejectionReason": "Cell 6 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 6,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:dark-relics:v15"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:dark-relics:v15",
+          "rejectionReason": "Cell 6 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 7,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:dark-relics:v16"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:dark-relics:v16",
+          "rejectionReason": "Cell 6 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 8,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:dark-relics:v17"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:dark-relics:v17",
+          "rejectionReason": "Cell 6 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         },
         {
           "cell": 9,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:dark-relics:v18"
+          "status": "rejected",
+          "assetId": "equipment:trinkets:dark-relics:v18",
+          "rejectionReason": "Cell 6 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
         }
       ],
-      "validation": null
+      "validation": null,
+      "rejectionReason": "Cell 6 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded."
     },
     {
       "id": "trinkets:magical-artifacts:3",
       "category": "trinkets",
       "theme": "magical-artifacts",
       "sheet": "3",
-      "status": "pending",
-      "sourceSheet": null,
+      "status": "complete",
+      "sourceSheet": {
+        "path": "assets/equipment/generated/sources/trinket-magical-artifacts-a-retry.png",
+        "status": "validated",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1261,
+          1247
+        ],
+        "background": "flat chroma-key green"
+      },
       "icons": [
         {
           "cell": 1,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:magical-artifacts:v19"
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v1",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_00_v1.png",
+          "sourceBounds": [
+            152,
+            117,
+            291,
+            346
+          ],
+          "sourceBoundaryClearancePx": 70,
+          "outputBounds": [
+            31,
+            10,
+            97,
+            118
+          ]
         },
         {
           "cell": 2,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:magical-artifacts:v20"
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v2",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_01_v2.png",
+          "sourceBounds": [
+            131,
+            100,
+            274,
+            343
+          ],
+          "sourceBoundaryClearancePx": 73,
+          "outputBounds": [
+            32,
+            10,
+            96,
+            118
+          ]
         },
         {
           "cell": 3,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:magical-artifacts:v21"
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v3",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_02_v3.png",
+          "sourceBounds": [
+            106,
+            95,
+            279,
+            346
+          ],
+          "sourceBoundaryClearancePx": 70,
+          "outputBounds": [
+            27,
+            10,
+            101,
+            118
+          ]
         },
         {
           "cell": 4,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:magical-artifacts:v22"
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v4",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_03_v4.png",
+          "sourceBounds": [
+            107,
+            62,
+            338,
+            327
+          ],
+          "sourceBoundaryClearancePx": 62,
+          "outputBounds": [
+            17,
+            10,
+            111,
+            118
+          ]
         },
         {
           "cell": 5,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:magical-artifacts:v23"
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v5",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_04_v5.png",
+          "sourceBounds": [
+            97,
+            104,
+            309,
+            316
+          ],
+          "sourceBoundaryClearancePx": 97,
+          "outputBounds": [
+            10,
+            10,
+            118,
+            118
+          ]
         },
         {
           "cell": 6,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:magical-artifacts:v24"
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v6",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_05_v6.png",
+          "sourceBounds": [
+            106,
+            62,
+            266,
+            321
+          ],
+          "sourceBoundaryClearancePx": 62,
+          "outputBounds": [
+            30,
+            10,
+            97,
+            118
+          ]
         },
         {
           "cell": 7,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:magical-artifacts:v25"
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v7",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_06_v7.png",
+          "sourceBounds": [
+            121,
+            71,
+            333,
+            296
+          ],
+          "sourceBoundaryClearancePx": 71,
+          "outputBounds": [
+            13,
+            10,
+            115,
+            118
+          ]
         },
         {
           "cell": 8,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:magical-artifacts:v26"
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v8",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_07_v8.png",
+          "sourceBounds": [
+            91,
+            66,
+            317,
+            299
+          ],
+          "sourceBoundaryClearancePx": 66,
+          "outputBounds": [
+            11,
+            10,
+            116,
+            118
+          ]
         },
         {
           "cell": 9,
           "materialGrade": null,
           "rarityRange": null,
-          "status": "pending",
-          "assetId": "equipment:trinkets:magical-artifacts:v27"
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v9",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_08_v9.png",
+          "sourceBounds": [
+            76,
+            67,
+            295,
+            306
+          ],
+          "sourceBoundaryClearancePx": 67,
+          "outputBounds": [
+            14,
+            10,
+            113,
+            118
+          ]
         }
       ],
-      "validation": null
+      "validation": {
+        "status": "passed",
+        "iconCount": 9,
+        "outputDimensions": "128x128 RGBA PNG",
+        "minimumSourceCellClearancePx": 62,
+        "outputEdgeAlphaMax": 0
+      }
     },
     {
       "id": "trinkets:martial-natural-charms:4",
@@ -9227,15 +10274,27 @@
       "evidence": []
     }
   ],
-  "notes": "Progress is intentionally persistent. A generated sheet is not counted as an asset until alpha, isolation, extraction, edge clearance, cell assignment and inventory-size readability are validated. No deployment until every required collection and mechanical audit is complete.",
+  "notes": "Progress is persistent. Original source sheets and rejected attempts are retained under assets/equipment/generated/sources. Only extracted RGBA artwork that passes clipping, transparency, dimensions and edge-padding validation is registered and deployed. Mechanical completion remains the release priority; unfinished artwork sheets are explicitly pending.",
   "artworkStrategy": {
     "priority": [
       "audit and fix equipment mechanics, save compatibility, interfaces and tests",
-      "source compatible public-domain or redistributable licensed art",
-      "reuse shared art only where category and progression remain appropriate",
-      "generate original art only for remaining gaps"
+      "generate original art for uncovered categories and class themes",
+      "reuse shared art only where category and material progression remain appropriate",
+      "source compatible licensed artwork only after original generation is unavailable or exhausted"
     ],
-    "imageGeneration": "The two trial sheets were rejected: one had a visible partially opaque backdrop; the second baked a checkerboard into an opaque RGB canvas. No icons from these sheets have been extracted or integrated."
+    "imageGeneration": "Original chroma-key sprite sheets are generated first. Each accepted 3x3 sheet is retained, extracted, despeckled and alpha/padding validated before registration; rejected originals remain documented.",
+    "generationAttemptsRejected": 11,
+    "approvedNewSheets": 10,
+    "attemptsAddedThisPass": 15,
+    "successfulIconsAddedThisPass": 90,
+    "latestRejections": [
+      "Initial cloak sheet exec-2bc65c9b-1177-4f06-9dca-b775a7d5c408.png rejected: one item had only 8 px boundary clearance.",
+      "Initial trinket sheet exec-e70fb836-56ba-44bc-b435-e70cc2948ec2.png rejected: cell 6 touched the extraction boundary.",
+      "Paladin belt variation B rejected: center cell reached the source-cell boundary (0 px clearance); partial extraction outputs were discarded.",
+      "Universal cloak variation B rejected: cell 3 reached the source-cell boundary (0 px clearance); partial extraction outputs were discarded.",
+      "Dark Relics variation rejected: cell 6 reached the source-cell boundary (0 px clearance); partial extraction outputs were discarded."
+    ],
+    "futureWork": "Five universal category sheets, two Paladin shoulder sheets, two Paladin bracer sheets and one Paladin belt sheet are integrated. Paladin belt variation B, universal cloak variation B and Dark Relics variation are rejected for boundary-touching cells. Remaining collection work should use smaller sheets or individual images for long dangling silhouettes. The full 122-sheet target remains long-term; generation may resume in a later session."
   },
   "sourceResearch": [
     {
@@ -9295,5 +10354,1105 @@
       "Edited sacred relic sheet with opaque pale background"
     ],
     "futureWork": "Continue original generation in a future allowance window; existing category-specific fallbacks remain temporary. Do not ship rejected sheets or extract their icons."
-  }
+  },
+  "categoryCoverageCollections": [
+    {
+      "id": "shoulders-universal-a",
+      "category": "shoulders",
+      "theme": "universal",
+      "sheet": "a",
+      "status": "integrated",
+      "sourceSheet": {
+        "path": "assets/equipment/generated/sources/shoulders-universal-a.png",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1254,
+          1254
+        ],
+        "status": "validated",
+        "background": "flat chroma-key green"
+      },
+      "icons": [
+        {
+          "cell": 1,
+          "materialGrade": 0,
+          "status": "integrated",
+          "assetId": "equipment:shoulders:universal:material-0:v1",
+          "path": "assets/equipment/generated/shoulders/shoulders_grade_00_v1.png",
+          "sourceBounds": [
+            37,
+            106,
+            377,
+            314
+          ],
+          "sourceBoundaryClearancePx": 37,
+          "outputBounds": [
+            10,
+            31,
+            118,
+            97
+          ]
+        },
+        {
+          "cell": 2,
+          "materialGrade": 1,
+          "status": "integrated",
+          "assetId": "equipment:shoulders:universal:material-1:v1",
+          "path": "assets/equipment/generated/shoulders/shoulders_grade_01_v1.png",
+          "sourceBounds": [
+            32,
+            98,
+            375,
+            319
+          ],
+          "sourceBoundaryClearancePx": 32,
+          "outputBounds": [
+            10,
+            29,
+            118,
+            99
+          ]
+        },
+        {
+          "cell": 3,
+          "materialGrade": 2,
+          "status": "integrated",
+          "assetId": "equipment:shoulders:universal:material-2:v1",
+          "path": "assets/equipment/generated/shoulders/shoulders_grade_02_v1.png",
+          "sourceBounds": [
+            34,
+            98,
+            376,
+            317
+          ],
+          "sourceBoundaryClearancePx": 34,
+          "outputBounds": [
+            10,
+            29,
+            118,
+            98
+          ]
+        },
+        {
+          "cell": 4,
+          "materialGrade": 3,
+          "status": "integrated",
+          "assetId": "equipment:shoulders:universal:material-3:v1",
+          "path": "assets/equipment/generated/shoulders/shoulders_grade_03_v1.png",
+          "sourceBounds": [
+            41,
+            95,
+            375,
+            296
+          ],
+          "sourceBoundaryClearancePx": 41,
+          "outputBounds": [
+            10,
+            31,
+            118,
+            96
+          ]
+        },
+        {
+          "cell": 5,
+          "materialGrade": 4,
+          "status": "integrated",
+          "assetId": "equipment:shoulders:universal:material-4:v1",
+          "path": "assets/equipment/generated/shoulders/shoulders_grade_04_v1.png",
+          "sourceBounds": [
+            37,
+            86,
+            376,
+            309
+          ],
+          "sourceBoundaryClearancePx": 37,
+          "outputBounds": [
+            10,
+            28,
+            118,
+            99
+          ]
+        },
+        {
+          "cell": 6,
+          "materialGrade": 5,
+          "status": "integrated",
+          "assetId": "equipment:shoulders:universal:material-5:v1",
+          "path": "assets/equipment/generated/shoulders/shoulders_grade_05_v1.png",
+          "sourceBounds": [
+            33,
+            87,
+            374,
+            309
+          ],
+          "sourceBoundaryClearancePx": 33,
+          "outputBounds": [
+            10,
+            29,
+            118,
+            99
+          ]
+        },
+        {
+          "cell": 7,
+          "materialGrade": 6,
+          "status": "integrated",
+          "assetId": "equipment:shoulders:universal:material-6:v1",
+          "path": "assets/equipment/generated/shoulders/shoulders_grade_06_v1.png",
+          "sourceBounds": [
+            42,
+            94,
+            375,
+            299
+          ],
+          "sourceBoundaryClearancePx": 42,
+          "outputBounds": [
+            10,
+            31,
+            118,
+            97
+          ]
+        },
+        {
+          "cell": 8,
+          "materialGrade": 7,
+          "status": "integrated",
+          "assetId": "equipment:shoulders:universal:material-7:v1",
+          "path": "assets/equipment/generated/shoulders/shoulders_grade_07_v1.png",
+          "sourceBounds": [
+            29,
+            84,
+            383,
+            312
+          ],
+          "sourceBoundaryClearancePx": 29,
+          "outputBounds": [
+            10,
+            29,
+            118,
+            99
+          ]
+        },
+        {
+          "cell": 9,
+          "materialGrade": 8,
+          "status": "integrated",
+          "assetId": "equipment:shoulders:universal:material-8:v1",
+          "path": "assets/equipment/generated/shoulders/shoulders_grade_08_v1.png",
+          "sourceBounds": [
+            25,
+            79,
+            383,
+            316
+          ],
+          "sourceBoundaryClearancePx": 25,
+          "outputBounds": [
+            10,
+            28,
+            118,
+            99
+          ]
+        }
+      ],
+      "validation": {
+        "status": "passed",
+        "iconCount": 9,
+        "outputDimensions": "128x128 RGBA PNG",
+        "minimumSourceCellClearancePx": 25,
+        "outputEdgeAlphaMax": 0
+      }
+    },
+    {
+      "id": "bracers-universal-a",
+      "category": "bracers",
+      "theme": "universal",
+      "sheet": "a",
+      "status": "integrated",
+      "sourceSheet": {
+        "path": "assets/equipment/generated/sources/bracers-universal-a.png",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1536,
+          1024
+        ],
+        "status": "validated",
+        "background": "flat chroma-key green"
+      },
+      "icons": [
+        {
+          "cell": 1,
+          "materialGrade": 0,
+          "status": "integrated",
+          "assetId": "equipment:bracers:universal:material-0:v1",
+          "path": "assets/equipment/generated/bracers/bracers_grade_00_v1.png",
+          "sourceBounds": [
+            90,
+            20,
+            422,
+            313
+          ],
+          "sourceBoundaryClearancePx": 20,
+          "outputBounds": [
+            10,
+            16,
+            118,
+            111
+          ]
+        },
+        {
+          "cell": 2,
+          "materialGrade": 1,
+          "status": "integrated",
+          "assetId": "equipment:bracers:universal:material-1:v1",
+          "path": "assets/equipment/generated/bracers/bracers_grade_01_v1.png",
+          "sourceBounds": [
+            89,
+            22,
+            420,
+            311
+          ],
+          "sourceBoundaryClearancePx": 22,
+          "outputBounds": [
+            10,
+            17,
+            118,
+            111
+          ]
+        },
+        {
+          "cell": 3,
+          "materialGrade": 2,
+          "status": "integrated",
+          "assetId": "equipment:bracers:universal:material-2:v1",
+          "path": "assets/equipment/generated/bracers/bracers_grade_02_v1.png",
+          "sourceBounds": [
+            76,
+            21,
+            434,
+            313
+          ],
+          "sourceBoundaryClearancePx": 21,
+          "outputBounds": [
+            10,
+            20,
+            118,
+            108
+          ]
+        },
+        {
+          "cell": 4,
+          "materialGrade": 3,
+          "status": "integrated",
+          "assetId": "equipment:bracers:universal:material-3:v1",
+          "path": "assets/equipment/generated/bracers/bracers_grade_03_v1.png",
+          "sourceBounds": [
+            81,
+            20,
+            430,
+            311
+          ],
+          "sourceBoundaryClearancePx": 20,
+          "outputBounds": [
+            10,
+            19,
+            118,
+            109
+          ]
+        },
+        {
+          "cell": 5,
+          "materialGrade": 4,
+          "status": "integrated",
+          "assetId": "equipment:bracers:universal:material-4:v1",
+          "path": "assets/equipment/generated/bracers/bracers_grade_04_v1.png",
+          "sourceBounds": [
+            81,
+            13,
+            430,
+            313
+          ],
+          "sourceBoundaryClearancePx": 13,
+          "outputBounds": [
+            10,
+            17,
+            118,
+            110
+          ]
+        },
+        {
+          "cell": 6,
+          "materialGrade": 5,
+          "status": "integrated",
+          "assetId": "equipment:bracers:universal:material-5:v1",
+          "path": "assets/equipment/generated/bracers/bracers_grade_05_v1.png",
+          "sourceBounds": [
+            77,
+            16,
+            430,
+            311
+          ],
+          "sourceBoundaryClearancePx": 16,
+          "outputBounds": [
+            10,
+            19,
+            118,
+            109
+          ]
+        },
+        {
+          "cell": 7,
+          "materialGrade": 6,
+          "status": "integrated",
+          "assetId": "equipment:bracers:universal:material-6:v1",
+          "path": "assets/equipment/generated/bracers/bracers_grade_06_v1.png",
+          "sourceBounds": [
+            73,
+            18,
+            432,
+            320
+          ],
+          "sourceBoundaryClearancePx": 18,
+          "outputBounds": [
+            10,
+            18,
+            118,
+            109
+          ]
+        },
+        {
+          "cell": 8,
+          "materialGrade": 7,
+          "status": "integrated",
+          "assetId": "equipment:bracers:universal:material-7:v1",
+          "path": "assets/equipment/generated/bracers/bracers_grade_07_v1.png",
+          "sourceBounds": [
+            70,
+            18,
+            440,
+            317
+          ],
+          "sourceBoundaryClearancePx": 18,
+          "outputBounds": [
+            10,
+            20,
+            118,
+            107
+          ]
+        },
+        {
+          "cell": 9,
+          "materialGrade": 8,
+          "status": "integrated",
+          "assetId": "equipment:bracers:universal:material-8:v1",
+          "path": "assets/equipment/generated/bracers/bracers_grade_08_v1.png",
+          "sourceBounds": [
+            66,
+            11,
+            442,
+            321
+          ],
+          "sourceBoundaryClearancePx": 11,
+          "outputBounds": [
+            10,
+            19,
+            118,
+            108
+          ]
+        }
+      ],
+      "validation": {
+        "status": "passed",
+        "iconCount": 9,
+        "outputDimensions": "128x128 RGBA PNG",
+        "minimumSourceCellClearancePx": 11,
+        "outputEdgeAlphaMax": 0
+      }
+    },
+    {
+      "id": "belt-universal-a",
+      "category": "belt",
+      "theme": "universal",
+      "sheet": "a",
+      "status": "integrated",
+      "sourceSheet": {
+        "path": "assets/equipment/generated/sources/belt-universal-a.png",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1536,
+          1024
+        ],
+        "status": "validated",
+        "background": "flat chroma-key green"
+      },
+      "icons": [
+        {
+          "cell": 1,
+          "materialGrade": 0,
+          "status": "integrated",
+          "assetId": "equipment:belt:universal:material-0:v1",
+          "path": "assets/equipment/generated/belts/belt_grade_00_v1.png",
+          "sourceBounds": [
+            30,
+            100,
+            482,
+            270
+          ],
+          "sourceBoundaryClearancePx": 30,
+          "outputBounds": [
+            10,
+            43,
+            118,
+            84
+          ]
+        },
+        {
+          "cell": 2,
+          "materialGrade": 1,
+          "status": "integrated",
+          "assetId": "equipment:belt:universal:material-1:v1",
+          "path": "assets/equipment/generated/belts/belt_grade_01_v1.png",
+          "sourceBounds": [
+            29,
+            98,
+            478,
+            275
+          ],
+          "sourceBoundaryClearancePx": 29,
+          "outputBounds": [
+            10,
+            42,
+            118,
+            85
+          ]
+        },
+        {
+          "cell": 3,
+          "materialGrade": 2,
+          "status": "integrated",
+          "assetId": "equipment:belt:universal:material-2:v1",
+          "path": "assets/equipment/generated/belts/belt_grade_02_v1.png",
+          "sourceBounds": [
+            21,
+            96,
+            485,
+            279
+          ],
+          "sourceBoundaryClearancePx": 21,
+          "outputBounds": [
+            10,
+            42,
+            118,
+            85
+          ]
+        },
+        {
+          "cell": 4,
+          "materialGrade": 3,
+          "status": "integrated",
+          "assetId": "equipment:belt:universal:material-3:v1",
+          "path": "assets/equipment/generated/belts/belt_grade_03_v1.png",
+          "sourceBounds": [
+            27,
+            85,
+            486,
+            273
+          ],
+          "sourceBoundaryClearancePx": 26,
+          "outputBounds": [
+            10,
+            42,
+            118,
+            86
+          ]
+        },
+        {
+          "cell": 5,
+          "materialGrade": 4,
+          "status": "integrated",
+          "assetId": "equipment:belt:universal:material-4:v1",
+          "path": "assets/equipment/generated/belts/belt_grade_04_v1.png",
+          "sourceBounds": [
+            26,
+            84,
+            484,
+            271
+          ],
+          "sourceBoundaryClearancePx": 26,
+          "outputBounds": [
+            10,
+            42,
+            118,
+            86
+          ]
+        },
+        {
+          "cell": 6,
+          "materialGrade": 5,
+          "status": "integrated",
+          "assetId": "equipment:belt:universal:material-5:v1",
+          "path": "assets/equipment/generated/belts/belt_grade_05_v1.png",
+          "sourceBounds": [
+            23,
+            83,
+            486,
+            271
+          ],
+          "sourceBoundaryClearancePx": 23,
+          "outputBounds": [
+            10,
+            42,
+            118,
+            86
+          ]
+        },
+        {
+          "cell": 7,
+          "materialGrade": 6,
+          "status": "integrated",
+          "assetId": "equipment:belt:universal:material-6:v1",
+          "path": "assets/equipment/generated/belts/belt_grade_06_v1.png",
+          "sourceBounds": [
+            27,
+            73,
+            487,
+            263
+          ],
+          "sourceBoundaryClearancePx": 25,
+          "outputBounds": [
+            10,
+            41,
+            118,
+            86
+          ]
+        },
+        {
+          "cell": 8,
+          "materialGrade": 7,
+          "status": "integrated",
+          "assetId": "equipment:belt:universal:material-7:v1",
+          "path": "assets/equipment/generated/belts/belt_grade_07_v1.png",
+          "sourceBounds": [
+            24,
+            67,
+            485,
+            276
+          ],
+          "sourceBoundaryClearancePx": 24,
+          "outputBounds": [
+            10,
+            39,
+            118,
+            88
+          ]
+        },
+        {
+          "cell": 9,
+          "materialGrade": 8,
+          "status": "integrated",
+          "assetId": "equipment:belt:universal:material-8:v1",
+          "path": "assets/equipment/generated/belts/belt_grade_08_v1.png",
+          "sourceBounds": [
+            20,
+            65,
+            488,
+            276
+          ],
+          "sourceBoundaryClearancePx": 20,
+          "outputBounds": [
+            10,
+            39,
+            118,
+            88
+          ]
+        }
+      ],
+      "validation": {
+        "status": "passed",
+        "iconCount": 9,
+        "outputDimensions": "128x128 RGBA PNG",
+        "minimumSourceCellClearancePx": 20,
+        "outputEdgeAlphaMax": 0
+      }
+    },
+    {
+      "id": "cloak-universal-a",
+      "category": "cloak",
+      "theme": "universal",
+      "sheet": "a",
+      "status": "integrated",
+      "sourceSheet": {
+        "path": "assets/equipment/generated/sources/cloak-universal-a-retry.png",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1261,
+          1247
+        ],
+        "status": "validated",
+        "background": "flat chroma-key green"
+      },
+      "icons": [
+        {
+          "cell": 1,
+          "materialGrade": 0,
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-0:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_00_v1.png",
+          "sourceBounds": [
+            105,
+            85,
+            311,
+            357
+          ],
+          "sourceBoundaryClearancePx": 59,
+          "outputBounds": [
+            23,
+            10,
+            105,
+            118
+          ]
+        },
+        {
+          "cell": 2,
+          "materialGrade": 1,
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-1:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_01_v1.png",
+          "sourceBounds": [
+            101,
+            84,
+            316,
+            361
+          ],
+          "sourceBoundaryClearancePx": 55,
+          "outputBounds": [
+            22,
+            10,
+            106,
+            118
+          ]
+        },
+        {
+          "cell": 3,
+          "materialGrade": 2,
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-2:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_02_v1.png",
+          "sourceBounds": [
+            91,
+            81,
+            322,
+            360
+          ],
+          "sourceBoundaryClearancePx": 56,
+          "outputBounds": [
+            19,
+            10,
+            108,
+            118
+          ]
+        },
+        {
+          "cell": 4,
+          "materialGrade": 3,
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-3:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_03_v1.png",
+          "sourceBounds": [
+            110,
+            70,
+            313,
+            352
+          ],
+          "sourceBoundaryClearancePx": 63,
+          "outputBounds": [
+            25,
+            10,
+            103,
+            118
+          ]
+        },
+        {
+          "cell": 5,
+          "materialGrade": 4,
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-4:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_04_v1.png",
+          "sourceBounds": [
+            86,
+            67,
+            334,
+            356
+          ],
+          "sourceBoundaryClearancePx": 59,
+          "outputBounds": [
+            17,
+            10,
+            110,
+            118
+          ]
+        },
+        {
+          "cell": 6,
+          "materialGrade": 5,
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-5:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_05_v1.png",
+          "sourceBounds": [
+            94,
+            72,
+            320,
+            352
+          ],
+          "sourceBoundaryClearancePx": 63,
+          "outputBounds": [
+            20,
+            10,
+            107,
+            118
+          ]
+        },
+        {
+          "cell": 7,
+          "materialGrade": 6,
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-6:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_06_v1.png",
+          "sourceBounds": [
+            99,
+            62,
+            323,
+            351
+          ],
+          "sourceBoundaryClearancePx": 62,
+          "outputBounds": [
+            22,
+            10,
+            106,
+            118
+          ]
+        },
+        {
+          "cell": 8,
+          "materialGrade": 7,
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-7:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_07_v1.png",
+          "sourceBounds": [
+            75,
+            64,
+            340,
+            350
+          ],
+          "sourceBoundaryClearancePx": 64,
+          "outputBounds": [
+            14,
+            10,
+            114,
+            118
+          ]
+        },
+        {
+          "cell": 9,
+          "materialGrade": 8,
+          "status": "integrated",
+          "assetId": "equipment:cloak:universal:material-8:v1",
+          "path": "assets/equipment/generated/cloaks/cloak_grade_08_v1.png",
+          "sourceBounds": [
+            90,
+            53,
+            324,
+            353
+          ],
+          "sourceBoundaryClearancePx": 53,
+          "outputBounds": [
+            22,
+            10,
+            106,
+            118
+          ]
+        }
+      ],
+      "validation": {
+        "status": "passed",
+        "iconCount": 9,
+        "outputDimensions": "128x128 RGBA PNG",
+        "minimumSourceCellClearancePx": 53,
+        "outputEdgeAlphaMax": 0
+      }
+    },
+    {
+      "id": "trinket-magical-artifacts-a",
+      "category": "trinket",
+      "theme": "magical-artifacts",
+      "sheet": "a",
+      "status": "integrated",
+      "sourceSheet": {
+        "path": "assets/equipment/generated/sources/trinket-magical-artifacts-a-retry.png",
+        "sourceType": "original-generated-for-project",
+        "dimensions": [
+          1261,
+          1247
+        ],
+        "status": "validated",
+        "background": "flat chroma-key green"
+      },
+      "icons": [
+        {
+          "cell": 1,
+          "materialGrade": null,
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v1",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_00_v1.png",
+          "sourceBounds": [
+            152,
+            117,
+            291,
+            346
+          ],
+          "sourceBoundaryClearancePx": 70,
+          "outputBounds": [
+            31,
+            10,
+            97,
+            118
+          ]
+        },
+        {
+          "cell": 2,
+          "materialGrade": null,
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v2",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_01_v1.png",
+          "sourceBounds": [
+            131,
+            100,
+            274,
+            343
+          ],
+          "sourceBoundaryClearancePx": 73,
+          "outputBounds": [
+            32,
+            10,
+            96,
+            118
+          ]
+        },
+        {
+          "cell": 3,
+          "materialGrade": null,
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v3",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_02_v1.png",
+          "sourceBounds": [
+            106,
+            95,
+            279,
+            346
+          ],
+          "sourceBoundaryClearancePx": 70,
+          "outputBounds": [
+            27,
+            10,
+            101,
+            118
+          ]
+        },
+        {
+          "cell": 4,
+          "materialGrade": null,
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v4",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_03_v1.png",
+          "sourceBounds": [
+            107,
+            62,
+            338,
+            327
+          ],
+          "sourceBoundaryClearancePx": 62,
+          "outputBounds": [
+            17,
+            10,
+            111,
+            118
+          ]
+        },
+        {
+          "cell": 5,
+          "materialGrade": null,
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v5",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_04_v1.png",
+          "sourceBounds": [
+            97,
+            104,
+            309,
+            316
+          ],
+          "sourceBoundaryClearancePx": 97,
+          "outputBounds": [
+            10,
+            10,
+            118,
+            118
+          ]
+        },
+        {
+          "cell": 6,
+          "materialGrade": null,
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v6",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_05_v1.png",
+          "sourceBounds": [
+            106,
+            62,
+            266,
+            321
+          ],
+          "sourceBoundaryClearancePx": 62,
+          "outputBounds": [
+            30,
+            10,
+            97,
+            118
+          ]
+        },
+        {
+          "cell": 7,
+          "materialGrade": null,
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v7",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_06_v1.png",
+          "sourceBounds": [
+            121,
+            71,
+            333,
+            296
+          ],
+          "sourceBoundaryClearancePx": 71,
+          "outputBounds": [
+            13,
+            10,
+            115,
+            118
+          ]
+        },
+        {
+          "cell": 8,
+          "materialGrade": null,
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v8",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_07_v1.png",
+          "sourceBounds": [
+            91,
+            66,
+            317,
+            299
+          ],
+          "sourceBoundaryClearancePx": 66,
+          "outputBounds": [
+            11,
+            10,
+            116,
+            118
+          ]
+        },
+        {
+          "cell": 9,
+          "materialGrade": null,
+          "status": "integrated",
+          "assetId": "equipment:trinket:magical-artifacts:v9",
+          "path": "assets/equipment/generated/trinkets/trinket_grade_08_v1.png",
+          "sourceBounds": [
+            76,
+            67,
+            295,
+            306
+          ],
+          "sourceBoundaryClearancePx": 67,
+          "outputBounds": [
+            14,
+            10,
+            113,
+            118
+          ]
+        }
+      ],
+      "validation": {
+        "status": "passed",
+        "iconCount": 9,
+        "outputDimensions": "128x128 RGBA PNG",
+        "minimumSourceCellClearancePx": 62,
+        "outputEdgeAlphaMax": 0
+      }
+    }
+  ],
+  "rejectedGenerationAttempts": [
+    {
+      "collectionId": "shoulders:paladin:a",
+      "source": "assets/equipment/generated/sources/rejected-shoulders-paladin-a.png",
+      "reason": "Visible partially opaque brown/taupe backdrop and insufficient isolated transparency.",
+      "status": "rejected-original-retained"
+    },
+    {
+      "collectionId": "shoulders:paladin:b",
+      "source": "assets/equipment/generated/sources/rejected-shoulders-paladin-b.png",
+      "reason": "Generated sheet has opaque checkerboard pixels instead of genuine alpha transparency; do not extract or ship.",
+      "status": "rejected-original-retained"
+    },
+    {
+      "collectionId": "cloak-universal-a",
+      "source": "assets/equipment/generated/sources/cloak-universal-a.png",
+      "reason": "Cell 1 had only 8 px source-boundary clearance; unsafe to ship without clipping risk.",
+      "status": "rejected-original-retained"
+    },
+    {
+      "collectionId": "trinket-magical-artifacts-a",
+      "source": "assets/equipment/generated/sources/trinket-magical-artifacts-a.png",
+      "reason": "Cell 6 touched the extraction boundary; unsafe to ship without clipping risk.",
+      "status": "rejected-original-retained"
+    },
+    {
+      "collectionId": "belts:paladin:b",
+      "source": "assets/equipment/generated/sources/belts-paladin-b.png",
+      "reason": "Center cell reached the source-cell boundary (0 px clearance); extraction aborted and the partial outputs were discarded.",
+      "status": "rejected-original-retained"
+    },
+    {
+      "collectionId": "cloaks:universal:2",
+      "source": "assets/equipment/generated/sources/cloak-universal-b.png",
+      "reason": "Cell 3 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded.",
+      "status": "rejected-original-retained"
+    },
+    {
+      "collectionId": "trinkets:sacred-relics:1",
+      "source": null,
+      "reason": "Earlier generated sheet had a tinted checkerboard-like opaque background and failed alpha validation.",
+      "status": "rejected-source-not-retained"
+    },
+    {
+      "collectionId": "trinkets:sacred-relics:1",
+      "source": null,
+      "reason": "Sacred relic retry contained objects at or across cell boundaries; extraction would clip artwork.",
+      "status": "rejected-source-not-retained"
+    },
+    {
+      "collectionId": "trinkets:sacred-relics:1",
+      "source": null,
+      "reason": "Edited retry used an opaque pale background rather than valid isolated transparency.",
+      "status": "rejected-source-not-retained"
+    },
+    {
+      "collectionId": "trinkets:sacred-relics:1",
+      "source": "assets/equipment/generated/sources/rejected-trinket-sacred-relics.png",
+      "reason": "True alpha was present, but object pixels and edge effects crossed cell boundaries.",
+      "status": "rejected-original-retained"
+    },
+    {
+      "collectionId": "trinkets:dark-relics:2",
+      "source": "assets/equipment/generated/sources/trinket-dark-relics-2.png",
+      "reason": "Cell 6 reached the source-cell boundary (0 px clearance); extraction aborted and partial outputs were discarded.",
+      "status": "rejected-original-retained"
+    }
+  ]
 }

@@ -65,6 +65,35 @@ test('account-wide Reliquary equipment receives stable artwork IDs after an exac
   assert.equal(reliquary().tabs[0][0].artId,saved.tabs[0][0].artId,'reloading does not reroll the artwork ID');
 });
 
+test('universal category artwork migration is visual-only and idempotent', () => {
+  const hero = newCharData('ranger', 'Category Artwork Migration');
+  const shoulders = rollItem(30, { slot:'shoulders', equipmentTier:4, generic:true });
+  shoulders.artId = `equipment:shoulders:ranger:material-${shoulders.tier}:v7`;
+  hero.equip.shoulders = shoulders;
+  const mechanics = JSON.stringify({ equipmentTier:shoulders.equipmentTier, tier:shoulders.tier, armor:shoulders.armor, affixes:shoulders.affixes, sockets:shoulders.sockets, gems:shoulders.gems });
+  migrate(hero);
+  const firstId = shoulders.artId;
+  assert.equal(firstId, `equipment:shoulders:universal:material-${shoulders.tier}:v1`);
+  assert.equal(JSON.stringify({ equipmentTier:shoulders.equipmentTier, tier:shoulders.tier, armor:shoulders.armor, affixes:shoulders.affixes, sockets:shoulders.sockets, gems:shoulders.gems }), mechanics);
+  migrate(hero);
+  assert.equal(shoulders.artId, firstId, 'reloading does not reroll the migrated appearance');
+
+  const paladinHero = newCharData('paladin', 'Paladin Appearance Migration');
+  const paladinShoulders = rollItem(30, { slot:'shoulders', equipmentTier:4, generic:true });
+  paladinShoulders.artId = `equipment:shoulders:paladin:material-${paladinShoulders.tier}:v8`;
+  paladinHero.equip.shoulders = paladinShoulders;
+  const paladinBracers = rollItem(30, { slot:'bracers', equipmentTier:4, generic:true });
+  paladinBracers.artId = `equipment:bracers:paladin:material-${paladinBracers.tier}:v8`;
+  paladinHero.equip.bracers = paladinBracers;
+  const paladinBelt = rollItem(30, { slot:'belt', equipmentTier:4, generic:true });
+  paladinBelt.artId = `equipment:belt:paladin:material-${paladinBelt.tier}:v8`;
+  paladinHero.equip.belt = paladinBelt;
+  migrate(paladinHero);
+  assert.equal(paladinShoulders.artId, `equipment:shoulders:paladin:material-${paladinShoulders.tier}:v1`);
+  assert.equal(paladinBracers.artId, `equipment:bracers:paladin:material-${paladinBracers.tier}:v1`);
+  assert.equal(paladinBelt.artId, `equipment:belt:paladin:material-${paladinBelt.tier}:v1`);
+});
+
 test('profile migration is backup-gated, preserves core properties, caps sockets, recovers gems and is idempotent', () => {
   const hero = newCharData('ranger', 'Profile Migration');
   hero.equipmentOverhaulV2 = 0;

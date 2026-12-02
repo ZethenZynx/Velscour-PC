@@ -2,6 +2,1824 @@
   "version": 1,
   "assets": [
     {
+      "id": "equipment:belt:paladin:material-0:v1",
+      "path": "assets/equipment/generated/belts/paladin/belt_grade_00_v1.png",
+      "sourceSheet": "belts:paladin:a",
+      "cell": 1,
+      "materialGrade": 0,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        33,
+        118,
+        94
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:paladin:material-1:v1",
+      "path": "assets/equipment/generated/belts/paladin/belt_grade_01_v1.png",
+      "sourceSheet": "belts:paladin:a",
+      "cell": 2,
+      "materialGrade": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        25,
+        118,
+        103
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:paladin:material-2:v1",
+      "path": "assets/equipment/generated/belts/paladin/belt_grade_02_v1.png",
+      "sourceSheet": "belts:paladin:a",
+      "cell": 3,
+      "materialGrade": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        21,
+        118,
+        106
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:paladin:material-3:v1",
+      "path": "assets/equipment/generated/belts/paladin/belt_grade_03_v1.png",
+      "sourceSheet": "belts:paladin:a",
+      "cell": 4,
+      "materialGrade": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        31,
+        118,
+        96
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:paladin:material-4:v1",
+      "path": "assets/equipment/generated/belts/paladin/belt_grade_04_v1.png",
+      "sourceSheet": "belts:paladin:a",
+      "cell": 5,
+      "materialGrade": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        22,
+        118,
+        105
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:paladin:material-5:v1",
+      "path": "assets/equipment/generated/belts/paladin/belt_grade_05_v1.png",
+      "sourceSheet": "belts:paladin:a",
+      "cell": 6,
+      "materialGrade": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        28,
+        118,
+        99
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:paladin:material-6:v1",
+      "path": "assets/equipment/generated/belts/paladin/belt_grade_06_v1.png",
+      "sourceSheet": "belts:paladin:a",
+      "cell": 7,
+      "materialGrade": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        22,
+        118,
+        106
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:paladin:material-7:v1",
+      "path": "assets/equipment/generated/belts/paladin/belt_grade_07_v1.png",
+      "sourceSheet": "belts:paladin:a",
+      "cell": 8,
+      "materialGrade": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        19,
+        118,
+        108
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:paladin:material-8:v1",
+      "path": "assets/equipment/generated/belts/paladin/belt_grade_08_v1.png",
+      "sourceSheet": "belts:paladin:a",
+      "cell": 9,
+      "materialGrade": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        16,
+        118,
+        111
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:universal:material-0:v1",
+      "path": "assets/equipment/generated/belts/belt_grade_00_v1.png",
+      "sourceSheet": "belt-universal-a",
+      "cell": 1,
+      "materialGrade": 0,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        43,
+        118,
+        84
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:universal:material-1:v1",
+      "path": "assets/equipment/generated/belts/belt_grade_01_v1.png",
+      "sourceSheet": "belt-universal-a",
+      "cell": 2,
+      "materialGrade": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        42,
+        118,
+        85
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:universal:material-2:v1",
+      "path": "assets/equipment/generated/belts/belt_grade_02_v1.png",
+      "sourceSheet": "belt-universal-a",
+      "cell": 3,
+      "materialGrade": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        42,
+        118,
+        85
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:universal:material-3:v1",
+      "path": "assets/equipment/generated/belts/belt_grade_03_v1.png",
+      "sourceSheet": "belt-universal-a",
+      "cell": 4,
+      "materialGrade": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        42,
+        118,
+        86
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:universal:material-4:v1",
+      "path": "assets/equipment/generated/belts/belt_grade_04_v1.png",
+      "sourceSheet": "belt-universal-a",
+      "cell": 5,
+      "materialGrade": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        42,
+        118,
+        86
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:universal:material-5:v1",
+      "path": "assets/equipment/generated/belts/belt_grade_05_v1.png",
+      "sourceSheet": "belt-universal-a",
+      "cell": 6,
+      "materialGrade": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        42,
+        118,
+        86
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:universal:material-6:v1",
+      "path": "assets/equipment/generated/belts/belt_grade_06_v1.png",
+      "sourceSheet": "belt-universal-a",
+      "cell": 7,
+      "materialGrade": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        41,
+        118,
+        86
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:universal:material-7:v1",
+      "path": "assets/equipment/generated/belts/belt_grade_07_v1.png",
+      "sourceSheet": "belt-universal-a",
+      "cell": 8,
+      "materialGrade": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        39,
+        118,
+        88
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:belt:universal:material-8:v1",
+      "path": "assets/equipment/generated/belts/belt_grade_08_v1.png",
+      "sourceSheet": "belt-universal-a",
+      "cell": 9,
+      "materialGrade": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        39,
+        118,
+        88
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-0:v1",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_00_v1.png",
+      "sourceSheet": "bracers:paladin:a",
+      "cell": 1,
+      "materialGrade": 0,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        10,
+        118,
+        117
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-0:v2",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_00_v2.png",
+      "sourceSheet": "bracers:paladin:b",
+      "cell": 1,
+      "materialGrade": 0,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        12,
+        118,
+        116
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-1:v1",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_01_v1.png",
+      "sourceSheet": "bracers:paladin:a",
+      "cell": 2,
+      "materialGrade": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        10,
+        118,
+        117
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-1:v2",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_01_v2.png",
+      "sourceSheet": "bracers:paladin:b",
+      "cell": 2,
+      "materialGrade": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        12,
+        118,
+        115
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-2:v1",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_02_v1.png",
+      "sourceSheet": "bracers:paladin:a",
+      "cell": 3,
+      "materialGrade": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        11,
+        118,
+        117
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-2:v2",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_02_v2.png",
+      "sourceSheet": "bracers:paladin:b",
+      "cell": 3,
+      "materialGrade": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        12,
+        118,
+        115
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-3:v1",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_03_v1.png",
+      "sourceSheet": "bracers:paladin:a",
+      "cell": 4,
+      "materialGrade": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        10,
+        117,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-3:v2",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_03_v2.png",
+      "sourceSheet": "bracers:paladin:b",
+      "cell": 4,
+      "materialGrade": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        11,
+        118,
+        117
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-4:v1",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_04_v1.png",
+      "sourceSheet": "bracers:paladin:a",
+      "cell": 5,
+      "materialGrade": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        12,
+        10,
+        116,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-4:v2",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_04_v2.png",
+      "sourceSheet": "bracers:paladin:b",
+      "cell": 5,
+      "materialGrade": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        10,
+        118,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-5:v1",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_05_v1.png",
+      "sourceSheet": "bracers:paladin:a",
+      "cell": 6,
+      "materialGrade": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        12,
+        10,
+        116,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-5:v2",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_05_v2.png",
+      "sourceSheet": "bracers:paladin:b",
+      "cell": 6,
+      "materialGrade": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        10,
+        118,
+        117
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-6:v1",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_06_v1.png",
+      "sourceSheet": "bracers:paladin:a",
+      "cell": 7,
+      "materialGrade": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        13,
+        10,
+        115,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-6:v2",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_06_v2.png",
+      "sourceSheet": "bracers:paladin:b",
+      "cell": 7,
+      "materialGrade": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        10,
+        118,
+        117
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-7:v1",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_07_v1.png",
+      "sourceSheet": "bracers:paladin:a",
+      "cell": 8,
+      "materialGrade": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        13,
+        10,
+        114,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-7:v2",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_07_v2.png",
+      "sourceSheet": "bracers:paladin:b",
+      "cell": 8,
+      "materialGrade": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        10,
+        117,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-8:v1",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_08_v1.png",
+      "sourceSheet": "bracers:paladin:a",
+      "cell": 9,
+      "materialGrade": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        12,
+        10,
+        116,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:paladin:material-8:v2",
+      "path": "assets/equipment/generated/bracers/paladin/bracers_grade_08_v2.png",
+      "sourceSheet": "bracers:paladin:b",
+      "cell": 9,
+      "materialGrade": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        11,
+        118,
+        116
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:universal:material-0:v1",
+      "path": "assets/equipment/generated/bracers/bracers_grade_00_v1.png",
+      "sourceSheet": "bracers-universal-a",
+      "cell": 1,
+      "materialGrade": 0,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        16,
+        118,
+        111
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:universal:material-1:v1",
+      "path": "assets/equipment/generated/bracers/bracers_grade_01_v1.png",
+      "sourceSheet": "bracers-universal-a",
+      "cell": 2,
+      "materialGrade": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        17,
+        118,
+        111
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:universal:material-2:v1",
+      "path": "assets/equipment/generated/bracers/bracers_grade_02_v1.png",
+      "sourceSheet": "bracers-universal-a",
+      "cell": 3,
+      "materialGrade": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        20,
+        118,
+        108
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:universal:material-3:v1",
+      "path": "assets/equipment/generated/bracers/bracers_grade_03_v1.png",
+      "sourceSheet": "bracers-universal-a",
+      "cell": 4,
+      "materialGrade": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        19,
+        118,
+        109
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:universal:material-4:v1",
+      "path": "assets/equipment/generated/bracers/bracers_grade_04_v1.png",
+      "sourceSheet": "bracers-universal-a",
+      "cell": 5,
+      "materialGrade": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        17,
+        118,
+        110
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:universal:material-5:v1",
+      "path": "assets/equipment/generated/bracers/bracers_grade_05_v1.png",
+      "sourceSheet": "bracers-universal-a",
+      "cell": 6,
+      "materialGrade": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        19,
+        118,
+        109
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:universal:material-6:v1",
+      "path": "assets/equipment/generated/bracers/bracers_grade_06_v1.png",
+      "sourceSheet": "bracers-universal-a",
+      "cell": 7,
+      "materialGrade": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        18,
+        118,
+        109
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:universal:material-7:v1",
+      "path": "assets/equipment/generated/bracers/bracers_grade_07_v1.png",
+      "sourceSheet": "bracers-universal-a",
+      "cell": 8,
+      "materialGrade": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        20,
+        118,
+        107
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:bracers:universal:material-8:v1",
+      "path": "assets/equipment/generated/bracers/bracers_grade_08_v1.png",
+      "sourceSheet": "bracers-universal-a",
+      "cell": 9,
+      "materialGrade": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        19,
+        118,
+        108
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:cloak:universal:material-0:v1",
+      "path": "assets/equipment/generated/cloaks/cloak_grade_00_v1.png",
+      "sourceSheet": "cloak-universal-a",
+      "cell": 1,
+      "materialGrade": 0,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        23,
+        10,
+        105,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:cloak:universal:material-1:v1",
+      "path": "assets/equipment/generated/cloaks/cloak_grade_01_v1.png",
+      "sourceSheet": "cloak-universal-a",
+      "cell": 2,
+      "materialGrade": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        10,
+        106,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:cloak:universal:material-2:v1",
+      "path": "assets/equipment/generated/cloaks/cloak_grade_02_v1.png",
+      "sourceSheet": "cloak-universal-a",
+      "cell": 3,
+      "materialGrade": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        19,
+        10,
+        108,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:cloak:universal:material-3:v1",
+      "path": "assets/equipment/generated/cloaks/cloak_grade_03_v1.png",
+      "sourceSheet": "cloak-universal-a",
+      "cell": 4,
+      "materialGrade": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        25,
+        10,
+        103,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:cloak:universal:material-4:v1",
+      "path": "assets/equipment/generated/cloaks/cloak_grade_04_v1.png",
+      "sourceSheet": "cloak-universal-a",
+      "cell": 5,
+      "materialGrade": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        17,
+        10,
+        110,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:cloak:universal:material-5:v1",
+      "path": "assets/equipment/generated/cloaks/cloak_grade_05_v1.png",
+      "sourceSheet": "cloak-universal-a",
+      "cell": 6,
+      "materialGrade": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        10,
+        107,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:cloak:universal:material-6:v1",
+      "path": "assets/equipment/generated/cloaks/cloak_grade_06_v1.png",
+      "sourceSheet": "cloak-universal-a",
+      "cell": 7,
+      "materialGrade": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        10,
+        106,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:cloak:universal:material-7:v1",
+      "path": "assets/equipment/generated/cloaks/cloak_grade_07_v1.png",
+      "sourceSheet": "cloak-universal-a",
+      "cell": 8,
+      "materialGrade": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        14,
+        10,
+        114,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:cloak:universal:material-8:v1",
+      "path": "assets/equipment/generated/cloaks/cloak_grade_08_v1.png",
+      "sourceSheet": "cloak-universal-a",
+      "cell": 9,
+      "materialGrade": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        10,
+        106,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:necklace:material-0:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_00_v1.png",
+      "sourceSheet": "necklace-a",
+      "cell": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        11,
+        8,
+        117,
+        118
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 0,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-0:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_00_v2.png",
+      "sourceSheet": "necklace-a",
+      "cell": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        8,
+        120,
+        119
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 0,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-1:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_01_v1.png",
+      "sourceSheet": "necklace-a",
+      "cell": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        8,
+        112,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 1,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-1:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_01_v2.png",
+      "sourceSheet": "necklace-a",
+      "cell": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        12,
+        8,
+        120,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 1,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-2:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_02_v1.png",
+      "sourceSheet": "necklace-a",
+      "cell": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        8,
+        120,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 2,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-2:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_02_v2.png",
+      "sourceSheet": "necklace-a",
+      "cell": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        8,
+        113,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 2,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-3:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_03_v1.png",
+      "sourceSheet": "necklace-a",
+      "cell": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        8,
+        120,
+        116
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 3,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-3:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_03_v2.png",
+      "sourceSheet": "necklace-a",
+      "cell": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        10,
+        120,
+        116
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 3,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-4:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_04_v1.png",
+      "sourceSheet": "necklace-a",
+      "cell": 9,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        8,
+        116,
+        116
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 4,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-4:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_04_v2.png",
+      "sourceSheet": "necklace-b",
+      "cell": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        13,
+        8,
+        120,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 4,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-5:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_05_v1.png",
+      "sourceSheet": "necklace-b",
+      "cell": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        8,
+        120,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 5,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-5:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_05_v2.png",
+      "sourceSheet": "necklace-b",
+      "cell": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        9,
+        8,
+        118,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 5,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-6:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_06_v1.png",
+      "sourceSheet": "necklace-b",
+      "cell": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        17,
+        8,
+        108,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 6,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-6:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_06_v2.png",
+      "sourceSheet": "necklace-b",
+      "cell": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        8,
+        120,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 6,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-7:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_07_v1.png",
+      "sourceSheet": "necklace-b",
+      "cell": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        14,
+        8,
+        119,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 7,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-7:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_07_v2.png",
+      "sourceSheet": "necklace-b",
+      "cell": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        11,
+        10,
+        120,
+        115
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 7,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-8:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_08_v1.png",
+      "sourceSheet": "necklace-b",
+      "cell": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        8,
+        120,
+        116
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 8,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-9:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_09_v1.png",
+      "sourceSheet": "necklace-b",
+      "cell": 9,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        13,
+        8,
+        116,
+        117
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 9,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
       "id": "equipment:ring:tier-01:v1",
       "path": "assets/equipment/generated/rings/ring_tier_01.png",
       "sourceSheet": "ring-a",
@@ -502,322 +2320,761 @@
       "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
     },
     {
-      "id": "equipment:necklace:material-0:v1",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_00_v1.png",
-      "sourceSheet": "necklace-a",
+      "id": "equipment:shoulders:paladin:material-0:v1",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_00_v1.png",
+      "sourceSheet": "shoulders:paladin:a",
       "cell": 1,
+      "materialGrade": 0,
       "dimensions": [
         128,
         128
       ],
       "alpha": true,
       "bbox": [
-        11,
-        8,
-        117,
+        10,
+        26,
+        118,
+        101
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-0:v2",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_00_v2.png",
+      "sourceSheet": "shoulders:paladin:b",
+      "cell": 1,
+      "materialGrade": 0,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        35,
+        118,
+        92
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-1:v1",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_01_v1.png",
+      "sourceSheet": "shoulders:paladin:a",
+      "cell": 2,
+      "materialGrade": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        27,
+        118,
+        100
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-1:v2",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_01_v2.png",
+      "sourceSheet": "shoulders:paladin:b",
+      "cell": 2,
+      "materialGrade": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        32,
+        118,
+        95
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-2:v1",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_02_v1.png",
+      "sourceSheet": "shoulders:paladin:a",
+      "cell": 3,
+      "materialGrade": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        31,
+        118,
+        96
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-2:v2",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_02_v2.png",
+      "sourceSheet": "shoulders:paladin:b",
+      "cell": 3,
+      "materialGrade": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        31,
+        118,
+        96
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-3:v1",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_03_v1.png",
+      "sourceSheet": "shoulders:paladin:a",
+      "cell": 4,
+      "materialGrade": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        26,
+        118,
+        102
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-3:v2",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_03_v2.png",
+      "sourceSheet": "shoulders:paladin:b",
+      "cell": 4,
+      "materialGrade": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        34,
+        118,
+        94
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-4:v1",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_04_v1.png",
+      "sourceSheet": "shoulders:paladin:a",
+      "cell": 5,
+      "materialGrade": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        28,
+        118,
+        99
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-4:v2",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_04_v2.png",
+      "sourceSheet": "shoulders:paladin:b",
+      "cell": 5,
+      "materialGrade": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        29,
+        118,
+        98
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-5:v1",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_05_v1.png",
+      "sourceSheet": "shoulders:paladin:a",
+      "cell": 6,
+      "materialGrade": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        22,
+        118,
+        105
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-5:v2",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_05_v2.png",
+      "sourceSheet": "shoulders:paladin:b",
+      "cell": 6,
+      "materialGrade": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        34,
+        118,
+        94
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-6:v1",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_06_v1.png",
+      "sourceSheet": "shoulders:paladin:a",
+      "cell": 7,
+      "materialGrade": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        23,
+        118,
+        104
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-6:v2",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_06_v2.png",
+      "sourceSheet": "shoulders:paladin:b",
+      "cell": 7,
+      "materialGrade": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        32,
+        118,
+        95
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-7:v1",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_07_v1.png",
+      "sourceSheet": "shoulders:paladin:a",
+      "cell": 8,
+      "materialGrade": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        21,
+        118,
+        106
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-7:v2",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_07_v2.png",
+      "sourceSheet": "shoulders:paladin:b",
+      "cell": 8,
+      "materialGrade": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        30,
+        118,
+        98
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-8:v1",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_08_v1.png",
+      "sourceSheet": "shoulders:paladin:a",
+      "cell": 9,
+      "materialGrade": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        16,
+        118,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:paladin:material-8:v2",
+      "path": "assets/equipment/generated/shoulders/paladin/shoulders_grade_08_v2.png",
+      "sourceSheet": "shoulders:paladin:b",
+      "cell": 9,
+      "materialGrade": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        28,
+        118,
+        99
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:universal:material-0:v1",
+      "path": "assets/equipment/generated/shoulders/shoulders_grade_00_v1.png",
+      "sourceSheet": "shoulders-universal-a",
+      "cell": 1,
+      "materialGrade": 0,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        31,
+        118,
+        97
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:universal:material-1:v1",
+      "path": "assets/equipment/generated/shoulders/shoulders_grade_01_v1.png",
+      "sourceSheet": "shoulders-universal-a",
+      "cell": 2,
+      "materialGrade": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        29,
+        118,
+        99
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:universal:material-2:v1",
+      "path": "assets/equipment/generated/shoulders/shoulders_grade_02_v1.png",
+      "sourceSheet": "shoulders-universal-a",
+      "cell": 3,
+      "materialGrade": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        29,
+        118,
+        98
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:universal:material-3:v1",
+      "path": "assets/equipment/generated/shoulders/shoulders_grade_03_v1.png",
+      "sourceSheet": "shoulders-universal-a",
+      "cell": 4,
+      "materialGrade": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        31,
+        118,
+        96
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:universal:material-4:v1",
+      "path": "assets/equipment/generated/shoulders/shoulders_grade_04_v1.png",
+      "sourceSheet": "shoulders-universal-a",
+      "cell": 5,
+      "materialGrade": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        28,
+        118,
+        99
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:universal:material-5:v1",
+      "path": "assets/equipment/generated/shoulders/shoulders_grade_05_v1.png",
+      "sourceSheet": "shoulders-universal-a",
+      "cell": 6,
+      "materialGrade": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        29,
+        118,
+        99
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:universal:material-6:v1",
+      "path": "assets/equipment/generated/shoulders/shoulders_grade_06_v1.png",
+      "sourceSheet": "shoulders-universal-a",
+      "cell": 7,
+      "materialGrade": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        31,
+        118,
+        97
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:universal:material-7:v1",
+      "path": "assets/equipment/generated/shoulders/shoulders_grade_07_v1.png",
+      "sourceSheet": "shoulders-universal-a",
+      "cell": 8,
+      "materialGrade": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        29,
+        118,
+        99
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:shoulders:universal:material-8:v1",
+      "path": "assets/equipment/generated/shoulders/shoulders_grade_08_v1.png",
+      "sourceSheet": "shoulders-universal-a",
+      "cell": 9,
+      "materialGrade": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        28,
+        118,
+        99
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:trinket:magical-artifacts:v1",
+      "path": "assets/equipment/generated/trinkets/trinket_grade_00_v1.png",
+      "sourceSheet": "trinket-magical-artifacts-a",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        31,
+        10,
+        97,
         118
       ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 0,
-      "variant": 1,
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
       "sourceType": "original-generated-for-project",
       "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
       "sourceUrl": null,
       "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
     },
     {
-      "id": "equipment:necklace:material-0:v2",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_00_v2.png",
-      "sourceSheet": "necklace-a",
+      "id": "equipment:trinket:magical-artifacts:v2",
+      "path": "assets/equipment/generated/trinkets/trinket_grade_01_v1.png",
+      "sourceSheet": "trinket-magical-artifacts-a",
       "cell": 2,
+      "materialGrade": null,
       "dimensions": [
         128,
         128
       ],
       "alpha": true,
       "bbox": [
-        8,
-        8,
-        120,
-        119
-      ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 0,
-      "variant": 2,
-      "sourceType": "original-generated-for-project",
-      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
-      "sourceUrl": null,
-      "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
-    },
-    {
-      "id": "equipment:necklace:material-1:v1",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_01_v1.png",
-      "sourceSheet": "necklace-a",
-      "cell": 3,
-      "dimensions": [
-        128,
-        128
-      ],
-      "alpha": true,
-      "bbox": [
-        22,
-        8,
-        112,
-        120
-      ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 1,
-      "variant": 1,
-      "sourceType": "original-generated-for-project",
-      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
-      "sourceUrl": null,
-      "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
-    },
-    {
-      "id": "equipment:necklace:material-1:v2",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_01_v2.png",
-      "sourceSheet": "necklace-a",
-      "cell": 4,
-      "dimensions": [
-        128,
-        128
-      ],
-      "alpha": true,
-      "bbox": [
-        12,
-        8,
-        120,
-        120
-      ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 1,
-      "variant": 2,
-      "sourceType": "original-generated-for-project",
-      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
-      "sourceUrl": null,
-      "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
-    },
-    {
-      "id": "equipment:necklace:material-2:v1",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_02_v1.png",
-      "sourceSheet": "necklace-a",
-      "cell": 5,
-      "dimensions": [
-        128,
-        128
-      ],
-      "alpha": true,
-      "bbox": [
-        8,
-        8,
-        120,
-        120
-      ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 2,
-      "variant": 1,
-      "sourceType": "original-generated-for-project",
-      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
-      "sourceUrl": null,
-      "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
-    },
-    {
-      "id": "equipment:necklace:material-2:v2",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_02_v2.png",
-      "sourceSheet": "necklace-a",
-      "cell": 6,
-      "dimensions": [
-        128,
-        128
-      ],
-      "alpha": true,
-      "bbox": [
-        20,
-        8,
-        113,
-        120
-      ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 2,
-      "variant": 2,
-      "sourceType": "original-generated-for-project",
-      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
-      "sourceUrl": null,
-      "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
-    },
-    {
-      "id": "equipment:necklace:material-3:v1",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_03_v1.png",
-      "sourceSheet": "necklace-a",
-      "cell": 7,
-      "dimensions": [
-        128,
-        128
-      ],
-      "alpha": true,
-      "bbox": [
-        16,
-        8,
-        120,
-        116
-      ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 3,
-      "variant": 1,
-      "sourceType": "original-generated-for-project",
-      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
-      "sourceUrl": null,
-      "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
-    },
-    {
-      "id": "equipment:necklace:material-3:v2",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_03_v2.png",
-      "sourceSheet": "necklace-a",
-      "cell": 8,
-      "dimensions": [
-        128,
-        128
-      ],
-      "alpha": true,
-      "bbox": [
-        8,
+        32,
         10,
-        120,
-        116
+        96,
+        118
       ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 3,
-      "variant": 2,
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
       "sourceType": "original-generated-for-project",
       "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
       "sourceUrl": null,
       "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
     },
     {
-      "id": "equipment:necklace:material-4:v1",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_04_v1.png",
-      "sourceSheet": "necklace-a",
-      "cell": 9,
-      "dimensions": [
-        128,
-        128
-      ],
-      "alpha": true,
-      "bbox": [
-        16,
-        8,
-        116,
-        116
-      ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 4,
-      "variant": 1,
-      "sourceType": "original-generated-for-project",
-      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
-      "sourceUrl": null,
-      "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
-    },
-    {
-      "id": "equipment:necklace:material-4:v2",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_04_v2.png",
-      "sourceSheet": "necklace-b",
-      "cell": 1,
-      "dimensions": [
-        128,
-        128
-      ],
-      "alpha": true,
-      "bbox": [
-        13,
-        8,
-        120,
-        120
-      ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 4,
-      "variant": 2,
-      "sourceType": "original-generated-for-project",
-      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
-      "sourceUrl": null,
-      "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
-    },
-    {
-      "id": "equipment:necklace:material-5:v1",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_05_v1.png",
-      "sourceSheet": "necklace-b",
-      "cell": 2,
-      "dimensions": [
-        128,
-        128
-      ],
-      "alpha": true,
-      "bbox": [
-        8,
-        8,
-        120,
-        120
-      ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 5,
-      "variant": 1,
-      "sourceType": "original-generated-for-project",
-      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
-      "sourceUrl": null,
-      "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
-    },
-    {
-      "id": "equipment:necklace:material-5:v2",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_05_v2.png",
-      "sourceSheet": "necklace-b",
+      "id": "equipment:trinket:magical-artifacts:v3",
+      "path": "assets/equipment/generated/trinkets/trinket_grade_02_v1.png",
+      "sourceSheet": "trinket-magical-artifacts-a",
       "cell": 3,
+      "materialGrade": null,
       "dimensions": [
         128,
         128
       ],
       "alpha": true,
       "bbox": [
-        9,
-        8,
-        118,
-        120
+        27,
+        10,
+        101,
+        118
       ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 5,
-      "variant": 2,
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
       "sourceType": "original-generated-for-project",
       "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
       "sourceUrl": null,
       "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
     },
     {
-      "id": "equipment:necklace:material-6:v1",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_06_v1.png",
-      "sourceSheet": "necklace-b",
+      "id": "equipment:trinket:magical-artifacts:v4",
+      "path": "assets/equipment/generated/trinkets/trinket_grade_03_v1.png",
+      "sourceSheet": "trinket-magical-artifacts-a",
       "cell": 4,
+      "materialGrade": null,
       "dimensions": [
         128,
         128
@@ -825,77 +3082,99 @@
       "alpha": true,
       "bbox": [
         17,
-        8,
-        108,
-        120
+        10,
+        111,
+        118
       ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 6,
-      "variant": 1,
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
       "sourceType": "original-generated-for-project",
       "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
       "sourceUrl": null,
       "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
     },
     {
-      "id": "equipment:necklace:material-6:v2",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_06_v2.png",
-      "sourceSheet": "necklace-b",
+      "id": "equipment:trinket:magical-artifacts:v5",
+      "path": "assets/equipment/generated/trinkets/trinket_grade_04_v1.png",
+      "sourceSheet": "trinket-magical-artifacts-a",
       "cell": 5,
+      "materialGrade": null,
       "dimensions": [
         128,
         128
       ],
       "alpha": true,
       "bbox": [
-        16,
-        8,
-        120,
-        120
+        10,
+        10,
+        118,
+        118
       ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 6,
-      "variant": 2,
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
       "sourceType": "original-generated-for-project",
       "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
       "sourceUrl": null,
       "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
     },
     {
-      "id": "equipment:necklace:material-7:v1",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_07_v1.png",
-      "sourceSheet": "necklace-b",
+      "id": "equipment:trinket:magical-artifacts:v6",
+      "path": "assets/equipment/generated/trinkets/trinket_grade_05_v1.png",
+      "sourceSheet": "trinket-magical-artifacts-a",
       "cell": 6,
+      "materialGrade": null,
       "dimensions": [
         128,
         128
       ],
       "alpha": true,
       "bbox": [
-        14,
-        8,
-        119,
-        120
+        30,
+        10,
+        97,
+        118
       ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 7,
-      "variant": 1,
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
       "sourceType": "original-generated-for-project",
       "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
       "sourceUrl": null,
       "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
     },
     {
-      "id": "equipment:necklace:material-7:v2",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_07_v2.png",
-      "sourceSheet": "necklace-b",
+      "id": "equipment:trinket:magical-artifacts:v7",
+      "path": "assets/equipment/generated/trinkets/trinket_grade_06_v1.png",
+      "sourceSheet": "trinket-magical-artifacts-a",
       "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        13,
+        10,
+        115,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:trinket:magical-artifacts:v8",
+      "path": "assets/equipment/generated/trinkets/trinket_grade_07_v1.png",
+      "sourceSheet": "trinket-magical-artifacts-a",
+      "cell": 8,
+      "materialGrade": null,
       "dimensions": [
         128,
         128
@@ -904,70 +3183,41 @@
       "bbox": [
         11,
         10,
-        120,
-        115
-      ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 7,
-      "variant": 2,
-      "sourceType": "original-generated-for-project",
-      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
-      "sourceUrl": null,
-      "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
-    },
-    {
-      "id": "equipment:necklace:material-8:v1",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_08_v1.png",
-      "sourceSheet": "necklace-b",
-      "cell": 8,
-      "dimensions": [
-        128,
-        128
-      ],
-      "alpha": true,
-      "bbox": [
-        8,
-        8,
-        120,
-        116
-      ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 8,
-      "variant": 1,
-      "sourceType": "original-generated-for-project",
-      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
-      "sourceUrl": null,
-      "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
-    },
-    {
-      "id": "equipment:necklace:material-9:v1",
-      "path": "assets/equipment/generated/necklaces/necklace_grade_09_v1.png",
-      "sourceSheet": "necklace-b",
-      "cell": 9,
-      "dimensions": [
-        128,
-        128
-      ],
-      "alpha": true,
-      "bbox": [
-        13,
-        8,
         116,
-        117
+        118
       ],
-      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
-      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
-      "materialGrade": 9,
-      "variant": 1,
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
       "sourceType": "original-generated-for-project",
       "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
       "sourceUrl": null,
       "attribution": "None required for third-party sources.",
-      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:trinket:magical-artifacts:v9",
+      "path": "assets/equipment/generated/trinkets/trinket_grade_08_v1.png",
+      "sourceSheet": "trinket-magical-artifacts-a",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        14,
+        10,
+        113,
+        118
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a flat chroma-key sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from a 3x3 sheet, green-key background removed with edge despill, normalized to transparent 128x128 RGBA PNG."
     }
   ],
   "notes": "Original ImageGen sheets were cropped into 128x128 RGBA assets. Rings map one-to-one to rarity tiers 1-20. Necklace designs map by the actual source material grade: grades 0-7 have two variants; grades 8 and 9 use the two highest-grade designs because the source game has ten material grades, not nine. No external artwork is used."

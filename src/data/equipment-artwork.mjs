@@ -36,6 +36,41 @@ for (let grade = 0; grade < 8; grade++) for (let variant = 1; variant <= 2; vari
 registerEquipmentArtwork('equipment:necklace:material-8:v1', `${equipmentRoot}necklaces/necklace_grade_08_v1.png`);
 registerEquipmentArtwork('equipment:necklace:material-9:v1', `${equipmentRoot}necklaces/necklace_grade_09_v1.png`);
 
+// Universal first-pass coverage for the new equipment categories. Every icon
+// remains lazy-loaded through the same bounded registry cache.
+for (const [category, folder] of [['shoulders', 'shoulders'], ['bracers', 'bracers'], ['belt', 'belts'], ['cloak', 'cloaks']]) {
+  for (let grade = 0; grade < 9; grade++) {
+    const id = `equipment:${category}:universal:material-${grade}:v1`;
+    registerEquipmentArtwork(id, `${equipmentRoot}${folder}/${category}_grade_${String(grade).padStart(2, '0')}_v1.png`, {
+      sourceType: 'original-generated-for-project', materialGrade: grade, visualScope: 'universal-category-coverage',
+    });
+  }
+}
+for (let variant = 1; variant <= 9; variant++) {
+  const id = `equipment:trinket:magical-artifacts:v${variant}`;
+  registerEquipmentArtwork(id, `${equipmentRoot}trinkets/trinket_grade_${String(variant - 1).padStart(2, '0')}_v1.png`, {
+    sourceType: 'original-generated-for-project', visualScope: 'universal-trinket-theme',
+  });
+}
+for (let grade = 0; grade < 9; grade++) for (let variant = 1; variant <= 2; variant++) {
+  const id = `equipment:shoulders:paladin:material-${grade}:v${variant}`;
+  registerEquipmentArtwork(id, `${equipmentRoot}shoulders/paladin/shoulders_grade_${String(grade).padStart(2, '0')}_v${variant}.png`, {
+    sourceType: 'original-generated-for-project', materialGrade: grade, variant, visualScope: 'paladin-themed-visual-only',
+  });
+}
+for (let grade = 0; grade < 9; grade++) for (let variant = 1; variant <= 2; variant++) {
+  const id = `equipment:bracers:paladin:material-${grade}:v${variant}`;
+  registerEquipmentArtwork(id, `${equipmentRoot}bracers/paladin/bracers_grade_${String(grade).padStart(2, '0')}_v${variant}.png`, {
+    sourceType: 'original-generated-for-project', materialGrade: grade, variant, visualScope: 'paladin-themed-visual-only',
+  });
+}
+for (let grade = 0; grade < 9; grade++) {
+  const id = `equipment:belt:paladin:material-${grade}:v1`;
+  registerEquipmentArtwork(id, `${equipmentRoot}belts/paladin/belt_grade_${String(grade).padStart(2, '0')}_v1.png`, {
+    sourceType: 'original-generated-for-project', materialGrade: grade, variant: 1, visualScope: 'paladin-themed-visual-only',
+  });
+}
+
 export function registerEquipmentArtwork(id, url, metadata = {}) {
   if (typeof id !== 'string' || !id || typeof url !== 'string' || !url) throw new TypeError('Equipment artwork needs a stable ID and URL.');
   const facets = parseEquipmentArtworkId(id);

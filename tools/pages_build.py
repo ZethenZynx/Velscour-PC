@@ -170,6 +170,10 @@ def deployment_ignore(directory: str, names: list[str]) -> set[str]:
 
     if relative == Path("assets"):
         excluded.add("FinalClasses")
+    elif relative == Path("assets/equipment/generated"):
+        # Preserve 3x3 source sheets for maintainers without shipping the much
+        # larger authoring originals to the browser game.
+        excluded.add("sources")
     elif relative == Path("assets/source"):
         excluded.update(name for name in names if name not in {"airship", "castle3d"})
     elif relative == Path("assets/source/airship"):

@@ -7,6 +7,7 @@ import { SHEET_PRICE } from './tabs.js';
 import { CLASS_FOCUS } from './held.js';
 import { MAX_LEVEL, weaponRef } from './depth.js';
 import { EQUIPMENT_PROGRESSION, equipmentProfile, equipmentStatWeight } from './equipment-progression.js';
+import { equipmentArtworkRecord } from './equipment-artwork.mjs';
 
 // The 20 equipment tiers unlock by depth. Each tier has its own drop weight;
 // unlocking a new tier never divides or drains a shared probability pool.
@@ -937,12 +938,21 @@ export function rollItem(ilvl, opts = {}) {
   if (opts.unid) item.unid = true;
   const classId = opts.classId || ringCtx.classId || 'universal';
   const theme = ['cloak', 'necklace', 'trinket'].includes(slot) ? 'universal' : classId;
+  const categoryArtwork = ['shoulders', 'bracers', 'belt', 'cloak'].includes(slot) && tier < 9;
+  const themedCategoryArt = [];
+  if (categoryArtwork) for (let variant = 1; variant <= 18; variant++) {
+    const id = `equipment:${slot}:${classId}:material-${tier}:v${variant}`;
+    if (equipmentArtworkRecord(id)) themedCategoryArt.push(id);
+  }
+  const categoryArtworkId = themedCategoryArt.length ? pick(themedCategoryArt) : `equipment:${slot}:universal:material-${tier}:v1`;
   item.artId = opts.artId || (art ? `class:${art.cls}:${art.id}` : slot === 'ring'
     ? `equipment:ring:tier-${String(equipmentTier + 1).padStart(2, '0')}:v1`
     : slot === 'necklace'
       ? `equipment:necklace:material-${tier}:v${tier < 8 ? randi(1, 2) : 1}`
       : slot === 'trinket'
     ? `equipment:trinket:${TRINKET_ART_THEME[item.legendary] || 'magical-artifacts'}:v${randi(1, 9)}`
+    : categoryArtwork
+      ? categoryArtworkId
     : `equipment:${slot}:${theme}:material-${tier}:v${randi(1, 18)}`);
   return item;
 }

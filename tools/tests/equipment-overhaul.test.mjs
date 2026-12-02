@@ -5,7 +5,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { EQUIPMENT_PROGRESSION, equipmentProfile } from '../../src/data/equipment-progression.js';
 import { ARMORS, EQUIPMENT_TIERS, HOLLOW, LEGENDARY, RING_SLOTS, TRINKET_SLOTS, EQUIPMENT_SLOT_GRID, SLOTS, fitsSlot, legendaryDesc, legendaryPowerWeights, rollItem, rollLegendaryPower, socketCost, slotFor, addAffix, rerollEnchanterStat } from '../../src/data/items.js';
-import { equipmentArtworkCacheStats, equipmentArtworkFallback, parseEquipmentArtworkId, registeredEquipmentArtworkIds } from '../../src/data/equipment-artwork.mjs';
+import { EQUIPMENT_ARTWORK_CACHE_LIMIT, equipmentArtworkCacheStats, equipmentArtworkFallback, equipmentArtworkRecord, parseEquipmentArtworkId, registeredEquipmentArtworkIds } from '../../src/data/equipment-artwork.mjs';
 import { rollAugments } from '../../src/data/rings.js';
 import { CLASSES } from '../../src/data/classes.js';
 import { CLASS_SKILLS } from '../../src/data/skills.js';
@@ -79,6 +79,77 @@ test('all category rolls obey profile boundaries and retain a stable artwork ide
       assert.ok(trinket.legendary);
       assert.equal(trinket.artId.startsWith('equipment:trinket:'), true);
     }
+  }
+});
+
+test('new universal category artwork is registered, lazy, transparent, padded and production-sized', () => {
+  const root = path.resolve('.');
+  const categories = ['shoulders', 'bracers', 'belt', 'cloak'];
+  const ids = [];
+  for (const category of categories) for (let grade = 0; grade < 9; grade++) {
+    ids.push(`equipment:${category}:universal:material-${grade}:v1`);
+  }
+  for (let variant = 1; variant <= 9; variant++) ids.push(`equipment:trinket:magical-artifacts:v${variant}`);
+  assert.equal(ids.length, 45);
+  for (const id of ids) {
+    const record = equipmentArtworkRecord(id);
+    assert.ok(record, `${id} is registered`);
+    const file = path.resolve(root, record.url);
+    assert.ok(fs.existsSync(file), `${id} production file exists`);
+    const image = inspectRgbaPng(file);
+    assert.equal(image.width, 128);
+    assert.equal(image.height, 128);
+    assert.ok(image.edgeClearance >= 8, `${id} retains transparent atlas padding`);
+    assert.ok(image.bounds[0] > 0 && image.bounds[1] > 0 && image.bounds[2] < 128 && image.bounds[3] < 128);
+  }
+  assert.equal(EQUIPMENT_ARTWORK_CACHE_LIMIT, 48);
+  assert.ok(equipmentArtworkCacheStats().registered >= ids.length);
+  assert.equal(equipmentArtworkCacheStats().cached, 0, 'registration does not eagerly load bitmaps');
+});
+
+test('new shoulder, bracer, belt and cloak drops use registered stable material-grade art IDs', () => {
+  for (const slot of ['shoulders', 'bracers', 'belt', 'cloak']) {
+    const item = rollItem(1, { slot, equipmentTier: 0, generic: true, classId: 'paladin' });
+    const expectedTheme = ['shoulders','bracers','belt'].includes(slot) ? 'paladin' : 'universal';
+    if (slot === 'shoulders' || slot === 'bracers') assert.match(item.artId, new RegExp(`^equipment:${slot}:paladin:material-0:v[12]$`));
+    else assert.equal(item.artId, `equipment:${slot}:${expectedTheme}:material-0:v1`);
+    assert.ok(equipmentArtworkRecord(item.artId));
+  }
+});
+
+test('Paladin shoulder, bracer and belt art are visual themes and other classes retain universal coverage', () => {
+  const root = path.resolve('.');
+  const paladin = rollItem(1, { slot:'shoulders', equipmentTier:0, generic:true, classId:'paladin' });
+  const ranger = rollItem(1, { slot:'shoulders', equipmentTier:0, generic:true, classId:'ranger' });
+  const paladinBracers = rollItem(1, { slot:'bracers', equipmentTier:0, generic:true, classId:'paladin' });
+  const rangerBracers = rollItem(1, { slot:'bracers', equipmentTier:0, generic:true, classId:'ranger' });
+  const paladinBelt = rollItem(1, { slot:'belt', equipmentTier:0, generic:true, classId:'paladin' });
+  const rangerBelt = rollItem(1, { slot:'belt', equipmentTier:0, generic:true, classId:'ranger' });
+  assert.match(paladin.artId, /^equipment:shoulders:paladin:material-0:v[12]$/);
+  assert.match(ranger.artId, /^equipment:shoulders:universal:/);
+  assert.match(paladinBracers.artId, /^equipment:bracers:paladin:material-0:v[12]$/);
+  assert.match(rangerBracers.artId, /^equipment:bracers:universal:/);
+  assert.match(paladinBelt.artId, /^equipment:belt:paladin:material-0:v1$/);
+  assert.match(rangerBelt.artId, /^equipment:belt:universal:/);
+  assert.ok(equipmentArtworkRecord(paladin.artId));
+  assert.ok(equipmentArtworkRecord(paladinBracers.artId));
+  assert.ok(equipmentArtworkRecord(paladinBelt.artId));
+  assert.ok(equipmentArtworkRecord(ranger.artId));
+  const variants = new Set(Array.from({length: 100}, () => rollItem(1, { slot:'shoulders', equipmentTier:0, generic:true, classId:'paladin' }).artId));
+  assert.deepEqual(variants, new Set(['equipment:shoulders:paladin:material-0:v1','equipment:shoulders:paladin:material-0:v2']));
+  const bracerVariants = new Set(Array.from({length: 100}, () => rollItem(1, { slot:'bracers', equipmentTier:0, generic:true, classId:'paladin' }).artId));
+  assert.deepEqual(bracerVariants, new Set(['equipment:bracers:paladin:material-0:v1','equipment:bracers:paladin:material-0:v2']));
+  for (let grade = 0; grade < 9; grade++) for (let variant = 1; variant <= 2; variant++) {
+    const id = `equipment:bracers:paladin:material-${grade}:v${variant}`;
+    assert.ok(equipmentArtworkRecord(id), `${id} is registered`);
+    const image = inspectRgbaPng(path.resolve(root, equipmentArtworkRecord(id).url));
+    assert.equal(image.width, 128); assert.equal(image.height, 128); assert.ok(image.edgeClearance >= 8);
+  }
+  for (let grade = 0; grade < 9; grade++) {
+    const id = `equipment:belt:paladin:material-${grade}:v1`;
+    assert.ok(equipmentArtworkRecord(id), `${id} is registered`);
+    const image = inspectRgbaPng(path.resolve(root, equipmentArtworkRecord(id).url));
+    assert.equal(image.width, 128); assert.equal(image.height, 128); assert.ok(image.edgeClearance >= 8);
   }
 });
 
@@ -183,13 +254,13 @@ test('the paper doll exposes the approved 18-slot order with only two inert hole
   assert.equal(new Set(SLOTS).size, 18);
 });
 
-test('all released ring and necklace artwork is registered and remains lazy-loadable', () => {
+test('all released equipment artwork is registered and remains lazy-loadable', () => {
   const manifest = JSON.parse(fs.readFileSync(new URL('../../assets/equipment/artwork-manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.assets.length, 38);
+  assert.equal(manifest.assets.length, 128);
   assert.equal(manifest.assets.filter((entry) => entry.id.startsWith('equipment:ring:')).length, 20);
   assert.equal(manifest.assets.filter((entry) => entry.id.startsWith('equipment:necklace:')).length, 18);
   const registered = registeredEquipmentArtworkIds();
-  assert.equal(registered.length, 38);
+  assert.equal(registered.length, 128);
   for (const entry of manifest.assets) {
     assert.ok(registered.includes(entry.id), `${entry.id} is registered`);
     assert.ok(fs.existsSync(path.resolve(process.cwd(), entry.path)), `${entry.path} ships`);

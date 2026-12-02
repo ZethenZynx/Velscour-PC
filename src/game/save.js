@@ -19,6 +19,7 @@ import { stashRaw, listRaw } from './herobackup.js';
 import { jewelBoxMigrationComplete } from './jewelboxstorage.mjs';
 import { setPotionCounts } from './potionpurchase.js';
 import { normalizeDeathTauntHistory } from './deathtaunts.js';
+import { equipmentArtworkRecord } from '../data/equipment-artwork.mjs';
 import { TOWN_REWARD_MAX_DEPTH } from './defiance.js';
 import {
   BAG_COLS, BAG_ROWS, GEM_BAG_COLS, GEM_BAG_BASE_ROWS, JEWEL_BOX_COLS, JEWEL_BOX_BASE_ROWS,
@@ -836,6 +837,22 @@ export function migrate(c) {
       }
     });
     c.equipmentJewelryArtworkV1 = 1;
+  }
+  // Visual-only migration from the former generic category placeholders to
+  // the newly available universal category icons. Existing class-catalog art
+  // is kept; no equipment stats, identity, or progression are changed.
+  if (!c.equipmentUniversalCategoryArtworkV1) {
+    eachGear(c, (item) => {
+      if (item.art || !['shoulders', 'bracers', 'belt', 'cloak'].includes(item.slot)) return;
+      const grade = Math.max(0, Math.min(9, Math.floor(Number(item.tier) || 0)));
+      if (grade >= 9) return; // retain the established fallback at the top material grade
+      const classTheme = item.artCls || c.classId || 'universal';
+      const classArtworkId = `equipment:${item.slot}:${classTheme}:material-${grade}:v1`;
+      item.artId = equipmentArtworkRecord(classArtworkId)
+        ? classArtworkId
+        : `equipment:${item.slot}:universal:material-${grade}:v1`;
+    });
+    c.equipmentUniversalCategoryArtworkV1 = 1;
   }
   const equipmentSummary = migrateEquipmentPowerIdentity(c, canMigrateEquipmentOverhaul);
   if (equipmentSummary) {

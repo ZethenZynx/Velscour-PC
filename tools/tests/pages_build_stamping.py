@@ -57,6 +57,12 @@ class PagesBuildStampingTests(unittest.TestCase):
         )
         self.assertEqual(award_ignored, {"sheets"})
         self.assertTrue((root / "assets/ui/endgame-awards/traditional_metals/01.webp").is_file())
+        self.assertEqual(
+            pages_build.deployment_ignore(
+                str(root / "assets/equipment/generated"), ["shoulders", "sources", "trinkets"]
+            ),
+            {"sources"},
+        )
 
     def test_pirate_seas_dynamic_fleet_modules_and_local_dependencies_ship(self):
         root = pages_build.ROOT
