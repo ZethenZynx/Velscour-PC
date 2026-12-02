@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-01",
+    "title": "Scale Forbidden Sanctums to each character's progression",
+    "summary": "Use the same character-only depth boundary as the town portal, refresh cached challenge worlds when the character or depth changes, restore the character's Endgame unlock boundary on return, and prevent Sanctum raid encounters from dropping Abyssal Keys."
+  },
+  {
+    "date": "2026-12-01",
     "title": "Correct Echo, Colossus, and Multiplicity summon compatibility",
     "summary": "Classify skills centrally; prevent Echo from repeating movement, summon, and buff abilities; give each Multiplicity affix one stable learned summon-capacity target; and apply capped item-level Colossus damage and size bonuses to living and newly created summons."
   },

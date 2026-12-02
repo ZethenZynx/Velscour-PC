@@ -73,6 +73,11 @@ function applyRangerAct2Progression(c) {
   c.cleared[25] = true;
   c.depth = 26;
   c.deepest = 25;
+  // This exact, previously authorized one-time recovery addresses the false
+  // Depth 100 clear too. The normal save migration may already have copied
+  // that corrupted boundary into this character's explicit Endgame field.
+  // The complete pre-repair character was backed up before migration began.
+  delete c.endgameHighestUnlockedDepth;
   c.biomeBag = [];
   c.nextBiome = drawBiome(c, 26);
   c.lastTown = 'act2';

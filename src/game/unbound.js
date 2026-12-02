@@ -76,7 +76,7 @@ export function spendUnboundKey(c = G.char) {
 /** The chance a slain raid boss drops an Abyssal Key. dropLoot runs three times for a BOSS ROOM boss (combat.kill and
  *  Raid.onDeath twice): only the first roll counts. G.forceKey (tests only) makes a key certain where one can drop. */
 export function keyChance(world, m) {
-  if (!world || !m || !m.isRaid || m.raid?.court || m._keyRoll) return 0;
+  if (!world || world.heresyChallenge || !m || !m.isRaid || m.raid?.court || m._keyRoll) return 0;
   m._keyRoll = true;
   let k = 0;
   if (world.endgameRun) k = 0; // timed completion keys are guaranteed once by the run claim; never double-roll.

@@ -30,7 +30,7 @@ import { generateDungeon, isRaidDepth } from '../world/dungeon.js';
 import { findReachableInteractableSpot } from '../core/interactable-hit.js';
 import { FINAL_DEPTH, MAX_DEPTH, depthLevel, blockStart, isSuperbossDepth, superbossForDepth, getActForDepth, isActFinaleDepth, ACTS } from '../data/depth.js';
 import { addDefiance, clearDefiance, defianceText, tickBlessing } from './defiance.js';
-import { snapshotHeresyProgression, restoreHeresyProgression, heresyDeathProgression } from './heresyprogression.mjs';
+import { snapshotHeresyProgression, restoreHeresyProgression, heresyDeathProgression, heresyDifficultyDepth, heresyChallengeMatches } from './heresyprogression.mjs';
 import { setupHappenings, announceDungeonAffixes, happeningsTick, eventImpsTick, spawnGuaranteedImp, townHappening, townTick, beginVictoryTownCelebration, recordDepth, markNemesis } from './happenings.js';
 import { setupWorldObjects, worldObjectsTick, clearWorldObjectBuffs } from './worldobjects.js';
 import { setupDungeonEvent, dungeonEventTick } from './dungeonevents.js';
@@ -1139,11 +1139,7 @@ export const game = {
     // Existing Endgame saves are migrated to an explicit highest-unlocked
     // depth. From then on only timed completion can unlock the next one;
     // clearing or re-entering an expired run never advances this boundary.
-    const unlockedEndgame = Math.floor(Number(c?.endgameHighestUnlockedDepth) || 0);
-    if (c && (Number(c.depth) > FINAL_DEPTH || unlockedEndgame > FINAL_DEPTH)) {
-      return Math.min(MAX_DEPTH, Math.max(FINAL_DEPTH + 1, Number(c.depth) || FINAL_DEPTH + 1, unlockedEndgame));
-    }
-    return Math.min(MAX_DEPTH, Math.max(1, c?.depth || 1, (c?.deepest || 0) + 1));
+    return heresyDifficultyDepth(c, MAX_DEPTH);
   },
 
   /** Select an already unlocked campaign act and travel to its existing town hub. */
@@ -2824,7 +2820,8 @@ export const game = {
 
   useHeresySanctum(origin, portal) {
     if (G.world !== origin || !portal?.active) return false;
-    if (!portal.challengeWorld) portal.challengeWorld = this.makeHeresyChallenge('sanctum', origin);
+    const effectiveDepth = heresyDifficultyDepth(G.char, MAX_DEPTH);
+    if (!heresyChallengeMatches(portal.challengeWorld, G.char, effectiveDepth)) portal.challengeWorld = this.makeHeresyChallenge('sanctum', origin);
     if (!portal.challengeWorld) return false;
     return !!this.enterHeresyChallenge(origin, portal.challengeWorld);
   },
@@ -2836,7 +2833,8 @@ export const game = {
       sfx('error'); return false;
     }
     c.heresyRewards ||= { bountyClaims: {}, sanctumClaims: {}, retributionClaims: {}, throneComplete: false };
-    if (!this.heresyThroneWorld || this.heresyThroneWorld.heresyOwner !== c.id || this.heresyThroneWorld.heresyChallenge?.completed) {
+    const effectiveDepth = heresyDifficultyDepth(c, MAX_DEPTH);
+    if (!heresyChallengeMatches(this.heresyThroneWorld, c, effectiveDepth)) {
       this.heresyThroneWorld = this.makeHeresyChallenge('throne', null);
     }
     if (!this.heresyThroneWorld) return false;
@@ -2846,7 +2844,7 @@ export const game = {
   makeHeresyChallenge(kind, origin) {
     const c = G.char, biome = BIOME_BY_ID.hell || BIOME_BY_ID.obsidian;
     if (!biome) return null;
-    const depth = Math.max(FINAL_DEPTH + 1, Number(c.depth) || FINAL_DEPTH + 1);
+    const depth = heresyDifficultyDepth(c, MAX_DEPTH);
     const seedSource = origin ? (Number(origin.environmentTrapSeed || origin.depth || 1) >>> 0) : ((Number(c.townSeed) ^ 0x75da9911) >>> 0);
     const seed = (seedSource ^ (kind === 'throne' ? 0x74a11e75 : 0x50ac7a11)) >>> 0;
     const tileset = biomeTileSet(biome);
@@ -2854,7 +2852,7 @@ export const game = {
     const challenge = new World('dungeon', { map: gen.map, tileset, biome, depth, props: gen.props, torches: gen.torches || [], wallHangings: gen.wallHangings || [], environmentTrapSeed: seed, environmentVariant: kind === 'throne' ? 'throne-of-damnation' : `forbidden-sanctum-${seed}` });
     challenge.heresyOwner = c.id;
     challenge.startPos = gen.start; challenge.rooms = gen.rooms || []; challenge.roster = [...new Set((gen.spawns || []).map((s) => s.arch).filter(Boolean))];
-    challenge.heresyChallenge = { kind, seed, completed: false, origin };
+    challenge.heresyChallenge = { kind, seed, completed: false, origin, effectiveDepth: depth };
     const snapshot = origin?.heresy || { ids: heresiesOf(c), rank: heresyRank(heresiesOf(c)), encounters: null };
     challenge.heresy = { ids: [...(snapshot.ids || [])], rank: snapshot.rank || 0, encounters: snapshot.encounters ? { ...snapshot.encounters } : null };
     challenge.dungeonAffixes = origin?.dungeonAffixes ? [...origin.dungeonAffixes] : [];
@@ -2927,6 +2925,14 @@ export const game = {
     }
     greedWorld(challenge, c);
     heresyWorld(challenge, c);
+    recordDeveloperDiagnosticEvent('heresy-challenge-generated', {
+      challengeKind: kind, characterId: c.id || null, authoritativeProgressionDepth: depth,
+      currentDepth: Number(c.depth) || 1, deepestCleared: Number(c.deepest) || 0,
+      highestUnlockedDepth: Number(c.endgameHighestUnlockedDepth) || null,
+      accountWideEndgameVictory: !!endgame().unlocked, accountWideDepthUnlock: null,
+      enemyLevel: depthLevel(depth), bossLevel: depthLevel(depth) + 3,
+      heresyRank: challenge.heresy.rank || 0, greedLevel: greedOf(c), affixes: [...challenge.dungeonAffixes],
+    }, 'info');
     return challenge;
   },
 
@@ -2947,7 +2953,9 @@ export const game = {
 
   enterHeresyChallenge(origin, challenge) {
     const character = G.char;
-    const progression = snapshotHeresyProgression(character, origin, challenge.heresyChallenge.kind);
+    const effectiveDepth = heresyDifficultyDepth(character, MAX_DEPTH);
+    if (!heresyChallengeMatches(challenge, character, effectiveDepth)) return false;
+    const progression = snapshotHeresyProgression(character, origin, challenge.heresyChallenge.kind, effectiveDepth);
     challenge.heresyChallenge.progression = progression;
     challenge.heresyChallenge.progressionRestored = false;
     character.heresyEncounterContext = progression;
@@ -2957,9 +2965,15 @@ export const game = {
       UI.log('The challenge was not entered because the progression snapshot could not be saved. Please free browser save space and try again.', '#ff9a80');
       return false;
     }
+    recordDeveloperDiagnosticEvent('heresy-challenge-entered', {
+      challengeKind: challenge.heresyChallenge.kind, characterId: character.id || null,
+      authoritativeProgressionDepth: effectiveDepth, effectiveDepth: challenge.depth,
+      progressionBefore: { depth: character.depth, deepest: character.deepest, highestUnlockedDepth: character.endgameHighestUnlockedDepth || null },
+      accountWideEndgameVictory: !!endgame().unlocked, accountWideDepthUnlock: null,
+    }, 'info');
     const start = challenge.startPos || [challenge.player?.x || 0, challenge.player?.y || 0];
     this.setWorld(challenge, start, G.world);
-    HUD.setArea(challenge.heresyChallenge.kind === 'throne' ? 'The Throne of Damnation' : 'Forbidden Sanctum', `A Heresy challenge · Depth ${challenge.depth}`, challenge.dungeonAffixes || []);
+    HUD.setArea(challenge.heresyChallenge.kind === 'throne' ? 'The Throne of Damnation' : 'Forbidden Sanctum', `A Heresy challenge · Effective depth ${challenge.depth}`, challenge.dungeonAffixes || []);
     playMusic('wilds', { delay: 1 }); setAmbience('hell');
     UI.centerMsg(challenge.heresyChallenge.kind === 'throne' ? 'THE THRONE OF DAMNATION' : 'FORBIDDEN SANCTUM', 'Defeat every guardian to claim the sanctum’s treasure.', 3);
     return challenge;
@@ -2971,7 +2985,17 @@ export const game = {
     if (challengeState?.progressionRestored) return false;
     const context = character?.heresyEncounterContext || challengeState?.progression;
     if (!character || !context) return false;
+    const before = { depth: character?.depth ?? null, deepest: character?.deepest ?? null,
+      highestUnlockedDepth: character?.endgameHighestUnlockedDepth ?? null };
     const restored = restoreHeresyProgression(character, context);
+    recordDeveloperDiagnosticEvent(restored ? 'heresy-progression-restored' : 'heresy-progression-restore-rejected', {
+      challengeKind: challengeState?.kind || null,
+      characterId: character?.id || null, expectedCharacterId: context?.characterId || null,
+      effectiveDepth: context?.effectiveDepth ?? world?.depth ?? null, before,
+      after: restored ? { depth: character.depth, deepest: character.deepest,
+        highestUnlockedDepth: character.endgameHighestUnlockedDepth ?? null } : null,
+      reason: restored ? null : 'missing, stale, invalid, or belongs to a different character',
+    }, restored ? 'info' : 'error');
     if (restored && G.char === character) {
       if (challengeState) challengeState.progressionRestored = true;
       this.autosave();
@@ -2981,6 +3005,12 @@ export const game = {
 
   completeHeresyChallenge(world, origin) {
     const c = G.char, state = c.heresyRewards ||= { bountyClaims: {}, sanctumClaims: {}, retributionClaims: {}, throneComplete: false };
+    recordDeveloperDiagnosticEvent('heresy-challenge-completed', {
+      challengeKind: world.heresyChallenge.kind, characterId: c?.id || null,
+      effectiveDepth: world.heresyChallenge.effectiveDepth ?? world.depth,
+      progressionAfter: c ? { depth: c.depth, deepest: c.deepest, highestUnlockedDepth: c.endgameHighestUnlockedDepth ?? null } : null,
+      accountWideEndgameVictory: !!endgame().unlocked, accountWideDepthUnlock: null,
+    }, 'info');
     const key = world.heresyChallenge.kind === 'throne' ? 'throne' : this.heresyRunKey(origin || world);
     const first = world.heresyChallenge.kind === 'throne' ? !state.throneComplete : !(state.sanctumClaims ||= {})[key];
     if (world.heresyChallenge.kind === 'throne') {

@@ -19,12 +19,12 @@ const Progression = await import('../../src/game/heresyprogression.mjs');
 function character(id, depth, deepest, cleared) {
   const c = Save.newCharData('ranger', `Test ${id}`);
   Object.assign(c, { id, depth, deepest, cleared: { ...cleared }, level: 56, xp: 12345, gold: 98765, skillPoints: 7, marks: { pts: 4, xp: 9, spent: { life: 2 } } });
-  c.bag[0] = { uid: `item-${id}`, type: 'gear', base: 'sword', slot: 'weapon', affixes: [{ s: 'str', v: 5 }] };
+  c.bag[0] = { uid: `item-${id}`, type: 'gear', base: 'sword', slot: 'weapon', maxSockets: 6, affixes: [{ s: 'str', v: 5 }] };
   return c;
 }
 
 // Both random red portals (campaign origin) and the Altar challenge (town origin)
-// retain a separate context for their temporary 101+ scaling world.
+// retain character progression separately from their temporary effective scaling depth.
 for (const depth of [10, 25, 26, 50, 75, 99, 100, 101, 150, 240]) {
   for (const kind of ['sanctum', 'throne']) {
     const c = character(`${kind}-${depth}`, depth, Math.max(0, depth - 1), { [Math.max(1, depth - 1)]: true });
@@ -138,6 +138,7 @@ assert.equal(restoredRanger.depth, 26);
 assert.equal(restoredRanger.deepest, 25);
 assert.deepEqual(restoredRanger.cleared, { 1: true, 25: true }, 'only Act I clears and the Act I finale remain complete');
 assert.equal(Endgame.endgameUnlocked(restoredRanger), false, 'removing the false per-character final clear removes its Endgame access');
+assert.equal(restoredRanger.endgameHighestUnlockedDepth, undefined, 'the targeted recovery also removes the Endgame boundary derived from the false finale clear');
 assert.equal(restoredRanger.lastTown, 'act2');
 assert.equal(restoredRanger.visitedAct2Town, true);
 assert.equal(restoredRanger.act2AutoTravelDone, true);
@@ -220,7 +221,7 @@ assert.match(gameSource, /const \{ depth \} = heresyDeathProgression\(c, w\)/,
   'player death path uses actual progression depth for Heresy challenges');
 assert.match(gameSource, /character\.heresyEncounterContext = progression;[\s\S]*?if \(!this\.autosave\(\)\)/,
   'challenge entry persists progression context before transition');
-assert.match(gameSource, /if \(w && w\.breach\) return this\.breachDeath\(src\);[\s\S]*?if \(w && \(w\.unbound \|\| w\.unboundExploration\)\) return this\.unboundDeath\(src\);[\s\S]*?heresyDeathProgression\(c, w\)/,
+assert.match(gameSource, /if \(w && w\.breach\) return this\.breachDeath\(src, info\);[\s\S]*?if \(w && \(w\.unbound \|\| w\.unboundExploration\)\) return this\.unboundDeath\(src, info\);[\s\S]*?heresyDeathProgression\(c, w\)/,
   'Breach and Unbound death handling remain on their specialized paths before campaign progression handling');
 assert.match(gameSource, /const returnPortal = [\s\S]*?this\.restoreHeresyChallengeProgress\(challenge\);[\s\S]*?if \(!back\)/,
   'the return portal restores the originating progression before transition');
