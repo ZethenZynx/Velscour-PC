@@ -6,10 +6,10 @@ import { World } from '../../src/game/world.js';
 function openMap() {
   const w = 48, h = 48, blocks = [];
   return {
-    w, h, blocks,
+    w, h, blocks, pathCalls:0,
     walkable(x,y) { return x >= 0.5 && y >= 0.5 && x < w - 0.5 && y < h - 0.5; },
     circleFree(x,y,r) { return this.walkable(x,y) && blocks.every((b) => Math.hypot(x-b.x,y-b.y) >= b.r+r); },
-    findPath(sx,sy,gx,gy) { return this.walkable(sx,sy) && this.circleFree(gx,gy,0.34) ? [[gx,gy]] : null; },
+    findPath(sx,sy,gx,gy) { this.pathCalls++; return this.walkable(sx,sy) && this.circleFree(gx,gy,0.34) ? [[gx,gy]] : null; },
   };
 }
 
@@ -83,9 +83,17 @@ delayed.time=0.5;
 assert.equal(delayed.reconcileChestAccessibility(),1,'a later portal spawn relocates the chest');
 const recovered=[delayedChest.x,delayedChest.y];
 assert.equal(delayed.reconcileChestAccessibility(),0,'unchanged layout does not repeat placement scans');
+delayed.time=1;
+const pathsBeforeStablePoll=delayedMap.pathCalls;
+assert.equal(delayed.reconcileChestAccessibility(),0,'the next scheduled layout check remains a no-op');
+assert.equal(delayedMap.pathCalls,pathsBeforeStablePoll,'unchanged frames do not repeat pathfinding');
+const perfStart=performance.now();
+for(let frame=0;frame<1000;frame++){delayed.time+=1/60;delayed.reconcileChestAccessibility();}
+const stableFramesMs=performance.now()-perfStart;
+assert.equal(delayedMap.pathCalls,pathsBeforeStablePoll,'one thousand unchanged update checks run no path searches');
 delayedChest.opened=true;
 delayed.portals[0].x=recovered[0]; delayed.portals[0].y=recovered[1];
-delayed.time=1;
+delayed.time+=0.5;
 assert.equal(delayed.reconcileChestAccessibility(),0,'opened chests are not moved during recovery');
 
 // A chest physically behind a currently closed progression gate is preserved;
@@ -141,4 +149,4 @@ for (const variant of SIEGE_VARIANTS) {
   }
 }
 
-console.log('Chest placement, portal overlap selection, dynamic recovery and Endless Siege placement regressions passed.');
+console.log(`Chest placement, pointer selection, dynamic recovery and Endless Siege placement regressions passed; 1,000 unchanged layout checks: ${stableFramesMs.toFixed(2)} ms, 0 repeated path searches.`);
