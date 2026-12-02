@@ -177,6 +177,35 @@ export function siegeLayout(id) {
   return L;
 }
 
+/** Find a chest anchor in the outer field by the northern-most enemy approach.
+ * The search remains in connected playable field, avoids spawn anchors and keeps
+ * the actual spawn lanes open. Exported so the placement rule can be regression-tested. */
+export function findNorthernSiegeChestSite({ map, layout, spawnPoints, terrainAt = () => null, props = [], start = layout?.keep?.start, portal = layout?.keep?.portal }) {
+  if (!map || typeof map.walkable !== 'function' || typeof map.circleFree !== 'function' || typeof map.findPath !== 'function' ||
+      !layout || !Array.isArray(spawnPoints) || !Array.isArray(start)) return null;
+  const blockers = props.filter((prop) => prop.solid || prop.tree || prop.destructible);
+  // In isometric map coordinates, x + y is screen depth; when two spawn bands
+  // share that depth, lower world y is the northern approach. The stable
+  // tiebreak avoids consistently choosing the south-west band.
+  const northFirst = spawnPoints.slice().sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]) || a[1] - b[1] || b[0] - a[0]);
+  const candidates = [];
+  for (const spawn of northFirst.slice(0, Math.min(18, northFirst.length))) {
+    for (let radius = 1.5; radius <= 4.5; radius += 0.5) for (let turn = 0; turn < 16; turn++) {
+      const angle = turn * Math.PI / 8, x = spawn[0] + Math.cos(angle) * radius, y = spawn[1] + Math.sin(angle) * radius;
+      if (layout.insideKeep(x, y) || layout.outFrom(x, y) < 1 || terrainAt(x, y) ||
+          !map.walkable(x, y) || !map.circleFree(x, y, 0.38) ||
+          (portal && Math.hypot(x - portal[0], y - portal[1]) < 3.2) ||
+          spawnPoints.some((point) => Math.hypot(x - point[0], y - point[1]) < 1.65) ||
+          blockers.some((prop) => Math.hypot(x - prop.x, y - prop.y) < 1.0) ||
+          !map.findPath(start[0], start[1], x, y, 9000, 0.34)) continue;
+      candidates.push({ x, y, radius });
+    }
+    if (candidates.length) break;
+  }
+  candidates.sort((a, b) => a.radius - b.radius || (a.x + a.y) - (b.x + b.y));
+  return candidates[0] || null;
+}
+
 // prop heights in world px (a hero stands 60)
 const PH = { sandbags: 20, wicker_barricade: 40, timber_barricade: 38, sharpened_stakes: 50, empty_brazier: 44, arrow_bundle: 40,
   crossbow_rack: 40, spear_bundle: 56, leaned_shields: 30, water_cask: 38, stretcher: 20, medicine_box: 14, stone_blocks: 26,
@@ -415,9 +444,14 @@ export function generateSiege(depth, biome, seed, variantId = 'keep') {
   for (const p of [KEEP.exit, KEEP.banner, ...BALLISTAE.map((b) => b.foot), ...GATES.map((g) => L.gateOut(g, 3))])
     if (!seen[I(Math.floor(p[0]), Math.floor(p[1]))]) throw new Error(`Endless Siege (${L.id}): unreachable ${p.join(',')}; seed ${seed}`);
   if (spawnPts.length < 8) throw new Error(`Endless Siege (${L.id}): too few spawn points; seed ${seed}`);
-  // a chest on the north-west tower (a walk round the walls for it), one out in the field
+  // Keep the first chest in the playable northern enemy approach, not on a
+  // rampart or tower top. Leave a clear lane to every enemy spawn anchor.
+  const northernApproach = findNorthernSiegeChestSite({ map, layout:L, spawnPoints:spawnPts,
+    terrainAt:(x,y)=>ter[I(Math.floor(x),Math.floor(y))], props, start:KEEP.start, portal:KEEP.portal });
+  if (!northernApproach) throw new Error(`Endless Siege (${L.id}) could not find a reachable northern chest site; seed ${seed}`);
+  // The second chest remains in the optional camp/field cache area.
   const far = L.camp ? map.randomNear(L.camp[0] + rng.range(-1, 1), L.camp[1] + rng.range(-1, 1), 1.5, rng.fn()) : spawnPts[rng.int(0, spawnPts.length - 1)];
-  const chests = [{ x: 3.5, y: 3.5, rare: rng.chance(0.25) }, { x: far[0], y: far[1], rare: true }];
+  const chests = [{ x: northernApproach.x, y: northernApproach.y, rare: rng.chance(0.25), siegeApproachChest: true }, { x: far[0], y: far[1], rare: true }];
   return { map, props, buildings, wallHangings: [], townTiles: tiles, looks, spawns: [], chests, torches: [],
     start: KEEP.start, exit: KEEP.exit, townPortal: KEEP.portal, spawnPts, roster, boss, braziers, seed, reach: seen, lay: L, ter,
     variant: { id: V.id, name: V.name, look: V.look } };

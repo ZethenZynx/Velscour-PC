@@ -167,7 +167,7 @@ export async function resolveDeployedGitCommitId({ fetchImpl = globalThis.fetch,
 }
 
 function compactEvents(events, limit = 320) {
-  const pattern = /error|exception|marker|transition|area-|combat-|guardian|movement-|collision-|position-invalid|position-recover|attack-interruption|input-conflict|loot-interaction|simulation-spike|external-operation-spike|accumulation|cache-|lifecycle-|resource-/i;
+  const pattern = /error|exception|marker|transition|area-|combat-|guardian|movement-|collision-|position-invalid|position-recover|attack-interruption|input-conflict|loot-interaction|chest-placement|chest-interaction|simulation-spike|external-operation-spike|accumulation|cache-|lifecycle-|resource-/i;
   return (events || []).filter((event) => pattern.test(event.type || '') || event.category === 'error')
     .sort((a, b) => (Number(b.details?.severityMs) || 0) - (Number(a.details?.severityMs) || 0) || (a.perfMs || 0) - (b.perfMs || 0))
     .slice(0, limit).sort((a, b) => (a.perfMs || 0) - (b.perfMs || 0)).map(compactEvent);

@@ -7,8 +7,11 @@ import { SKILLS, isMovementSkill } from '../data/skills.js';
 import { SLOT_KEYS, RMB } from '../data/bar.js';
 import { Macros } from './macros.js';
 import { isPlayerHostile, isPlayerTargetable, pickPlayerTarget } from './targeting.js';
-import { activeExitSpriteAt, chestSpriteHit, portalSpriteHit } from '../core/interactable-hit.js';
+import { selectInteractableByPointer, portalSpriteHit } from '../core/interactable-hit.js';
 import { isUsableInteraction } from './targeted-guards.js';
+import { recordDeveloperDiagnosticEvent } from '../core/developer-diagnostics.js';
+
+const chestLike = (object) => !!object && (object.type === 'chest' || object.chestType || object.completionChestId || object.rare != null || object.rich != null || object.markBonusChest);
 
 function creatureAt(sx, sy) {
   const w = G.world;
@@ -19,32 +22,27 @@ function interactableAt(tx, ty, sx, sy) {
   const w = G.world;
   const usable = isUsableInteraction;
   const project = (x, y, z) => camera.tileToScreen(x, y, z);
-  // Dungeon event portals are tall world-space objects. Check their full visible sprite
-  // before NPCs and chests so nearby scenery/interactables cannot steal the click.
-  for (const p of w.portals) {
-    if (!p?.isDungeonEventPortal || p.opened || p.hidden || !usable(p)) continue;
-    if (portalSpriteHit(p, sx, sy, camera.zoom, project) || dist(p.x, p.y, tx, ty) < (p.reach || 1.7)) return p;
+  const candidates = [];
+  const add = (object, kind) => {
+    if (!usable(object) || object.hidden || object.opened || object.inert) return;
+    candidates.push({ object, kind });
+  };
+  // Use the actual click region for each visible object. In particular, an NPC
+  // bounding box no longer steals every click in that box from a nearby chest.
+  for (const n of w.npcs || []) add(n, 'npc');
+  for (const c of w.chests || []) {
+    if (!isUsableInteraction(c) || c.opened || c.hidden || c.inert) continue;
+    add(c, chestLike(c) ? 'chest' : (c.sbox ? 'npc' : 'world'));
   }
-  for (const n of w.npcs) {
-    if (!usable(n) || n.hidden) continue;
-    if (n.sbox) {
-      const [x0, y0, x1, y1] = n.sbox;
-      const [a, b] = camera.toScreen(x0, y0), [c, d] = camera.toScreen(x1, y1);
-      if (sx >= a - 4 && sx <= c + 4 && sy >= b - 4 && sy <= d + 4) return n;
-    }
+  for (const p of w.portals || []) {
+    add(p, 'portal');
   }
-  // Chest art is much taller than its ground anchor. Picking only within 0.8 world
-  // tiles made the visible lid/body non-interactive, especially when a nearby
-  // isometric prop visually covered the floor point under the cursor.
-  for (const c of w.chests) {
-    if (!usable(c) || c.opened || c.hidden) continue;
-    if (chestSpriteHit(c, sx, sy, camera.zoom, project) || dist(c.x, c.y, tx, ty) < 0.8) return c;
+  for (const object of [...(w.interactables || []), ...(w.worldObjects || []), ...(w.objectives || []), ...(w.waystones || [])]) {
+    if (object?.sbox) add(object, 'npc');
+    else add(object, 'world');
   }
-  for (const p of w.portals) {
-    if (p?.isDungeonEventPortal || p?.opened || p?.hidden || !usable(p)) continue;
-    if (dist(p.x, p.y, tx, ty) < 1.2 || portalSpriteHit(p, sx, sy, camera.zoom, project)) return p;
-  }
-  return null;
+  return selectInteractableByPointer(candidates, sx, sy, camera.zoom, project,
+    (x, y) => camera.toScreen(x, y), [tx, ty]);
 }
 
 function lootAt(sx, sy) {
@@ -138,12 +136,24 @@ export const controls = {
           if (isPlayerTargetable(G.hover)) this.attack(G.hover, tx, ty);
           else this.useSlot(0, [tx, ty]);
         } else {
-          const exit = activeExitSpriteAt(G.world?.portals, mouse.x, mouse.y, camera.zoom, (x, y, z) => camera.tileToScreen(x, y, z));
+          const project = (x, y, z) => camera.tileToScreen(x, y, z);
           const loot = lootAt(mouse.x, mouse.y);
-          const it = exit || interactableAt(tx, ty, mouse.x, mouse.y);
-          // A completed exit's visible artwork takes priority over overlapping
-          // loot-label hitboxes, so portal clicks do not silently pick loot only.
-          if (exit) { this.mode = 'interact'; p.attackTarget = null; p.lootTarget = null; p.interact = exit; }
+          const it = interactableAt(tx, ty, mouse.x, mouse.y);
+          if (it && (it.type === 'chest' || it.chestType || it.completionChestId || it.rare != null || it.rich != null)) {
+            recordDeveloperDiagnosticEvent('chest-interaction-target-selected', {
+              chestId:it.id || it.endgameChestId || it.completionChestId || null,
+              chestType:it.chestType || it.type || 'treasure', environment:G.world?.biome?.id || null,
+              variant:G.world?.environmentVariant || null, depth:G.world?.depth || null,
+              chestPosition:[it.x,it.y], pointerTile:[tx,ty], pointerScreen:[mouse.x,mouse.y],
+              overlappingPortal:(G.world?.portals || []).some((portal) => portal !== it && portalSpriteHit(portal, mouse.x, mouse.y, camera.zoom, project)),
+            }, 'debug');
+          }
+          // A clicked chest or portal wins over a nearby loot-label hitbox only
+          // where its actual visible interaction region was selected.
+          const selectedPortal = (G.world?.portals || []).includes(it);
+          if (it && (selectedPortal || it.type === 'chest' || it.chestType || it.completionChestId || it.rare != null || it.rich != null)) {
+            this.mode = 'interact'; p.attackTarget = null; p.lootTarget = null; p.interact = it;
+          }
           else if (loot) { p.lootTarget = loot; p.interact = null; p.attackTarget = null; p.setMoveTarget(loot.x, loot.y); this.mode = 'loot'; }
           // A visible hostile body owns its click even when a chest, portal, trap,
           // or decoration overlaps it. Interactables remain clickable elsewhere.

@@ -13,7 +13,8 @@ import { groundLootLifetime, OBJECT_LIFETIMES } from '../core/objectlifetimes.mj
 import { reconcileBossDefeats } from './bosscompletion.js';
 import { resolveLootLanding } from './lootplacement.mjs';
 import { sheerUpdate } from './sheer.js';
-import { developerRecordingActive } from '../core/developer-session.js';
+import { developerRecordingActive, recordDeveloperEvent } from '../core/developer-session.js';
+import { ensureAccessibleChest } from '../core/interactable-hit.js';
 import { isEndgameForce, registerEndgameForceSpawn, finishEndgameLootMagnetAccounting } from './endgame-run.js';
 
 const CELL = 2;
@@ -74,6 +75,10 @@ export class World {
     this.torches = this.torches || [];
     this.wallHangings = this.wallHangings || [];
     this.portals = this.portals || [];
+    this._chestPlacementStamp = '';
+    this._chestPlacementPollAt = 0;
+    this.onChestPlacementDiagnostic = this.onChestPlacementDiagnostic ||
+      ((type, details, category) => recordDeveloperEvent(type, details, category));
     this.grid = new Map();
     this.gridPool = [];
     this.time = 0;
@@ -450,6 +455,7 @@ export class World {
   }
 
   update(dt) {
+    this.reconcileChestAccessibility();
     if (audioDiagnosticsEnabled()) {
       const combat = audioCombatStatus(this), inCombat = combat.active;
       if (this._audioDiagnosticCombat !== inCombat) {
@@ -617,6 +623,39 @@ export class World {
     const vfxStart = profiling ? profileStart() : 0;
     updateVfx(dt, this);
     if (profiling) { profileRecord('vfx', profileEnd(vfxStart)); profileRecord('world', profileEnd(worldStart)); }
+  }
+
+  /** Recheck on layout changes at most twice per second. The small signatures
+   * catch moving portals, gate state changes and destroyed scenery; route and
+   * collision queries still run only when that signature changes. */
+  reconcileChestAccessibility() {
+    const now = Number(this.time) || 0;
+    if (now < this._chestPlacementPollAt) return 0;
+    this._chestPlacementPollAt = now + 0.5;
+    const state = (o) => `${o?.id ?? o?.name ?? o?.kind ?? o?.type ?? o?.chestType ?? ''}:${o?.x ?? ''},${o?.y ?? ''}:${o?.opened ? 1 : 0}${o?.hidden ? 1 : 0}${o?.active === false ? 0 : 1}${o?.destroyed ? 1 : 0}${o?.dead ? 1 : 0}${o?.open ?? ''}${o?.locked ? 1 : 0}${o?.solid ? 1 : 0}`;
+    const list = (items) => (items || []).map(state).join(';');
+    const blockingProps = (this.props || []).filter((p) => p?.solid || p?.destructible || p?.tree);
+    const stamp = [list(this.chests), list(this.portals), list(this.npcs), list(this.interactables),
+      list(this.worldObjects), list(this.objectives), list(this.waystones), list(blockingProps),
+      list(this.buildings), list(this.map?.doors)].join('|');
+    if (stamp === this._chestPlacementStamp) return 0;
+    this._chestPlacementStamp = stamp;
+    let recovered = 0;
+    for (const chest of this.chests || []) {
+      if (!chest || chest.opened || chest.hidden || typeof chest.use !== 'function' || chest.inert) continue;
+      if (!(chest.type === 'chest' || chest.chestType || chest.completionChestId || chest.rare != null || chest.rich != null || chest.markBonusChest)) continue;
+      const result = ensureAccessibleChest(this, chest, {
+        bodyRadius:0.34, portalClearance:chest.completionChestId ? 2.7 : 2.35,
+        chestClearance:chest.completionChestId ? 1.8 : 1.65,
+      });
+      if (result.moved) recovered++;
+    }
+    // Position changes become the new baseline; repeated frame updates do not
+    // rescan the map or rerun route checks unless the layout changes again.
+    this._chestPlacementStamp = [list(this.chests), list(this.portals), list(this.npcs), list(this.interactables),
+      list(this.worldObjects), list(this.objectives), list(this.waystones), list(blockingProps),
+      list(this.buildings), list(this.map?.doors)].join('|');
+    return recovered;
   }
 
   /** Push overlapping creatures apart. */

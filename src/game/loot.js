@@ -23,7 +23,7 @@ import { CHEST_RARITIES } from '../data/treasurechests.js';
 import { greedQuantity } from './greed.js';
 import { lifetimeAlpha } from '../core/objectlifetimes.mjs';
 import { canDropNaturalSigil, naturalSigilDropChance, recordNaturalSigilDrop } from './sigildrops.mjs';
-import { findReachableInteractableSpot } from '../core/interactable-hit.js';
+import { findReachableInteractableSpot, findAccessibleChestPosition, chestPortalHitboxesSeparate } from '../core/interactable-hit.js';
 import { recordEndgameLootAccounting } from './endgame-run.js';
 import { recordLegacyEvent } from './legacy.mjs';
 
@@ -507,14 +507,7 @@ const COMPLETION_CHEST_PORTAL_CLEARANCE = 2.7;
 const COMPLETION_CHEST_SPACING = 1.15;
 
 export function completionChestPortalHitboxesSeparate(point, portal) {
-  if (!portal || !Number.isFinite(portal.x) || !Number.isFinite(portal.y)) return true;
-  const dx = isoX(point[0], point[1]) - isoX(portal.x, portal.y);
-  const dy = isoY(point[0], point[1]) - isoY(portal.x, portal.y);
-  // Conservative bounds from portalSpriteHit/chestSpriteHit, before zoom
-  // scaling (the same zoom scales both hitboxes and therefore cancels out).
-  const separatedX = dx - 29 >= 47 || dx + 29 <= -47;
-  const separatedY = dy - 44 >= 24 || dy + 17 <= -98;
-  return separatedX || separatedY;
+  return chestPortalHitboxesSeparate({ x:point?.[0], y:point?.[1] }, portal);
 }
 
 function completionChestTooCloseToPortal(world, point) {
@@ -529,33 +522,42 @@ export function completionChestPosition(world, player, ignoreChest = null) {
   const x = Number(player?.x) || 0, y = Number(player?.y) || 0, map = world?.map;
   const exit = world?.portals?.find((portal) => portal?.type === 'exit');
   const anchor = exit && Number.isFinite(exit.x) && Number.isFinite(exit.y) ? [exit.x, exit.y] : [x, y];
-  const validSeparation = (point) => {
-    if (Math.hypot(point[0] - anchor[0], point[1] - anchor[1]) < COMPLETION_CHEST_PORTAL_CLEARANCE ||
-        !completionChestPortalHitboxesSeparate(point, exit)) return false;
-    if ((world?.portals || []).some((portal) => portal !== exit &&
-        (Math.hypot(point[0] - portal.x, point[1] - portal.y) < COMPLETION_CHEST_PORTAL_CLEARANCE ||
-         !completionChestPortalHitboxesSeparate(point, portal)))) return false;
-    if ((world?.chests || []).some((chest) => chest !== ignoreChest && Math.hypot(point[0] - chest.x, point[1] - chest.y) < COMPLETION_CHEST_SPACING)) return false;
-    return true;
-  };
+  const preferred = { x:anchor[0], y:anchor[1], type:'chest', chestType:'completion' };
   if (map && typeof map.walkable === 'function' && typeof map.circleFree === 'function' && typeof map.findPath === 'function') {
     const rotation = rand(0, TAU);
     for (let i = 0; i < 12; i++) {
       const angle = rotation + i * TAU / 12;
-      const wantedX = anchor[0] + Math.cos(angle) * 4.35;
-      const wantedY = anchor[1] + Math.sin(angle) * 4.35;
-      const point = findReachableInteractableSpot(map, [x, y], wantedX, wantedY, 0.75, 0.25, 0.32);
-      if (point && validSeparation(point)) return point;
+      preferred.x = anchor[0] + Math.cos(angle) * 4.35;
+      preferred.y = anchor[1] + Math.sin(angle) * 4.35;
+      const point = findAccessibleChestPosition(world, preferred, { start:[x,y], maxRadius:1.25, step:0.25,
+        bodyRadius:0.32, portalClearance:COMPLETION_CHEST_PORTAL_CLEARANCE,
+        chestClearance:COMPLETION_CHEST_SPACING, ignoreChest });
+      if (point && Math.hypot(point[0] - anchor[0], point[1] - anchor[1]) < 7) return point;
     }
-    for (let radius = 3; radius <= 6; radius += 0.5) {
-      const point = findReachableInteractableSpot(map, [x, y], anchor[0] + radius, anchor[1], 0.5, 0.25, 0.32);
-      if (point && validSeparation(point)) return point;
+    // A tight exit alcove may not have room at the preferred radius. Search a
+    // wider ring, still in the player's reachable part of the encounter.
+    for (let radius = 3; radius <= 9; radius += 0.5) {
+      preferred.x = anchor[0] + radius; preferred.y = anchor[1];
+      const point = findAccessibleChestPosition(world, preferred, { start:[x,y], maxRadius:0.75, step:0.25,
+        bodyRadius:0.32, portalClearance:COMPLETION_CHEST_PORTAL_CLEARANCE,
+        chestClearance:COMPLETION_CHEST_SPACING, ignoreChest });
+      if (point && Math.hypot(point[0] - anchor[0], point[1] - anchor[1]) < 10) return point;
     }
-  }
-  for (let i = 0; i < 16; i++) {
-    const angle = i * TAU / 16;
-    const point = [anchor[0] + Math.cos(angle) * 4.35, anchor[1] + Math.sin(angle) * 4.35];
-    if (validSeparation(point)) return point;
+    // Last bounded fallback: keep the mandatory reward in the player's current
+    // reachable room, still separated from the exit and every other chest.
+    const nearbyPlayerPoint = findAccessibleChestPosition(world, { x, y, type:'chest', chestType:'completion' }, {
+      start:[x,y], maxRadius:12, step:0.5, bodyRadius:0.32,
+      portalClearance:COMPLETION_CHEST_PORTAL_CLEARANCE, chestClearance:COMPLETION_CHEST_SPACING, ignoreChest,
+    });
+    if (nearbyPlayerPoint) return nearbyPlayerPoint;
+    world?.onChestPlacementDiagnostic?.('completion-chest-placement-unresolved', {
+      environment:world?.biome?.id || null, variant:world?.environmentVariant || null,
+      seed:world?.environmentTrapSeed ?? world?.chestSeed ?? null, exit:anchor,
+      reason:'no-reachable-clear-exit-adjacent-location',
+    }, 'error');
+    // Keep the reward object and its contents even for a malformed legacy map;
+    // the next world reconciliation can retry once geometry changes.
+    return [x, y];
   }
   return [x + 4.35, y];
 }

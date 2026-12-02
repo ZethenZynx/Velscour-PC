@@ -21,6 +21,8 @@ import { heroLook, heroFrame, gearFxOf, finishOf } from '../core/gearart.js';
 import { castArtFx } from '../gfx/artfx.js';
 import { drawGearFx, updateGearFx } from '../gfx/gearfx.js';
 import { isUsableInteraction } from './targeted-guards.js';
+import { ensureAccessibleChest } from '../core/interactable-hit.js';
+import { recordDeveloperDiagnosticEvent } from '../core/developer-diagnostics.js';
 import { heldHero, drawHeldLayer } from '../gfx/heldart.js';
 import { fxColor } from '../data/gear.js';
 import { freeSlot } from '../data/bar.js';
@@ -1024,13 +1026,37 @@ export class Player extends Creature {
       const t = this.interact;
       // Interactions can be invalidated after selection (for example, an opened
       // chest or removed portal). Revalidate immediately before invoking them.
-      if (!isUsableInteraction(t)) { this.interact = null; return; }
+      if (!isUsableInteraction(t)) {
+        if (t.type === 'chest' || t.chestType || t.completionChestId || t.rare != null || t.rich != null)
+          recordDeveloperDiagnosticEvent('chest-interaction-invalidated', { chestId:t.id || t.endgameChestId || t.completionChestId || null,
+            chestType:t.chestType || t.type || 'treasure', environment:this.world?.biome?.id || null, position:[t.x,t.y], opened:!!t.opened, hidden:!!t.hidden }, 'warning');
+        this.interact = null; return;
+      }
       if (dist(this.x, this.y, t.x, t.y) <= (t.reach || 1.4)) {
         this.interact = null; this.moveTarget = null; this.path = null;
         const town=G.world?.kind==='town';
         const npcId=town&&(t.npcId||t.vendor?.id||t.npc?.id||(t.isNpc||t.type==='npc'?t.id:null));
         if(npcId)recordLegacyEvent('townInteraction',{npcId:String(npcId),amount:1});
         t.use(); return;
+      }
+      const chestInteraction = t.type === 'chest' || t.chestType || t.completionChestId || t.rare != null || t.rich != null;
+      if (chestInteraction) {
+        const key = Math.floor(t.x) + ',' + Math.floor(t.y), map = this.world.map;
+        const path = map.losWide(this.x, this.y, t.x, t.y) ? [[t.x, t.y]] : map.findPath(this.x, this.y, t.x, t.y, 9000, 0.34);
+        if (!path) {
+          const recovered = ensureAccessibleChest(this.world, t, { start:[this.x,this.y], maxRadius:8, step:0.4,
+            bodyRadius:0.34, portalClearance:t.completionChestId ? 2.7 : 2.35, chestClearance:1.65 });
+          recordDeveloperDiagnosticEvent(recovered.moved ? 'chest-interaction-recovered' : 'chest-interaction-unreachable', {
+            chestId:t.id || t.endgameChestId || t.completionChestId || null, chestType:t.chestType || t.type || 'treasure',
+            environment:this.world?.biome?.id || null, variant:this.world?.environmentVariant || null,
+            seed:this.world?.environmentTrapSeed ?? this.world?.chestSeed ?? null, player:[this.x,this.y], chest:[t.x,t.y],
+            recovered:!!recovered.moved, reason:recovered.reason || null,
+          }, recovered.moved ? 'warning' : 'error');
+          this.path = null; this.pathFor = null;
+          if (!recovered.moved) this.interact = null;
+          return;
+        }
+        this.path = path; this.pathFor = key;
       }
       this.walkTo(t.x, t.y, dt);
       return;
