@@ -6,7 +6,7 @@ import { sfx } from '../core/audio.js';
 import { addEffect, Ring, Column, burst, sparkle, addLight, glowSprite, spawn, floatText } from '../gfx/vfx.js';
 import { hit } from './combat.js';
 import { ambush } from './mayhem.js';
-import { makeMonster } from './monster.js';
+import { makeMonster, createShrinePhoenix, removeShrinePhoenixCompanions } from './monster.js';
 import { pickMonsterArchetype } from './monsterroster.js';
 import { GroundItem, dropChest, rollGroundItem, rollGroundGem } from './loot.js';
 import { GEMS, goldPile, goldScale, itemName, equipmentTierAtIlvl } from '../data/items.js';
@@ -205,8 +205,16 @@ function applyBlessing(world,o) {
     colossus:['the Colossus',{dmg:22,areaPct:18}], elements:['the Elements',{}],
   };
   let [title,stats]=defs[o.id];
+  if (o.id === 'phoenix') {
+    const companion = createShrinePhoenix(p, world, duration);
+    if (!companion) return false;
+    const buff = addBuff(p, o, 'Shrine of the Phoenix', o.color, {}, duration, { shrinePhoenixInstanceId: companion.shrinePhoenixInstanceId });
+    used(world, o, 'A Phoenix will fight alongside you for 60 seconds.');
+    UI.log(`<b style="color:${o.color}">${esc(o.name)}</b><br><b>Effect Granted:</b> ${esc(title)}<br>${esc(buff.description)}`, o.color, { category: 'dungeon.shrine', important: true });
+    UI.event({ category: 'debug.shrine', text: `${o.name}: summoned Phoenix for ${duration} seconds.` });
+    return true;
+  }
   const extra={};
-  if(o.id==='phoenix')extra.phoenixCharges=1;
   if(o.id==='colossus')extra.transform=true;
   if(o.id==='elements'){
     // Preserve the previous effective strength: the old +28 elemental-power
@@ -532,9 +540,10 @@ export function worldObjectsTick(world,dt) {
 }
 
 // Once a world-object effect has made a reward, its floor claim persists in the hero save.
-export function clearWorldObjectBuffs(player) {
+export function clearWorldObjectBuffs(player, reason = 'world-transition') {
   if(!player?.buffs)return;
   const n=player.buffs.length;
   player.buffs=player.buffs.filter(b=>!b.worldObject);
+  removeShrinePhoenixCompanions(player, player.world, reason);
   if(player.buffs.length!==n)player.recompute();
 }

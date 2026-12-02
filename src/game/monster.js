@@ -18,7 +18,7 @@ import { preloadBirds } from '../gfx/birds3d.js';
 import { bodyR, aloft } from '../world/map.js';
 import { findReachableInteractableSpot } from '../core/interactable-hit.js';
 import { profileRecord } from '../core/perfdiagnostics.js';
-import { toughness, danger, densityXp, dmgScale, endgameScaling, endgameBaseLevel, FINAL_DEPTH } from '../data/depth.js';
+import { toughness, danger, densityXp, dmgScale, endgameScaling, endgameBaseLevel, depthLevel, FINAL_DEPTH } from '../data/depth.js';
 import { attachSlime, slimeUpdate, courtDef } from './slimecourt.js';
 import { grubUpdate, attachGrub, grubDef, rouseBrood } from './carriongrubs.js';
 import { ART_BY_ID, REVIVED, greaterSwap, rollLooks, uniqueSwap } from '../data/bestiary.js';
@@ -32,6 +32,7 @@ import { attachKit as attachCastleKit, kitTick as tickCastleKit } from './castle
 import { recordLegacyEvent } from './legacy.mjs';
 import { recoverStrandedSummon } from './summon-recovery.mjs';
 import { recordDeveloperEvent } from '../core/developer-session.js';
+import { recordDeveloperDiagnosticEvent } from '../core/developer-diagnostics.js';
 
 const LEASH = 10; // minions fight what's within this many tiles of the hero
 const CHASE = 1.3, CHASE_MAX = 4.6; // monsters' pursuit pace: x1.3, up to 4.6 tiles/s (the hero runs 4.2) unless faster already
@@ -268,7 +269,12 @@ export class Monster extends Creature {
     // Velscour's encounter controller owns his sleeping, seated, hidden, and
     // bound states. Do not let general affixes run before his encounter begins.
     if (this.vel && this.vel.holdBoss()) { this.moving = false; return; }
-    if (this.life && this.lifeT > this.life) { this.dead = true; burst(this.x, this.y, 20, this.el || 'arcane', 10, 2); return; }
+    if (this.life && this.lifeT > this.life) {
+      if (this.shrinePhoenixCompanion) {
+        removeShrinePhoenixCompanions(this.owner, w, 'duration-expired');
+      } else this.dead = true;
+      burst(this.x, this.y, 20, this.el || 'arcane', 10, 2); return;
+    }
     // charm wears off
     const ch = this.curses.charm;
     if (ch && ch.t <= 0 && ch.team) { this.team = ch.team; ch.team = null; this.aggro = null; }
@@ -387,6 +393,11 @@ export class Monster extends Creature {
     if (this.summon && this.team === 'player' && w.player === this.owner) {
       const recovery = recoverStrandedSummon(this, w, (event) => {
         const { summon, world, ...details } = event;
+        if (summon.shrinePhoenixCompanion) recordDeveloperDiagnosticEvent('shrine-phoenix-navigation', {
+          instanceId: summon.shrinePhoenixInstanceId || null, status: event.status || null,
+          reason: event.reason || null, remainingDuration: summon.life ? Math.max(0, summon.life - (summon.lifeT || 0)) : null,
+          from: event.from || null, destination: event.to || null, environment: world.biome?.id || world.kind || null,
+        }, event.status === 'recovered' ? 'debug' : 'warning');
         recordDeveloperEvent('summon-navigation-recovery', {
           ...details,
           characterClass: world.player?.classId || world.player?.char?.classId || null,
@@ -529,7 +540,7 @@ export class Monster extends Creature {
     let hunt = null;
     if (melee) {
       hunt = new Map();
-      for (const c of w.creatures) if (c !== this && c.summon && c.owner === o && c.foe && !c.dead && c.ai !== 'ranged' && !c.cast) hunt.set(c.foe, (hunt.get(c.foe) || 0) + 1);
+      for (const c of w.creatures) if (c !== this && c.summon && !c.shrinePhoenixCompanion && c.owner === o && c.foe && !c.dead && c.ai !== 'ranged' && !c.cast) hunt.set(c.foe, (hunt.get(c.foe) || 0) + 1);
     }
     let best = null, bs = Infinity;
     const reach = melee ? 0 : this.range || (this.atk && this.atk.range) || 7;
@@ -548,7 +559,15 @@ export class Monster extends Creature {
       if (hunt) sc += 1.2 * (hunt.get(e) || 0);
       if (sc < bs) { bs = sc; best = e; }
     }
-    return (this.foe = best);
+    this.foe = best;
+    if (this.shrinePhoenixCompanion && best && this._shrinePhoenixLastTarget !== best.id) {
+      this._shrinePhoenixLastTarget = best.id;
+      recordDeveloperDiagnosticEvent('shrine-phoenix-target-acquired', {
+        instanceId: this.shrinePhoenixInstanceId || null, targetId: best.id ?? null,
+        targetName: best.name || best.arch || 'hostile', distance: Math.round(dist(this.x, this.y, best.x, best.y) * 100) / 100,
+      }, 'debug');
+    }
+    return this.foe;
   }
 
   /**
@@ -995,6 +1014,14 @@ export class Monster extends Creature {
     const w = this.world, el = this.el || 'phys', E = elem(el);
     this.attackAnimT = 0.32;
     if (A === this.atk) this.cd = A.cd || 1;
+    if (this.shrinePhoenixCompanion && t) {
+      this.shrinePhoenixAttackCount = (this.shrinePhoenixAttackCount || 0) + 1;
+      if (this.shrinePhoenixAttackCount === 1 || this.shrinePhoenixAttackCount % 10 === 0) recordDeveloperDiagnosticEvent('shrine-phoenix-attack', {
+        instanceId: this.shrinePhoenixInstanceId || null, targetId: t.id ?? null,
+        targetName: t.name || t.arch || 'hostile', attackCount: this.shrinePhoenixAttackCount,
+        damageRange: [Math.round(this.dmg * 0.85 * 100) / 100, Math.round(this.dmg * 1.15 * 100) / 100],
+      }, 'debug');
+    }
     const dmg = [this.dmg * 0.85, this.dmg * 1.15];
     switch (A.type) {
       case 'proj': {
@@ -1858,6 +1885,81 @@ export function buildSummon(owner, def, key, x, y, dmg, hp, life, sourceSkill = 
   return m;
 }
 
+/** Damage range for the temporary shrine Phoenix, based on this character's weapon and damage stats,
+ * with the same continuing endgame damage multiplier applied to hostile combatants. */
+export function shrinePhoenixDamageRange(player, world = player?.world) {
+  const depth = Math.max(1, Number(world?.depth || player?.char?.depth) || 1);
+  const weapon = player?.st?.weapon;
+  const weaponAverage = Array.isArray(weapon) && weapon.every(Number.isFinite)
+    ? Math.max(1, (weapon[0] + weapon[1]) / 2)
+    : Math.max(1, 2 + Math.max(1, Number(player?.char?.level) || 1) * 0.6);
+  const st = player?.st || {};
+  const primary = Number(st.primary) || 0;
+  const damagePower = Math.max(0.25, 1 + ((Number(st.dmgPct) || 0) * 0.35 + primary * 0.28) / 100);
+  const depthMultiplier = depth > FINAL_DEPTH ? endgameScaling(depth).damage : 1;
+  const center = weaponAverage * damagePower * depthMultiplier * 0.22;
+  return [Math.max(1, Math.round(center * 0.85)), Math.max(2, Math.round(center * 1.15))];
+}
+
+/** Create or refresh the single floor-bound Phoenix granted by a Phoenix shrine. */
+export function createShrinePhoenix(player, world = player?.world, duration = 60) {
+  if (!player || !world || player.dead || player.world !== world) return null;
+  const existing = world.creatures?.find((creature) => creature.shrinePhoenixCompanion && creature.owner === player && !creature.dead);
+  if (existing) {
+    existing.life = duration; existing.lifeT = 0; existing._shrinePhoenixLastTarget = null;
+    recordDeveloperDiagnosticEvent('shrine-phoenix-refreshed', {
+      instanceId: existing.shrinePhoenixInstanceId || null, duration, remainingDuration: duration,
+      environment: world.biome?.id || world.kind || null,
+    }, 'info');
+    return existing;
+  }
+  const def = SUMMONS.phoenix;
+  const [lo, hi] = shrinePhoenixDamageRange(player, world);
+  const [x, y] = world.map.randomNear(player.x, player.y, 1.1);
+  const damagePower = Math.max(0.25, 1 + ((Number(player.st?.dmgPct) || 0) * 0.35 + (Number(player.st?.primary) || 0) * 0.28) / 100);
+  const scaling = { baseAttackRange: [lo, hi], characterDamagePower: Math.round(damagePower * 1000) / 1000,
+    depthMultiplier: world.depth > FINAL_DEPTH ? endgameScaling(world.depth).damage : 1 };
+  const m = buildSummon(player, def, 'phoenix', x, y, ((lo + hi) / 2) * def.dmg,
+    Math.max(20, player.maxHp * def.hp), duration, { id: null });
+  m.shrinePhoenixCompanion = true;
+  m.shrinePhoenixInstanceId = `shrine-phoenix-${world.id ?? world.depth ?? 'floor'}-${m.id ?? Math.random().toString(36).slice(2)}`;
+  m.shrinePhoenixScaling = scaling;
+  m.name = 'Shrine Phoenix'; m.level = depthLevel(world.depth || player.char?.depth || 1);
+  m.affixBaseDamage = m.dmg; m.affixBaseScale = m.scale || 1;
+  world.add(m);
+  recordDeveloperDiagnosticEvent('shrine-phoenix-created', {
+    instanceId: m.shrinePhoenixInstanceId, ownerClass: player.classId || player.char?.classId || null,
+    duration, remainingDuration: duration, environment: world.biome?.id || world.kind || null,
+    depth: world.depth || null, scaling,
+  }, 'info');
+  return m;
+}
+
+/** End floor-bound shrine companions and any attack requests they own. */
+export function removeShrinePhoenixCompanions(player, world = player?.world, reason = 'floor-ended') {
+  if (!player) return 0;
+  let removed = 0;
+  const removedIds = new Set();
+  for (const creature of world?.creatures || []) {
+    if (!creature.shrinePhoenixCompanion || creature.owner !== player || creature.dead) continue;
+    creature.dead = true; removed++;
+    if (creature.shrinePhoenixInstanceId) removedIds.add(creature.shrinePhoenixInstanceId);
+    if (Array.isArray(world.hazards)) world.hazards = world.hazards.filter((hazard) => hazard.src !== creature);
+    recordDeveloperDiagnosticEvent('shrine-phoenix-removed', {
+      instanceId: creature.shrinePhoenixInstanceId || null, reason,
+      remainingDuration: Math.max(0, (creature.life || 0) - (creature.lifeT || 0)),
+      environment: world.biome?.id || world.kind || null,
+    }, 'info');
+  }
+  if (Array.isArray(player.buffs) && removedIds.size) {
+    const count = player.buffs.length;
+    player.buffs = player.buffs.filter((buff) => !buff.worldObjectId?.startsWith?.('phoenix')
+      && !removedIds.has(buff.shrinePhoenixInstanceId));
+    if (player.buffs.length !== count) player.recompute?.();
+  }
+  return removed;
+}
+
 export function createSummon(p, sk, L, x, y, dmgRange, corpse) {
   const w = p.world;
   let key = sk.m.sum, def;
@@ -1905,15 +2007,15 @@ export function createSummon(p, sk, L, x, y, dmgRange, corpse) {
     m.aura = '#40ff80';
   }
   // enforce per-skill maximum and a global cap
-  const mine = w.creatures.filter((c) => c.summon && c.skillId === sk.id && !c.dead);
+  const mine = w.creatures.filter((c) => c.summon && !c.shrinePhoenixCompanion && c.skillId === sk.id && !c.dead);
   const max = (sk.m.max || (sk.m.dur ? 99 : (sk.m.n || 1))) + (sk.m.grow ? Math.floor((L - 1) / 5) : 0) + (p.summonCapacityBonus ? p.summonCapacityBonus(sk) : 0);
   while (mine.length >= max) { const old = mine.shift(); old.dead = true; burst(old.x, old.y, 20, old.el || 'arcane', 8, 2); }
   if (key.startsWith('kn_')) { // the Lancer's Knight Order: at most 4 knights in the field (+knightCapPlus with Grand Commander)
     const knCap = 4 + ((p.st && p.st.knightCapPlus) || 0);
-    const kn = w.creatures.filter((c) => c.summon && !c.dead && c.owner === p && c.summonKey && c.summonKey.startsWith('kn_'));
+    const kn = w.creatures.filter((c) => c.summon && !c.shrinePhoenixCompanion && !c.dead && c.owner === p && c.summonKey && c.summonKey.startsWith('kn_'));
     while (kn.length >= knCap) { const old = kn.shift(); old.dead = true; burst(old.x, old.y, 20, old.el || 'arcane', 8, 2); }
   }
-  const all = w.creatures.filter((c) => c.summon && !c.dead && c.owner === p);
+  const all = w.creatures.filter((c) => c.summon && !c.shrinePhoenixCompanion && !c.dead && c.owner === p);
   if (all.length >= 40) all[0].dead = true;
   w.add(m);
   return m;

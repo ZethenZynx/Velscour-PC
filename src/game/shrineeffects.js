@@ -33,7 +33,7 @@ export function shrineFloatingMessage(id, buff = {}) {
     case 'swiftness': return `+${pct(s.as)} Attack/Cast Speed · +${pct((Number(s.speed) || 0) * 0.6)} Move Speed`;
     case 'sorcery': return `+${pct(skillDamage)} Skill Damage · +${pct((Number(s.regen) || 0) / 10)} Health Regen/s`;
     case 'precision': return `+${pct((Number(s.crit) || 0) / 4)} Crit Chance · +${pct(s.critDmg)} Crit Damage`;
-    case 'phoenix': return 'Phoenix Charge Granted';
+    case 'phoenix': return 'A Phoenix will fight alongside you for 60 seconds.';
     case 'echoes': return `+${pct(s.echoChance)} Skill Echo Chance`;
     case 'colossus': return `+${pct(skillDamage)} Skill Damage · +${pct(s.areaPct)} Area`;
     case 'elements': {
@@ -66,7 +66,7 @@ export function shrineBuffDescription(buff, objectId = '') {
     case 'sorcery': return `Skill damage power +${pct((s.dmg || 0) * 0.35)} (from +${pct(s.dmg)} damage power); health regeneration +${pct((s.regen || 0) / 10)} of maximum health per second.${seconds}`;
     case 'fortune': return `Magic Find +${pct(s.mf)} and Gold Find +${pct(s.gf)}.${seconds}`;
     case 'precision': return `Critical-hit chance +${pct((s.crit || 0) / 4)} and critical damage +${pct(s.critDmg)}.${seconds}`;
-    case 'phoenix': return `One charge prevents a fatal blow, restores 35% of maximum health, and grants 1.5 seconds of invulnerability. The charge is consumed when it triggers. An equipped Phoenix effect triggers first if its cooldown is ready.${seconds}`;
+    case 'phoenix': return `A Phoenix companion follows you and attacks nearby hostile creatures with Fire damage. Its damage scales with your weapon and character damage stats, and receives the continuing Infinite Endgame depth multiplier. Its duration counts active gameplay time.${seconds}`;
     case 'echoes': return `Skills that are not movement, summon, or buff skills have a ${pct(s.echoChance)} chance to be cast a second time for free.${seconds}`;
     case 'colossus': return `Skill damage power +${pct((s.dmg || 0) * 0.35)} (from +${pct(s.dmg)} damage power), area of effect +${pct(s.areaPct)}, and your character appears 22% larger.${seconds}`;
     case 'elements': {
@@ -88,7 +88,6 @@ export function shrineBuffDescription(buff, objectId = '') {
       if (s.reduce) parts.push(`damage reduction ${s.reduce > 0 ? '+' : ''}${pct(s.reduce)}`);
       if (s.damageTakenPct) parts.push(`damage taken +${pct(s.damageTakenPct)}`);
       if (s.elemental) for (const [el, n] of Object.entries(s.elemental)) parts.push(`${elementName(el)} skill damage power +${pct(n)}`);
-      if (!parts.length && buff?.phoenixCharges) parts.push('one Phoenix charge prevents a fatal blow, restores 35% maximum health, and grants 1.5 seconds of invulnerability');
       return `${parts.length ? parts.join('; ') + '.' : (buff?.name || 'A temporary effect is active.')}${seconds}`;
     }
   }

@@ -165,7 +165,7 @@ import { Cine, CINE_FAST } from './cinema.js';
 import { lights, updateVfx } from '../gfx/vfx.js';
 import { World } from './world.js';
 import { Player } from './player.js';
-import { makeMonster, makeElite, Monster } from './monster.js';
+import { makeMonster, makeElite, Monster, removeShrinePhoenixCompanions } from './monster.js';
 import { Area, Delayed, Projectile } from './hazards.js';
 import { EXTRA_AFFIX_HAZARDS } from './affixcatalogruntime.js';
 import { clearRims } from './creature.js';
@@ -3247,6 +3247,7 @@ export const game = {
   onPlayerDeath(src, info = {}) {
     const c = G.char;
     const w = G.world;
+    removeShrinePhoenixCompanions(G.player, w, 'character-death');
     const abandonedEndgame = !!w?.endgameRun;
     if (abandonedEndgame) { w.endgameRun.stats.deaths++; w.endgameRun.stats.currentKillStreak = 0; }
     keepDeath();

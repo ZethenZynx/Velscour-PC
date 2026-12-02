@@ -23,6 +23,9 @@ for (const key of ['frenzy', 'fortune', 'bulwark', 'wisdom', 'wrath', 'storm', '
   assert.equal(icon.type, 'effect');
   assert.equal(icon.key, `shrine:${key}`);
 }
+const phoenixShrine = resolveBuffIcon({ id: 'world_phoenix', iconKey: 'world:phoenix', el: 'fire' });
+assert.equal(phoenixShrine.type, 'effect');
+assert.equal(phoenixShrine.key, 'world:phoenix', 'Phoenix companion uses the existing world-object shrine icon');
 
 const equipment = resolveBuffIcon({ id: 'sig_focus', name: "Hunter's Focus", iconKey: 'signature:ranger-focus', el: 'phys' });
 assert.equal(equipment.type, 'effect');

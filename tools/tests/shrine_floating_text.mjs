@@ -26,7 +26,7 @@ const worldObjectExpected = {
   sorcery: '+5.6% Skill Damage · +2.4% Health Regen/s',
   fortune: '+35% Magic Find · +45% Gold Find',
   precision: '+5% Crit Chance · +24% Crit Damage',
-  phoenix: 'Phoenix Charge Granted',
+  phoenix: 'A Phoenix will fight alongside you for 60 seconds.',
   echoes: '+18% Skill Echo Chance',
   colossus: '+7.7% Skill Damage · +18% Area',
   elements: '+7% additional Lightning damage',

@@ -159,9 +159,13 @@ try {
 
   assert.deepEqual(Object.keys(SHRINES).filter((key) => !LEGACY_SHRINE_DESCRIPTIONS[key]), [],
     'every original shrine has a player-facing description');
-  const phoenix = shrineBuffDescription({ t: 30, phoenixCharges: 1 }, 'phoenix');
-  assert.match(phoenix, /35% of maximum health.*1\.5 seconds of invulnerability/i,
-    'Phoenix text matches its implemented single-charge resurrection');
+  const phoenix = shrineBuffDescription({ t: 60, stats: {}, worldObject: true }, 'phoenix');
+  assert.match(phoenix, /Phoenix companion follows you and attacks nearby hostile creatures with Fire damage/i,
+    'Phoenix text describes the temporary attacking companion');
+  assert.match(phoenix, /scales with your weapon and character damage stats/i,
+    'Phoenix text describes character-based damage scaling');
+  assert.match(phoenix, /active gameplay time\. Lasts 60 seconds or until you leave the floor/i,
+    'Phoenix text gives the correct active-play duration and floor-end rule');
   assert.match(shrineBuffDescription({ t: 30, stats: { addedElementalDamage: { fire: 7 } } }, 'elements'),
     /attacks and damaging skills deal \+7% additional Fire damage.*mitigated separately/i, 'Elements tooltip states the additional component behavior');
   assert.match(shrineBuffDescription({ t: 30, stats: { elemental: { fire: 28 } } }, 'elements'),

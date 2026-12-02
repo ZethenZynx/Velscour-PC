@@ -394,7 +394,7 @@ export class Player extends Creature {
 
   refreshSummonAffixBonuses() {
     for (const summon of this.world?.creatures || []) {
-      if (!summon.summon || summon.owner !== this || !Number.isFinite(summon.affixBaseDamage) || !Number.isFinite(summon.affixBaseScale)) continue;
+      if (!summon.summon || summon.shrinePhoenixCompanion || summon.owner !== this || !Number.isFinite(summon.affixBaseDamage) || !Number.isFinite(summon.affixBaseScale)) continue;
       const skill = SKILLS[summon.skillId] || null, bonus = this.summonColossusBonus(skill);
       const nextDamage = summon.affixBaseDamage * (1 + bonus.damage), nextScale = summon.affixBaseScale * (1 + bonus.size);
       if (Math.abs((summon.dmg || 0) - nextDamage) > 1e-9 || Math.abs((summon.scale || 1) - nextScale) > 1e-9) {
@@ -690,7 +690,7 @@ export class Player extends Creature {
     if ((this.autoSumT = (this.autoSumT || 0) - dt) > 0) return;
     this.autoSumT = 0.2;
     if (this.channel) return;
-    const w = this.world, mine = w.creatures.filter((c) => c.summon && c.owner === this && !c.dead);
+    const w = this.world, mine = w.creatures.filter((c) => c.summon && !c.shrinePhoenixCompanion && c.owner === this && !c.dead);
     let foe;
     for (const id of new Set(this.char.bar || [])) {
       const baseSk = id && SKILLS[id];
@@ -883,19 +883,6 @@ export class Player extends Creature {
       burst(this.x, this.y, 20, 'fire', 40, 5);
       floatText(this.x, this.y, 70, 'PHOENIX!', '#ffa020', 20, { life: 1.5 });
       sfx('roar', 1, 1, { category: 'playerBuff', source: 'Phoenix passive', sourceActive: false });
-      return;
-    }
-    const shrinePhoenix = this.buffs.find((b) => b.worldObject && b.phoenixCharges > 0);
-    if (shrinePhoenix) {
-      shrinePhoenix.phoenixCharges = 0;
-      this.buffs = this.buffs.filter((b) => b !== shrinePhoenix);
-      this.recompute();
-      this.hp = Math.max(1, Math.round(this.maxHp * 0.35));
-      this.invuln = Math.max(this.invuln || 0, 1.5);
-      addEffect(new Column(this.x, this.y, '#ff8b42', 1, 48, 300));
-      burst(this.x, this.y, 24, 'fire', 40, 5);
-      floatText(this.x, this.y, 70, 'PHOENIX!', '#ffb35f', 20, { life: 1.5 });
-      sfx('roar', 1, 1, { category: 'playerBuff', source: 'Phoenix shrine buff', sourceActive: false });
       return;
     }
     const cdCheat = this.st && this.st.cheatDeath;
