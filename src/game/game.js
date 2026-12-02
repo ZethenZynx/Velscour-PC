@@ -1582,7 +1582,7 @@ export const game = {
     if (eligible) c.greedAffixPreview = { level: greedOf(c), depth, environment, ids: [...ids] };
     c.dungeonAffixes = [...ids];
     c.nextAffixes = [...ids];
-    return this.enterDungeon();
+    return this.enterDungeon('town-depth-portal');
   },
 
   openVelscourContact() {
@@ -1905,7 +1905,7 @@ export const game = {
     return Promise.resolve();
   },
 
-  enterDungeon() {
+  enterDungeon(entryMethodOverride = null) {
     if (this._dungeonEntryPromise) return this._dungeonEntryPromise;
     closeHearthPortals();
     const entryPrepareStarted = profileStart();
@@ -1958,7 +1958,7 @@ export const game = {
     }
     const isStarterDepth = depth === 1;
     const entryId = `dungeon-entry-${++dungeonEntrySequence}-${Date.now()}`;
-    const entryMethod = G.contactTravel ? 'contact-password' : 'portal';
+    const entryMethod = G.contactTravel ? 'contact-password' : entryMethodOverride || 'depth-transition';
     const entryDetails = (stage, extra = {}) => dungeonEntryContext(c, depth, biome, {
       entryId, entryMethod, stage, worldId: G.world?.id || null, ...extra,
     });
@@ -2051,6 +2051,7 @@ export const game = {
         c.nextBiome = biome.id;
         recordDeveloperDiagnosticEvent('dungeon-entry-failed', {
           ...entryDetails('generation'),
+          ...(e?.dungeonEntryContext || {}),
           stage: 'generation', mode: depth > FINAL_DEPTH ? 'infinite-endgame' : 'campaign',
           depth, biome: biome.id, greed: greedOf(c), affixes: [...(c.nextAffixes || [])],
           message: String(e?.message || e || 'Unknown dungeon generation failure').slice(0, 500),
@@ -2138,13 +2139,13 @@ export const game = {
         raid: contactTravel && biome.id === 'castle_keep' && G.castleKeepLayout ? false : undefined,
         castleKeepLayoutId: biome.castleKeepLayoutId || (contactTravel ? G.castleKeepLayout : undefined),
       });
-    let gen, accessibilityError = null, generationSeed = seed;
+    let gen, accessibilityError = null, generationSeed = seed, accessibilityFailureContext = null;
     for (let attempt = 0; attempt <= 4; attempt++) {
       generationSeed = attempt === 0 ? seed : ((seed + Math.imul(attempt, 0x9e3779b9)) >>> 0);
       const layoutStarted = profileStart();
       try { gen = generateAt(generationSeed); }
       catch (error) {
-        if (!/accessibility|movement-access|unreachable/i.test(String(error?.message || error))) throw error;
+        if (!/accessibility|movement-access|unreachable|no way to the peak/i.test(String(error?.message || error))) throw error;
         accessibilityError = error; continue;
       } finally { if (layoutStarted) profileExternalTiming('dungeon.layoutGenerationAttempt', layoutStarted, { biome: biome.id, depth, attempt: attempt + 1, seed: generationSeed }); }
       accessibilityError = null;
@@ -2191,9 +2192,24 @@ export const game = {
             }
           }
           const finalStepReach = gen.map.movementReachable(gen.start, 0.24, openGates);
-          if (encounterNodes.some((node) => !gen.map.movementCanReach(gen.start, [node.x, node.y], 0.24, finalStepReach)
-              && !nearestReachableStand(gen.map, finalStepReach, [node.x, node.y], 1.4, 0.24))) {
-            throw new Error(`${biome.name} has a progression-isolated encounter`);
+          const isolatedNode = encounterNodes.find((node) => !gen.map.movementCanReach(gen.start, [node.x, node.y], 0.24, finalStepReach)
+            && !nearestReachableStand(gen.map, finalStepReach, [node.x, node.y], 1.4, 0.24));
+          if (isolatedNode) {
+            const nearest = nearestReachableStand(gen.map, finalStepReach, [isolatedNode.x, isolatedNode.y], 32, 0.24);
+            const tile = gen.map.tileIdx(isolatedNode.x, isolatedNode.y);
+            const stillClosed = gen.gates.filter((gate) => gate.role === 'out' && (gate.tiles || []).some((i) => openGates[i])).map((gate) => gate.node);
+            accessibilityFailureContext = {
+              generationSeed,
+              failedEncounter: {
+                nodeIndex: isolatedNode.i,
+                x: Number(isolatedNode.x.toFixed(2)), y: Number(isolatedNode.y.toFixed(2)),
+                elevation: Number((gen.map.hgt?.[tile] ?? 0).toFixed(2)),
+                nearestReachableStand: nearest ? { x: Number(nearest[0].toFixed(2)), y: Number(nearest[1].toFixed(2)), distance: Number(Math.hypot(nearest[0] - isolatedNode.x, nearest[1] - isolatedNode.y).toFixed(2)) } : null,
+                reachableTileCount: finalStepReach.reduce((count, value) => count + value, 0),
+                progressionGatesStillClosed: stillClosed,
+              },
+            };
+            throw new Error(`${biome.name} progression-isolated encounter at seed ${generationSeed}: plateau ${isolatedNode.i} (${isolatedNode.x.toFixed(2)}, ${isolatedNode.y.toFixed(2)}, elevation ${(gen.map.hgt?.[tile] ?? 0).toFixed(2)}); nearest reachable stand ${nearest ? `${nearest[0].toFixed(2)},${nearest[1].toFixed(2)} at ${Math.hypot(nearest[0] - isolatedNode.x, nearest[1] - isolatedNode.y).toFixed(2)} tiles` : 'none'}; ${stillClosed.length} progression gate(s) remain closed.`);
           }
         } else {
           for (const gate of gen.gates) for (const i of gate.tiles || []) openGates[i] = 0;
@@ -2216,13 +2232,17 @@ export const game = {
     }
     if (!gen.accessibility?.validated) throw new Error(`${biome.name} has no compatible walk-collision validator at seed ${generationSeed}`);
       } catch (error) {
-        if (!/accessibility|movement-access|unreachable|walk-collision validator/i.test(String(error?.message || error))) throw error;
+        if (!/accessibility|movement-access|unreachable|walk-collision validator|progression-isolated encounter/i.test(String(error?.message || error))) throw error;
         accessibilityError = error;
         continue;
       } finally { if (accessStarted) profileExternalTiming('dungeon.accessibilityValidationAttempt', accessStarted, { biome: biome.id, depth, attempt: attempt + 1, seed: generationSeed }); }
     if (!accessibilityError) break;
     }
-    if (!gen || accessibilityError) throw new Error(`${biome.name} could not generate a walk-accessible layout after 5 attempts: ${accessibilityError?.message || 'unknown failure'}`);
+    if (!gen || accessibilityError) {
+      const error = new Error(`${biome.name} could not generate a walk-accessible layout after 5 attempts: ${accessibilityError?.message || 'unknown failure'}`);
+      if (accessibilityFailureContext) error.dungeonEntryContext = accessibilityFailureContext;
+      throw error;
+    }
     // Castle Velscour's floor atlas is environment-specific and starts above the
     // ordinary biome floor range. Keep it local to this world, never in the shared cache.
     if (Array.isArray(gen.castleFloorEntries)) tileset = { ...tileset, floors: gen.castleFloorEntries };
@@ -3075,13 +3095,13 @@ export const game = {
         } },
         { label: `Replay Depth ${run.depth}`, fn: () => {
           abandon(); c.depth = run.depth; c.nextBiome = run.biome; c.dungeonAffixes = normalizeDungeonAffixIds(c.nextAffixes || c.dungeonAffixes);
-          sfx('portal'); this.enterDungeon();
+          sfx('portal'); this.enterDungeon('endgame-retry-portal');
         } },
         ...(next && cards.length ? [{ label: `Enter Depth ${next}`, cls: 'red', fn: () => {
           const card = cards[selected]; abandon(); c.depth = next; c.nextBiome = card.id; takeBiome(c, card.id, next);
           c.dungeonAffixes = normalizeDungeonAffixIds(c.nextAffixes || c.dungeonAffixes); c.nextAffixes = [...c.dungeonAffixes];
           c.greedAffixPreview = c.greedLevel > 0 ? { level:greedOf(c), depth:next, environment:card.id, ids:[...c.dungeonAffixes] } : null;
-          sfx('portal'); this.enterDungeon();
+          sfx('portal'); this.enterDungeon('endgame-exit-portal');
         } }] : []),
       ],
     });
@@ -3155,7 +3175,7 @@ export const game = {
       else if (next <= FINAL_DEPTH) c.greedAffixPreview = null;
       this.autosave();
       if (town) { sfx('portal'); this.enterTown(); }
-      else this.enterDungeon();
+      else this.enterDungeon('dungeon-exit-portal');
     };
     const d = UI.dialog({
       title: `Depth ${world.depth} Cleared`, html, closable: true, cls: 'portal-choice',

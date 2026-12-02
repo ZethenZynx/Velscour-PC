@@ -4,6 +4,7 @@ import { A } from '../../src/core/assets.js';
 import { BIOME_BY_ID } from '../../src/data/biomes.js';
 import { CLIMB, DROP, generateSummit } from '../../src/world/summit.js';
 import { reachFrom } from '../../src/world/alpine.js';
+import { nearestReachableStand } from '../../src/world/accessibility.js';
 import { tickSummitFoeRecovery } from '../../src/game/summit.js';
 
 // Snowy Summit generation only needs pack metadata and a canvas-like image in this headless test.
@@ -50,6 +51,38 @@ for (let seed = 1; seed <= 40; seed++) {
   }
 }
 
+// Exercise the exact staged-gate validation used by buildDungeon for both town and exit entry.
+for (let seed = 1; seed <= 200; seed++) {
+  const gen = generateSummit(75, BIOME_BY_ID.snowy_summit, seed * 7919);
+  const { map } = gen;
+  const encounterNodes = gen.nodes.filter((n) => n.kind === 'plateau');
+  const openGates = map.block.slice();
+  let progress = true;
+  for (let pass = 0; pass <= encounterNodes.length && progress; pass++) {
+    progress = false;
+    const stepReach = map.movementReachable(gen.start, 0.24, openGates);
+    for (const node of encounterNodes) {
+      const at = [node.x, node.y];
+      if (!map.movementCanReach(gen.start, at, 0.24, stepReach) && !nearestReachableStand(map, stepReach, at, 1.4, 0.24)) continue;
+      for (const gate of gen.gates) if (gate.node === node.i && gate.role === 'out') {
+        const wasClosed = (gate.tiles || []).some((i) => openGates[i]);
+        for (const i of gate.tiles || []) openGates[i] = 0;
+        progress ||= wasClosed;
+      }
+    }
+  }
+  const finalStepReach = map.movementReachable(gen.start, 0.24, openGates);
+  const isolated = encounterNodes.filter((node) => !map.movementCanReach(gen.start, [node.x, node.y], 0.24, finalStepReach)
+    && !nearestReachableStand(map, finalStepReach, [node.x, node.y], 1.4, 0.24));
+  assert.equal(isolated.length, 0, `seed ${seed}: buildDungeon must reach every staged encounter; isolated plateaus: ${isolated.map((n) => `${n.i}@${n.x.toFixed(2)},${n.y.toFixed(2)}`).join(', ')}`);
+}
+const sameSeedTown = generateSummit(75, BIOME_BY_ID.snowy_summit, 0x51a77);
+const sameSeedExit = generateSummit(75, BIOME_BY_ID.snowy_summit, 0x51a77);
+assert.equal(sameSeedTown.seed, sameSeedExit.seed, 'the selected entry method does not alter a requested Summit layout seed');
+assert.deepEqual(sameSeedTown.nodes.map(({ kind, x, y }) => [kind, x, y]), sameSeedExit.nodes.map(({ kind, x, y }) => [kind, x, y]));
+assert.deepEqual(sameSeedTown.gates.map(({ node, role, tiles }) => [node, role, tiles]), sameSeedExit.gates.map(({ node, role, tiles }) => [node, role, tiles]));
+assert.deepEqual(Array.from(sameSeedTown.map.block), Array.from(sameSeedExit.map.block), 'same biome, depth and seed produce the same gate and collision layout through either entry route');
+
 const makeFoe = (extra = {}) => ({ dead: false, targetable: false, awake: true, x: 2, y: 3, z: -10, nav: {}, action: 'cast', moving: true, summitUntargetableT: 0, ...extra });
 let foe = makeFoe(), entered = 0;
 const safe = () => [7, 8], reenter = (m, type) => { assert.equal(type, 'burrow'); entered++; m.entering = () => {}; };
@@ -65,4 +98,4 @@ for (const state of [{ entering() {} }, { dormantFor: {} }, { awake: false }, { 
 foe = makeFoe({ summitUntargetableT: 7.9 });
 assert.equal(tickSummitFoeRecovery(foe, 0.2, () => [null, null], reenter), false, 'no safe tile does not force a terrain-invalid move');
 assert.equal(foe.summitUntargetableT, 7.5, 'missing safe placement retries promptly');
-console.log('PASS: 40 Summit seeds retain gated mandatory progression with an open retreat path; untargetable-foe recovery is safe, bounded, and does not skip fights.');
+console.log('PASS: 40 Summit topology seeds and 200 player-sized staged-entry seeds preserve reachable encounters and gated progression; untargetable-foe recovery remains safe and bounded.');

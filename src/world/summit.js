@@ -272,6 +272,11 @@ function build(depth, biome, seed) {
       if (tIdx.some((ii) => gates.some((g) => g.tiles.includes(ii)))) continue;
       const blocked = new Uint8Array(N); for (const ii of tIdx) blocked[ii] = 1;
       if (reachFrom(W, H, lv, walk, blocked, nodeTile(a), CLIMB, DROP)[nodeTile(b)]) continue;
+      // The far-side gate must not also seal the plateau off from the entrance. Checking only
+      // node -> next node could accept a line that cuts through the plateau's narrow approach:
+      // terrain reachability still saw a route around it, but the player-sized staged validator
+      // then found no way to reach this encounter and rejected the whole dungeon entry.
+      if (role === 'out' && !reachFrom(W, H, lv, walk, blocked, s0i, CLIMB, DROP)[nodeTile(a)]) continue;
       return { node: a.i, role, axis, line: L, a0: tiles[0], a1: tiles[tiles.length - 1] + 1, tiles: tIdx, design: 'frozen_iron_gate' };
     }
     return null;

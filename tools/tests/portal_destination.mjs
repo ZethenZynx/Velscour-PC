@@ -40,7 +40,7 @@ assert.equal(ENDGAME_DUNGEON_IDS.has('eternal_breach'), false, 'the automatic In
 assert.equal(ENDGAME_EXCLUDED_BIOME_IDS.has('eternal_breach'), true, 'the persistent endgame registry marks Eternal Breach ineligible');
 
 const source = readFileSync(new URL('../../src/game/game.js', import.meta.url), 'utf8');
-const enterDungeon = source.slice(source.indexOf('  enterDungeon()'), source.indexOf('  buildDungeon('));
+const enterDungeon = source.slice(source.indexOf('  enterDungeon('), source.indexOf('  buildDungeon('));
 const build = source.slice(source.indexOf('  buildBreach('), source.indexOf('  breachExit(world)'));
 const exit = source.slice(source.indexOf('  breachExit(world)'), source.indexOf('  breachDeath(src)'));
 assert.match(enterDungeon, /this\.enterBreach\(destination\.floor, \{ act: destination\.campaignAct, depth: destination\.campaignDepth \}\)/);

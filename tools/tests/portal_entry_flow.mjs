@@ -46,7 +46,7 @@ assert.ok(pool.every((id) => BIOME_BY_ID[id]), 'every endgame entry resolves thr
 // Regression guard for the original portal failure: `contactTravel` must be
 // initialized from game state, and all validation must precede progression save.
 const gameSource = readFileSync(new URL('../../src/game/game.js', import.meta.url), 'utf8');
-const enter = gameSource.slice(gameSource.indexOf('  enterDungeon()'), gameSource.indexOf('  buildDungeon('));
+const enter = gameSource.slice(gameSource.indexOf('  enterDungeon('), gameSource.indexOf('  buildDungeon('));
 assert.match(enter, /const contactTravel = !!G\.contactTravel;/);
 assert.match(enter, /if \(this\._dungeonEntryPromise\) return this\._dungeonEntryPromise;/, 'entry attempts share one in-flight transition');
 assert.match(enter, /dungeon-entry-started/);
@@ -68,8 +68,17 @@ assert.match(enter, /did not create a dungeon at Depth/);
 assert.match(enter, /could not be prepared\. No depth completion or dungeon rewards were granted/);
 assert.match(enter, /could not be generated\. No depth completion or dungeon rewards were granted/);
 assert.match(enter, /Dungeon Entry Failed/);
-assert.match(gameSource, /return this\.enterDungeon\(\);/);
+assert.match(gameSource, /return this\.enterDungeon\('town-depth-portal'\);/);
+assert.match(gameSource, /this\.enterDungeon\('dungeon-exit-portal'\)/);
+assert.match(gameSource, /this\.enterDungeon\('endgame-retry-portal'\)/);
+assert.match(gameSource, /this\.enterDungeon\('endgame-exit-portal'\)/);
 assert.match(gameSource, /enterDungeonAt\(depth, affixes\) \{\s*\/\/ A town\/exit portal can receive repeated clicks[\s\S]*?if \(this\._dungeonEntryPromise\) return this\._dungeonEntryPromise;/);
 assert.match(gameSource, /Portal to the Depths could not start dungeon entry/);
+const townEntry = gameSource.slice(gameSource.indexOf('  enterDungeonAt('), gameSource.indexOf('  openVelscourContact('));
+const exitChoice = gameSource.slice(gameSource.indexOf('  portalChoice('), gameSource.indexOf('  awardFloorClear('));
+assert.match(townEntry, /return this\.enterDungeon\('town-depth-portal'\);/, 'town Portal to the Depths uses the shared generation pipeline and records its entry method');
+assert.match(exitChoice, /else this\.enterDungeon\('dungeon-exit-portal'\);/, 'a dungeon exit uses the same generation and validation pipeline');
+assert.match(gameSource, /progression-isolated encounter at seed/);
+assert.match(gameSource, /failedEncounter:[\s\S]*?nodeIndex:[\s\S]*?elevation:[\s\S]*?reachableTileCount:[\s\S]*?progressionGatesStillClosed:/);
 
 console.log(`PASS: Portal destination validation covers ${FINAL_DEPTH} campaign depths, ${pool.length} endgame pool entries, legacy rotation migration and Greed 0–5.`);
