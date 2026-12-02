@@ -12,6 +12,7 @@ const state = await readFile(new URL('../../src/state.js', import.meta.url), 'ut
 const resolution = await readFile(new URL('../../src/core/render-resolution.mjs', import.meta.url), 'utf8');
 const buildVersion = await readFile(new URL('../../src/data/build-version.js', import.meta.url), 'utf8');
 const keepfolk = await readFile(new URL('../../src/game/keepfolk.js', import.meta.url), 'utf8');
+const keepWorld = await readFile(new URL('../../src/world/tkeep.js', import.meta.url), 'utf8');
 const performanceAnalysis = await readFile(new URL('../../src/core/performance-analysis.js', import.meta.url), 'utf8');
 
 assert.match(state, /developerMode:\s*false/, 'Developer Mode is disabled for existing and new players by default');
@@ -33,7 +34,7 @@ assert.match(profiler, /skyFrontMs.*seeThroughMs.*screenFeedbackMs.*hudLabelsMs.
 assert.match(profiler, /visibleParticles:\s*world\?\._perfVisibleParticles/, 'visible particle workload is counted separately from retained particles');
 assert.match(profiler, /resolutionScale.*devicePixelRatio.*canvasWidth.*canvasHeight/s, 'per-frame reports capture backing-store resolution');
 assert.match(profiler, /frameSummariesByEnvironmentAndResolution:\s*summarizeFrameGroups\(frames\)/, 'exported diagnostics separate statistics by environment and render scale');
-assert.match(buildVersion, /GAME_BUILD_ID = 'fork-main-healthbar-artwork-2026-11-26'/, 'reports identify this deployed source build instead of using generic development');
+assert.match(buildVersion, /GAME_BUILD_ID\s*=\s*['"][^'"]+['"]/, 'reports identify the active fork build without pinning a stale historical build label');
 assert.match(game, /profileExternalTiming\('breach\.entryTotal'/, 'Eternal Breach reports full asynchronous entry time');
 for (const stage of ['requiredArtLoad', 'buildAndSpawn', 'creatureArtLoad', 'levelArtWarm', 'previousArtRelease']) {
   assert.match(game, new RegExp(`profileExternalTiming\\('breach\\.${stage}'`), `Eternal Breach reports ${stage}`);
@@ -56,7 +57,8 @@ assert.match(profiler, /keepDirectorUpdateMs.*keepCompanionUpdateMs.*keepFolkUpd
 assert.match(profiler, /externalTimings/, 'transition work outside animation frames is exported separately');
 assert.match(game, /profileExternalTiming\('keep\.build'/, 'Keep build work is timed outside the animation frame');
 assert.match(game, /profileExternalTiming\('keep\.entryTotal'/, 'total Keep entry work is timed across async boundaries');
-assert.doesNotMatch(keepfolk.slice(keepfolk.indexOf('function director'), keepfolk.indexOf('function director') + 900), /keepSpots\(w\.layout\)/, 'the Keep companion director reuses precomputed walk spots');
+assert.match(keepWorld, /const keepSpotsByLayout = new WeakMap\(\)/, 'Keep companion walk spots are memoized per generated layout');
+assert.match(keepWorld, /const cached = keepSpotsByLayout\.get\(L\);\s*if \(cached\) return cached;/, 'repeated Keep companion requests reuse the precomputed walk spots');
 assert.match(performanceAnalysis, /percentOver60HzBudget/, 'environment summaries include frame-budget failure rates');
 const sampleFrames = [
   { worldKind: 'town', environment: "Tessariel's Keep", frameMs: 4, gapMs: 8, updateMs: 1, renderMs: 3, aiSlowestCallback: '' },

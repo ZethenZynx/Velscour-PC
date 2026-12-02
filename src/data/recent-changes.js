@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-01",
+    "title": "Tessariel’s Keep frame pacing",
+    "summary": "Warm seeded brazier frames and static window-light rasters during entry, optimize the Sacred Flame raster without changing pixels, crop light shafts to the visible view, and correlate Keep effect work with captured frame spikes."
+  },
+  {
+    "date": "2026-12-01",
     "title": "Share Infernal Mark experience progression across characters",
     "summary": "Move level-100 XP-earned Mark thresholds and progress into the account save, with a backed-up migration that preserves lifetime counters and avoids summing partial remainders."
   },

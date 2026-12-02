@@ -537,7 +537,11 @@ function drawProp(ctx, pr, alpha) {
   }
   // Keep-local candle and brazier effects are attached to static props by keepworld.js. Run them
   // after the baked sprite so the flames sit at their authored offsets and share its depth order.
-  if (pr.keepDecor && typeof pr.fx === 'function') { ctx.save(); pr.fx(ctx, x, y, G.time); ctx.restore(); }
+  if (pr.keepDecor && typeof pr.fx === 'function') {
+    const fxStarted = developerRecordingActive() ? performance.now() : 0;
+    ctx.save(); pr.fx(ctx, x, y, G.time); ctx.restore();
+    if (fxStarted) profileRecord('keepDecorFx', performance.now() - fxStarted);
+  }
   if (alpha < 1 || pr.light) ctx.globalAlpha = 1;
 }
 
@@ -1298,7 +1302,11 @@ export function renderWorld(ctx, world) {
   if (world.wyrm) drawWyrm(ctx, world.wyrm, 'void'); // the Breach's wyrm deep under the islands (gfx/breachdragon.js)
   if (profiling) markRenderPhase('renderSetup');
   if (!world.tower && !world.cave) drawFloors(ctx, world, vr, hq);
-  if (world.keep) drawLightShafts(ctx, world, G.time);
+  if (world.keep) {
+    const keepShaftStarted = profiling ? performance.now() : 0;
+    drawLightShafts(ctx, world, G.time);
+    if (profiling) profileRecord('keepLightShaftDraw', performance.now() - keepShaftStarted);
+  }
   if (map.castleMat) drawCastleWater(ctx, world, vr, G.time, G.touch);
   if (profiling) markRenderPhase('floorDraw');
   ctx.imageSmoothingQuality = hq;

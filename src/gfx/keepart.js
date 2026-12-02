@@ -9,6 +9,7 @@ import { HW, HH, camera } from '../core/view.js';
 import { loadBaked, castle3dState } from './castle3dart.js';
 import { glowSprite } from './vfx.js';
 import { developerRecordingActive } from '../core/developer-session.js';
+import { rasterizeSacredFlame, SACRED_FIRE_DIMENSIONS } from './keep-fire.mjs';
 
 export const KEEP_DIR = 'assets/tiles/tkeep/';
 export const KEEP_BAKE_VERSION = '2026-11-26-keep-raster-1';
@@ -45,8 +46,8 @@ function finishKeepCanvas(canvas) {
   if (!canvas?._keepRaster || typeof canvas.transferToImageBitmap !== 'function') return canvas;
   try { return canvas.transferToImageBitmap(); } catch { return canvas; }
 }
-export function resetKeepCacheDiagnostics() { keepCacheDiagnostics = { loads: 0, cachedLoads: 0, inFlightJoins: 0, releases: 0, cacheEvictions: 0, spriteCacheHits: 0, spriteCacheMisses: 0, residentSpritesAtRelease: 0 }; }
-export function keepCacheDiagnosticReport() { return keepCacheDiagnostics ? { ...keepCacheDiagnostics, recordingActive: developerRecordingActive(), residentSpritesNow: A?.cache?.size || 0, assetsResident: !!A, loadInFlight: !!loading } : { enabled: false }; }
+export function resetKeepCacheDiagnostics() { keepCacheDiagnostics = { loads: 0, cachedLoads: 0, inFlightJoins: 0, releases: 0, cacheEvictions: 0, spriteCacheHits: 0, spriteCacheMisses: 0, residentSpritesAtRelease: 0, brazierFrameSetsBaked: 0, brazierFramesBaked: 0, brazierFrameBakeMs: 0, sacredFlameRasterUpdates: 0, sacredFlameRasterMs: 0, lightShaftBakes: 0, lightShaftBakeMs: 0, lightShaftDraws: 0, lightShaftDrawMs: 0 }; }
+export function keepCacheDiagnosticReport() { return keepCacheDiagnostics ? { ...keepCacheDiagnostics, recordingActive: developerRecordingActive(), residentSpritesNow: A?.cache?.size || 0, assetsResident: !!A, loadInFlight: !!loading, brazierFireCacheEntries: brazierFireFrames.size } : { enabled: false }; }
 const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
 
 /** Everything the keep draws: the baked set, the decor atlases, the Castle Keep pack's props. Safe to call again. */
@@ -269,6 +270,7 @@ const brazierFireFrames = new Map();
 function getBrazierFireFrames(h, w, pal, seed) {
   const key = `${pal}|${h}|${w}|${seed}`;
   if (brazierFireFrames.has(key)) return brazierFireFrames.get(key);
+  const bakeStarted = developerRecordingActive() && keepCacheDiagnostics ? performance.now() : 0;
   const P = FIRE[pal] || FIRE.ember, count = 24;
   const padX = Math.ceil(w * 4.5), top = Math.ceil(h * 1.45), bottom = Math.ceil(h * 0.35);
   const frames = [];
@@ -299,7 +301,26 @@ function getBrazierFireFrames(h, w, pal, seed) {
     frames.push({ img: finishKeepCanvas(canvas), x, y, w: padX * 2, h: top + bottom });
   }
   brazierFireFrames.set(key, frames);
+  if (keepCacheDiagnostics) {
+    keepCacheDiagnostics.brazierFrameSetsBaked++;
+    keepCacheDiagnostics.brazierFramesBaked += frames.length;
+    if (bakeStarted) keepCacheDiagnostics.brazierFrameBakeMs += performance.now() - bakeStarted;
+  }
   return frames;
+}
+/** Bake the finite Keep brazier animations while the entry loading screen still owns the frame. */
+export async function prewarmKeepFireFrames(braziers = []) {
+  let warmed = 0;
+  for (let index = 0; index < braziers.length; index++) {
+    const [x, y] = braziers[index];
+    const before = brazierFireFrames.size;
+    getBrazierFireFrames(30, 9, 'ember', x * 7 + y);
+    warmed += brazierFireFrames.size - before;
+    // Let the loading screen paint between independent brazier atlases, while
+    // keeping all expensive rasterization outside active gameplay frames.
+    if (index + 1 < braziers.length) await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return warmed;
 }
 /** A warm Ember flame on the Keep's wall braziers. */
 export function drawFire(ctx, x, y, t, h, w, pal = 'sacred', seed = 0, sparks = 0) {
@@ -387,37 +408,23 @@ export function drawCandles(ctx, points, x, y, t, seedBase = 0) {
 
 // ------------------------------------------------------------------ the Sacred Flame
 // Deterministic noise drives the upstream pixel-fire animation without allocating particles each frame.
-const FIRE_NOISE = (() => { const n = new Float32Array(4096); let s = 90210; for (let i = 0; i < n.length; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; n[i] = s / 4294967296; } return n; })();
-function fireNoise(x, y) {
-  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  const a = FIRE_NOISE[((yi & 63) << 6) | (xi & 63)], b = FIRE_NOISE[((yi & 63) << 6) | ((xi + 1) & 63)], c = FIRE_NOISE[(((yi + 1) & 63) << 6) | (xi & 63)], d = FIRE_NOISE[(((yi + 1) & 63) << 6) | ((xi + 1) & 63)];
-  return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v;
-}
-const FW = 54, FH = 72, FB = 12, FIRE_STEPS = [[6,52,28,215],[12,104,42,255],[34,178,64,255],[112,234,86,255],[206,255,128,255],[255,252,216,255]];
+const { width: FW, bodyHeight: FH, height: FIRE_HEIGHT, stepRate: FIRE_STEP_RATE } = SACRED_FIRE_DIMENSIONS;
 let fireCanvas = null, firePixels = null, fireCtx = null, fireStep = -1, fireK = -1;
 function drawPixelFire(ctx, x, y, t, k) {
-  if (!fireCanvas) { fireCanvas = makeCanvas(FW, FH + FB); fireCtx = fireCanvas.getContext('2d', { willReadFrequently: true }); firePixels = fireCtx.createImageData(FW, FH + FB); }
-  const step = Math.floor(t * 20);
+  if (!fireCanvas) { fireCanvas = makeCanvas(FW, FIRE_HEIGHT); fireCtx = fireCanvas.getContext('2d', { willReadFrequently: true }); firePixels = fireCtx.createImageData(FW, FIRE_HEIGHT); }
+  const step = Math.floor(t * FIRE_STEP_RATE);
   if (step !== fireStep || Math.abs(k - fireK) > 0.02) {
     fireStep = step; fireK = k;
-    const ts = step / 20, d = firePixels.data, w0 = 0.273 * Math.min(1, 1.3 / k), e0 = w0 * FW / 2 / FH;
-  for (let py = 0; py < FH + FB; py++) {
-    const h = (FH - 1 - py) / FH, hh = Math.max(0, h);
-    const w = h < 0 ? w0 : h < 0.12 ? w0 + (0.44 - w0) * h / 0.12 : Math.pow((1 - h) / 0.88, 0.9) * 0.44;
-    const sway = (fireNoise(h * 3.2 + ts * 0.9, 7.3) - 0.5) * 0.3 * hh;
-    for (let px = 0; px < FW; px++) {
-      const o = (py * FW + px) * 4, u = (px + 0.5) / FW - 0.5, a = Math.abs(u - sway) / (w + 0.001), q = h < 0 ? Math.hypot(a, h / e0) : a;
-      let I = 0;
-      if (q < 1.3) I = (1 - q) * (1.2 - hh * 0.78) + (fireNoise(px * 0.17, py * 0.12 + ts * 5.4) * 0.62 + fireNoise(px * 0.39 + 11, py * 0.27 + ts * 9.5) * 0.38 - 0.5) * (h < 0 ? 0.3 : 0.42 + h * 1.05) + ((px + py) & 1) * 0.045;
-      const ix = I < 0.17 ? -1 : I < 0.31 ? 0 : I < 0.46 ? 1 : I < 0.63 ? 2 : I < 0.82 ? 3 : I < 1 ? 4 : 5, j = ix < 0 ? null : FIRE_STEPS[ix];
-      if (!j) { d[o + 3] = 0; continue; }
-      d[o] = j[0]; d[o + 1] = j[1]; d[o + 2] = j[2]; d[o + 3] = j[3];
+    const rasterStarted = developerRecordingActive() && keepCacheDiagnostics ? performance.now() : 0;
+    rasterizeSacredFlame(firePixels.data, k, step);
+    if (keepCacheDiagnostics) {
+      keepCacheDiagnostics.sacredFlameRasterUpdates++;
+      if (rasterStarted) keepCacheDiagnostics.sacredFlameRasterMs += performance.now() - rasterStarted;
     }
-  }
     fireCtx.putImageData(firePixels, 0, 0);
   }
   const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(fireCanvas, x - FW * k, y - FH * 2 * k, FW * 2 * k, (FH + FB) * 2 * k); ctx.imageSmoothingEnabled = sm;
+  ctx.drawImage(fireCanvas, x - FW * k, y - FH * 2 * k, FW * 2 * k, FIRE_HEIGHT * 2 * k); ctx.imageSmoothingEnabled = sm;
   for (let i = 0; i < 22; i++) { const f = (t * (0.2 + (i % 5) * 0.035) + i * 0.618) % 1, a = i * 2.39, s = i % 4 === 0 ? 3 : 2;
     ctx.globalAlpha = (1 - f) * (1 - f); ctx.fillStyle = i % 3 ? '#b8ff70' : '#fff4b0';
     ctx.fillRect(Math.round(x + Math.sin(a + t * 1.2 + f * 5) * (10 + f * 30) * k), Math.round(y - (64 + f * 140) * k), s, s); }
@@ -445,6 +452,7 @@ const keepShaftBake = new WeakMap();
 function bakeKeepShafts(windows) {
   const cached = keepShaftBake.get(windows);
   if (cached) return cached;
+  const bakeStarted = developerRecordingActive() && keepCacheDiagnostics ? performance.now() : 0;
   const quads = windows.flatMap((win) => win.glow ? win.shaft.map((q) => ({ glow: win.glow, q })) : []);
   if (!quads.length) return null;
   const x0 = Math.floor(Math.min(...quads.flatMap(({ q }) => [q[0][0], q[1][0], q[2][0], q[3][0]])));
@@ -458,9 +466,18 @@ function bakeKeepShafts(windows) {
     gr.addColorStop(0, glow.replace('rgb', 'rgba').replace(')', ',0.06)')); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.beginPath(); q.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py))); g.closePath(); g.fill();
   }
-  const result = { img, x0, y0, w: x1 - x0, h: y1 - y0 };
+  const result = { img, x0, y0, w: x1 - x0, h: y1 - y0, scale };
   keepShaftBake.set(windows, result);
+  if (keepCacheDiagnostics) {
+    keepCacheDiagnostics.lightShaftBakes++;
+    if (bakeStarted) keepCacheDiagnostics.lightShaftBakeMs += performance.now() - bakeStarted;
+  }
   return result;
+}
+/** Bake the static Keep window-light raster while the entry loading screen is still active. */
+export async function prewarmKeepLightShafts(windows = []) {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return bakeKeepShafts(windows);
 }
 export function drawLightShafts(ctx, world, t) {
   const w = world.keepWindows;
@@ -468,10 +485,15 @@ export function drawLightShafts(ctx, world, t) {
   const bake = bakeKeepShafts(w);
   if (!bake) return;
   const vr = camera.viewRect(40);
+  const x0 = Math.max(bake.x0, vr.x0), y0 = Math.max(bake.y0, vr.y0);
+  const x1 = Math.min(bake.x0 + bake.w, vr.x1), y1 = Math.min(bake.y0 + bake.h, vr.y1);
+  if (x1 <= x0 || y1 <= y0) return;
+  const drawStarted = developerRecordingActive() && keepCacheDiagnostics ? performance.now() : 0;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 1 + Math.sin(t * 0.6) / 3;
-  ctx.drawImage(bake.img, bake.x0, bake.y0, bake.w, bake.h);
+  const sx = (x0 - bake.x0) * bake.scale, sy = (y0 - bake.y0) * bake.scale;
+  ctx.drawImage(bake.img, sx, sy, (x1 - x0) * bake.scale, (y1 - y0) * bake.scale, x0, y0, x1 - x0, y1 - y0);
   ctx.fillStyle = '#fff6d8';
   for (const s of w) {
     if (!s.glow) continue;
@@ -489,6 +511,10 @@ export function drawLightShafts(ctx, world, t) {
     }
   }
   ctx.restore();
+  if (keepCacheDiagnostics) {
+    keepCacheDiagnostics.lightShaftDraws++;
+    if (drawStarted) keepCacheDiagnostics.lightShaftDrawMs += performance.now() - drawStarted;
+  }
 }
 /** The shaft polygons (world px) of a window: the opening's foot swept down and out along the light. */
 export function windowShaft(win) {

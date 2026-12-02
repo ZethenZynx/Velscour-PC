@@ -13,7 +13,7 @@ const MAX_EXPORTED_FRAMES = 9000;
 const MAX_LONG_TASKS = 128;
 const PLAYER_TIMING_KEYS = ['playerUpdateWallMs', 'playerUpdateUnattributedMs', 'playerRecoveryMs', 'playerTimersGearAffixesMs', 'playerClassPassivesMs', 'playerStatusMs', 'playerResourcesBuffsMs', 'playerAutoSummonMs', 'playerCooldownsLegendaryMs', 'playerActionMovementMs', 'playerSkillAttemptMs', 'playerWalkToMs', 'playerPathMs', 'playerMoveCollisionMs'];
 const DEPTH_DRAW_KIND_KEYS = Array.from({ length: 16 }, (_, kind) => `depthDrawKind${kind}Ms`);
-const KEYS = ['frameMs', 'gapMs', 'updateMs', 'renderMs', 'renderSetupMs', 'floorDrawMs', 'groundDrawMs', 'renderSortMs', 'depthQueueBuildMs', 'depthQueueSortMs', 'depthDrawMs', 'depthDrawChunkTotalMs', 'depthDrawChunkMaxMs', ...DEPTH_DRAW_KIND_KEYS, 'effectDrawMs', 'ambientTopDrawMs', 'ambientDebugDrawMs', 'ambientWorldFxDrawMs', 'particleDrawMs', 'topHazardDrawMs', 'topEffectDrawMs', 'lightingMs', 'screenOverlayMs', 'skyFrontMs', 'seeThroughMs', 'screenFeedbackMs', 'hudLabelsMs', 'combatTextMs', 'cinematicOverlayMs', 'automapMs', 'worldMs', 'aiMs', 'playerUpdateMs', ...PLAYER_TIMING_KEYS, 'creatureUpdateMs', 'creatureUpdateCallbacksMs', 'creatureUpdateOverheadMs', 'townLifeUpdateMs', 'keepDirectorUpdateMs', 'keepCompanionUpdateMs', 'keepFolkUpdateMs', 'keepLightingUpdateMs', 'townAgentUpdateMs', 'otherNpcUpdateMs', 'doorUpdateMs', 'aiSlowestCallbackMs', 'pathMs', 'collisionMs', 'hazardMs', 'lootMs', 'vfxMs', 'uiMs', 'enemyHistoryMs', 'minimapMs', 'eventsMs', 'environmentMs', 'saveMs'];
+const KEYS = ['frameMs', 'gapMs', 'updateMs', 'renderMs', 'renderSetupMs', 'floorDrawMs', 'groundDrawMs', 'renderSortMs', 'depthQueueBuildMs', 'depthQueueSortMs', 'depthDrawMs', 'depthDrawChunkTotalMs', 'depthDrawChunkMaxMs', ...DEPTH_DRAW_KIND_KEYS, 'keepDecorFxMs', 'keepLightShaftDrawMs', 'effectDrawMs', 'ambientTopDrawMs', 'ambientDebugDrawMs', 'ambientWorldFxDrawMs', 'particleDrawMs', 'topHazardDrawMs', 'topEffectDrawMs', 'lightingMs', 'screenOverlayMs', 'skyFrontMs', 'seeThroughMs', 'screenFeedbackMs', 'hudLabelsMs', 'combatTextMs', 'cinematicOverlayMs', 'automapMs', 'worldMs', 'aiMs', 'playerUpdateMs', ...PLAYER_TIMING_KEYS, 'creatureUpdateMs', 'creatureUpdateCallbacksMs', 'creatureUpdateOverheadMs', 'townLifeUpdateMs', 'keepDirectorUpdateMs', 'keepCompanionUpdateMs', 'keepFolkUpdateMs', 'keepLightingUpdateMs', 'townAgentUpdateMs', 'otherNpcUpdateMs', 'doorUpdateMs', 'aiSlowestCallbackMs', 'pathMs', 'collisionMs', 'hazardMs', 'lootMs', 'vfxMs', 'uiMs', 'enemyHistoryMs', 'minimapMs', 'eventsMs', 'environmentMs', 'saveMs'];
 const DISTRIBUTION_KEYS = ['frameMs', 'gapMs', 'updateMs', 'renderMs'];
 const HISTOGRAM_WIDTH_MS = 0.5, HISTOGRAM_MAX_BUCKET = 2048;
 const AI_TIMING_KEYS = ['playerUpdateMs', ...PLAYER_TIMING_KEYS, 'creatureUpdateMs', 'townLifeUpdateMs', 'keepDirectorUpdateMs', 'keepCompanionUpdateMs', 'keepFolkUpdateMs', 'keepLightingUpdateMs', 'townAgentUpdateMs', 'otherNpcUpdateMs', 'doorUpdateMs', 'aiSlowestCallbackMs'];
@@ -284,7 +284,7 @@ export function profileBeginFrame(rafNow, simulation = {}) {
     simulatedMs: Number(simulation.simulationDeltaMs) || 0, discardedMs: Number(simulation.discardedMs) || 0 });
   frameStarted = performance.now();
   updateMs = renderMs = 0;
-  phases = { worldMs: 0, aiMs: 0, playerUpdateMs: 0, ...Object.fromEntries(PLAYER_TIMING_KEYS.map((key) => [key, 0])), ...Object.fromEntries(DEPTH_DRAW_KIND_KEYS.map((key) => [key, 0])), creatureUpdateMs: 0, creatureUpdateCallbacksMs: 0, creatureUpdateOverheadMs: 0, townLifeUpdateMs: 0, keepDirectorUpdateMs: 0, keepCompanionUpdateMs: 0, keepFolkUpdateMs: 0, keepLightingUpdateMs: 0, townAgentUpdateMs: 0, otherNpcUpdateMs: 0, doorUpdateMs: 0, aiSlowestCallbackMs: 0, aiSlowestCallback: '', pathMs: 0, collisionMs: 0, hazardMs: 0, lootMs: 0, vfxMs: 0, uiMs: 0, enemyHistoryMs: 0, minimapMs: 0, eventsMs: 0, environmentMs: 0, saveMs: 0, renderSetupMs: 0, floorDrawMs: 0, groundDrawMs: 0, renderSortMs: 0, depthQueueBuildMs: 0, depthQueueSortMs: 0, depthDrawMs: 0, depthDrawChunkTotalMs: 0, depthDrawChunkMaxMs: 0, effectDrawMs: 0, ambientTopDrawMs: 0, ambientDebugDrawMs: 0, ambientWorldFxDrawMs: 0, particleDrawMs: 0, topHazardDrawMs: 0, topEffectDrawMs: 0, lightingMs: 0, screenOverlayMs: 0, skyFrontMs: 0, seeThroughMs: 0, screenFeedbackMs: 0, hudLabelsMs: 0, combatTextMs: 0, cinematicOverlayMs: 0, automapMs: 0 };
+  phases = { worldMs: 0, aiMs: 0, playerUpdateMs: 0, ...Object.fromEntries(PLAYER_TIMING_KEYS.map((key) => [key, 0])), ...Object.fromEntries(DEPTH_DRAW_KIND_KEYS.map((key) => [key, 0])), keepDecorFxMs: 0, keepLightShaftDrawMs: 0, creatureUpdateMs: 0, creatureUpdateCallbacksMs: 0, creatureUpdateOverheadMs: 0, townLifeUpdateMs: 0, keepDirectorUpdateMs: 0, keepCompanionUpdateMs: 0, keepFolkUpdateMs: 0, keepLightingUpdateMs: 0, townAgentUpdateMs: 0, otherNpcUpdateMs: 0, doorUpdateMs: 0, aiSlowestCallbackMs: 0, aiSlowestCallback: '', pathMs: 0, collisionMs: 0, hazardMs: 0, lootMs: 0, vfxMs: 0, uiMs: 0, enemyHistoryMs: 0, minimapMs: 0, eventsMs: 0, environmentMs: 0, saveMs: 0, renderSetupMs: 0, floorDrawMs: 0, groundDrawMs: 0, renderSortMs: 0, depthQueueBuildMs: 0, depthQueueSortMs: 0, depthDrawMs: 0, depthDrawChunkTotalMs: 0, depthDrawChunkMaxMs: 0, effectDrawMs: 0, ambientTopDrawMs: 0, ambientDebugDrawMs: 0, ambientWorldFxDrawMs: 0, particleDrawMs: 0, topHazardDrawMs: 0, topEffectDrawMs: 0, lightingMs: 0, screenOverlayMs: 0, skyFrontMs: 0, seeThroughMs: 0, screenFeedbackMs: 0, hudLabelsMs: 0, combatTextMs: 0, cinematicOverlayMs: 0, automapMs: 0 };
   return true;
 }
 
@@ -339,6 +339,7 @@ function readCounts(world) {
       vfxLifecycle: vfx.lifecycle || null,
       particleTypes: Object.fromEntries(Object.entries(vfx).filter(([key]) => key.startsWith('particle_'))),
       effectTypes: Object.fromEntries(Object.entries(vfx).filter(([key]) => key.startsWith('effect_'))),
+      keepArt: keepCacheDiagnosticReport(),
     },
   };
 }
@@ -431,7 +432,7 @@ export function profileFinishFrame(world) {
     const spike = { severityMs: Number(Math.max(frameMs, rafGap).toFixed(3)), frameMs: Number(frameMs.toFixed(3)), gapMs: Number(rafGap.toFixed(3)), performanceNowMs: Number(now.toFixed(3)),
       timestampUtc: new Date((performance.timeOrigin || Date.now() - performance.now()) + now).toISOString(), environment,
       depth: Number.isFinite(Number(world?.depth)) ? Number(world.depth) : null,
-      timingsMs: Object.fromEntries(KEYS.map((key) => [key, Number((key === 'frameMs' ? frameMs : key === 'gapMs' ? rafGap : key === 'updateMs' ? updateMs : key === 'renderMs' ? renderMs : phases[key] || 0).toFixed(3))])) };
+      timingsMs: Object.fromEntries(KEYS.map((key) => [key, Number((key === 'frameMs' ? frameMs : key === 'gapMs' ? rafGap : key === 'updateMs' ? updateMs : key === 'renderMs' ? renderMs : phases[key] || 0).toFixed(3))])), keepArt: keepCacheDiagnosticReport() };
     const retained = frameTotals.significantSpikes;
     if (retained.length < 100) retained.push(spike);
     else {
@@ -505,7 +506,7 @@ export function profileFinishFrame(world) {
   updateIncidentWindows(now);
   if ((frameMs > 50 || rafGap > 100) && !(frameTotals._lastAutoCaptureMs && now - frameTotals._lastAutoCaptureMs < 1000)) {
     frameTotals._lastAutoCaptureMs = now;
-    captureContext('automatic-frame-spike', { frameMs: Number(frameMs.toFixed(2)), rafGapMs: Number(rafGap.toFixed(2)), updateMs: Number(updateMs.toFixed(2)), renderMs: Number(renderMs.toFixed(2)), environment, depth: world?.depth ?? null }, now);
+    captureContext('automatic-frame-spike', { frameMs: Number(frameMs.toFixed(2)), rafGapMs: Number(rafGap.toFixed(2)), updateMs: Number(updateMs.toFixed(2)), renderMs: Number(renderMs.toFixed(2)), environment, depth: world?.depth ?? null, keepArt: keepCacheDiagnosticReport() }, now);
   }
   const overheadMs = Math.max(0, performance.now() - diagnosticsStarted);
   frameTotals.diagnosticOverhead.samples++; frameTotals.diagnosticOverhead.totalMs += overheadMs;

@@ -6,7 +6,7 @@ import { TOWN_BIOME } from '../data/biomes.js';
 import { KEEP_NAME, CASTELLAN, KEEP_FOLK as KEEP_FOLK_DATA, EMBER_COLOR, KINDLE, TROPHY_BY_ID, defaultDecor } from '../data/keep.js';
 import { VENDORS } from '../world/town.js';
 import { generateKeep, keepProps, keepDressTile } from '../world/keepworld.js';
-import { loadKeepArt, KEEP_DIR, KEEP_BAKE_VERSION } from '../gfx/keepart.js';
+import { loadKeepArt, prewarmKeepFireFrames, prewarmKeepLightShafts, KEEP_DIR, KEEP_BAKE_VERSION } from '../gfx/keepart.js';
 import { loadBaked } from '../gfx/castle3dart.js';
 import { biomeTileSet } from '../core/assets.js';
 import { addLight } from '../gfx/vfx.js';
@@ -54,6 +54,7 @@ export async function buildTessarielKeep(game, services) {
   // central UI does not install it globally, so bind the existing Keep panel during Keep assembly.
   if (G.ui) G.ui.keep ??= KeepUI;
   const generated = generateKeep(), { map, anchors: A } = generated;
+  await prewarmKeepFireFrames(A.braziers);
   const world = new World('town', {
     map, tileset: biomeTileSet(TOWN_BIOME), biome: TESSARIEL_KEEP_BIOME, depth: 0,
     townId: 'act4_town', buildings: [], wallHangings: [], props: [],
@@ -64,6 +65,7 @@ export async function buildTessarielKeep(game, services) {
   map.dressTile = keepDressTile(world);
   const keep = keepState(G.char);
   world.props = keepProps(world, keep.decor || defaultDecor(), keep.have);
+  await prewarmKeepLightShafts(world.keepWindows);
   world.npcs = [];
   const folk = startKeepFolk(world, A);
   folk.castellan.use = () => KeepUI.open('sagas');

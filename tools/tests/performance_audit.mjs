@@ -12,6 +12,7 @@ const suite = [
   ['Extreme graphics preset and adaptive cosmetic quality', ['tools/tests/extreme_performance.mjs']],
   ['Town update budget and late-dungeon lifecycle cleanup', ['tools/tests/town_performance_lifecycle.mjs']],
   ['Shared VFX cleanup and ambient lighting', ['tools/tests/performance_hotpaths.mjs']],
+  ['Tessariel’s Keep flame raster, shaft culling, and cache warm-up', ['tools/tests/keep_render_performance.mjs']],
   ['Storm Tether combat and target-search stress', ['tools/tests/storm_tether_fourth_attempt.mjs']],
   ['Lightning renderer and geometry', ['tools/tests/lightning_performance.mjs']],
   ['Pirate Seas large-wave hot paths', ['tools/tests/seabattle_hotpaths.mjs']],
