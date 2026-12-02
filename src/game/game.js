@@ -445,6 +445,23 @@ export const game = {
     setTimeout(() => {
       if (G.char !== c || (G.world && G.world.kind !== 'town')) return;   // (a test or the skull has already taken the hero elsewhere)
       if (c.riftCompletionPending?.version === 1) this.recoverLegacyEndgameLoot(c);
+      const equipmentSummary = c.equipmentMigrationSummary;
+      if (equipmentSummary?.version >= 1 && !equipmentSummary.acknowledged) {
+        const lines = [];
+        if (equipmentSummary.appearanceIdentifiers) lines.push(`${equipmentSummary.appearanceIdentifiers} existing items received stable artwork identities. Their gameplay properties were retained except for conversions listed below.`);
+        if (equipmentSummary.accountStoredArtworks) lines.push(`${equipmentSummary.accountStoredArtworks} account-stored items received stable artwork identities.`);
+        if (equipmentSummary.modifiedItems) lines.push(`${equipmentSummary.modifiedItems} items were updated.`);
+        if (equipmentSummary.removedProperties) lines.push(`${equipmentSummary.removedProperties} obsolete properties were removed.`);
+        if (equipmentSummary.recoveredGems || equipmentSummary.recoveredSigils) lines.push(`${equipmentSummary.recoveredGems} gems and ${equipmentSummary.recoveredSigils} Sigils were recovered to your Gem Bag or protected storage.`);
+        if (equipmentSummary.convertedTrinkets) lines.push(`${equipmentSummary.convertedTrinkets} legendary powers were moved onto trinkets.`);
+        const actualRecoveryItems = Array.isArray(c.equipmentRecovery) ? c.equipmentRecovery.length : 0;
+        if (actualRecoveryItems) lines.push(`${actualRecoveryItems} items are in protected Equipment Recovery. Open Inventory and choose Equipment Recovery to retrieve them.`);
+        if (lines.length) UI.dialog({
+          title: 'Equipment Update Summary',
+          html: `<p>Your equipment update is complete. Review the changes below.</p><ul>${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>${actualRecoveryItems ? '<p class="dim">Recovery storage belongs to this character and remains available until each item is collected.</p>' : ''}`,
+          buttons: [{ label: 'Done', fn: () => { equipmentSummary.acknowledged = true; this.autosave(); } }],
+        });
+      }
       if (fresh) {
         UI.centerMsg('HERRINGTON HOLLOW', 'The last town above the abyss', 3.5);
         UI.log(`Welcome, ${escapeHtml(c.name)}. Visit the vendors, then step into the <b style="color:#ff8050">portal</b> at the edge of town.`, '#ffe2a0');

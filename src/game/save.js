@@ -2,15 +2,17 @@
 import { CLASSES } from '../data/classes.js';
 import { chooseDungeonAffix, normalizeDungeonAffixIds } from '../data/dungeonaffixes.js';
 import { MAX_LEVEL, MAX_DEPTH, FINAL_DEPTH } from '../data/depth.js';
-import { rollItem, HOLLOW, WEAPONS, OFFHANDS, ARMORS, MATERIALS, EQUIPMENT_TIERS, equipmentTierOf, AFFIX_BY_STAT, affixValue, powerLevel, tierOf, itemReqStat, charEffectiveStat, armsReason, augTarget, affixScale, flatDmgValue, LINE_MULT, PERK_MULT } from '../data/items.js';
-import { SCOPE_MUL, augPower, augmentable, AUGMENTS } from '../data/rings.js';
+import { rollItem, HOLLOW, WEAPONS, OFFHANDS, ARMORS, MATERIALS, EQUIPMENT_TIERS, SLOTS, EQUIPMENT_TIER_5, TRINKET_ART_THEME, equipmentTierOf, AFFIX_BY_STAT, affixValue, powerLevel, tierOf, itemReqStat, charEffectiveStat, armsReason, augTarget, affixScale, flatDmgValue, LINE_MULT, PERK_MULT, rollLegendaryPower, LEGENDARY, GEMS } from '../data/items.js';
+import { SCOPE_MUL, augPower, augmentable, AUGMENTS, rollAugments } from '../data/rings.js';
+import { equipmentProfile } from '../data/equipment-progression.js';
+import { glyphOf } from '../data/relics.js';
 import { SKILLS, CLASS_SKILLS, MAX_SKILL_LEVEL } from '../data/skills.js';
 import { TALENTS, isTalentLockedByChoice, isTalentPrereqMet } from '../data/talents.js';
 import { drawBiome } from '../data/biomes.js';
 import { migrateBar, BAR_SIZE } from '../data/bar.js';
 import { TAB_SLOTS } from '../data/tabs.js';
 import { newMacros, migrateMacros } from '../data/macros.js';
-import { reliquary, acknowledgeReliquaryGoldTransfer, recoverReliquaryGoldTransfer } from './reliquary.js';
+import { reliquary, saveReliquary, acknowledgeReliquaryGoldTransfer, recoverReliquaryGoldTransfer } from './reliquary.js';
 import { refundStorageMarks, campaignVictoryRecorded } from './endgame.js';
 import { isLegacySanctumDepthCorruption, lastVerifiedCampaignClear, suggestedSanctumRecoveryDepth, restoreHeresyProgression } from './heresyprogression.mjs';
 import { stashRaw, listRaw } from './herobackup.js';
@@ -31,6 +33,9 @@ const OVERHAUL_BACKUP_KEY = 'velscour_campaign_overhaul_backup_v1';
 const SKILL_POINT_LEVEL_RESET = 'skillPointLevelResetV1';
 const OVERHAUL_EXTRA_KEYS = ['velscour_bard_heard', 'velscour_taunts_v1'];
 const WEAPON_COMPAT_BACKUP_PREFIX = KEY + '_weapon_compat_backup_v1_';
+const EQUIPMENT_IDENTITY_BACKUP_PREFIX = KEY + '_equipment_identity_backup_v1_';
+const EQUIPMENT_PROFILE_BACKUP_PREFIX = KEY + '_equipment_profile_backup_v2_';
+const RELIQUARY_EQUIPMENT_BACKUP_KEY = 'velscour_reliquary_equipment_identity_backup_v1';
 const SANCTUM_RECOVERY_BACKUP_PREFIX = KEY + '_sanctum_recovery_backup_v1_';
 const RANGER_ACT2_REPAIR_BACKUP_PREFIX = KEY + '_sanctum_ranger_act2_backup_v1_';
 const RANGER_ACT2_REPAIR_DONE = 'sanctumRangerAct2RestoreV1';
@@ -116,6 +121,24 @@ function prepareAffectedRangerRepair(c) {
   // screen instead of silently reducing campaign progression on load.
   const backedUp = backupRangerAct2Repair(c); // before ordinary migration mutates any fields
   return { auto: false, ambiguous: true, backedUp };
+}
+
+/** Verify an exact character snapshot before adding persistent equipment identity metadata. */
+function backupEquipmentIdentityMigration(c) {
+  if (!c?.id) return false;
+  const backupKey = EQUIPMENT_IDENTITY_BACKUP_PREFIX + encodeURIComponent(c.id);
+  try {
+    let backup = JSON.parse(localStorage.getItem(backupKey) || 'null');
+    if (!backup || backup.version !== 1 || backup.characterId !== c.id || backup.character?.id !== c.id) {
+      backup = { version: 1, characterId: c.id, characterName: c.name || '', savedAt: Date.now(), character: JSON.parse(JSON.stringify(c)) };
+      localStorage.setItem(backupKey, JSON.stringify(backup));
+      backup = JSON.parse(localStorage.getItem(backupKey) || 'null');
+    }
+    return backup?.version === 1 && backup.characterId === c.id && backup.character?.id === c.id;
+  } catch (error) {
+    console.warn('Equipment appearance migration was skipped because the original character save could not be backed up and verified.', error);
+    return false;
+  }
 }
 
 /** Move newly incompatible equipped weapons without changing the saved item object. */
@@ -363,7 +386,8 @@ export function newCharData(classId, name) {
     deathTaunts: { v: 1, used: [], recent: [], decks: {} },
     attrs: { ...C.base }, statPoints: 0, skillPoints: 1, talentPoints: 0,
     skills: {}, talents: {}, granted: {}, skillTutorialSeen: false, skillRespecV1: true, skillRespecV2: true, [SKILL_POINT_LEVEL_RESET]: true, bar: Array(BAR_SIZE).fill(null),
-    equip: { weapon: null, offhand: null, head: null, body: null, hands: null, legs: null, feet: null, ring1: null, ring2: null, ring3: null, ring4: null },
+    equip: Object.fromEntries(SLOTS.map((slot) => [slot, null])),
+    equipmentRecovery: [], equipmentOverhaulV1: true, equipmentOverhaulV2: true, equipmentIdentityMigrationV1: true,
     vanity: { head: null, body: null, weapon: null, offhand: null }, hideHelm: false,
     macros: newMacros(), // game/macros.js
     mastery: {}, rage: 0, hearth: 1, townSeed: (Math.random() * 1e9) | 0,
@@ -520,6 +544,230 @@ function eachGear(o, fn, depth = 0) {
   if (o.type === 'gear') fn(o);
   for (const k in o) if (o[k] && typeof o[k] === 'object') eachGear(o[k], fn, depth + 1);
 }
+
+function stableEquipmentArtId(item, fallbackClass = 'universal') {
+  if (item.artId) return item.artId;
+  const classTheme = item.artCls || fallbackClass || 'universal';
+  const variation = String(item.uid || `${item.slot}:${item.base || item.baseName || 'gear'}:${item.ilvl || 1}`)
+    .replace(/[^a-zA-Z0-9_-]/g, '').slice(-24) || 'legacy';
+  return item.art ? `class:${classTheme}:${item.art}` : `equipment:${item.slot}:${classTheme}:legacy-${variation}`;
+}
+
+const ORDINARY_EQUIPMENT_SLOTS = new Set(['weapon','offhand','head','shoulders','body','bracers','hands','belt','legs','feet','cloak','necklace','ring','trinket']);
+function isProtectedEquipment(item) {
+  return !!(item?.relic || item?.cset || item?.setId || glyphOf(item));
+}
+
+function recoverSocketContents(item, character, summary) {
+  if (!Array.isArray(item.gems)) item.gems = [];
+  if (!Array.isArray(character.gemBag)) character.gemBag = Array(GEM_BAG_COLS * GEM_BAG_BASE_ROWS).fill(null);
+  const capacity = Math.max(0, Math.floor(Number(item.sockets) || 0));
+  const displaced = item.gems.splice(capacity);
+  for (const gem of displaced) {
+    if (!gem || gem.type !== 'gem') continue;
+    const same = character.gemBag.find((entry) => entry && entry.type === 'gem' && entry.gem === gem.gem && entry.tier === gem.tier);
+    if (same) same.count = (Number(same.count) || 1) + (Number(gem.count) || 1);
+    else {
+      let free = character.gemBag.findIndex((entry) => !entry);
+      if (free < 0) { free = character.gemBag.length; character.gemBag.push(null); }
+      character.gemBag[free] = gem;
+    }
+    const recoveredCount = Math.max(1, Number(gem.count) || 1);
+    summary.recoveredGems += recoveredCount;
+    if (gem.gem && (GEMS[gem.gem]?.sigil || gem.gem === 'sigil')) summary.recoveredSigils += recoveredCount;
+  }
+  return displaced.length > 0;
+}
+
+function normalizeOrdinaryEquipment(item, character, summary) {
+  if (!item || item.type !== 'gear' || !ORDINARY_EQUIPMENT_SLOTS.has(item.slot) || isProtectedEquipment(item)) return;
+  const tier = Math.max(item.slot === 'trinket' ? EQUIPMENT_TIER_5 : 0, equipmentTierOf(item));
+  item.equipmentTier = item.rarity = tier;
+  const profile = equipmentProfile(item.slot, tier);
+  const pl = powerLevel(Math.max(1, Number(item.ilvl) || 1), tier);
+  let changed = false;
+  const affixesBefore = JSON.stringify(item.affixes || []);
+  const augmentsBefore = Array.isArray(item.aug) ? item.aug.length : 0;
+
+  if (!Array.isArray(item.affixes)) item.affixes = [];
+  const implicit = item.slot === 'trinket' ? [] : item.affixes.filter((line) => line?.implicit);
+  const explicitCore = item.affixes.filter((line) => line && !line.implicit && line.core && !line.relic);
+  const explicitRegular = item.affixes.filter((line) => line && !line.implicit && line.regular && !line.relic);
+  const legacyLines = item.affixes.filter((line) => line && !line.implicit && !line.core && !line.regular && !line.relic);
+  const candidates = [...explicitCore, ...legacyLines, ...explicitRegular];
+  const core = [];
+  const usedStats = new Set();
+  for (const line of candidates) {
+    if (!line.s || usedStats.has(line.s) || core.length >= profile.coreStats) continue;
+    usedStats.add(line.s);
+    core.push({ ...line, core: true, regular: undefined });
+  }
+  while (core.length < profile.coreStats) {
+    const template = rollItem(Math.max(1, Number(item.ilvl) || 1), { slot: item.slot, equipmentTier: tier, classId: character?.classId || item.artCls, generic: true });
+    const line = template?.affixes?.find((entry) => entry.core && !entry.implicit && !usedStats.has(entry.s));
+    if (!line) break;
+    usedStats.add(line.s);
+    core.push({ ...line });
+    changed = true;
+  }
+  const regular = [];
+  if (profile.regularAffixes) {
+    for (const line of [...explicitRegular, ...legacyLines, ...explicitCore]) {
+      if (!line.s || usedStats.has(line.s) || regular.length >= profile.regularAffixes) continue;
+      usedStats.add(line.s);
+      regular.push({ ...line, core: undefined, regular: true });
+    }
+    while (regular.length < profile.regularAffixes) {
+      const template = rollItem(Math.max(1, Number(item.ilvl) || 1), { slot: item.slot, equipmentTier: tier, classId: character?.classId || item.artCls, generic: true });
+      const line = template?.affixes?.find((entry) => entry.regular && !usedStats.has(entry.s));
+      if (!line) break;
+      usedStats.add(line.s);
+      regular.push({ ...line });
+      changed = true;
+    }
+  }
+  const allowedLines = new Set([...implicit, ...core, ...regular]);
+  item.affixes = [...implicit, ...core, ...regular];
+  if (JSON.stringify(item.affixes) !== affixesBefore) {
+    summary.removedProperties += Math.max(0, (JSON.parse(affixesBefore)?.length || 0) - item.affixes.length);
+    changed = true;
+  }
+
+  if (item.slot === 'trinket') {
+    if (!item.legendary || !LEGENDARY[item.legendary]) { item.legendary = rollLegendaryPower(character?.classId || null); changed = true; }
+    if (item.affixes.length) { summary.removedProperties += item.affixes.length; changed = true; }
+    item.affixes = [];
+  } else if (item.legendary) {
+    // This can only be reached for an already-overhauled character with a stale
+    // misplaced power; the normal legacy path converts it before normalization.
+    delete item.legendary; summary.removedProperties++; changed = true;
+  }
+
+  if (item.slot === 'ring' || item.slot === 'necklace') {
+    const validAug = (item.aug || []).find((entry) => entry && AUGMENTS[entry.id]
+      && (!entry.sk || (SKILLS[entry.sk] && augmentable(SKILLS[entry.sk]))));
+    if (!validAug) {
+      item.aug = rollAugments(tier, pl, character?.classId || item.artCls || null, character?.skills || {});
+      changed = true;
+    } else {
+      item.aug = [validAug];
+      if (augmentsBefore > 1) { summary.removedProperties += augmentsBefore - 1; changed = true; }
+    }
+  } else if (item.aug?.length) { summary.removedProperties += item.aug.length; item.aug = []; changed = true; }
+
+  const enchantEligible = item.slot !== 'trinket';
+  const validEnchants = enchantEligible && Array.isArray(item.enchant) ? item.enchant.slice(0, 1) : [];
+  if ((item.enchant?.length || 0) !== validEnchants.length) { summary.removedProperties += Math.max(1, (item.enchant?.length || 0) - validEnchants.length); changed = true; }
+  item.enchant = validEnchants;
+
+  const hollowCapacity = tier === 0 && HOLLOW[item.slot] ? HOLLOW[item.slot] : 0;
+  const maxSockets = Math.max(profile.socketCapacity, hollowCapacity);
+  const oldSockets = Math.max(0, Math.floor(Number(item.sockets) || 0));
+  const newSockets = Math.min(oldSockets, maxSockets);
+  if (newSockets !== oldSockets) {
+    item.sockets = newSockets;
+    changed = true;
+    summary.removedProperties++;
+  }
+  const oldMax = Number(item.maxSockets);
+  if (!Number.isFinite(oldMax) || oldMax !== maxSockets) { item.maxSockets = maxSockets; changed = true; }
+  if (recoverSocketContents(item, character || {}, summary)) changed = true;
+  if (item.slot === 'trinket') {
+    if (item.sockets || item.maxSockets || item.gems.length) changed = true;
+    item.sockets = item.maxSockets = 0;
+    if (recoverSocketContents(item, character || {}, summary)) changed = true;
+  }
+  if (changed) summary.modifiedItems++;
+}
+
+function equipmentMigrationSummary() {
+  return { version: 2, acknowledged: false, appearanceIdentifiers: 0, modifiedItems: 0, removedProperties: 0, recoveredGems: 0, recoveredSigils: 0, convertedTrinkets: 0, recoveryItems: 0, accountStoredArtworks: 0 };
+}
+
+/** The Reliquary is account-wide; migrate persisted ordinary gear after an exact verified snapshot. */
+function migrateReliquaryEquipmentArtwork(character) {
+  const vault = reliquary();
+  if (vault.equipmentProfileMigrationV2) return equipmentMigrationSummary();
+  try {
+    const raw = localStorage.getItem('velscour_reliquary_v1');
+    if (!raw) { vault.equipmentArtworkIdentityV1 = 1; vault.equipmentProfileMigrationV2 = 1; saveReliquary(); return equipmentMigrationSummary(); }
+    let backup = JSON.parse(localStorage.getItem(RELIQUARY_EQUIPMENT_BACKUP_KEY) || 'null');
+    if (!backup || backup.version !== 1 || typeof backup.raw !== 'string') {
+      backup = { version:1, savedAt:Date.now(), raw };
+      localStorage.setItem(RELIQUARY_EQUIPMENT_BACKUP_KEY, JSON.stringify(backup));
+      backup = JSON.parse(localStorage.getItem(RELIQUARY_EQUIPMENT_BACKUP_KEY) || 'null');
+    }
+    if (backup?.version !== 1 || backup.raw !== raw) return equipmentMigrationSummary();
+    const summary = equipmentMigrationSummary();
+    if (!Array.isArray(character.equipmentRecovery)) character.equipmentRecovery = [];
+    const misplacedPowers = [];
+    eachGear(vault.tabs, (item) => { if (item.legendary && item.slot !== 'trinket' && !isProtectedEquipment(item)) misplacedPowers.push(item); });
+    for (const source of misplacedPowers) {
+      const tier = Math.max(EQUIPMENT_TIER_5, equipmentTierOf(source));
+      const relic = rollItem(Math.max(1, Number(source.ilvl) || 1), { slot:'trinket', equipmentTier:tier, maxEquipmentTier:EQUIPMENT_TIERS.length - 1, classId:character.classId, generic:true });
+      if (!relic) continue;
+      relic.legendary = source.legendary;
+      relic.artId = `equipment:trinket:${TRINKET_ART_THEME[relic.legendary] || 'magical-artifacts'}:v${Math.max(1, Math.min(9, Number(source.uid) || 1))}`;
+      delete source.legendary;
+      let stored = false;
+      for (const tab of vault.tabs) {
+        const free = Array.isArray(tab) ? tab.findIndex((entry) => !entry) : -1;
+        if (free >= 0) { tab[free] = relic; stored = true; break; }
+      }
+      if (!stored) character.equipmentRecovery.push(relic);
+      summary.convertedTrinkets++;
+      summary.modifiedItems++;
+    }
+    eachGear(vault.tabs, (item) => {
+      if (!item.artId) { item.artId = stableEquipmentArtId(item); summary.appearanceIdentifiers++; }
+      if (!Array.isArray(item.enchant)) item.enchant = [];
+      normalizeOrdinaryEquipment(item, character, summary);
+    });
+    summary.recoveryItems = character.equipmentRecovery.length;
+    vault.equipmentArtworkIdentityV1 = 1;
+    vault.equipmentProfileMigrationV2 = 1;
+    if (!saveReliquary()) { delete vault.equipmentArtworkIdentityV1; delete vault.equipmentProfileMigrationV2; return equipmentMigrationSummary(); }
+    const written = JSON.parse(localStorage.getItem('velscour_reliquary_v1') || 'null');
+    if (written?.equipmentArtworkIdentityV1 !== 1 || written?.equipmentProfileMigrationV2 !== 1) { delete vault.equipmentArtworkIdentityV1; delete vault.equipmentProfileMigrationV2; return equipmentMigrationSummary(); }
+    return summary;
+  } catch (error) {
+    console.warn('Account-wide equipment appearance migration was deferred because its verified backup or save could not be completed.', error);
+    return equipmentMigrationSummary();
+  }
+}
+
+/** Move legacy powers onto the dedicated trinket slot family after a verified original-save backup. */
+function migrateEquipmentPowerIdentity(c, canMigrate) {
+  if (c.equipmentOverhaulV2 || !canMigrate) return null;
+  const powers = [];
+  eachGear(c, (item) => { if (item.legendary && item.slot !== 'trinket' && !isProtectedEquipment(item)) powers.push(item); });
+  if (!Array.isArray(c.equipmentRecovery)) c.equipmentRecovery = [];
+  const summary = equipmentMigrationSummary();
+  for (const source of powers) {
+    const powerId = source.legendary;
+    const tier = Math.max(EQUIPMENT_TIER_5, equipmentTierOf(source));
+    const relic = rollItem(Math.max(1, Number(source.ilvl) || 1), { slot: 'trinket', equipmentTier: tier, maxEquipmentTier: EQUIPMENT_TIERS.length - 1, classId: c.classId, generic: true });
+    if (!relic) continue;
+    relic.legendary = powerId;
+    const theme = TRINKET_ART_THEME[powerId] || 'magical-artifacts';
+    const variation = 1 + Math.floor(Math.random() * 9);
+    relic.artId = `equipment:trinket:${theme}:v${variation}`;
+    delete source.legendary;
+    const free = Array.isArray(c.bag) ? c.bag.findIndex((item) => !item) : -1;
+    if (free >= 0) c.bag[free] = relic;
+    else c.equipmentRecovery.push(relic);
+    summary.convertedTrinkets++;
+    summary.modifiedItems++;
+  }
+  eachGear(c, (item) => {
+    if (!item.artId) { item.artId = stableEquipmentArtId(item, c.classId); summary.appearanceIdentifiers++; }
+    normalizeOrdinaryEquipment(item, c, summary);
+  });
+  c.equipmentOverhaulV1 = 1;
+  c.equipmentOverhaulV2 = 1;
+  summary.recoveryItems = c.equipmentRecovery.length;
+  return summary;
+}
 function rescaleFlatDmg(it, a) {
   const pl = powerLevel(it.ilvl || 1, equipmentTierOf(it)), A = AFFIX_BY_STAT.flatDmg;
   const roll = Math.max(0, Math.min(1, ((a.v || 1) / (affixScale(A.sc, pl) * (a.perk ? PERK_MULT : LINE_MULT)) - A.min) / (A.max - A.min)));
@@ -530,9 +778,81 @@ function rescaleFlatDmg(it, a) {
 export function migrate(c) {
   normalizeDeathTauntHistory(c);
   const rangerRepair = prepareAffectedRangerRepair(c);
+  const canMigrateEquipmentIdentity = c.equipmentIdentityMigrationV1 || backupEquipmentIdentityMigration(c);
+  const canMigrateEquipmentOverhaul = backupEquipmentIdentityMigration(c);
+  const accountEquipmentMigration = migrateReliquaryEquipmentArtwork(c);
   // Legacy sealed gear is already fully rolled equipment; removing the flag
   // restores ordinary use without changing its stats, identity, or location.
   eachGear(c, (item) => { delete item.sealed; });
+  if (!c.equip || typeof c.equip !== 'object' || Array.isArray(c.equip)) c.equip = {};
+  for (const slot of SLOTS) if (!(slot in c.equip)) c.equip[slot] = null;
+  if (!Array.isArray(c.equipmentRecovery)) c.equipmentRecovery = [];
+  // Existing items receive their visual identity once during migration. The
+  // stable identifier is based on saved item identity and properties so an
+  // existing save never rerolls appearance while loading.
+  let equipmentIdentityCount = 0;
+  if (canMigrateEquipmentIdentity) eachGear(c, (item) => {
+    if (!item.artId) {
+      const classTheme = item.artCls || c.classId || 'universal';
+      item.artId = stableEquipmentArtId(item, classTheme);
+      equipmentIdentityCount++;
+    }
+    if (!Array.isArray(item.enchant)) item.enchant = [];
+  });
+  if (canMigrateEquipmentIdentity && !c.equipmentIdentityMigrationV1) {
+    c.equipmentIdentityMigrationV1 = 1;
+    if (equipmentIdentityCount) c.equipmentMigrationSummary = {
+      version: 1, acknowledged: false, appearanceIdentifiers: equipmentIdentityCount,
+      modifiedItems: 0, removedProperties: 0, recoveredGems: 0, recoveredSigils: 0,
+      convertedTrinkets: 0, recoveryItems: 0, accountStoredArtworks: accountEquipmentMigration.appearanceIdentifiers,
+    };
+  }
+  if (accountEquipmentMigration.appearanceIdentifiers || accountEquipmentMigration.modifiedItems || accountEquipmentMigration.convertedTrinkets || accountEquipmentMigration.recoveredGems) {
+    const prior = c.equipmentMigrationSummary || equipmentMigrationSummary();
+    c.equipmentMigrationSummary = {
+      ...prior,
+      appearanceIdentifiers: (Number(prior.appearanceIdentifiers) || 0) + accountEquipmentMigration.appearanceIdentifiers,
+      modifiedItems: (Number(prior.modifiedItems) || 0) + accountEquipmentMigration.modifiedItems,
+      removedProperties: (Number(prior.removedProperties) || 0) + accountEquipmentMigration.removedProperties,
+      recoveredGems: (Number(prior.recoveredGems) || 0) + accountEquipmentMigration.recoveredGems,
+      recoveredSigils: (Number(prior.recoveredSigils) || 0) + accountEquipmentMigration.recoveredSigils,
+      convertedTrinkets: (Number(prior.convertedTrinkets) || 0) + accountEquipmentMigration.convertedTrinkets,
+      accountStoredArtworks: (Number(prior.accountStoredArtworks) || 0) + accountEquipmentMigration.appearanceIdentifiers,
+      recoveryItems: c.equipmentRecovery.length,
+      acknowledged: false,
+    };
+  }
+  // One-time visual-only remap: generated jewelry now uses its full rarity
+  // ring art and material-grade necklace art. Preserve a legacy necklace's
+  // former variation bit where possible, without changing item mechanics.
+  if (!c.equipmentJewelryArtworkV1) {
+    eachGear(c, (item) => {
+      if (item.slot === 'ring') item.artId = `equipment:ring:tier-${String(equipmentTierOf(item) + 1).padStart(2, '0')}:v1`;
+      else if (item.slot === 'necklace') {
+        const grade = Math.max(0, Math.min(9, Math.floor(Number(item.tier) || 0)));
+        const previous = /:v(\d+)$/.exec(String(item.artId || ''));
+        const variant = grade >= 8 ? 1 : previous ? ((Math.max(1, Number(previous[1])) - 1) % 2) + 1 : (Number(item.uid) || 1) % 2 + 1;
+        item.artId = `equipment:necklace:material-${grade}:v${variant}`;
+      }
+    });
+    c.equipmentJewelryArtworkV1 = 1;
+  }
+  const equipmentSummary = migrateEquipmentPowerIdentity(c, canMigrateEquipmentOverhaul);
+  if (equipmentSummary) {
+    const prior = c.equipmentMigrationSummary;
+    c.equipmentMigrationSummary = {
+      ...equipmentSummary,
+      appearanceIdentifiers: Number(prior?.appearanceIdentifiers) || 0,
+      modifiedItems: (Number(prior?.modifiedItems) || 0) + equipmentSummary.modifiedItems,
+      removedProperties: (Number(prior?.removedProperties) || 0) + equipmentSummary.removedProperties,
+      recoveredGems: (Number(prior?.recoveredGems) || 0) + equipmentSummary.recoveredGems,
+      recoveredSigils: (Number(prior?.recoveredSigils) || 0) + equipmentSummary.recoveredSigils,
+      convertedTrinkets: (Number(prior?.convertedTrinkets) || 0) + equipmentSummary.convertedTrinkets,
+      accountStoredArtworks: Number(prior?.accountStoredArtworks) || accountEquipmentMigration.appearanceIdentifiers,
+      recoveryItems: c.equipmentRecovery.length,
+      acknowledged: false,
+    };
+  }
   delete c.sealT;
   delete c.unsealed;
   c.townVictoryFireworksDone = !!c.townVictoryFireworksDone;
@@ -891,7 +1211,7 @@ export function migrate(c) {
         }
       }
     }
-    if (remapped && it.slot === 'ring' && it.rname && !it.uname && it.aug[0] && AUGMENTS[it.aug[0].id]) {
+    if (remapped && (it.slot === 'ring' || it.slot === 'necklace') && it.rname && !it.uname && it.aug[0] && AUGMENTS[it.aug[0].id]) {
       it.rname = `${AUGMENTS[it.aug[0].id].word} ${it.baseName} of ${augTarget(it.aug[0])}`;
     }
   }

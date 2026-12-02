@@ -106,6 +106,7 @@ export class Player extends Creature {
     this.bashRageClaim = -1;
     this.whirlAuto = false;
     this.phoenixCd = 0;
+    this.phoenixCharges = 0;
     this.talentCheatCd = 0;
     this.morphHealCd = 0;
     this.infernoT = 0;
@@ -123,6 +124,7 @@ export class Player extends Creature {
     let itemArmorSum = 0;
     let weapon = null;
     const legendary = {};
+    const skillDamage = {};
     const equipmentBySlot = {};
     const equipmentStats = {};
     const equipmentSets = {};
@@ -132,12 +134,16 @@ export class Player extends Creature {
       const it = c.equip[slot];
       if (!it) continue;
       const source = equipmentBySlot[slot] = { stats: {}, armor: itemArmor(it), weapon: null, name: it.uname || it.rname || it.baseName || it.slot, legendary: it.legendary || null, augments: (Array.isArray(it.aug) ? it.aug : []).map((a, sourceIndex) => ({ ...a, sourceSlot: slot, sourceIndex, sourceKey: `${slot}:${sourceIndex}`, itemLevel: Math.max(1, Number(it.ilvl) || 1) })) };
-      for (const [k, v] of itemStats(it)) { put(k, v); addEquipment(source.stats, k, v); addEquipment(equipmentStats, k, v); }
+      for (const [k, v] of itemStats(it, this.classId)) {
+        if (k.startsWith('skillDamage:')) skillDamage[k.slice('skillDamage:'.length)] = (skillDamage[k.slice('skillDamage:'.length)] || 0) + v;
+        else put(k, v);
+        addEquipment(source.stats, k, v); addEquipment(equipmentStats, k, v);
+      }
       itemArmorSum += source.armor;
       if (source.armor) { addEquipment(source.stats, 'baseArmor', source.armor); addEquipment(equipmentStats, 'baseArmor', source.armor); }
       if (it.slot === 'weapon' && it.dmg) source.weapon = itemDmg(it);
       if (slot === 'weapon') weapon = it;
-      if (it.legendary) legendary[it.legendary] = true;
+      if (it.legendary) legendary[it.legendary] = (legendary[it.legendary] || 0) + 1;
     }
     // Heirloom, Covenant and Glyphword powers and set bonuses (data/relics.js)
     const rb = relicBonuses(c.equip);
@@ -207,7 +213,7 @@ export class Player extends Creature {
     const rawReduce = (add.reduce || 0) + buffReduce + mk.reduce;
     const rawCdr = (add.cdr || 0) + buffCdr / 2 + mk.cdr;
     const st = {
-      str, dex, vit, int, legendary, procs: rb.procs,
+      str, dex, vit, int, legendary, skillDamage, procs: rb.procs,
       armor: Math.round((itemArmorSum + (add.armor || 0) + str + (c.level - 1) * 1.5) * (1 + ((add.armorPct || 0) + buffArmor) / 100) * hh.armorMul),
       res: {
         fire: (add.resFire || 0) + (add.resAll || 0) + buffRes + Math.round((c.level - 1) * 0.2) - hh.resPenalty,
@@ -320,7 +326,7 @@ export class Player extends Creature {
     st.talentOnKill = tb.onKill;
     st.knightCapPlus = tb.knightCapPlus || 0;
     this.st = st;
-    this.augs = RING_SLOTS.flatMap((slot) => {
+      this.augs = ['necklace', ...RING_SLOTS].flatMap((slot) => {
       const item = c.equip[slot];
       return (item?.aug || []).map((augment, sourceIndex) => ({ ...augment, sourceSlot: slot, sourceIndex, sourceKey: `${slot}:${sourceIndex}`, itemLevel: Math.max(1, Number(item.ilvl) || 1) }));
     });
@@ -450,7 +456,7 @@ export class Player extends Creature {
     const elBonus = (effEl === 'phys' ? st.physPct : st.elemPct[effEl] || 0) * 0.25;
     const primBonus = st.primary * 0.28;
     let mult = (1 + (st.dmgPct * 0.35 + primBonus + elBonus) / 100) * this.synergy(sk) * masteryMul(this.mastery(sk)) * classTune(this.classId, this.char.level) * (sk.m.pow ?? 1);
-    if (st.legendary.berserk) mult *= 1 + 0.04 * Math.floor((1 - this.hp / this.maxHp) * 10);
+    if (st.legendary.berserk) mult *= 1 + 0.04 * Math.floor((1 - this.hp / this.maxHp) * 10) * st.legendary.berserk;
     if (this.score) mult *= harmonyMul(this); // the Bard's Harmony
     if (st.talentSkillMult && st.talentSkillMult[sk.id]) mult *= st.talentSkillMult[sk.id];
     if (st.talentSkillMults) {
@@ -772,7 +778,7 @@ export class Player extends Creature {
       tx = target.x; ty = target.y;
     }
     this.mana -= cost;
-    if (this.st.legendary.surge && chance(0.15)) { this.mana += cost; sparkle(this.x, this.y, 30, '#c060ff', 6, 0.3); }
+    if (this.st.legendary.surge && chance(1 - Math.pow(0.85, this.st.legendary.surge))) { this.mana += cost; sparkle(this.x, this.y, 30, '#c060ff', 6, 0.3); }
     if (this.st.procs.length) relicProc(this, 'cast', target && !target.dead ? target : null, 0);
     const spd = sk.attack ? this.st.atkSpeed : this.st.castSpeed;
     this.castLock = useTime(sk) / (1 + spd / 100);
@@ -839,8 +845,9 @@ export class Player extends Creature {
       } else this.gainRage(SKILLS[o.sk]?.kind === 'whirl' ? 0.35 : 2.5);
     }
     // Bash must not inherit the Paladin-like spiralling hammer from legendary procs.
-    if (this.st.legendary.hammer && !(this.classId === 'barbarian' && o.sk === 'barbarian.0.0') && ++this.hitCounter % 6 === 0) {
-      this.world.addHazard(new Orbit({ world: this.world, src: this, n: 1, radius: 1.6, dur: 2.5, spiral: true, fx: 'hammer', el: 'holy', dmg: [dmg * 0.5, dmg * 0.7], o: {}, speed: 5 }));
+    const hammerStacks = this.st.legendary.hammer || 0;
+    if (hammerStacks && !(this.classId === 'barbarian' && o.sk === 'barbarian.0.0') && ++this.hitCounter % 6 === 0) {
+      this.world.addHazard(new Orbit({ world: this.world, src: this, n: hammerStacks, radius: 1.6, dur: 2.5, spiral: true, fx: 'hammer', el: 'holy', dmg: [dmg * 0.5, dmg * 0.7], o: {}, speed: 5 }));
     }
     if (!o.proc && this.st.procs.length) relicProc(this, 'hit', tgt, dmg);
   }
@@ -876,8 +883,11 @@ export class Player extends Creature {
 
   // ------------------------------------------------------------------ death
   die(src, info = {}) {
-    if (this.st.legendary.phoenix && this.phoenixCd <= 0) {
-      this.phoenixCd = 90;
+    const phoenixStacks = this.st.legendary.phoenix || 0;
+    if (phoenixStacks && (this.phoenixCd <= 0 || this.phoenixCharges > 0)) {
+      if (this.phoenixCharges > 0) this.phoenixCharges--;
+      else this.phoenixCharges = Math.max(0, phoenixStacks - 1);
+      this.phoenixCd = this.phoenixCharges > 0 ? 0 : 90;
       this.hp = this.maxHp * 0.5;
       addEffect(new Column(this.x, this.y, '#ff8020', 1, 50, 300));
       burst(this.x, this.y, 20, 'fire', 40, 5);
@@ -1038,7 +1048,7 @@ export class Player extends Creature {
     // legendary passives
     if (st.legendary.orbit && !this.world.hazards.some((h) => h.legendaryOrbit && !h.dead)) {
       const d = this.skillDamage(SKILLS[`${this.classId}.0.0`], Math.max(1, this.char.skills[`${this.classId}.0.0`] || 1));
-      const o = new Orbit({ world: this.world, src: this, n: 3, radius: 1.5, dur: 1e9, fx: 'blade', el: 'arcane', dmg: d.map((v) => v * 0.4), o: {} });
+      const o = new Orbit({ world: this.world, src: this, n: 3 * st.legendary.orbit, radius: 1.5, dur: 1e9, fx: 'blade', el: 'arcane', dmg: d.map((v) => v * 0.4), o: {} });
       o.legendaryOrbit = true;
       this.world.addHazard(o);
     }
@@ -1047,7 +1057,7 @@ export class Player extends Creature {
       if (this.infernoT <= 0) {
         this.infernoT = 0.3;
         const d = this.skillDamage(SKILLS[`${this.classId}.0.0`], 1);
-        this.world.addHazard(new Area({ world: this.world, src: this, x: this.x, y: this.y, r: 0.7, dur: 2, tick: 0.5, dmg: d.map((v) => v * 0.3), el: 'fire', fx: 'fire' }));
+        this.world.addHazard(new Area({ world: this.world, src: this, x: this.x, y: this.y, r: 0.7, dur: 2, tick: 0.5, dmg: d.map((v) => v * 0.3 * st.legendary.inferno), el: 'fire', fx: 'fire' }));
       }
     }
     const cooldownsMs = profileEnd(cooldownsStarted); profileRecord('playerCooldownsLegendary', cooldownsMs); if (timing) timing.explicitMs += cooldownsMs;

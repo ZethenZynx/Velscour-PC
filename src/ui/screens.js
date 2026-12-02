@@ -431,7 +431,7 @@ export function classSelect(sel = 'paladin', back = titleScreen) {
     const C = CLASSES[sel], h = heroes[sel];
     big.setId(sel);
     showSavedGear(sel, big);
-    const slots = { weapon: 'Weapon', offhand: 'Offhand', body: 'Armor', head: 'Helm', hands: 'Gloves', legs: 'Legs', feet: 'Boots', ring1: 'Ring I', ring2: 'Ring II', ring3: 'Ring III', ring4: 'Ring IV' };
+    const slots = { weapon: 'Weapon', offhand: 'Offhand', head: 'Helmet', shoulders: 'Shoulders', body: 'Chest', bracers: 'Bracers', hands: 'Gloves', belt: 'Belt', cloak: 'Cloak', legs: 'Legs', feet: 'Boots', necklace: 'Necklace', ring1: 'Ring I', ring2: 'Ring II', ring3: 'Ring III', ring4: 'Ring IV', trinket1: 'Trinket I', trinket2: 'Trinket II' };
     const gear = h && h.equip ? Object.entries(slots).filter(([slot]) => h.equip[slot])
       .map(([slot, label]) => '<span><b>' + label + ':</b> ' + escapeHtml(h.equip[slot].name || h.equip[slot].base || 'Equipped') + '</span>').join('') : '';
     text.innerHTML = (h ? `<h2>${escapeHtml(h.name)}</h2><p><b style="color:#ffd34a">Level ${h.level} ${C.name}</b> · Depth ${h.depth} · Deepest ${h.deepest || 0} · ${fmtInt(h.gold)} gold</p>` : `<h2>${C.name}</h2>`) +

@@ -16,6 +16,7 @@ import { depthLevel } from '../data/depth.js';
 import { sheetIcon } from '../gfx/notation.js';
 import { filterPasses, labelFilterPasses, shouldSuppressPotionLabelForCapacity } from './lootfilter.js';
 import { rollSigil, SIGILS } from '../data/items.js';
+import { equipmentArtworkRecord, equipmentArtworkFallback, requestEquipmentArtwork } from '../data/equipment-artwork.mjs';
 import { maybeAccountRelic } from './reliquary.js';
 import { heresyAllows } from './heresies.js';
 import { keyChance } from './unbound.js';
@@ -399,6 +400,36 @@ export function bannerKitIcon(size = 48) {
   iconCache.set(key, c);
   return c;
 }
+/** Compact, category-accurate Velscour relic emblem used when no dedicated trinket art is registered. */
+export function trinketIcon(item, size = 48) {
+  const key = `trinket|${item?.artId || item?.legendary || 'relic'}|${size}`;
+  let c = iconCache.get(key);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = size;
+  const x = c.getContext('2d'), s = size / 48;
+  const theme = String(item?.artId || '').split(':')[2] || 'magical-artifacts';
+  const colors = theme === 'sacred-relics' ? ['#a9863b','#f2d98b','#5b351f']
+    : theme === 'dark-relics' ? ['#55454b','#c5b2a0','#21161c']
+      : theme === 'martial-natural-charms' ? ['#80613e','#d0b783','#29352b']
+        : ['#496b85','#a8d8e8','#241c38'];
+  x.save(); x.translate(size / 2, size / 2); x.scale(s, s);
+  x.fillStyle = 'rgba(8,7,10,.82)'; x.beginPath(); x.arc(0,0,21,0,TAU); x.fill();
+  x.strokeStyle = '#120e10'; x.lineWidth = 5; x.beginPath(); x.arc(0,0,18,0,TAU); x.stroke();
+  x.strokeStyle = colors[0]; x.lineWidth = 2.4; x.beginPath(); x.arc(0,0,17,0,TAU); x.stroke();
+  x.strokeStyle = colors[1]; x.lineWidth = 1; x.beginPath(); x.arc(0,0,13.5,-2.5,2.5); x.stroke();
+  x.fillStyle = colors[2]; x.beginPath(); x.moveTo(0,-12); x.lineTo(10,-2); x.lineTo(7,10); x.lineTo(0,15); x.lineTo(-7,10); x.lineTo(-10,-2); x.closePath(); x.fill();
+  x.strokeStyle = colors[1]; x.lineWidth = 1.6; x.stroke();
+  x.fillStyle = colors[1];
+  if (theme === 'dark-relics') {
+    x.beginPath(); x.arc(0,-2,4.3,Math.PI,0); x.lineTo(4,7); x.lineTo(-4,7); x.closePath(); x.fill();
+    x.fillStyle = '#100d12'; x.fillRect(-2.5,-3,1.3,2); x.fillRect(1.2,-3,1.3,2);
+  } else if (theme === 'martial-natural-charms') {
+    x.beginPath(); x.moveTo(0,7); x.quadraticCurveTo(-9,-1,-1,-8); x.quadraticCurveTo(2,-11,4,-7); x.quadraticCurveTo(10,0,0,7); x.fill();
+  } else {
+    x.beginPath(); x.moveTo(0,-8); x.lineTo(2,-2); x.lineTo(8,0); x.lineTo(2,2); x.lineTo(0,8); x.lineTo(-2,2); x.lineTo(-8,0); x.lineTo(-2,-2); x.closePath(); x.fill();
+  }
+  x.restore(); iconCache.set(key,c); return c;
+}
 /** Inventory icon canvas for any item. */
 export function itemIcon(item, size = 48) {
   if (item.type === 'gem' && GEMS[item.gem].sigil) return sigilIcon(item.tier, size);
@@ -407,12 +438,27 @@ export function itemIcon(item, size = 48) {
   if (item.type === 'sheet') return sheetIcon(item, size);
   if (item.type === 'banner_kit') return bannerKitIcon(size);
   const equipmentTier = equipmentTierOf(item);
-  if (item.slot === 'ring') return ringIcon(MATERIALS[item.tier].color, elem((AUGMENTS[(item.aug && item.aug[0] || {}).id] || {}).el || 'arcane').glow, equipmentTier, size);
+  const artwork = item.artId && equipmentArtworkRecord(item.artId);
+  const fallbackArtwork = item.artId && equipmentArtworkFallback(item.artId);
+  if (item.slot === 'ring' && !artwork) return ringIcon(MATERIALS[item.tier].color, elem((AUGMENTS[(item.aug && item.aug[0] || {}).id] || {}).el || 'arcane').glow, equipmentTier, size);
+  if (item.slot === 'trinket' && !artwork && fallbackArtwork?.renderer === 'trinket-medallion') return trinketIcon(item, size);
   if (item.art) { const a = artIcon(item, size); if (a) return a; }
   { const g = gearIcon(item, size) || heldIcon(item, size); if (g) return g; } // body/head gear art, the held weapon designs
-  const key = `${item.icon}|${item.tier}|${equipmentTier}|${item.base}|${size}`;
+  const key = artwork ? `equipment-art|${item.artId}|${size}` : `${item.icon}|${item.tier}|${equipmentTier}|${item.base}|${size}`;
   let c = iconCache.get(key);
   if (c) return c;
+  if (artwork) {
+    const image = requestEquipmentArtwork(item.artId, () => iconCache.delete(key));
+    if (image?.complete && image.naturalWidth > 0) {
+      c = document.createElement('canvas'); c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      const scale = Math.min(size / image.naturalWidth, size / image.naturalHeight);
+      const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+      ctx.drawImage(image, (size - w) / 2, (size - h) / 2, w, h);
+      iconCache.set(key, c);
+      return c;
+    }
+  }
   const mat = MATERIALS[item.tier].color;
   const gearTier = equipmentTier;
   const pal = { m: mat, w: '#ffffff', b: item.icon === 'shield' ? '#5a2a1a' : '#5a3a20', g: gearTier >= 4 ? '#ffd040' : '#b08a3a', c: gearTier >= 2 ? EQUIPMENT_TIER_COLORS[gearTier] : '#8a6a40', e: '#ff4040', k: '#101010' };
@@ -446,7 +492,7 @@ export function dropLoot(world, m) {
     const n = rank === 'boss' ? 5 : 1;
     for (let i = 0; i < n; i++) add('gold', { amount: Math.max(1, Math.round(goldPile(lvl) * rand(0.6, 1.4) * Math.sqrt(R) * breachScale * ((1 + (st.goldFind + (st.markGold || 0)) / 100) * (world.goldMul || 1) + ((world.greedGoldPct || 0) + (world.heresyGoldPct || 0)) / 100))) });
   }
-  if (st.legendary.greed && chance(0.15)) for (let i = 0; i < 4; i++) add('gold', { amount: Math.round((2 + lvl) * goldScale(lvl) * (1 + (st.goldFind + (st.markGold || 0)) / 100) * breachScale) });
+  for (let stack = 0; stack < (st.legendary.greed || 0); stack++) if (chance(0.15)) for (let i = 0; i < 4; i++) add('gold', { amount: Math.round((2 + lvl) * goldScale(lvl) * (1 + (st.goldFind + (st.markGold || 0)) / 100) * breachScale) });
   // Orbs (none under the Hunger of the Abyss Heresy).
   if (heresyAllows('orb', p.char, world)) {
     // Health orbs: primary recovery in dungeons with natural HP regen removed outside of town.

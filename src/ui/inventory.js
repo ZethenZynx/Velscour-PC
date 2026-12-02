@@ -6,7 +6,7 @@ import { sfx } from '../core/audio.js';
 import { UI, draggable, droppable } from './ui.js';
 import { itemCell, itemTooltip, itemGearTip, rarityClass } from './itemui.js';
 import {
-  SLOTS, SLOT_NAMES, VANITY_SLOTS, shownEquip, itemName, itemColor, GEMS, gemName,
+  SLOTS, EQUIPMENT_SLOT_GRID, SLOT_NAMES, VANITY_SLOTS, shownEquip, itemName, itemColor, GEMS, gemName,
   itemValue, fitsSlot, slotFor, unsocketCost, makeGem, canWearVanity, itemBaseDisplayName, compareEquipmentForStorage,
   itemReqStat, charEffectiveStat, canEquipItem, armsReason, BASE_REQ_STAT, STAT_NAMES, equipmentTierOf,
   legendaryDesc, augTarget, powerLevel,
@@ -35,7 +35,7 @@ import { keepSocket, keepUpgrade } from '../game/keep.js';
 import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_CATEGORIES, inventoryEquipmentRecommendations, invalidateEquipmentRecommendations } from '../game/equipment-recommendations.js';
 import { recordLegacyEvent, recordLegacyEquipmentState } from '../game/legacy.mjs';
 
-export const DOLL = { head: [2, 1], weapon: [1, 2], body: [2, 2], offhand: [3, 2], hands: [1, 3], legs: [2, 3], feet: [2, 4], ring1: [4, 1], ring2: [4, 2], ring3: [4, 3], ring4: [4, 4] };
+export const DOLL = { shoulders:[1,1], head:[2,1], necklace:[4,1], weapon:[1,2], body:[2,2], offhand:[3,2], ring1:[4,2], bracers:[1,3], belt:[2,3], cloak:[3,3], ring2:[4,3], hands:[1,4], legs:[2,4], trinket1:[3,4], ring3:[4,4], feet:[2,5], trinket2:[3,5], ring4:[4,5] };
 let activeEquipmentRecommendations = new Map();
 
 export function getItem(ref) {
@@ -62,12 +62,45 @@ export function changed() {
   if (G.game) G.game.autosave();
 }
 
+/** Claim one character-bound item from protected migration recovery storage. */
+export function recoverEquipmentItem(index) {
+  const c = G.char, item = c?.equipmentRecovery?.[index];
+  if (!item) return false;
+  const free = c.bag.findIndex((entry) => !entry);
+  if (free >= 0) c.bag[free] = item;
+  else (c.stash ||= []).push(item);
+  c.equipmentRecovery.splice(index, 1);
+  if (c.equipmentMigrationSummary) c.equipmentMigrationSummary.recoveryItems = c.equipmentRecovery.length;
+  UI.log(`${escapeHtml(itemName(item))} was moved from Equipment Recovery to your ${free >= 0 ? 'Inventory' : 'Storage Chest'}.`, '#ffd860');
+  changed();
+  return true;
+}
+
+function openEquipmentRecovery() {
+  const c = G.char, items = c?.equipmentRecovery || [];
+  if (!items.length) return;
+  UI.dialog({
+    title: 'Equipment Recovery',
+    html: '<p>These character-bound items were preserved during equipment migration. Choose an item to move it into your Inventory, or into your Storage Chest if the backpack is full.</p>',
+    buttons: [...items.map((item, index) => ({ label: item?.type === 'gear' ? itemName(item) : item?.name || 'Recovered item', fn: () => recoverEquipmentItem(index) })), { label: 'Close' }],
+  });
+}
+
 export function equipFromBag(idx, slot) {
   const c = G.char, it = c.bag[idx];
   if (!it || it.type !== 'gear') return false;
   if (it.unid) { UI.log('Identify it first (buy it from the Gambler).', '#ff8080'); return false; }
   if ((it.req || 1) > c.level) { UI.log(`Requires level ${it.req}.`, '#ff8080'); sfx('error'); return false; }
   const to = slot && fitsSlot(it, slot, c.classId) ? slot : slotFor(c.equip, it, c.classId);
+  if (!to && !slot && (it.slot === 'ring' || it.slot === 'trinket')) {
+    const choices = (it.slot === 'ring' ? RING_SLOTS : ['trinket1', 'trinket2']).filter((target) => c.equip[target]);
+    const label = (target) => `${target.startsWith('ring') ? `Ring ${target.slice(4)}` : `Trinket ${target.slice(-1)}`}: ${itemName(c.equip[target])}`;
+    const buttons = choices.map((target) => ({ label: label(target), fn: () => equipFromBag(idx, target) }));
+    buttons.push({ label: 'Cancel' });
+    UI.dialog({ title: `Replace an equipped ${it.slot}?`, html: `<p>All compatible slots are occupied. Choose which item to replace.</p>`, buttons });
+    return false;
+  }
+  if (!to) return false;
   const weaponReason = armsReason(c.classId, it, to);
   if (weaponReason) { UI.log(weaponReason, '#ff8080'); sfx('error'); return false; }
   const reqStat = itemReqStat(it);
@@ -525,6 +558,16 @@ function quickUse(idx, where = 'bag') {
   else if (it.type === 'gem') { UI.selected = { where, idx }; UI.log('Drag the gem onto a socketed item to insert it.'); UI.refresh(); }
 }
 
+const EMPTY_EQUIPMENT_SILHOUETTES = {
+  shoulders: '<path d="M14 23l5-8 8-4 5 5 8-5 8 4 5 8-6 9-10-3-5 6-5-6-10 3z"/><path d="M19 17l7 5m15-5l-7 5"/>',
+  bracers: '<path d="M20 10l-5 5 4 24 5 3 4-4-4-22z"/><path d="M17 18l10-2m-8 15l10-2"/>',
+  belt: '<path d="M9 19h30v10H9z"/><path d="M20 16h9v16h-9z"/><circle cx="24.5" cy="24" r="2"/>',
+  cloak: '<path d="M24 8l-8 5-7 23 15-5 15 5-7-23z"/><path d="M20 13l4 8 4-8m-4 8v10"/>',
+  necklace: '<path d="M10 12q14 27 28 0"/><path d="M24 26l6 6-6 9-6-9z"/><circle cx="24" cy="32" r="2"/>',
+  trinket1: '<circle cx="24" cy="25" r="14"/><circle cx="24" cy="25" r="9"/><path d="M24 17l2.5 6 6 2-6 2.5-2.5 6-2.5-6-6-2.5 6-2z"/>',
+  trinket2: '<path d="M24 9l4 8 9 1-6.5 6.5 1.5 9L24 29l-8 4.5 1.5-9L11 18l9-1z"/><circle cx="24" cy="23" r="4"/>',
+};
+
 function equipSlot(slot) {
   const c = G.char, it = c.equip[slot];
   const d = el('div', 'eslot ' + rarityClass(it));
@@ -532,7 +575,15 @@ function equipSlot(slot) {
   d.style.gridColumn = cx; d.style.gridRow = cy;
   const sel = UI.selected;
   if (sel && sel.where === 'equip' && sel.slot === slot) d.classList.add('sel');
-  if (it) d.appendChild(itemCell(it)); else d.appendChild(el('span', 'lbl', SLOT_NAMES[slot]));
+  if (it) d.appendChild(itemCell(it)); else {
+    if (EMPTY_EQUIPMENT_SILHOUETTES[slot]) {
+      const silhouette = el('span', 'equip-empty-silhouette');
+      silhouette.setAttribute('aria-hidden', 'true');
+      silhouette.innerHTML = `<svg viewBox="0 0 48 48" focusable="false" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${EMPTY_EQUIPMENT_SILHOUETTES[slot]}</g></svg>`;
+      d.appendChild(silhouette);
+    }
+    d.appendChild(el('span', 'lbl', SLOT_NAMES[slot]));
+  }
   draggable(d, {
     key: 'equip:' + slot,
     data: () => (c.equip[slot] ? { type: 'item', where: 'equip', slot } : null),
@@ -1072,15 +1123,15 @@ function equipmentColumn(c) {
   left.appendChild(titleRow);
 
   const doll = el('div', 'paperdoll');
-  const portrait = el('div', 'portrait');
-  const img = new Image();
-  const eq = shownEquip(c); // the vanity looks over the real gear
-  const held = heldPortraitArgs(heroLook(c.classId, eq.body, eq.head), c.classId, eq); // with his weapon and off-hand
-  img.src = (heroPortrait(c.classId, eq.body, eq.head, 130, 260, ...held) || classSprite(c.classId, 260)).toDataURL();
-  portrait.appendChild(img);
-  portrait.style.gridColumn = 3; portrait.style.gridRow = '3 / span 2';
-  doll.appendChild(portrait);
-  for (const s of SLOTS) doll.appendChild(equipSlot(s));
+  for (const slot of EQUIPMENT_SLOT_GRID) {
+    if (!slot) {
+      const reserved = el('div', 'eslot eslot-reserved');
+      reserved.setAttribute('aria-hidden', 'true'); reserved.setAttribute('inert', '');
+      doll.appendChild(reserved);
+      continue;
+    }
+    doll.appendChild(equipSlot(slot));
+  }
   left.appendChild(doll);
   left.appendChild(vanityRow());
   if (c.classId === 'bard') left.appendChild(tabRow());
@@ -1129,6 +1180,14 @@ export function renderInventory(body, panel) {
   sortBtn.onclick = () => { sortBag(); sfx('ui'); };
   actions.appendChild(sortBtn);
 
+  const recoveredItems = Array.isArray(c.equipmentRecovery) ? c.equipmentRecovery.length : 0;
+  if (recoveredItems) {
+    const recoveryBtn = el('button', 'btn small', `Equipment Recovery (${recoveredItems})`);
+    recoveryBtn.title = 'Retrieve items preserved during the equipment update';
+    recoveryBtn.onclick = () => { sfx('ui'); openEquipmentRecovery(); };
+    actions.appendChild(recoveryBtn);
+  }
+
   if (Stash.active) {
     const stashAllBtn = el('button', 'btn small', 'Deposit All');
     stashAllBtn.title = 'Move all unlocked items from backpack into storage chest';
@@ -1174,7 +1233,7 @@ export function renderInventory(body, panel) {
       const checkbox = el('input');
       checkbox.type = 'checkbox'; checkbox.checked = preferences[color] !== false;
       checkbox.setAttribute('aria-label', `Show ${labels[color]} recommendation glow`);
-      label.append(checkbox, document.createTextNode(labels[color]));
+      label.append(checkbox, el('span', '', labels[color]));
       checkbox.addEventListener('change', () => {
         const current = G.settings.inventoryEquipmentRecommendationCategories || DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES;
         G.settings.inventoryEquipmentRecommendationCategories = { ...DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, ...current, [color]: checkbox.checked };

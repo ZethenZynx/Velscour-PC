@@ -16,7 +16,10 @@ export const JEWEL_BOX_SIZE = 300;
 /** Put a gem or sigil into the Jewel Box (identical gems stack). Returns false if not a gem or if full. */
 export function addToJewelBox(c, item) {
   if (!item || item.type !== 'gem') return false;
-  if (!c.jewelBox) c.jewelBox = Array(JEWEL_BOX_SIZE).fill(null);
+  // New characters keep an empty legacy field because the live Jewel Box is
+  // account-wide. Treat that empty field like an uninitialized legacy box for
+  // migration/import callers that still pass a character-shaped container.
+  if (!Array.isArray(c.jewelBox) || c.jewelBox.length === 0) c.jewelBox = Array(JEWEL_BOX_SIZE).fill(null);
   const same = c.jewelBox.find((b) => sameStackableJewelGem(b, item));
   if (same) {
     same.count = (same.count || 1) + (item.count || 1);

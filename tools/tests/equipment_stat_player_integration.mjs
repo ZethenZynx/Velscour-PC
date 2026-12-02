@@ -1,9 +1,27 @@
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+// Combat feedback uses the browser canvas for floating damage numbers. Supply
+// only the drawing surface needed by that path; damage and status calculations
+// still execute through the production combat implementation.
+globalThis.document = {
+  fonts: { check: () => true },
+  addEventListener() {},
+  createElement(name) {
+    assert.equal(name, 'canvas');
+    const context = {
+      measureText: (text) => ({ width: String(text).length * 8 }),
+      createLinearGradient: () => ({ addColorStop() {} }),
+      drawImage() {}, strokeText() {}, fillText() {},
+    };
+    return { width: 1, height: 1, getContext: () => context };
+  },
+};
 
 const { Player } = await import('../../src/game/player.js');
 const { G } = await import('../../src/state.js');
 const { gemStats } = await import('../../src/data/items.js');
+const { LEGENDARY } = await import('../../src/data/items.js');
+const { hit } = await import('../../src/game/combat.js');
 const { buildEquipmentStatReport } = await import('../../src/game/statbreakdown.mjs');
 
 const emptyEquip = () => Object.fromEntries(['weapon', 'offhand', 'head', 'body', 'hands', 'legs', 'feet', 'ring1', 'ring2', 'ring3', 'ring4'].map((slot) => [slot, null]));
@@ -60,6 +78,66 @@ p = createPlayer(rogue);
 report = buildEquipmentStatReport(p, rogue);
 assert.ok(report.audit.specialSources.some((source) => source.name === 'Dual-wielding two weapons'));
 assert.equal(report.rows.find((row) => row.key === 'atkSpeed').rawEquipment, 8 + 5 + 12, 'dual-wield bonus is reported as equipment-related, alongside direct weapon modifiers');
+
+// Spell-bound trinket damage is class-gated, skill-gated, stacks across copies,
+// and is applied in the common damage pipeline before target mitigation.
+const spellPower = character(); spellPower.classId = 'ranger';
+const relic = item('trinket1', [], { slot:'trinket', legendary:'spell_ranger', equipmentTier:19, rarity:19, ilvl:100 });
+spellPower.equip.trinket1 = relic;
+p = createPlayer(spellPower);
+assert.equal(p.st.skillDamage['ranger.0.0'], 25);
+assert.equal(p.st.skillDamage['wizard.0.0'] || 0, 0);
+const dummy = () => ({ team:'enemy', hp:10000, maxHp:10000, rank:'normal', res:{}, curses:{}, status:{}, world:G.world, x:0, y:0, dead:false });
+const matching = dummy();
+hit(p, matching, 100, 'phys', { sk:'ranger.0.0', noVariance:true, crit:false, noStatus:true, silent:true });
+assert.equal(matching.hp, 9875, 'matching skill receives the 25% trinket increase');
+const unrelated = dummy();
+hit(p, unrelated, 100, 'phys', { sk:'ranger.0.1', noVariance:true, crit:false, noStatus:true, silent:true });
+assert.equal(unrelated.hp, 9900, 'unrelated skill receives no spell-bound increase');
+spellPower.equip.trinket2 = { ...relic, uid:'duplicate-spell-power' };
+p.recompute();
+const duplicate = dummy();
+hit(p, duplicate, 100, 'phys', { sk:'ranger.0.0', noVariance:true, crit:false, noStatus:true, silent:true });
+assert.equal(duplicate.hp, 9850, 'duplicate powers stack additively');
+spellPower.equip.trinket1 = spellPower.equip.trinket2 = null;
+p.recompute();
+assert.equal(p.st.skillDamage['ranger.0.0'] || 0, 0, 'removing the trinkets immediately removes the effect');
+
+// Repeated copies of fixed-trigger powers add their documented effect rather
+// than being silently collapsed to one boolean flag.
+assert.match(LEGENDARY.thunder.stacking, /rolls independently/);
+assert.match(LEGENDARY.bloodbath.stacking, /each copy adds 35%/);
+assert.match(LEGENDARY.vamp.stacking, /each copy adds another 2%/);
+assert.match(LEGENDARY.frostbite.stacking, /independent 10% freeze roll/);
+const savedRandom = Math.random;
+try {
+  const thunderChar = character();
+  thunderChar.equip.trinket1 = item('trinket1', [], { slot:'trinket', legendary:'thunder', equipmentTier:19, rarity:19, ilvl:100 });
+  const thunderPlayer = createPlayer(thunderChar);
+  const thunderSingle = dummy();
+  Math.random = () => 0.05;
+  hit(thunderPlayer, thunderSingle, 100, 'phys', { noVariance:true, crit:false, silent:true });
+  thunderChar.equip.trinket2 = { ...thunderChar.equip.trinket1, uid:'duplicate-thunder' };
+  thunderPlayer.recompute();
+  const thunderDouble = dummy();
+  hit(thunderPlayer, thunderDouble, 100, 'phys', { noVariance:true, crit:false, silent:true });
+  assert.ok(thunderDouble.hp < thunderSingle.hp, 'a second Thunderstruck makes an independent bolt roll and can add another bolt');
+
+  const frostChar = character();
+  frostChar.equip.trinket1 = item('trinket1', [], { slot:'trinket', legendary:'frostbite', equipmentTier:19, rarity:19, ilvl:100 });
+  const frostPlayer = createPlayer(frostChar);
+  const frostSingle = dummy();
+  const sequence = (values) => { let index = 0; return () => values[Math.min(index++, values.length - 1)]; };
+  Math.random = sequence([0.15, 0.15]); // variance, then the single copy's failed freeze roll
+  hit(frostPlayer, frostSingle, 100, 'phys', { noVariance:true, crit:false, silent:true });
+  assert.equal(!!frostSingle.status.freeze, false);
+  frostChar.equip.trinket2 = { ...frostChar.equip.trinket1, uid:'duplicate-frostbite' };
+  frostPlayer.recompute();
+  const frostDouble = dummy();
+  Math.random = sequence([0.15, 0.15, 0.05]); // first copy fails, second succeeds
+  hit(frostPlayer, frostDouble, 100, 'phys', { noVariance:true, crit:false, silent:true });
+  assert.equal(!!frostDouble.status.freeze, true, 'a second Frostbite contributes another independent freeze roll');
+} finally { Math.random = savedRandom; }
 
 const capped = character();
 capped.equip.head = item('head', [

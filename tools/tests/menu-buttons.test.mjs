@@ -52,6 +52,6 @@ test('Configuration, Paused, Settings, and the customizable HUD element use thei
   assert.match(customizer, /'hud-buttons',\s*'Menu Buttons'/);
   assert.match(game, /case 'configuration':\s*settingsDialog\(\)/);
   assert.match(game, /case 'menu':\s*pauseMenu\(\)/);
-  assert.match(hud, /init\(\)\s*\{\s*UI\.hud = this;\s*this\.ensureMenuButtons\(\)/);
+  assert.match(hud, /init\(\)\s*\{\s*UI\.hud = this;\s*initLegacy\(\);\s*bindLegacyGameEvents\(\);\s*initLegacyUI\(\);\s*this\.ensureMenuButtons\(\)/);
   assert.match(html, /data-act="configuration" aria-label="Configuration"/);
 });

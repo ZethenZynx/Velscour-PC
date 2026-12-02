@@ -23,7 +23,7 @@ assert.equal(emptyEquipSlot(character(), { type: 'gem', slot: 'head' }), null, '
 assert.equal(emptyEquipSlot(character('wizard', 1), gear('feet', { req: 2 })), null, 'level requirements are respected');
 
 const barbarian = character('barbarian');
-barbarian.equip.weapon = gear('weapon');
-assert.equal(emptyEquipSlot(barbarian, gear('weapon')), 'offhand', 'barbarians can use a second weapon in an empty off-hand');
+barbarian.equip.weapon = gear('weapon', { base: 'axe' });
+assert.equal(emptyEquipSlot(barbarian, gear('weapon', { base: 'axe' })), 'offhand', 'barbarians can use a second axe in an empty off-hand');
 
 console.log('Auto-equip unit checks passed.');

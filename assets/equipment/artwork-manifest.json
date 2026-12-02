@@ -1,0 +1,974 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "equipment:ring:tier-01:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_01.png",
+      "sourceSheet": "ring-a",
+      "cell": 1,
+      "tier": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        13,
+        12,
+        118,
+        113
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-02:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_02.png",
+      "sourceSheet": "ring-a",
+      "cell": 2,
+      "tier": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        9,
+        19,
+        113,
+        105
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-03:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_03.png",
+      "sourceSheet": "ring-a",
+      "cell": 3,
+      "tier": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        9,
+        120,
+        103
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-04:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_04.png",
+      "sourceSheet": "ring-a",
+      "cell": 4,
+      "tier": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        8,
+        117,
+        112
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-05:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_05.png",
+      "sourceSheet": "ring-a",
+      "cell": 5,
+      "tier": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        11,
+        115,
+        116
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-06:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_06.png",
+      "sourceSheet": "ring-a",
+      "cell": 6,
+      "tier": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        9,
+        10,
+        119,
+        113
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-07:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_07.png",
+      "sourceSheet": "ring-a",
+      "cell": 7,
+      "tier": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        10,
+        8,
+        117,
+        110
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-08:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_08.png",
+      "sourceSheet": "ring-a",
+      "cell": 8,
+      "tier": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        12,
+        118,
+        113
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-09:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_09.png",
+      "sourceSheet": "ring-a",
+      "cell": 9,
+      "tier": 9,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        9,
+        120,
+        115
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-10:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_10.png",
+      "sourceSheet": "ring-b",
+      "cell": 1,
+      "tier": 10,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        25,
+        120,
+        102
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-11:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_11.png",
+      "sourceSheet": "ring-b",
+      "cell": 2,
+      "tier": 11,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        16,
+        120,
+        111
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-12:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_12.png",
+      "sourceSheet": "ring-b",
+      "cell": 3,
+      "tier": 12,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        8,
+        120,
+        119
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-13:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_13.png",
+      "sourceSheet": "ring-b",
+      "cell": 4,
+      "tier": 13,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        15,
+        120,
+        113
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-14:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_14.png",
+      "sourceSheet": "ring-b",
+      "cell": 5,
+      "tier": 14,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        15,
+        120,
+        113
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-15:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_15.png",
+      "sourceSheet": "ring-b",
+      "cell": 6,
+      "tier": 15,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        12,
+        8,
+        115,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-16:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_16.png",
+      "sourceSheet": "ring-b",
+      "cell": 7,
+      "tier": 16,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        11,
+        8,
+        116,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-17:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_17.png",
+      "sourceSheet": "ring-b",
+      "cell": 8,
+      "tier": 17,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        10,
+        120,
+        118
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-18:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_18.png",
+      "sourceSheet": "ring-b",
+      "cell": 9,
+      "tier": 18,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        9,
+        120,
+        118
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-19:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_19.png",
+      "sourceSheet": "ring-c",
+      "cell": 1,
+      "tier": 19,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        8,
+        120,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:ring:tier-20:v1",
+      "path": "assets/equipment/generated/rings/ring_tier_20.png",
+      "sourceSheet": "ring-c",
+      "cell": 2,
+      "tier": 20,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        8,
+        120,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-0:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_00_v1.png",
+      "sourceSheet": "necklace-a",
+      "cell": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        11,
+        8,
+        117,
+        118
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 0,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-0:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_00_v2.png",
+      "sourceSheet": "necklace-a",
+      "cell": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        8,
+        120,
+        119
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 0,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-1:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_01_v1.png",
+      "sourceSheet": "necklace-a",
+      "cell": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        8,
+        112,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 1,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-1:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_01_v2.png",
+      "sourceSheet": "necklace-a",
+      "cell": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        12,
+        8,
+        120,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 1,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-2:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_02_v1.png",
+      "sourceSheet": "necklace-a",
+      "cell": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        8,
+        120,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 2,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-2:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_02_v2.png",
+      "sourceSheet": "necklace-a",
+      "cell": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        8,
+        113,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 2,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-3:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_03_v1.png",
+      "sourceSheet": "necklace-a",
+      "cell": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        8,
+        120,
+        116
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 3,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-3:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_03_v2.png",
+      "sourceSheet": "necklace-a",
+      "cell": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        10,
+        120,
+        116
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 3,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-4:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_04_v1.png",
+      "sourceSheet": "necklace-a",
+      "cell": 9,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        8,
+        116,
+        116
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 4,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-4:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_04_v2.png",
+      "sourceSheet": "necklace-b",
+      "cell": 1,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        13,
+        8,
+        120,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 4,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-5:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_05_v1.png",
+      "sourceSheet": "necklace-b",
+      "cell": 2,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        8,
+        120,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 5,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-5:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_05_v2.png",
+      "sourceSheet": "necklace-b",
+      "cell": 3,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        9,
+        8,
+        118,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 5,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-6:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_06_v1.png",
+      "sourceSheet": "necklace-b",
+      "cell": 4,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        17,
+        8,
+        108,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 6,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-6:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_06_v2.png",
+      "sourceSheet": "necklace-b",
+      "cell": 5,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        8,
+        120,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 6,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-7:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_07_v1.png",
+      "sourceSheet": "necklace-b",
+      "cell": 6,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        14,
+        8,
+        119,
+        120
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 7,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-7:v2",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_07_v2.png",
+      "sourceSheet": "necklace-b",
+      "cell": 7,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        11,
+        10,
+        120,
+        115
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 7,
+      "variant": 2,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-8:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_08_v1.png",
+      "sourceSheet": "necklace-b",
+      "cell": 8,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        8,
+        8,
+        120,
+        116
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 8,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    },
+    {
+      "id": "equipment:necklace:material-9:v1",
+      "path": "assets/equipment/generated/necklaces/necklace_grade_09_v1.png",
+      "sourceSheet": "necklace-b",
+      "cell": 9,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        13,
+        8,
+        116,
+        117
+      ],
+      "source": "Generated original artwork with OpenAI ImageGen; extracted and normalized by Velscour project tooling.",
+      "license": "No third-party license; project maintainer authorized inclusion in Velscour-PC. Repository has no standalone license file.",
+      "materialGrade": 9,
+      "variant": 1,
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Extracted from themed 3x3 sheet, alpha edge-cleaned, centered and padded to 128x128 RGBA."
+    }
+  ],
+  "notes": "Original ImageGen sheets were cropped into 128x128 RGBA assets. Rings map one-to-one to rarity tiers 1-20. Necklace designs map by the actual source material grade: grades 0-7 have two variants; grades 8 and 9 use the two highest-grade designs because the source game has ten material grades, not nine. No external artwork is used."
+}

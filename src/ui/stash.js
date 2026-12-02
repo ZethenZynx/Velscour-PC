@@ -24,12 +24,12 @@ export function addToStash(c, item) {
   return true;
 }
 
-const TYPE_ORDER = ['weapon', 'offhand', 'head', 'body', 'hands', 'legs', 'feet', 'ring'];
+const TYPE_ORDER = ['weapon', 'offhand', 'head', 'shoulders', 'body', 'bracers', 'hands', 'belt', 'legs', 'feet', 'cloak', 'necklace', 'ring', 'trinket'];
 /** Chest order: by type (weapons, off-hands, armor head to feet, rings, then gems by kind), or by equipment tier first. */
 export function sortStash(c, by = 'type') {
   if (!c) return;
   if (!Array.isArray(c.stash)) c.stash = Array(STASH_SIZE).fill(null);
-  const kind = (it) => (it.type === 'gear' ? TYPE_ORDER.indexOf(it.slot) + 1 || 9 : it.type === 'gem' ? 10 : 11);
+  const kind = (it) => (it.type === 'gear' ? TYPE_ORDER.indexOf(it.slot) + 1 || 14 : it.type === 'gem' ? 15 : 16);
   const items = (c.stash || []).filter(Boolean);
   const gear = items.filter((item) => item.type === 'gear').sort(compareEquipmentForStorage);
   const other = items.filter((item) => item.type !== 'gear').sort((a, b) => {

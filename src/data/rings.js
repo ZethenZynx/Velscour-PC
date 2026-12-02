@@ -1,4 +1,4 @@
-// Rings and their skill augments. A hero wears up to four rings (ring1-4). Every ring carries one to three
+// Rings and their skill augments. A hero wears up to four rings (ring1-4). Every ring carries exactly one
 // augments; each augment changes how a skill behaves (burning hammers, lightning-tethered orbits, chain lightning,
 // meteors on hit, extra projectiles...) for one skill, a kind of skill, or (weaker) every skill. The runtime is
 // game/augments.js; a skill's hits carry its augments in o.aug (skillrun.castSkill), summons inherit them.
@@ -56,11 +56,11 @@ export function augmentable(sk) {
 }
 
 /**
- * Roll the augments of a new ring of power level pl. learned: the hero's skills {id: points} (rings favour skills in
+ * Roll the single augment of new jewelry at power level pl. learned: the hero's skills {id: points} (jewelry favours skills in
  * use). Mythic rings split their power between two augments.
  */
 export function rollAugments(rarity, pl, classId, learned = {}) {
-  const n = rarity >= 5 ? 2 : 1;
+  const n = 1;
   const pool = (CLASS_SKILLS[classId] || []).filter(augmentable);
   const used = new Set(), out = [];
   for (let i = 0; i < n; i++) {
@@ -77,7 +77,7 @@ export function rollAugments(rarity, pl, classId, learned = {}) {
       a = { id, kind: pick(pool).kind };
     } else a = { id, all: true };
     const scope = a.sk ? 'skill' : a.kind ? 'kind' : 'all';
-    a.pow = Math.round(augPower(pl) * (n > 1 ? 0.55 : 1) * SCOPE_MUL[scope] * rand(0.9, 1.1) * 100) / 100;
+    a.pow = Math.round(augPower(pl) * SCOPE_MUL[scope] * rand(0.9, 1.1) * 100) / 100;
     out.push(a);
   }
   return out;

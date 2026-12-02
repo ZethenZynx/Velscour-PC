@@ -100,6 +100,12 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
   };
   const owner = src && src.owner ? src.owner : src;
   const fromPlayer = owner && owner.isPlayer;
+  // Spell-bound trinket powers apply once to the originating skill hit. Player
+  // summons inherit their source skill when supplied by the summon runtime.
+  const originatingSkill = o.sk || src?.skillId || src?.summonSkillId || null;
+  const skillDamageBonus = !o.elementalComponent && fromPlayer && originatingSkill
+    ? Math.max(0, Number(owner.st?.skillDamage?.[originatingSkill]) || 0) : 0;
+  if (skillDamageBonus) scaleOutgoing(1 + skillDamageBonus / 100);
   const leaderBuff = src?.enemyLeaderBuff?.until > (world?.time || 0) ? src.enemyLeaderBuff : null;
   if (leaderBuff && !o.elementalComponent) {
     dmg *= 1 + (leaderBuff.damage || 0);
@@ -213,7 +219,7 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
     // thorns: the affix's value and the reflected hit are on the shown scale (hero life), so they land as that times
     // the attacker's dmgScale; raw, they grew with levels while monster life grew 1.068 a level (0.00 by depth 600)
     if (src && !src.isPlayer && !o.dot && (st.thorns > 0 || st.legendary.thorns) && !src.dead) {
-      const th = (st.thorns + (st.legendary.thorns ? dmg * 1.5 : 0)) * dmgScale(Math.max(1, src.level || depthLevel((world && world.depth) || 1)));
+      const th = (st.thorns + dmg * 1.5 * (st.legendary.thorns || 0)) * dmgScale(Math.max(1, src.level || depthLevel((world && world.depth) || 1)));
       if (th > 0) hit(tgt, src, th, 'phys', { dot: true, silent: false, crit: false, noArc: true });
     }
   } else {
@@ -530,7 +536,14 @@ function applyStatus(src, tgt, dmg, el, o) {
   }
   if (el === 'blood' || o.bleed) s.bleed = { t: Math.max(s.bleed?.t || 0, 3 * dotTime), dps: Math.max(s.bleed && s.bleed.t > 0 ? s.bleed.dps : 0, dmg * 0.3), src };
   if (crowdControlLands && !unyielding && (el === 'cold' || o.slow || leg.frostbite)) s.chill = { t: 2.2 * (tgt.isPlayer ? ccTime : 1), amt: o.slow ? 0.45 : 0.3 };
-  if (crowdControlLands && !unyielding && ((o.freeze && chance(boss ? 0 : 0.35)) || (leg.frostbite && chance(0.1) && !boss))) s.freeze = { t: (tgt.isPlayer ? 0.8 : 1.4) * (tgt.isPlayer ? ccTime : 1) };
+  let freezeProc = false;
+  if (crowdControlLands && !unyielding) {
+    freezeProc = !!o.freeze && chance(boss ? 0 : 0.35);
+    if (!freezeProc && leg.frostbite && !boss) {
+      for (let copy = 0; copy < Math.min(5, leg.frostbite); copy++) if (chance(0.1)) { freezeProc = true; break; }
+    }
+  }
+  if (freezeProc) s.freeze = { t: (tgt.isPlayer ? 0.8 : 1.4) * (tgt.isPlayer ? ccTime : 1) };
   if (crowdControlLands && !unyielding && o.stun && (!boss || chance(0.15))) {
     // Player-vs-player stuns use the same PvE base (1.1s), then apply the
     // centralized 50% PvP factor and the target's existing CC resistance.
@@ -562,9 +575,11 @@ function applyStatus(src, tgt, dmg, el, o) {
       }
     }
   }
-  if (src && src.isPlayer && leg.thunder && !o.noArc && chance(0.12)) {
-    addEffect(Bolt(tgt.x - 0.3, tgt.y - 0.3, 260, tgt.x, tgt.y, 0, '#c0d8ff', 0.25, 3));
-    hit(src, tgt, dmg * 0.6, 'light', { noArc: true, crit: false });
+  if (src && src.isPlayer && leg.thunder && !o.noArc) {
+    for (let copy = 0; copy < leg.thunder; copy++) if (chance(0.12)) {
+      addEffect(Bolt(tgt.x - 0.3, tgt.y - 0.3, 260, tgt.x, tgt.y, 0, '#c0d8ff', 0.25, 3));
+      hit(src, tgt, dmg * 0.6, 'light', { noArc: true, crit: false });
+    }
   }
   if (src?.isPlayer || tgt?.isPlayer) {
     const newlyApplied = Object.keys(s).filter((key) => s[key]?.t > 0 && !priorActive.has(key));
@@ -741,9 +756,9 @@ export function kill(tgt, src, info = {}) {
       const leg = p.st.legendary;
       if (leg.bloodbath) {
         explosionFx(tgt.x, tgt.y, 1.4, 'blood', 'explosion', { sound: false });
-        aoe(world, p, tgt.x, tgt.y, 1.6, tgt.maxHp * 0.35, 'blood', { dot: true, crit: false });
+        aoe(world, p, tgt.x, tgt.y, 1.6, tgt.maxHp * 0.35 * leg.bloodbath, 'blood', { dot: true, crit: false });
       }
-      if (leg.vamp) p.heal(p.maxHp * 0.02, true);
+      if (leg.vamp) p.heal(p.maxHp * 0.02 * leg.vamp, true);
       if (tgt.lastSk && SKILLS[tgt.lastSk]) {
         const km = skillMorphFor(p, SKILLS[tgt.lastSk]);
         if (km && km.resetOnKill && p.cooldowns && p.cooldowns[tgt.lastSk] > 0) {

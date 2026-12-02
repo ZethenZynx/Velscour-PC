@@ -79,6 +79,7 @@ globalThis.document = {
   querySelector: () => null,
   querySelectorAll: () => [],
   addEventListener: () => {},
+  dispatchEvent: () => true,
 };
 globalThis.Image = class Image {
   constructor() { this.style = {}; this.draggable = false; }
@@ -96,6 +97,7 @@ const { newCharData, writeSave, listSaves, migrate } = await import('../../src/g
 const { makeGem, rollItem, GEM_TIERS } = await import('../../src/data/items.js');
 const { Player, addToBag } = await import('../../src/game/player.js');
 const { addToJewelBox, sortJewelBox } = await import('../../src/ui/jewelbox.js');
+const { jewelBoxAccount, saveJewelBoxAccount } = await import('../../src/game/jewelboxstorage.mjs');
 const { socketGem, renderInventory } = await import('../../src/ui/inventory.js');
 const { Vendor, fuseAll, fuseGem } = await import('../../src/ui/vendor.js');
 const { GroundItem } = await import('../../src/game/loot.js');
@@ -141,17 +143,19 @@ G.game = game;
       assert.doesNotThrow(() => renderInventory(body), `Backpack renders at level ${level} in depth ${world.depth}`);
       assert.equal(body.children.length, 1, 'inventory content is attached to the visible panel body');
       const mid = body.children[0].children[0];
-      assert.equal(mid.children[1].children.length, c.bag.length, 'all Backpack slots render');
-      assert.equal(mid.children[4].children.length, c.gemBag.length, 'all Gem Bag slots render');
-      assert.equal(mid.children[1].children[0].children.length, 1, 'existing equipment renders as an item icon');
-      assert.equal(mid.children[4].children[1].children.length, 1, 'existing gems render as item icons');
+      const backpack = mid.children.find((node) => node.children.length === c.bag.length);
+      const gemBag = mid.children.find((node) => node.children.length === c.gemBag.length && node !== backpack);
+      assert.equal(backpack.children.length, c.bag.length, 'all Backpack slots render');
+      assert.equal(gemBag.children.length, c.gemBag.length, 'all Gem Bag slots render');
+      assert.equal(backpack.children[0].children.length, 1, 'existing equipment renders as an item icon');
+      assert.equal(gemBag.children[1].children.length, 1, 'existing gems render as item icons');
     }
   }
   const empty = newCharData('wizard', 'Empty Backpack');
   G.char = empty; G.player = new Player(empty); G.world = { kind: 'dungeon', depth: 14 };
   const emptyBody = document.createElement('div');
   assert.doesNotThrow(() => renderInventory(emptyBody), 'empty inventory renders without requiring item data');
-  assert.equal(emptyBody.children[0].children[0].children[1].children.length, empty.bag.length, 'empty Backpack still shows every slot');
+  assert.equal(emptyBody.children[0].children[0].children.find((node) => node.children.length === empty.bag.length).children.length, empty.bag.length, 'empty Backpack still shows every slot');
   writeSave(c);
   const saved = listSaves().find((hero) => hero.name === c.name);
   assert.ok(saved?.bag[0] && saved.gemBag[1], 'saved equipment and gems remain available to render');
@@ -165,7 +169,7 @@ G.game = game;
   store.clear();
   const c = newCharData('paladin', 'Sir Test');
   assert.equal(c.gemBag.length, GEM_BAG_COLS * GEM_BAG_BASE_ROWS, 'new hero starts with 30-slot gemBag');
-  assert.equal(c.jewelBox.length, 300, 'new hero starts with 300-slot jewelBox');
+  assert.equal(c.jewelBox.length, 0, 'new heroes do not duplicate the account-wide Jewel Box in each character save');
   assert.equal(c.stash.length, 300, 'new hero starts with 300-slot stash');
   assert.equal(c.hearth, 1, 'new hero starts with full Hearthstone');
 
@@ -247,6 +251,7 @@ G.game = game;
   assert.equal(JSON.parse(store.get('velscour_endgame_v1')).marksResetVersion, 2, 'Mark reset is persisted exactly once');
 
   const c = newCharData('paladin', 'Expander');
+  c.endgameHighestUnlockedDepth = 101; // Endgame rewards require this character's own progression, not the account victory flag.
   G.char = c;
   G.world = { kind: 'dungeon', depth: 101 };
   unlockEndgame();
@@ -299,7 +304,7 @@ G.game = game;
   game.awardFloorClear(101);
   assert.equal(marksFree(), m0 + 2, 'an eligible endgame depth clear still grants its direct Mark reward');
   assert.equal(gainMarkXp(markXp(), G.world), 1, 'eligible post-campaign endgame XP can award a Mark');
-  assert.equal(grantMarks(1, 'rift test', { kind: 'dungeon', depth: 100, rift: {} }), 1, 'an unlocked Rift is an eligible endgame activity');
+  assert.equal(grantMarks(1, 'endgame test', { kind: 'dungeon', depth: 100, endgameRun: true }), 1, 'an unlocked timed endgame run is an eligible endgame activity');
   assert.equal(grantMarks(2, 'Unbound test', { kind: 'dungeon', depth: 100, unbound: true }), 2, 'Velscour Unbound is an eligible endgame activity');
   assert.equal(marksFree(), m0 + 6, 'XP and eligible activity rewards share the account-wide Mark wallet');
   G.world = { kind: 'dungeon', depth: 100 };
@@ -312,8 +317,14 @@ G.game = game;
   assert.equal(c.gold, 900000, 'Storage Chest costs 100,000 gold');
   assert.equal(marksFree(), marksBeforeStorage, 'Storage Chest no longer spends Infernal Marks');
 
-  assert.equal(buyJewelBoxRow(c), true);
-  assert.equal(c.jewelBox.length, 310, 'buyJewelBoxRow adds 10 slots');
+  const accountJewelBox = { jewelBox: Array(300).fill(null) };
+  assert.equal(saveJewelBoxAccount(accountJewelBox), true, 'account-wide Jewel Box is initialized');
+  const jewelBoxPurchase = { gold: c.gold, jewelBox: jewelBoxAccount().jewelBox };
+  assert.equal(buyJewelBoxRow(jewelBoxPurchase), true);
+  accountJewelBox.jewelBox = jewelBoxPurchase.jewelBox;
+  assert.equal(saveJewelBoxAccount(accountJewelBox), true);
+  c.gold = jewelBoxPurchase.gold;
+  assert.equal(jewelBoxAccount().jewelBox.length, 310, 'buyJewelBoxRow adds 10 slots to account-wide Jewel Box');
   assert.equal(c.gold, 750000, 'Jewel Box costs 150,000 gold');
   assert.equal(marksFree(), marksBeforeStorage, 'Jewel Box no longer spends Infernal Marks');
 
@@ -414,6 +425,8 @@ G.game = game;
 
   const walkMap = {
     walkable: () => true,
+    circleFree: () => true,
+    findPath: (x1, y1, x2, y2) => [[x1, y1], [x2, y2]],
     randomNear: (x, y) => [x + 1, y],
   };
   const dungeonWorld = { kind: 'dungeon', depth: 17, biome: { id: 'catacombs', name: 'Catacombs' }, map: walkMap, portals: [], creatures: [p] };
@@ -423,8 +436,12 @@ G.game = game;
   let enteredTown = 0, setWorldCalls = 0;
   const origEnterTown = game.enterTown;
   const origSetWorld = game.setWorld;
+  const origPrepareHearthWorld = game.prepareWorldForHearthReturn;
+  const origWarmArt = game.warmArt;
   game.enterTown = () => { enteredTown++; G.world = townWorld; p.x = 20; p.y = 20; };
   game.setWorld = (w, arrive) => { setWorldCalls++; G.world = w; [p.x, p.y] = arrive; };
+  game.prepareWorldForHearthReturn = async () => true;
+  game.warmArt = async () => true;
 
   try {
     assert.equal(hearthReady(), true, 'Hearthstone ready at full charge in dungeon');
@@ -440,6 +457,7 @@ G.game = game;
     // Re-cast and hold still for 1.6s -> teleports to town and opens both portals!
     assert.equal(useHearth(), true);
     hearthTick(1.7);
+    await new Promise((resolve) => setTimeout(resolve, 0)); // town entry and portal placement complete asynchronously
     assert.equal(enteredTown, 1, 'completed channel carries hero to town');
     assert.equal(hearthOf(c), 0, 'completed teleport consumes Hearthstone charge');
     assert.equal(hearthPortalActive(), true, 'two-way Hearthstone portals active');
@@ -447,7 +465,7 @@ G.game = game;
     assert.equal(townWorld.portals.some((q) => q.hearth), true, 'return portal placed in town');
 
     // Step back through town Hearthstone portal -> returns to exact spot and closes both portals!
-    returnFromHearth();
+    await returnFromHearth();
     assert.equal(setWorldCalls, 1, 'returnFromHearth restores cached dungeon world');
     assert.equal(G.world, dungeonWorld);
     assert.equal(p.x, 13.0);
@@ -464,6 +482,8 @@ G.game = game;
   } finally {
     game.enterTown = origEnterTown;
     game.setWorld = origSetWorld;
+    game.prepareWorldForHearthReturn = origPrepareHearthWorld;
+    game.warmArt = origWarmArt;
     closeHearthPortals();
   }
 }
@@ -477,8 +497,11 @@ G.game = game;
   assert.equal(game.maxPortalFloor(c), 43, 'hero who cleared 42 can open up to floor 43');
   c.deepest = 500;
   c.depth = 500;
+  c.endgameHighestUnlockedDepth = 501;
   assert.equal(game.maxPortalFloor(c), 501, 'hero who beat Depth 500 can open Endless Torment Depth 501');
   c.deepest = 515;
+  c.depth = 515;
+  c.endgameHighestUnlockedDepth = 516;
   assert.equal(game.maxPortalFloor(c), 516, 'Endless Torment progression preserved past 500');
 }
 

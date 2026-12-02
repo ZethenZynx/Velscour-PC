@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-02",
+    "title": "Complete the equipment tier and legendary trinket overhaul",
+    "summary": "Use Tier 1–20 profiles for all equipment, add 20 ring and 18 necklace artworks, class-weighted legendary trinkets for all 19 classes, accurate gear comparisons, empty-slot silhouettes, one Enchanter stat, and backup-gated recovery of legacy gear and socket contents."
+  },
+  {
+    "date": "2026-12-02",
     "title": "Make Castle gate objective guardians Unique",
     "summary": "Promote only the Siege Commander and Graveyard Hexer to the existing Unique rank, validate their reachable placements across Castle variants, bind gate completion to stable guardian IDs, and preserve gate and guardian state when restoring the same encounter."
   },

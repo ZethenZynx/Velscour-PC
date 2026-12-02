@@ -18,6 +18,7 @@ import { drawSun, drawMoon, drawBlackHole, drawChartStar } from '../gfx/cosmos.j
 import { slimeIconParts } from '../gfx/slimeart.js';
 import { GAME_BUILD_ID } from '../data/build-version.js';
 import { equipmentTierOf } from '../data/items.js';
+import { equipmentArtworkRecord } from '../data/equipment-artwork.mjs';
 
 const cache = new Map();
 const urlCache = new Map();
@@ -415,6 +416,8 @@ export function talentIconURL(node) {
 
 const itemUrlCache = new Map();
 export function itemIconURL(item) {
+  const registeredEquipmentArtwork = item.type === 'gear' && item.artId ? equipmentArtworkRecord(item.artId) : null;
+  if (registeredEquipmentArtwork) return `${registeredEquipmentArtwork.url}${registeredEquipmentArtwork.url.includes('?') ? '&' : '?'}v=${encodeURIComponent(GAME_BUILD_ID)}`;
   const art = item.art && artIcon(item, 48); // catalog art (null until the class pack has loaded)
   const look = !art && itemLook(item); // gear art of body armor and helmets
   const held = !art && !look && item.type === 'gear' && heldIconKey(item); // the held weapon designs (once their set has loaded)

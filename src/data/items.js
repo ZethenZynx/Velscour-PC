@@ -1,11 +1,12 @@
 // Items, affixes, gems and legendary powers.
 import { rand, randi, pick, weighted, clamp, chance, fmtInt } from '../core/util.js';
 import { rollAugments, RING_NAMES, AUGMENTS, KIND_NAMES } from './rings.js';
-import { SKILLS } from './skills.js';
+import { SKILLS, CLASS_SKILLS } from './skills.js';
 import { CLASSES } from './classes.js';
 import { SHEET_PRICE } from './tabs.js';
 import { CLASS_FOCUS } from './held.js';
 import { MAX_LEVEL, weaponRef } from './depth.js';
+import { EQUIPMENT_PROGRESSION, equipmentProfile, equipmentStatWeight } from './equipment-progression.js';
 
 // The 20 equipment tiers unlock by depth. Each tier has its own drop weight;
 // unlocking a new tier never divides or drains a shared probability pool.
@@ -93,7 +94,11 @@ export const MATERIALS = [
 export const tierOf = (ilvl) => clamp(Math.floor((ilvl - 1) / 10), 0, 9);
 
 export const RING_SLOTS = ['ring1', 'ring2', 'ring3', 'ring4'];
-export const SLOTS = ['weapon', 'offhand', 'head', 'body', 'hands', 'legs', 'feet', ...RING_SLOTS];
+export const TRINKET_SLOTS = ['trinket1', 'trinket2'];
+export const JEWELRY_SLOTS = ['necklace', ...RING_SLOTS];
+export const STANDARD_EQUIPMENT_SLOTS = ['weapon', 'offhand', 'head', 'shoulders', 'body', 'bracers', 'hands', 'belt', 'legs', 'feet'];
+export const EQUIPMENT_SLOT_GRID = ['shoulders', 'head', null, 'necklace', 'weapon', 'body', 'offhand', 'ring1', 'bracers', 'belt', 'cloak', 'ring2', 'hands', 'legs', 'trinket1', 'ring3', null, 'feet', 'trinket2', 'ring4'];
+export const SLOTS = EQUIPMENT_SLOT_GRID.filter(Boolean);
 export const VANITY_SLOTS = ['head', 'body', 'weapon', 'offhand']; // looks only (G.char.vanity): worn over real gear, no stats
 
 /** Base weapon or off-hand family/archetype (e.g. 'sword', 'axe', 'shield', 'drum'). */
@@ -175,7 +180,7 @@ export const shownEquip = (c) => {
   if (v?.offhand && e?.offhand && itemBaseType(v.offhand) === itemBaseType(e.offhand)) res.offhand = v.offhand;
   return res;
 };
-export const SLOT_NAMES = { weapon: 'Weapon', offhand: 'Off-hand', head: 'Head', body: 'Body', hands: 'Hands', legs: 'Legs', feet: 'Feet', ring: 'Ring', ring1: 'Ring', ring2: 'Ring', ring3: 'Ring', ring4: 'Ring' };
+export const SLOT_NAMES = { weapon: 'Weapon', offhand: 'Off-hand', head: 'Helmet', shoulders: 'Shoulders', body: 'Chest', bracers: 'Bracers', hands: 'Gloves', belt: 'Belt', cloak: 'Cloak', legs: 'Legs', feet: 'Boots', necklace: 'Necklace', trinket: 'Trinket', trinket1: 'Trinket', trinket2: 'Trinket', ring: 'Ring', ring1: 'Ring', ring2: 'Ring', ring3: 'Ring', ring4: 'Ring' };
 /** Can item it go in equipment slot `slot`? (A ring fits any of the four ring slots.) */
 export const DUAL_WIELD = new Set(['barbarian', 'rogue']);
 const DUAL_WIELD_OFFHAND = { barbarian: 'axe', rogue: 'dagger' };
@@ -268,9 +273,9 @@ export function smartLootOffhandBase(classId, rng = Math.random) {
   else pool = primary;
   return pickWeightedPool(pool, 1, rng) || primary[0];
 }
-export const fitsSlot = (it, slot, classId = null) => !!it && it.type === 'gear' && !armsReason(classId, it, slot) && (it.slot === slot || (it.slot === 'ring' && RING_SLOTS.includes(slot)) || (DUAL_WIELD.has(classId) && slot === 'offhand' && it.slot === 'weapon'));
+export const fitsSlot = (it, slot, classId = null) => !!it && it.type === 'gear' && !armsReason(classId, it, slot) && (it.slot === slot || (it.slot === 'ring' && RING_SLOTS.includes(slot)) || (it.slot === 'trinket' && TRINKET_SLOTS.includes(slot)) || (DUAL_WIELD.has(classId) && slot === 'offhand' && it.slot === 'weapon'));
 /** The equipment slot an item goes to: its own, or for a ring the first empty ring slot (else the first). */
-export const slotFor = (equip, it, classId = null) => (DUAL_WIELD.has(classId) && it.slot === 'weapon' && equip.weapon && !equip.offhand ? 'offhand' : it.slot !== 'ring' ? it.slot : RING_SLOTS.find((s) => !equip[s]) || RING_SLOTS[0]);
+export const slotFor = (equip, it, classId = null) => (DUAL_WIELD.has(classId) && it.slot === 'weapon' && equip.weapon && !equip.offhand ? 'offhand' : it.slot === 'ring' ? RING_SLOTS.find((s) => !equip[s]) || null : it.slot === 'trinket' ? TRINKET_SLOTS.find((s) => !equip[s]) || null : it.slot);
 
 // Stat requirements for weapons and off-hands: archetype enforcement
 // Strength: blunt weapons (maces, hammers), spears/lances, swords, axes, shields
@@ -380,7 +385,7 @@ export const WEAPONS = {
 export const ACTIVE_WEAPONS = Object.keys(WEAPONS);
 
 export const OFFHANDS = {
-  shield: { names: ['Buckler', 'Kite Shield', 'Tower Shield', 'Aegis', 'Bulwark'], icon: 'shield', armor: 1.1, block: [10, 18], reduce: [2, 4], classes: ['paladin', 'lancer', 'dragoon', 'dragon_knight'] },
+  shield: { names: ['Buckler', 'Kite Shield', 'Tower Shield', 'Aegis', 'Bulwark'], icon: 'shield', armor: 1.22, block: [10, 18], reduce: [2, 4], classes: ['paladin', 'lancer', 'dragoon', 'dragon_knight'] },
   orb: { names: ['Glass Orb', 'Eldritch Orb', 'Phylactery Globe', 'Eye of Night', 'Void Sphere'], icon: 'orb', armor: 0.3, spell: [8, 16], summon: [8, 14], classes: ['necromancer', 'wizard', 'arcane_sorcerer'] },
   tome: { names: ['Primer', 'Grimoire', 'Tome of Embers', 'Codex Arcanum', 'Book of Ages'], icon: 'orb', armor: 0.25, spell: [10, 18], cdr: [4, 8], classes: ['wizard', 'monk'] },
   lantern: { names: ['Tin Lantern', 'Iron Lantern', 'Corpse Lantern', 'Grave Lantern', 'Hollow Moon Lantern'], icon: 'orb', armor: 0.35, spell: [8, 16], leech: [2, 4], classes: ['carrion_witch'] },
@@ -402,11 +407,15 @@ function offhandBase() {
     : chance(0.35) ? 'shield' : pick(ACTIVE_OFFHANDS);
 }
 export const ARMORS = {
-  head: { names: ['Cap', 'Helm', 'Great Helm', 'Winged Helm', 'Crown'], icon: 'helm', armor: 0.6 },
-  body: { names: ['Leather Armor', 'Chain Mail', 'Breastplate', 'Plate Armor', 'Ancient Armor'], icon: 'armor', armor: 1.2 },
-  hands: { names: ['Gloves', 'Bracers', 'Gauntlets', 'War Gauntlets', 'Ogre Gauntlets'], icon: 'gloves', armor: 0.4 },
-  legs: { names: ['Leggings', 'Chain Leggings', 'Greaves', 'Plate Greaves', 'Warlord Greaves'], icon: 'legs', armor: 0.8 },
-  feet: { names: ['Boots', 'Heavy Boots', 'Chain Boots', 'Sabatons', 'War Boots'], icon: 'boots', armor: 0.45 },
+  head: { names: ['Cap', 'Helm', 'Great Helm', 'Winged Helm', 'Crown'], icon: 'helm', armor: 0.67 },
+  shoulders: { names: ['Hide Mantle', 'Iron Pauldrons', 'Steel Mantle', 'Runed Shoulders', 'Abyssal Aegis'], icon: 'shoulders', armor: 0.20 },
+  body: { names: ['Leather Armor', 'Chain Mail', 'Breastplate', 'Plate Armor', 'Ancient Armor'], icon: 'armor', armor: 1.34 },
+  bracers: { names: ['Leather Bracers', 'Iron Vambraces', 'Steel Guards', 'Runed Bracers', 'Abyssal Vambraces'], icon: 'bracers', armor: 0.10 },
+  hands: { names: ['Gloves', 'Bracers', 'Gauntlets', 'War Gauntlets', 'Ogre Gauntlets'], icon: 'gloves', armor: 0.45 },
+  belt: { names: ['Hide Belt', 'Iron Girdle', 'Steel Warbelt', 'Runed Girdle', 'Abyssal Belt'], icon: 'belt', armor: 0.09 },
+  cloak: { names: ['Worn Cloak', 'Reinforced Mantle', 'Shadowed Cloak', 'Runed Mantle', 'Abyssal Shroud'], icon: 'cloak', armor: 0.09 },
+  legs: { names: ['Leggings', 'Chain Leggings', 'Greaves', 'Plate Greaves', 'Warlord Greaves'], icon: 'legs', armor: 0.89 },
+  feet: { names: ['Boots', 'Heavy Boots', 'Chain Boots', 'Sabatons', 'War Boots'], icon: 'boots', armor: 0.51 },
 };
 
 // Affixes. slots: W weapon, O offhand, H head, B body, G hands, L legs, F feet, R ring.
@@ -464,32 +473,113 @@ export const AFFIXES = [
   { s: 'skillTree3', t: '+{v} to {tree3} Skills', pre: 'Adept\'s', min: 1, max: 2, sc: 0, slots: 'WOH', w: 0.25, minPl: 10 },
 ];
 export const AFFIX_BY_STAT = Object.fromEntries(AFFIXES.map((a) => [a.s, a]));
-const SLOT_LETTER = { weapon: 'W', offhand: 'O', head: 'H', body: 'B', hands: 'G', legs: 'L', feet: 'F', ring: 'R' };
+const SLOT_LETTER = { weapon: 'W', offhand: 'O', head: 'H', shoulders: 'S', body: 'B', bracers: 'V', hands: 'G', belt: 'E', cloak: 'C', legs: 'L', feet: 'F', necklace: 'N', ring: 'R', trinket: 'T' };
 
 export const LEGENDARY = {
-  thunder: { name: 'Thunderstruck', desc: 'Hits have a 12% chance to call down a lightning bolt.' },
-  echo: { name: 'Echoing', desc: 'Skills have a {0}% chance to cast twice.', stats: [['echoChance', 20]] },
-  split: { name: 'Splintering', desc: 'Projectiles have a {0}% chance to split into three on their first hit.', stats: [['splitChance', 100]] },
-  vamp: { name: 'Sanguinarch', desc: '+{0}% Life Steal. Kills heal 2% of life.', stats: [['lifeSteal', 6]] },
-  inferno: { name: 'Infernal Path', desc: 'You leave a trail of burning ground.' },
-  bloodbath: { name: 'Bloodbath', desc: 'Enemies you kill explode for 35% of their life.' },
-  frostbite: { name: 'Frostbite', desc: 'Hits chill; 10% chance to freeze solid.' },
-  surge: { name: 'Arcane Surge', desc: '15% chance on cast to refund the mana cost.' },
-  wraith: { name: 'Wraithwalk', desc: '+{0}% movement speed and you pass through monsters.', stats: [['moveSpeed', 25]] },
-  hammer: { name: 'Hammerfall', desc: 'Every 6th hit drops a spinning holy hammer.' },
-  orbit: { name: 'Orbiting Shards', desc: 'Three spectral blades orbit you permanently.' },
-  phoenix: { name: 'Phoenix Heart', desc: 'Once every 90 seconds, survive a killing blow.' },
-  glass: { name: 'Glass Cannon', desc: '+{0}% damage, {1}% life.', stats: [['dmgPct', 60], ['lifePct', -30]] },
-  prism: { name: 'Prismatic', desc: '+1 projectile to all projectile skills.', stats: [['extraProj', 1]] },
-  giant: { name: 'Giant\'s Reach', desc: '+{0}% area of effect.', stats: [['areaPct', 30]] },
-  chain: { name: 'Chain Reaction', desc: 'Chains, bounces and pierces happen 2 extra times.', stats: [['chainPlus', 2], ['pierce', 2]] },
-  nova: { name: 'Nova Heart', desc: '{0}% chance on cast to release a nova of the skill\'s element.', stats: [['novaOnCast', 25]] },
-  greed: { name: 'Midas Touch', desc: '+{0}% gold find. Kills sometimes burst into coins.', stats: [['goldFind', 80]] },
-  berserk: { name: 'Berserker', desc: '+4% damage for every 10% of life missing.' },
-  thorns: { name: 'Iron Maiden', desc: 'Attackers take 150% of the damage they deal.' },
-  legion: { name: 'Legion', desc: 'Your summons deal +{0}% damage and have +{0}% life.', stats: [['summonPct', 60]] },
-  crit: { name: 'Executioner', desc: '+{0}% critical chance and +{1}% critical damage.', stats: [['critChance', 10], ['critDmg', 60]] },
+  thunder: { name: 'Thunderstruck', desc: 'Each equipped copy makes one 12% roll on each player hit; a successful bolt deals 60% of the hit damage.', affected: 'Player hits', stacking: 'Each copy rolls independently, so a second copy can call a second bolt on the same hit. Proc hits cannot recurse.' },
+  echo: { name: 'The Remembering', desc: 'Compatible skills gain +{0}% chance to cast twice.', affected: 'Compatible active skills', stacking: 'Echo chance adds from copies and is subject to the shared 60% echo cap.' , stats: [['echoChance', 20]] },
+  split: { name: 'Splintering', desc: 'Projectiles gain +{0}% chance to split into three on their first hit.', affected: 'Projectile skills', stacking: 'Split chance adds from copies; the resulting projectiles use the normal damage and hit rules.', stats: [['splitChance', 100]] },
+  vamp: { name: 'Crimson Covenant', desc: '+{0}% Life Steal. Each equipped copy also heals 2% of maximum life on a kill.', affected: 'Player damage and kills', stacking: 'Life Steal adds with other sources; each copy adds another 2% maximum-life heal per kill.', stats: [['lifeSteal', 6]] },
+  inferno: { name: 'Infernal Path', desc: 'While moving, leave burning ground that deals 30% of your base skill damage every 0.5 seconds for 2 seconds.', affected: 'Player movement', stacking: 'Trail damage scales linearly with copies; each trail keeps its normal tick interval.' },
+  bloodbath: { name: 'Bloodbath', desc: 'Enemies you kill erupt nearby for 35% of their maximum life per equipped copy.', affected: 'Player kills', stacking: 'A kill creates one explosion; each copy adds 35% maximum-life damage to that explosion.' },
+  frostbite: { name: 'Frostbite', desc: 'Hits chill enemies by 30% for 2.2 seconds. Each copy has a 10% chance to freeze eligible non-boss enemies for 1.4 seconds.', affected: 'Player hits', stacking: 'Each copy makes an independent 10% freeze roll, up to a 50% combined chance.' },
+  surge: { name: 'Arcane Surge', desc: 'Casting has a 15% chance to refund the skill’s mana cost.', affected: 'Player skill casts', stacking: 'Each copy makes an independent 15% refund roll; combined chance is 1 − 0.85^copies.' },
+  wraith: { name: 'Wraithwalk', desc: '+{0}% movement speed.', affected: 'Player movement', stacking: 'Movement speed adds from copies. Monster phasing is not granted by this equipment power.', stats: [['moveSpeed', 25]] },
+  hammer: { name: 'Hammerfall', desc: 'Every sixth player hit calls a spinning holy hammer that deals 50–70% of the hit damage.', affected: 'Player hits', stacking: 'Each copy adds one hammer to the same sixth-hit trigger.' },
+  orbit: { name: 'Orbiting Shards', desc: 'Three spectral blades orbit you permanently, each dealing 40% of your base skill damage on contact.', affected: 'Player orbiting attack', stacking: 'Each copy adds three blades; orbit damage and collision are handled by the normal hazard system.' },
+  phoenix: { name: 'Phoenix Heart', desc: 'Survive a killing blow and return with 50% life; the recovery is 90 seconds.', affected: 'Player fatal damage', stacking: 'Each additional copy grants one extra revival before the shared 90-second recovery.' },
+  glass: { name: 'Glass Cannon', desc: '+{0}% damage and {1}% maximum life.', affected: 'Player damage and maximum life', stacking: 'Both modifiers add from copies and remain subject to the game’s normal stat calculations.', stats: [['dmgPct', 60], ['lifePct', -30]] },
+  prism: { name: 'Prismatic', desc: '+1 projectile to eligible projectile skills.', affected: 'Eligible projectile skills', stacking: 'Additional projectile count adds from copies; native projectile patterns are preserved.', stats: [['extraProj', 1]] },
+  giant: { name: 'Giant’s Reach', desc: '+{0}% area of effect.', affected: 'Player abilities with area scaling', stacking: 'Area of effect adds from copies and uses the normal area cap.', stats: [['areaPct', 30]] },
+  chain: { name: 'Chain Reaction', desc: 'Chains, bounces and pierces gain two additional repeats each.', affected: 'Player projectiles and chain effects', stacking: 'Chain, bounce and pierce counts add from copies.', stats: [['chainPlus', 2], ['pierce', 2]] },
+  nova: { name: 'Nova Heart', desc: '{0}% chance on cast to release a nova matching the skill’s element for 50% of its base damage.', affected: 'Player skill casts', stacking: 'Nova chance adds from copies and is evaluated once per cast.', stats: [['novaOnCast', 25]] },
+  greed: { name: 'Midas Touch', desc: '+{0}% gold find. Each kill has a 15% chance to burst into four gold piles per copy.', affected: 'Player gold rewards and kills', stacking: 'Gold Find adds from copies; each copy makes an independent coin-burst roll per kill.', stats: [['goldFind', 80]] },
+  berserk: { name: 'Berserker', desc: 'Gain 4% damage for every 10% of life missing.', affected: 'Player outgoing damage', stacking: 'The missing-life damage bonus stacks linearly across copies.' },
+  thorns: { name: 'Iron Maiden', desc: 'Attackers take 150% of the damage they deal to you.', affected: 'Player damage reflection', stacking: 'Each copy adds another 150% reflection; the reflected hit cannot recursively reflect.' },
+  legion: { name: 'Legion', desc: 'Your summons gain +{0}% damage and life.', affected: 'Player-owned summons', stacking: 'Summon damage and life modifiers add from copies.', stats: [['summonPct', 60]] },
+  crit: { name: 'Executioner', desc: '+{0}% critical chance and +{1}% critical damage.', affected: 'Player critical strikes', stacking: 'Both stats add from copies and retain the normal critical chance cap.', stats: [['critChance', 10], ['critDmg', 60]] },
 };
+
+// Each class receives one class-wide relic and one spell-bound relic. Spell
+// powers are keyed to real skill IDs and are applied only by matching hits.
+const CLASS_RELICS = {
+  paladin: ['The Oath of Dawn', 'A consecrated vow hardens the bearer by {0}%.', 'armorPct', 20, 'armor'],
+  ranger: ['The Green Hunt', 'The old forest grants {0}% critical chance.', 'critChance', 8, 'percent'],
+  wizard: ['The Ember Thesis', 'A forbidden theorem grants {0}% cast speed.', 'castSpeed', 20, 'percent'],
+  necromancer: ['The Bone Testament', 'A death-bound covenant grants summons {0}% damage and life.', 'summonPct', 24, 'percent'],
+  barbarian: ['The Red Howl', 'Battle fury grants {0}% damage.', 'dmgPct', 22, 'percent'],
+  dragoon: ['The Wyrm’s Accord', 'Draconic blood grants {0}% damage against bosses.', 'bossDmg', 20, 'percent'],
+  totem_master: ['The Ancestor’s Pact', 'The ancestors grant summons {0}% damage and life.', 'summonPct', 24, 'percent'],
+  death_knight: ['The Gravebound Crown', 'A buried king’s malice grants {0}% life steal.', 'lifeSteal', 12, 'percent'],
+  arcane_sorcerer: ['The Astral Meridian', 'A measured constellation grants {0}% cooldown reduction.', 'cdr', 14, 'percent'],
+  carrion_witch: ['The Mire Matron’s Seal', 'The carrion court expands hostile area effects by {0}%.', 'areaPct', 22, 'percent'],
+  bard: ['The Last Refrain', 'An ancient melody grants {0}% echo chance.', 'echoChance', 18, 'percent'],
+  slime_lord: ['The Crown of the Deep Pool', 'The primordial ooze grants {0}% maximum life.', 'lifePct', 18, 'percent'],
+  boomerang_knight: ['The Returning Oath', 'Every returning arc grants {0} additional projectile.', 'extraProj', 1, 'whole'],
+  lancer: ['The Unbroken Pennon', 'A veteran’s standard grants {0}% critical damage.', 'critDmg', 36, 'percent'],
+  dragon_knight: ['The Scale Sovereign', 'An elder wyrm’s scale grants {0}% damage.', 'dmgPct', 22, 'percent'],
+  gunner: ['The Last Cartridge', 'A gunsmith’s impossible round grants {0} additional projectile.', 'extraProj', 1, 'whole'],
+  monk: ['The Still Thunder', 'Perfect stillness grants {0}% attack speed.', 'atkSpeed', 20, 'percent'],
+  rogue: ['The Veiled Promise', 'A secret oath grants {0}% critical chance.', 'critChance', 8, 'percent'],
+  ninja: ['The Moonless Vow', 'The hidden path grants {0}% movement speed.', 'moveSpeed', 16, 'percent'],
+};
+const CLASS_RELIC_ART_THEMES = {
+  paladin:'sacred-relics', ranger:'martial-natural-charms', wizard:'magical-artifacts', necromancer:'dark-relics',
+  barbarian:'martial-natural-charms', dragoon:'martial-natural-charms', totem_master:'sacred-relics', death_knight:'dark-relics',
+  arcane_sorcerer:'magical-artifacts', carrion_witch:'dark-relics', bard:'magical-artifacts', slime_lord:'magical-artifacts',
+  boomerang_knight:'martial-natural-charms', lancer:'martial-natural-charms', dragon_knight:'dark-relics', gunner:'martial-natural-charms',
+  monk:'sacred-relics', rogue:'dark-relics', ninja:'martial-natural-charms',
+};
+const SPELL_RELIC_NAMES = {
+  paladin:'The Sunlit Benediction', ranger:'The Briarstring', wizard:'The Cinder Script', necromancer:'The Ossuary Needle',
+  barbarian:'The Split-Anvil Rune', dragoon:'The Wyrmfang Etching', totem_master:'The Ancestor’s Spark', death_knight:'The Rimebound Edge',
+  arcane_sorcerer:'The Falling Star Chart', carrion_witch:'The Rot-Saint’s Phial', bard:'The Shattering Cadence', slime_lord:'The First Drop',
+  boomerang_knight:'The Far Returning Mark', lancer:'The True-Line Sigil', dragon_knight:'The Ember Scale', gunner:'The Deadeye Primer',
+  monk:'The Quiet-Fist Sutra', rogue:'The Red Thread', ninja:'The Crescent Shadow',
+};
+const generatedClassLegendaries = {};
+for (const [classId, [name, desc, stat, value, scaleKind]] of Object.entries(CLASS_RELICS)) {
+  const className = CLASSES[classId]?.name || classId;
+  generatedClassLegendaries[`class_${classId}`] = {
+    name, desc, classId, category:'class', artTheme:CLASS_RELIC_ART_THEMES[classId],
+    affected:`${className} equipment effect`, stacking:'Copies add together; the underlying stat retains its normal cap and combat rules.', stats:[[stat, value]],
+    scaleProfile:scaleKind === 'whole' ? null : { floor:0.1, start:12, full:90 },
+  };
+  const skill = (CLASS_SKILLS[classId] || []).find((entry) => entry.capabilities?.damage);
+  if (!skill) continue;
+  generatedClassLegendaries[`spell_${classId}`] = {
+    name:SPELL_RELIC_NAMES[classId], desc:`${skill.name} deals +{0}% damage.`, classId, skillId:skill.id,
+    category:'spell', artTheme:CLASS_RELIC_ART_THEMES[classId], affected:skill.name,
+    stacking:'Matching powers add together for this skill only. Other skills are unaffected.', stats:[[`skillDamage:${skill.id}`, 25]],
+    scaleProfile:['zone','rain','beam','nova'].includes(skill.kind) ? { floor:0.1, start:18, full:105 } : { floor:0.15, start:10, full:90 },
+  };
+}
+Object.assign(LEGENDARY, generatedClassLegendaries);
+for (const [id, power] of Object.entries(LEGENDARY)) power.category ||= 'universal';
+
+/** Category-weighted roll: catalog size cannot change the 65/25/10 class split. */
+export function legendaryPowerWeights(classId) {
+  if (!CLASSES[classId]) return { class:0, universal:100, other:0 };
+  return { class:65, universal:25, other:10 };
+}
+export function rollLegendaryPower(classId = null) {
+  const validClass = CLASSES[classId] ? classId : null;
+  const weights = legendaryPowerWeights(validClass);
+  const category = weighted(Object.entries(weights).filter(([, weight]) => weight > 0));
+  let pool = Object.entries(LEGENDARY).filter(([, power]) => category === 'class'
+    ? power.classId === validClass
+    : category === 'universal' ? !power.classId : !!power.classId && power.classId !== validClass);
+  if (!pool.length) pool = Object.entries(LEGENDARY).filter(([, power]) => !power.classId);
+  return pick(pool.map(([id]) => id));
+}
+export const TRINKET_ART_THEME = {
+  thunder: 'magical-artifacts', echo: 'magical-artifacts', split: 'martial-natural-charms', vamp: 'dark-relics',
+  inferno: 'martial-natural-charms', bloodbath: 'dark-relics', frostbite: 'magical-artifacts', surge: 'magical-artifacts',
+  wraith: 'dark-relics', hammer: 'sacred-relics', orbit: 'magical-artifacts', phoenix: 'sacred-relics', glass: 'magical-artifacts',
+  prism: 'magical-artifacts', giant: 'sacred-relics', chain: 'martial-natural-charms', nova: 'magical-artifacts', greed: 'sacred-relics',
+  berserk: 'martial-natural-charms', thorns: 'dark-relics', legion: 'dark-relics', crit: 'martial-natural-charms',
+};
+for (const [id, power] of Object.entries(LEGENDARY)) if (power.artTheme) TRINKET_ART_THEME[id] = power.artTheme;
 
 /**
  * A legendary power's strength by the item's power level: its stats (and the numbers in its text) grow from 15% to
@@ -497,16 +587,21 @@ export const LEGENDARY = {
  * beats a level 10 Mythic. Whole-number powers (+1 projectile, +2 chains) don't scale.
  */
 export const legendaryScale = (pl) => clamp((pl - 10) / 80, 0.15, 1);
+export function legendaryPowerScale(power, pl) {
+  const profile = power?.scaleProfile;
+  if (!profile) return legendaryScale(pl);
+  return clamp(profile.floor + (pl - profile.start) * (1 - profile.floor) / Math.max(1, profile.full - profile.start), profile.floor, 1);
+}
 const WHOLE = new Set(['extraProj', 'chainPlus', 'pierce']);
-export function legendaryStats(item) {
+export function legendaryStats(item, classId = null) {
   const L = item.legendary && LEGENDARY[item.legendary];
-  if (!L || !L.stats) return [];
-  const k = legendaryScale(powerLevel(item.ilvl, equipmentTierOf(item)));
+  if (!L || !L.stats || (classId && L.classId && classId !== L.classId)) return [];
+  const k = legendaryPowerScale(L, powerLevel(item.ilvl, equipmentTierOf(item)));
   return L.stats.map(([st, v]) => [st, WHOLE.has(st) ? v : Math.round(v * k)]);
 }
 /** The power's text with its scaled numbers. */
-export function legendaryDesc(item) {
-  const L = LEGENDARY[item.legendary], st = legendaryStats(item);
+export function legendaryDesc(item, classId = null) {
+  const L = LEGENDARY[item.legendary], st = legendaryStats(item, classId);
   return L.desc.replace(/\{(\d)\}/g, (_, i) => st[+i] ? String(st[+i][1]) : '?');
 }
 
@@ -617,7 +712,7 @@ const FIXED = new Set(['skillsAll']);
 /** A rank's multiplier on its stones' base values (1.4 at rank 0 up to 49 at rank 19, like the gem grades). */
 export const sigilMult = (rank) => 1.4 * (1 + 34 * Math.pow(rank / SIGIL_MAX, 1.3));
 /** The slot letter a socket counts as for a Sigil: w(eapon), r(ing) or a(rmor). */
-export const sigilSlot = (slot) => (slot === 'weapon' ? 'w' : slot === 'ring' ? 'r' : 'a');
+export const sigilSlot = (slot) => (slot === 'weapon' ? 'w' : slot === 'ring' || slot === 'necklace' ? 'r' : 'a');
 export function sigilStats(rank, slot) {
   const S = SIGILS[clamp(rank, 0, SIGIL_MAX)];
   if (!slot) return [];
@@ -694,15 +789,20 @@ export function affixValue(a, ilvl, rarity, roll = Math.random()) {
   return a.min >= 1 && a.max <= 2 && a.sc === 0 ? Math.round(base) : Math.max(1, Math.round(v));
 }
 
-/** Roll `count` stat lines onto an item: core lines, or perk lines (perk). */
-function rollAffixes(item, count, perk = false) {
+/** Roll unique core stats or exactly one ordinary jewelry affix. */
+function rollAffixes(item, count, perk = false, kind = 'core') {
   const letter = SLOT_LETTER[item.slot];
   const pl = powerLevel(item.ilvl, equipmentTierOf(item));
-  const pool = AFFIXES.filter((a) => a.slots.includes(letter) && !a.perk === !perk && (a.minPl || 0) <= pl && !item.affixes.some((x) => x.s === a.s));
+  const core = kind === 'core';
+  const pool = AFFIXES.filter((a) => {
+    if ((a.minPl || 0) > pl || !!a.perk !== !!perk || item.affixes.some((x) => x.s === a.s)) return false;
+    if (core) return !perk && (a.s !== 'flatDmg' || item.slot === 'weapon') && item.slot !== 'trinket';
+    return a.slots.includes(letter) || (item.slot === 'necklace' && a.slots.includes('R'));
+  });
   for (let i = 0; i < count && pool.length; i++) {
-    const a = weighted(pool.map((p) => [p, p.w ?? 1]));
+    const a = weighted(pool.map((p) => [p, (p.w ?? 1) * equipmentStatWeight(item.slot, p.s)]));
     pool.splice(pool.indexOf(a), 1);
-    item.affixes.push({ s: a.s, v: affixValue(a, item.ilvl, equipmentTierOf(item)), ...(perk ? { perk: true } : {}) });
+    item.affixes.push({ s: a.s, v: affixValue(a, item.ilvl, equipmentTierOf(item)), ...(perk ? { perk: true } : {}), ...(kind === 'core' ? { core: true } : { regular: true }) });
   }
 }
 
@@ -736,14 +836,20 @@ export const HOLLOW = { weapon: 6, body: 6, offhand: 4, head: 4, legs: 4, hands:
 
 export function rollItem(ilvl, opts = {}) {
   ilvl = Math.max(1, Math.round(ilvl));
-  const slot = opts.slot || pick(['weapon', 'weapon', 'offhand', 'head', 'head', 'body', 'body', 'body', 'hands', 'legs', 'feet', 'ring', 'ring']);
   // Accept the old option keys at this boundary for save/data compatibility;
   // all current production callers use equipmentTier/maxEquipmentTier.
   const maxEquipmentTier = clamp(Math.floor(Number(opts.maxEquipmentTier ?? opts.maxRarity ?? EQUIPMENT_TIERS.length - 1) || 0), 0, EQUIPMENT_TIERS.length - 1);
   const minEquipmentTier = clamp(Math.floor(Number(opts.minEquipmentTier ?? opts.minRarity) || 0), 0, maxEquipmentTier);
   const selectedTier = opts.equipmentTier ?? opts.rarity ?? rollEquipmentTier(opts.mf || 0, opts.bonus || 0, ilvl, maxEquipmentTier, minEquipmentTier, opts.lowerQualityBias ?? 1, opts.tierWeights);
   const equipmentTier = clamp(Math.floor(Number(selectedTier) || 0), minEquipmentTier, maxEquipmentTier);
+  // Select the category after the tier is known so a low-tier roll can never
+  // randomly choose an unavailable trinket and silently lose the drop.
+  const dropSlots = ['weapon','weapon','offhand','head','head','body','body','body','hands','legs','feet','shoulders','bracers','belt','cloak','necklace','ring','ring'];
+  if (equipmentTier >= EQUIPMENT_TIER_5) dropSlots.push('trinket');
+  const slot = opts.slot || pick(dropSlots);
+  if (slot === 'trinket' && equipmentTier < EQUIPMENT_TIER_5) return null;
   const rarity = equipmentTier;
+  const profile = equipmentProfile(slot, equipmentTier);
   // Most items derive material tier from item level. A deliberately supplied
   // tier is used only by Completion Chest reward weighting; combat power and
   // item-level requirements remain based on ilvl.
@@ -753,10 +859,11 @@ export function rollItem(ilvl, opts = {}) {
   const pl = powerLevel(ilvl, equipmentTier);
   // Choose a class-weighted base before class catalog art is selected. Explicit bases
   // (unique/set/quest rewards and class-default stock) remain authoritative.
-  if (slot === 'weapon' && !opts.base && ringCtx.classId) opts = { ...opts, base: smartLootWeaponBase(ringCtx.classId) };
-  if (slot === 'offhand' && !opts.base && ringCtx.classId) opts = { ...opts, base: smartLootOffhandBase(ringCtx.classId) };
+  const generationClassId = opts.classId || ringCtx.classId || null;
+  if (slot === 'weapon' && !opts.base && generationClassId) opts = { ...opts, base: smartLootWeaponBase(generationClassId) };
+  if (slot === 'offhand' && !opts.base && generationClassId) opts = { ...opts, base: smartLootOffhandBase(generationClassId) };
   const item = { uid: newUid(), type: 'gear', slot, equipmentTier, rarity:equipmentTier, ilvl, tier, upg: 0, affixes: [], gems: [], sockets: 0 };
-  const art = opts.generic || slot === 'ring' ? null : classItem(slot, equipmentTier, opts.base);
+  const art = opts.generic || slot === 'ring' || slot === 'necklace' || slot === 'trinket' ? null : classItem(slot, equipmentTier, opts.base);
   if (art) opts = { ...opts, base: art.base };
   if (slot === 'weapon') {
     item.base = opts.base || (ringCtx.classId ? smartLootWeaponBase(ringCtx.classId) : pick(ACTIVE_WEAPONS));
@@ -791,10 +898,13 @@ export function rollItem(ilvl, opts = {}) {
     if (O.atkSpd) item.affixes.push({ s: 'atkSpeed', v: randi(O.atkSpd[0], O.atkSpd[1]), implicit: true });
     if (O.area) item.affixes.push({ s: 'areaPct', v: randi(O.area[0], O.area[1]), implicit: true });
     if (O.leech) item.affixes.push({ s: 'lifeSteal', v: randi(O.leech[0], O.leech[1]), implicit: true });
-  } else if (slot === 'ring') {
+  } else if (slot === 'ring' || slot === 'necklace') {
     item.base = 'ring'; item.icon = 'ring';
-    item.baseName = RING_NAMES[tier];
-    item.aug = rollAugments(rarity, pl, ringCtx.classId, ringCtx.learned || {});
+    item.baseName = slot === 'necklace' ? ['Bone Pendant','Iron Amulet','Silver Locket','Runed Medallion','Abyssal Torque'][Math.min(4, Math.floor(tier / 2))] : RING_NAMES[tier];
+    item.aug = rollAugments(rarity, pl, generationClassId, opts.learnedSkills || ringCtx.learned || {});
+  } else if (slot === 'trinket') {
+    item.base = 'trinket'; item.icon = 'trinket';
+    item.baseName = ['Relic','Idol','Charm','Talisman','Artifact'][Math.min(4, Math.floor(tier / 2))];
   } else {
     item.base = slot;
     const A = ARMORS[slot];
@@ -803,14 +913,18 @@ export function rollItem(ilvl, opts = {}) {
     item.baseName = A.names[Math.min(4, Math.floor(tier / 2))];
   }
   const R = EQUIPMENT_TIERS[equipmentTier];
-  rollAffixes(item, CORE_LINES);
-  rollAffixes(item, R.perks, true);
-  item.maxSockets = slot === 'ring' ? R.ringSockets : rarity === EQUIPMENT_TIER_1 ? HOLLOW[slot] : R.sockets;
-  item.sockets = Math.min(item.maxSockets, chance(0.45) ? randi(0, Math.ceil(item.maxSockets / 2)) : 0);
-  if (rarity >= EQUIPMENT_TIER_5) item.legendary = pick(Object.keys(LEGENDARY));
+  rollAffixes(item, profile.coreStats);
+  if (profile.regularAffixes) rollAffixes(item, profile.regularAffixes, false, 'regular');
+  item.maxSockets = rarity === EQUIPMENT_TIER_1 && HOLLOW[slot] !== undefined ? Math.max(profile.socketCapacity, HOLLOW[slot]) : profile.socketCapacity;
+  if (item.maxSockets <= 1 || !chance(0.45)) item.sockets = 0;
+  else {
+    const candidates = Array.from({ length: item.maxSockets }, (_, n) => [n, Math.pow(0.58, n)]);
+    item.sockets = weighted(candidates);
+  }
+  if (profile.legendaryPowers) item.legendary = rollLegendaryPower(opts.classId || ringCtx.classId || null);
   if (rarity >= EQUIPMENT_TIER_4) item.title = pick(EPIC_A) + pick(EPIC_B);
   if (art) Object.assign(item, { art: art.id, artCls: art.cls, uname: art.name });
-  else if (slot === 'ring') item.rname = ringName(item);
+  else if (slot === 'ring' || slot === 'necklace') item.rname = ringName(item);
   else if (rarity >= EQUIPMENT_TIER_2) {
     const pre = item.affixes.find((a) => !a.implicit && AFFIX_BY_STAT[a.s].pre);
     const suf = item.affixes.find((a) => !a.implicit && AFFIX_BY_STAT[a.s].suf);
@@ -821,6 +935,15 @@ export function rollItem(ilvl, opts = {}) {
   const reqStat = itemReqStat(item);
   if (reqStat) item.reqStat = reqStat;
   if (opts.unid) item.unid = true;
+  const classId = opts.classId || ringCtx.classId || 'universal';
+  const theme = ['cloak', 'necklace', 'trinket'].includes(slot) ? 'universal' : classId;
+  item.artId = opts.artId || (art ? `class:${art.cls}:${art.id}` : slot === 'ring'
+    ? `equipment:ring:tier-${String(equipmentTier + 1).padStart(2, '0')}:v1`
+    : slot === 'necklace'
+      ? `equipment:necklace:material-${tier}:v${tier < 8 ? randi(1, 2) : 1}`
+      : slot === 'trinket'
+    ? `equipment:trinket:${TRINKET_ART_THEME[item.legendary] || 'magical-artifacts'}:v${randi(1, 9)}`
+    : `equipment:${slot}:${theme}:material-${tier}:v${randi(1, 18)}`);
   return item;
 }
 
@@ -854,6 +977,7 @@ export function itemName(item) {
   if (item.type === 'potion') return item.name;
   if (item.type === 'sheet') return sheetName(item);
   if (item.type === 'banner_kit') return item.name || "Lancer's Banner Kit";
+  if (item.type === 'gear' && item.slot === 'trinket' && item.legendary && LEGENDARY[item.legendary]) return `${LEGENDARY[item.legendary].name} ${item.baseName || 'Relic'}${item.upg ? ` +${item.upg}` : ''}`;
   if (item.rname) return item.rname + (item.upg ? ` +${item.upg}` : '');
   if (item.uname) return item.uname + (item.upg ? ` +${item.upg}` : '');
   const base = `${MATERIALS[item.tier].name} ${item.baseName}`;
@@ -863,7 +987,7 @@ export function itemName(item) {
 }
 export function itemBaseLine(item) {
   if (item.type !== 'gear') return '';
-  if (item.slot === 'ring') return item.baseName;
+  if (item.slot === 'ring' || item.slot === 'necklace') return item.baseName;
   return `${MATERIALS[item.tier].name} ${item.baseName}`;
 }
 export function itemColor(item) {
@@ -879,13 +1003,14 @@ export function itemColor(item) {
 export const upgMult = (item) => 1 + (item.upg || 0) * 0.1;
 
 /** All stat contributions of an item as [stat, value] pairs (excluding base dmg/armor). */
-export function itemStats(item) {
+export function itemStats(item, classId = null) {
   const out = [];
   if (item.type !== 'gear') return out;
   const am = 1 + (item.upg || 0) * 0.04;
   for (const a of item.affixes) out.push([a.s, Math.round(a.v * (a.implicit ? 1 : am) * 10) / 10]);
+  for (const a of item.enchant || []) out.push([a.s, Math.round(a.v * am * 10) / 10]);
   for (const g of item.gems) for (const s of gemStats(g.gem, g.tier, item.slot)) out.push(s);
-  for (const s of legendaryStats(item)) out.push(s);
+  for (const s of legendaryStats(item, classId)) out.push(s);
   if (RELIC_HOOK.stats && (item.relic || item.gems.length)) for (const s of RELIC_HOOK.stats(item)) out.push(s);
   return out;
 }
@@ -949,19 +1074,31 @@ export function unsocketCost(item) { return Math.round(50 * Math.pow(1.04, goldL
 
 export function rerollAffixes(item) {
   if (!Array.isArray(item.affixes)) item.affixes = [];
-  const keep = item.affixes.filter((a) => a && a.implicit);
-  const perks = item.affixes.filter((a) => a && a.perk).length;
-  const n = item.affixes.length - keep.length - perks;
-  item.affixes = keep;
-  rollAffixes(item, Math.max(1, n));
-  rollAffixes(item, perks, true);
+  const core = item.affixes.filter((a) => a && a.core);
+  item.affixes = item.affixes.filter((a) => a && !a.core);
+  rollAffixes(item, core.length);
+}
+/** Re-roll the single Enchanter line without changing the item's inherent core stats or jewelry affix. */
+export function rerollEnchanterStat(item) {
+  if (!item || item.type !== 'gear' || item.slot === 'trinket' || !Array.isArray(item.enchant) || !item.enchant.length) return false;
+  const temp = { ...item, affixes: [...(item.affixes || []), ...item.enchant.map((line) => ({ ...line }))] };
+  const before = temp.affixes.length;
+  rollAffixes(temp, 1);
+  if (temp.affixes.length === before) return false;
+  const added = temp.affixes[temp.affixes.length - 1];
+  item.enchant = [{ s: added.s, v: added.v, enchanted: true }];
+  return true;
 }
 export function addAffix(item) {
-  const R = EQUIPMENT_TIERS[equipmentTierOf(item)];
-  if (!Array.isArray(item.affixes)) item.affixes = [];
-  const n = item.affixes.filter((a) => a && !a.implicit).length;
-  if (n >= R.affixes[1] + 1) return false;
-  rollAffixes(item, 1);
+  if (!item || item.type !== 'gear' || item.slot === 'trinket') return false;
+  if (!Array.isArray(item.enchant)) item.enchant = [];
+  if (item.enchant.length >= 1) return false;
+  const temp = { ...item, affixes: [...(item.affixes || [])] };
+  const before = temp.affixes.length;
+  rollAffixes(temp, 1);
+  if (temp.affixes.length === before) return false;
+  const added = temp.affixes[temp.affixes.length - 1];
+  item.enchant.push({ s: added.s, v: added.v, enchanted: true });
   return true;
 }
 

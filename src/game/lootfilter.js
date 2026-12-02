@@ -8,12 +8,13 @@ import { equipmentTierOf } from '../data/items.js';
 export const FILTER_ROWS = [
   { k: 'weapon', name: 'Weapons', test: (it) => it.slot === 'weapon' },
   { k: 'offhand', name: 'Off-hands', test: (it) => it.slot === 'offhand' },
-  { k: 'armor', name: 'Armor (head, body, hands, legs, feet)', test: (it) => it.slot !== 'weapon' && it.slot !== 'offhand' && it.slot !== 'ring' },
-  { k: 'ring', name: 'Rings', test: (it) => it.slot === 'ring' },
+  { k: 'armor', name: 'Armor and clothing', test: (it) => ['head','shoulders','body','bracers','hands','belt','cloak','legs','feet'].includes(it.slot) },
+  { k: 'ring', name: 'Jewelry (necklaces and rings)', test: (it) => it.slot === 'ring' || it.slot === 'necklace' },
+  { k: 'trinket', name: 'Trinkets', test: (it) => it.slot === 'trinket' },
 ];
-export const FILTER_DEFAULT = { on: false, weapon: 0, offhand: 0, armor: 0, ring: 0, gems: 0, upgrades: true, keep: false };
+export const FILTER_DEFAULT = { on: false, weapon: 0, offhand: 0, armor: 0, ring: 0, trinket: 0, gems: 0, upgrades: true, keep: false };
 
-const LABEL_FILTER_DEFAULT = { on: false, weapon: 0, offhand: 0, armor: 0, ring: 0, gems: 0, dynamicPotionLabels: false };
+const LABEL_FILTER_DEFAULT = { on: false, weapon: 0, offhand: 0, armor: 0, ring: 0, trinket: 0, gems: 0, dynamicPotionLabels: false };
 
 function normalizedFilter(target, key, defaults, fallback) {
   let f = target[key];

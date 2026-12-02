@@ -20,7 +20,7 @@ function character() {
     equip: {
       weapon: null, offhand: null, head: gear('head', 10, 100), body: gear('body', 20, 100),
       hands: gear('hands', 20, 150), legs: null, feet: gear('feet', 50, 150),
-      ring1: null, ring2: null, ring3: null, ring4: null,
+      ring1: null, ring2: null, ring3: null, ring4: null, trinket1: null, trinket2: null,
     },
     bag: [],
   };
@@ -216,6 +216,14 @@ test('ring recommendations use all four ring slots and choose the strongest genu
   invalidateEquipmentRecommendations();
   const weaker = inventoryEquipmentRecommendations(c);
   assert.notEqual(weaker.get(0)?.type, 'green', 'a higher item level alone cannot claim a direct/stat upgrade');
+});
+
+test('distinct legendary trinket powers remain unranked instead of being promoted by tier alone', () => {
+  const c = character();
+  c.equip.trinket1 = gear('trinket', 40, 0, { equipmentTier: 8, legendary: 'thunder' });
+  c.equip.trinket2 = gear('trinket', 40, 0, { equipmentTier: 8, legendary: 'phoenix' });
+  c.bag = [gear('trinket', 80, 0, { equipmentTier: 18, legendary: 'orbit' })];
+  assert.equal(inventoryEquipmentRecommendations(c).has(0), false, 'tier alone does not claim a different situational power is better');
 });
 
 test('accessory effectiveness accounts for character-relevant capped stats and skill bonuses', () => {

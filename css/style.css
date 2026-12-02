@@ -563,10 +563,13 @@ body.at-sea #levelup { top: 31%; } /* the Pirate Seas: the top band is the scena
 
 /* inventory */
 .inv-wrap { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
-.paperdoll { display: grid; grid-template-columns: repeat(4, 64px); grid-template-rows: repeat(4, 64px); gap: 6px; position: relative; padding: 6px; background: radial-gradient(#2a1a10, #0d0805); border: 1px solid var(--line); border-radius: 4px; }
+.paperdoll { display: grid; grid-template-columns: repeat(4, 64px); grid-template-rows: repeat(5, 64px); gap: 6px; position: relative; padding: 6px; background: radial-gradient(#2a1a10, #0d0805); border: 1px solid var(--line); border-radius: 4px; }
 .paperdoll .portrait { display: flex; align-items: flex-end; justify-content: center; opacity: .9; pointer-events: none; transform: translateY(8px); }
 .paperdoll .portrait img { max-height: 136px; max-width: 76px; object-fit: contain; filter: drop-shadow(0 0 6px #000); }
 .eslot { position: relative; border: 1px solid #4a3620; background: rgba(0,0,0,.55); border-radius: 3px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.eslot-reserved { visibility: hidden; border: 0; background: transparent; pointer-events: none; }
+.equip-empty-silhouette { position:absolute; inset:2px 2px 12px; display:flex; align-items:center; justify-content:center; color:#c2a77a; opacity:.2; pointer-events:none; }
+.equip-empty-silhouette svg { display:block; width:76%; height:76%; max-width:56px; max-height:56px; filter:drop-shadow(0 1px 2px #000); }
 .eslot .lbl { position: absolute; bottom: 1px; left: 0; right: 0; text-align: center; font-size: 9px; color: #6d5a40; pointer-events: none; text-transform: uppercase; }
 .bag { display: grid; grid-template-columns: repeat(10, 44px); grid-auto-rows: 44px; gap: 3px; }
 .bag-buy { align-self: stretch; margin-top: 4px; width: 100%; }
@@ -1320,7 +1323,7 @@ body.touch.portrait .help-keys { columns: 1; }
 body.touch .stash-panel .stash-grid { grid-template-columns: repeat(6, 36px); max-height: 52vh; }
 body.touch .vendor-panel .vendor-greet { font-size: 12px; margin-bottom: 4px; }
 body.touch .panel { max-width: 100%; }
-body.touch .paperdoll { grid-template-columns: repeat(4, 52px); grid-template-rows: repeat(4, 52px); }
+body.touch .paperdoll { grid-template-columns: repeat(4, 52px); grid-template-rows: repeat(5, 52px); }
 body.touch .vslot { width: 52px; height: 52px; }
 body.touch .tab-slots { grid-template-columns: repeat(5, 40px); gap: 5px; }
 body.touch .tslot { width: 40px; height: 40px; }
@@ -1995,7 +1998,7 @@ body:not(.touch) .inv-wrap.character-view {
 body:not(.touch) .character-panel .inv-equipment { width: 256px; min-width: 0; }
 body:not(.touch) .character-panel .paperdoll {
   grid-template-columns: repeat(4, 52px);
-  grid-template-rows: repeat(4, 52px);
+  grid-template-rows: repeat(5, 52px);
   gap: 6px;
   padding: 8px;
   justify-content: center;
@@ -2057,7 +2060,7 @@ body.touch:not(.portrait) .character-panel .inv-wrap { display: flex; flex-direc
 body.touch:not(.portrait) .character-panel .inv-equipment { width: 100%; display: flex; flex-direction: column; align-items: center; }
 body.touch:not(.portrait) .character-panel .character-card { width: 100%; box-sizing: border-box; }
 body.touch:not(.portrait) .character-panel .panel-body { padding: 8px 10px; }
-body.touch:not(.portrait) .character-panel .paperdoll { grid-template-columns: repeat(4, 42px); grid-template-rows: repeat(4, 42px); gap: 4px; }
+body.touch:not(.portrait) .character-panel .paperdoll { grid-template-columns: repeat(4, 42px); grid-template-rows: repeat(5, 42px); gap: 4px; }
 body.touch:not(.portrait) .character-panel .paperdoll .portrait img { max-height: 98px; max-width: 58px; }
 body.touch:not(.portrait) .character-panel .vanity-row { padding: 4px 6px; gap: 6px; }
 body.touch:not(.portrait) .character-panel .vanity-grid { grid-template-columns: repeat(2, 40px); grid-template-rows: repeat(2, 40px); gap: 4px; }

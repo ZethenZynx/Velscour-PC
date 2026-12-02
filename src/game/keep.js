@@ -431,7 +431,9 @@ export function vaultOffer(c = G.char) {
   while (v.offer.length < s.picks) {
     let equipmentTier = equipmentTierAtIlvl(il, 4);
     if (equipmentTier === 4 && equipmentTierAtIlvl(il, 5) === 5 && Math.random() < VAULT_TIER_6_CHANCE) equipmentTier = 5;
-    const slot = pick(['weapon', 'offhand', 'head', 'body', 'hands', 'legs', 'feet', 'ring']);
+    const options = ['weapon', 'offhand', 'head', 'shoulders', 'body', 'bracers', 'hands', 'belt', 'cloak', 'legs', 'feet', 'necklace', 'ring'];
+    if (equipmentTier >= 4) options.push('trinket');
+    const slot = pick(options);
     v.offer.push(rollItem(il, { slot, equipmentTier }));
   }
   return v.offer;

@@ -1,7 +1,8 @@
 import { CLASSES } from '../data/classes.js';
-import { RING_SLOTS, SLOTS, WEAPONS, canEquipItem, equipmentTierOf, fitsSlot, itemArmor, itemDmg, itemStats } from '../data/items.js';
+import { JEWELRY_SLOTS, RING_SLOTS, TRINKET_SLOTS, SLOTS, WEAPONS, canEquipItem, equipmentTierOf, fitsSlot, itemArmor, itemDmg, itemStats } from '../data/items.js';
 import { COVENANT_BY_ID, PIECE_BY_ID } from '../data/relics.js';
 import { SKILLS } from '../data/skills.js';
+import { AUGMENTS } from '../data/rings.js';
 
 export const EQUIPMENT_RECOMMENDATION_TYPES = Object.freeze({
   purple: 'Class Set', blue: 'Skill Synergy', green: 'Direct Upgrade', yellow: 'Stat Upgrade', orange: 'Progression Upgrade', red: 'Worst Downgrade',
@@ -19,7 +20,7 @@ export function invalidateEquipmentRecommendations() { dirty = true; }
 function itemSnapshot(item) {
   if (!item) return null;
   return [item.type, item.slot, item.base, item.ilvl, equipmentTierOf(item), item.tier, item.req, item.upg, item.armor, item.dmg,
-    item.unid, item.cset, item.relic, item.rid, item.affixes, item.gems, item.aug, item.legendary];
+    item.unid, item.cset, item.relic, item.rid, item.affixes, item.enchant, item.gems, item.aug, item.legendary, item.artId];
 }
 
 function stateSignature(character, categories) {
@@ -40,9 +41,9 @@ function weaponDps(item) {
   return ((damage[0] + damage[1]) / 2) * speed * (1 + attackSpeed / 100);
 }
 
-function isRing(item) { return item?.slot === 'ring'; }
+function isAccessory(item) { return item?.slot === 'ring' || item?.slot === 'necklace' || item?.slot === 'trinket'; }
 
-function equipmentGroup(slot) { return RING_SLOTS.includes(slot) ? 'rings' : slot; }
+function equipmentGroup(slot) { return RING_SLOTS.includes(slot) ? 'rings' : JEWELRY_SLOTS.includes(slot) ? 'necklace' : TRINKET_SLOTS.includes(slot) ? 'trinkets' : slot; }
 function equipmentTier(item) { return equipmentTierOf(item); }
 
 // Accessory value is a marginal utility over the character's actual equipped
@@ -57,7 +58,7 @@ function accessoryUtility(character, replacementSlot, replacementItem) {
     if (!item) continue;
     equippedArmor += itemArmor(item);
     let pairs = [];
-    try { pairs = itemStats(item); } catch { /* tolerate older partial item records */ }
+    try { pairs = itemStats(item, character.classId); } catch { /* tolerate older partial item records */ }
     for (const [key, value] of pairs) values[key] = (values[key] || 0) + (Number(value) || 0);
   }
   const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
@@ -104,6 +105,8 @@ function accessoryUtility(character, replacementSlot, replacementItem) {
   const weapon = replacementSlot === 'weapon' ? replacementItem : character.equip?.weapon;
   const weaponFlatPct = weapon ? ((values.flatDmg || 0) * (Number(WEAPONS[weapon.base]?.spd) || 1) / Math.max(1, weaponDps(weapon))) * 100 : 0;
   add('damage', (values.dmgPct || 0) * 0.35 + (elementKey ? (values[elementKey] || 0) * 0.25 : (values.physPct || 0) * 0.25) + weaponFlatPct, 1.15, 100);
+  const learnedSpellPower = learnedSkills.reduce((best, skill) => Math.max(best, Number(values[`skillDamage:${skill.id}`]) || 0), 0);
+  score += learnedSpellPower / 100 * 0.35; // Spell-bound trinkets matter only for skills the character has learned.
   add('critical', crit + ((values.critDmg || 0) + critOverflow) * 0.35, 0.8, 100);
   add('attackSpeed', attackSpeed, 0.85, 100);
   add('castSpeed', castSpeed, learned.length ? 0.9 : 0.25, 100);
@@ -126,8 +129,24 @@ function accessoryUtility(character, replacementSlot, replacementItem) {
   add('projectile', ((values.extraProj || 0) * 12 + (values.pierce || 0) * 8 + (values.chainPlus || 0) * 8 + (values.splitChance || 0) * 0.12 + (values.echoChance || 0) * 0.12 + (values.projSpeed || 0) * 0.25) * (projectileSkills ? 1 : 0.3), 0.5, 100);
   add('thorns', values.thorns || 0, 0.25, Math.max(10, Number(character.level) * 0.2));
   add('skillRanks', (values.skillsAll || 0) * Math.min(3, learned.length) + [0, 1, 2, 3].reduce((sum, i) => sum + (values[`skillTree${i}`] || 0) * learnedTreeCount(i), 0), 0.55, Math.max(1, learned.length * 3));
+  const augments = replacementItem?.aug || [];
+  for (const augment of augments) {
+    if (!augment || !AUGMENTS[augment.id]) continue;
+    const targets = augment.sk
+      ? Number(learned.includes(augment.sk) || Number(character.skills?.[augment.sk]) > 0) * (assignedAugmentSkill(character, augment.sk) ? 1.5 : 1)
+      : augment.kind
+        ? Math.min(3, learnedSkills.filter((skill) => skill.kind === augment.kind).length)
+        : 0;
+    if (!targets) continue;
+    const hitShare = Number(AUGMENTS[augment.id].hit?.(Number(augment.pow) || 1)?.[0]) || 0;
+    // Skill changes are situational. Include their real learned/assigned targets
+    // as a modest comparison term without treating every augment as raw damage.
+    score += targets * (0.12 + Math.min(0.8, hitShare) * 0.3 + (augment.id === 'colossus' && learnedSkills.some((skill) => skill.kind === 'summon') ? 0.2 : 0));
+  }
   return score;
 }
+
+function assignedAugmentSkill(character, skillId) { return (character.bar || []).includes(skillId); }
 
 function primaryValue(item) {
   if (Array.isArray(item?.dmg)) return { kind: 'damage', value: weaponDps(item) };
@@ -143,11 +162,15 @@ function bestOpportunity(character, item, slots) {
   let best = null;
   for (const slot of slots) {
     const equipped = character.equip?.[slot] || null;
+    // Distinct legendary trinket powers are build choices, not a universal
+    // ranking. Keep the recommendation neutral when replacing one with another
+    // instead of letting tier or raw-stat arithmetic declare a winner.
+    if (item.slot === 'trinket' && equipped?.legendary && item.legendary !== equipped.legendary) continue;
     const ilvl = Math.max(0, Number(item.ilvl) || 0);
     const oldIlvl = Math.max(0, Number(equipped?.ilvl) || 0);
     const tier = equipmentTier(item);
     const oldTier = equipmentTier(equipped);
-    const accessory = isRing(item);
+    const accessory = isAccessory(item);
     const current = accessory ? { kind: 'effectiveness', value: accessoryUtility(character, slot, equipped || null) } : (equipped ? primaryValue(equipped) : null);
     const candidate = accessory ? { kind: 'effectiveness', value: accessoryUtility(character, slot, item) } : primaryValue(item);
     let type = null, score = 0;
@@ -234,7 +257,7 @@ function skillReason(synergy) {
 
 function progressionContext(character, item, opportunity, slots) {
   let slot = opportunity?.slot || null;
-  if (!slot && isRing(item)) {
+  if (!slot && isAccessory(item)) {
     const occupied = slots.filter((candidate) => character.equip?.[candidate]);
     if (occupied.length) slot = occupied.sort((a, b) => accessoryUtility(character, a, character.equip[a]) - accessoryUtility(character, b, character.equip[b]))[0];
   }
@@ -268,7 +291,7 @@ function worstDowngradeComparison(character, item, slots, synergy, setMatch) {
   if (synergy || setMatch) return null;
   const choices = slots.map((slot) => {
     const equipped = character.equip?.[slot] || null;
-    const accessory = isRing(item);
+    const accessory = isAccessory(item);
     const current = accessory ? (equipped ? { kind: 'effectiveness', value: accessoryUtility(character, slot, equipped) } : null) : (equipped ? primaryValue(equipped) : null);
     const candidate = accessory ? { kind: 'effectiveness', value: accessoryUtility(character, slot, item) } : primaryValue(item);
     if (!equipped || !current || !candidate || current.kind !== candidate.kind) return null;

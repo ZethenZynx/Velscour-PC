@@ -11,7 +11,7 @@ import { noteFind } from '../game/reliquary.js';
 import { recordLegacyEvent } from '../game/legacy.mjs';
 import {
   rollItem, rollGem, rollEquipmentTier, makeGem, itemValue, itemSellValue, itemName, itemColor, upgradeCost, socketCost, enchantCost, unsocketCost,
-  rerollAffixes, addAffix, EQUIPMENT_TIERS, equipmentTierAtIlvl, equipmentTierAtDepth, POTION_PRICE, POTION_INFO, GEMS, gemName, SLOT_NAMES, WEAPONS, MAX_GEM_TIER, gemFuseCost, gemRefineCost, slotFor, gemMaxTier, sigilFuseCost, equipmentTierOf,
+  rerollEnchanterStat, addAffix, EQUIPMENT_TIERS, equipmentTierAtIlvl, equipmentTierAtDepth, POTION_PRICE, POTION_INFO, GEMS, gemName, SLOT_NAMES, WEAPONS, MAX_GEM_TIER, gemFuseCost, gemRefineCost, slotFor, gemMaxTier, sigilFuseCost, equipmentTierOf,
 } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { potionIcon } from '../core/assets.js';
@@ -46,12 +46,16 @@ export const Vendor = {
       weapons.push(rollItem(Math.max(1, lvl + randi(-2, 0)), { slot, equipmentTier: equipmentTierAtIlvl(lvl, shopRarity()), base: base && (slot === 'weapon' ? WEAPONS[base] && base : base) }));
     }
     const armor = [];
-    for (let i = 0; i < 18; i++) armor.push(rollItem(Math.max(1, lvl + randi(-2, 0)), { slot: ['head', 'body', 'hands', 'legs', 'feet', 'offhand'][i % 6], equipmentTier: equipmentTierAtIlvl(lvl, shopRarity()), base: i % 6 === 5 ? 'shield' : undefined }));
+    const armorSlots = ['head', 'shoulders', 'body', 'bracers', 'hands', 'belt', 'cloak', 'legs', 'feet'];
+    for (let i = 0; i < 18; i++) armor.push(rollItem(Math.max(1, lvl + randi(-2, 0)), { slot: armorSlots[i % armorSlots.length], equipmentTier: equipmentTierAtIlvl(lvl, shopRarity()) }));
     const gems = [];
     for (let i = 0; i < 14; i++) gems.push(rollGem(Math.max(1, Math.max(c.level, depthLevel(c.depth || 1)) - 5)));
     const rings = [];
-    for (let i = 0; i < 10; i++) rings.push(rollItem(Math.max(1, lvl + randi(-2, 0)), { slot: 'ring', equipmentTier: equipmentTierAtIlvl(lvl, Math.max(1, shopRarity())) }));
-    this.stock = { weapons, armor, gems, rings };
+    for (let i = 0; i < 8; i++) rings.push(rollItem(Math.max(1, lvl + randi(-2, 0)), { slot: 'ring', equipmentTier: equipmentTierAtIlvl(lvl, Math.max(1, shopRarity())) }));
+    for (let i = 0; i < 2; i++) rings.push(rollItem(Math.max(1, lvl + randi(-2, 0)), { slot: 'necklace', equipmentTier: equipmentTierAtIlvl(lvl, Math.max(1, shopRarity())) }));
+    const trinkets = [];
+    if (qualityCap >= 4) for (let i = 0; i < 2; i++) trinkets.push(rollItem(Math.max(1, lvl + randi(-2, 0)), { slot: 'trinket', equipmentTier: Math.max(4, equipmentTierAtIlvl(lvl, Math.max(4, shopRarity()))) }));
+    this.stock = { weapons, armor, gems, rings: [...rings, ...trinkets], trinkets };
   },
 
   open(vid) {
@@ -385,11 +389,13 @@ export const Vendor = {
         else btn(`Upgrade to +${(it.upg || 0) + 1}`, upgradeCost(it), true, () => { it.upg = (it.upg || 0) + 1; keepUpgrade(); sfx('thud'); UI.log(`${escapeHtml(itemName(it))} upgraded!`, '#ffd34a'); });
         box.appendChild(el('div', 'dim', 'Each upgrade: +10% base damage/armor and +4% to affix values.'));
       } else if (kind === 'enchant') {
-        const affs = Array.isArray(it.affixes) ? it.affixes : (it.affixes = []);
-        btn('Reroll all affixes', enchantCost(it, false), affs.some((a) => !a.implicit), () => { rerollAffixes(it); sfx('arcane'); });
-        const n = affs.filter((a) => !a.implicit).length;
-        btn('Add an affix', enchantCost(it, true), n < EQUIPMENT_TIERS[equipmentTierOf(it)].affixes[1] + 1, () => { if (addAffix(it)) sfx('arcane'); });
-        box.appendChild(el('div', 'dim', `Max affixes for ${EQUIPMENT_TIERS[equipmentTierOf(it)].name}: ${EQUIPMENT_TIERS[equipmentTierOf(it)].affixes[1] + 1}.`));
+        if (it.slot === 'trinket') box.appendChild(el('div', 'dim', 'Trinkets cannot receive Enchanter stats.'));
+        else {
+          if (!Array.isArray(it.enchant)) it.enchant = [];
+          btn('Reroll Enchanter stat', enchantCost(it, false), it.enchant.length === 1, () => { if (rerollEnchanterStat(it)) sfx('arcane'); });
+          btn('Add Enchanter stat', enchantCost(it, true), it.enchant.length === 0, () => { if (addAffix(it)) sfx('arcane'); });
+          box.appendChild(el('div', 'dim', 'Each eligible item supports one additional Enchanter stat. Inherent stats, jewelry affixes, augments, and legendary powers are not rerolled here.'));
+        }
       } else if (kind === 'socket') {
         btn(`Add socket (${it.sockets}/${it.maxSockets})`, socketCost(it), it.sockets < it.maxSockets, () => { it.sockets++; sfx('thud'); });
         btn('Remove all gems', unsocketCost(it), it.gems.length > 0, () => {
@@ -411,7 +417,8 @@ export const Vendor = {
     body.appendChild(el('div', 'dim', 'The odds favor Fortunato. Gambled gear follows your depth’s tier limit, with only a 5% chance to reach one tier higher.'));
     const grid = el('div', 'row');
     grid.style.marginTop = '8px';
-    for (const slot of ['weapon', 'offhand', 'head', 'body', 'hands', 'legs', 'feet', 'ring', 'gem']) {
+    const gambleSlots = ['weapon', 'offhand', 'head', 'shoulders', 'body', 'bracers', 'hands', 'belt', 'cloak', 'legs', 'feet', 'necklace', 'ring', ...(equipmentTierAtDepth(c.depth || 1) >= 4 ? ['trinket'] : []), 'gem'];
+    for (const slot of gambleSlots) {
       const b = el('button', 'btn small', `${slot === 'gem' ? 'Mystery Gem' : SLOT_NAMES[slot]}<br><span class="gold-text">${fmtInt(slot === 'gem' ? Math.round(price * 0.6) : price)}g</span>`);
       const cost = buyPrice(slot === 'gem' ? Math.round(basePrice * 0.6) : basePrice);
       b.disabled = c.gold < cost;
@@ -422,6 +429,7 @@ export const Vendor = {
             slot,
             mf: G.player.st.magicFind + 120,
             bonus: 0.5,
+            minEquipmentTier: slot === 'trinket' ? 4 : 0,
             maxEquipmentTier: Math.min(equipmentTierAtDepth(c.depth || 1) + (chance(0.05) ? 1 : 0), EQUIPMENT_TIERS.length - 1),
           });
         if (!addToBag(c, it)) { UI.log('Inventory full.', '#ff8080'); sfx('error'); return; }

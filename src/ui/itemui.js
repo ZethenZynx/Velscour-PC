@@ -134,7 +134,8 @@ export function itemTooltip(item, opts = {}) {
         h += `<div style="color:${meets ? '#a8977c' : '#ff5050'}">Requires ${reqStat.val} ${STAT_NAMES[reqStat.stat]}${!meets && p ? ` (${cur}/${reqStat.val})` : ''}</div>`;
       }
       h += '<div class="tt-sep"></div>';
-      for (const a of item.affixes) h += `<div class="tt-line" style="color:${a.implicit ? '#d8d0c0' : a.perk ? '#d8c078' : '#8fb4ff'}">${escapeHtml(label(a.s, a.v, trees))}</div>`;
+      for (const a of item.affixes || []) h += `<div class="tt-line" style="color:${a.implicit ? '#d8d0c0' : a.perk ? '#d8c078' : '#8fb4ff'}">${escapeHtml(label(a.s, a.v, trees))}</div>`;
+      for (const a of item.enchant || []) h += `<div class="tt-line" style="color:#d4a9ff">Enchanter: ${escapeHtml(label(a.s, a.v, trees))}</div>`;
       if (item.aug) for (const a of item.aug) {
         const A = AUGMENTS[a.id], col = elem(A.el).glow, has = !a.sk || (p && p.char.skills[a.sk]);
         h += `<div class="tt-aug" style="border-left:3px solid ${col};padding-left:6px;margin:4px 0"><b style="color:${col}">${A.name}</b> <span class="dim">· ${escapeHtml(augTarget(a))}${has ? '' : ' (not learned)'}</span><div style="color:#e8d8b8;font-size:12px">${escapeHtml(A.desc(a.pow))}</div>${augDamage(p, a, A)}</div>`;
@@ -142,7 +143,7 @@ export function itemTooltip(item, opts = {}) {
       for (const [sourceIndex, augment] of (item.aug || []).entries()) {
         if (augment.id === 'colossus') h += `<div class="dim">This item (iLvl ${Number(item.ilvl) || 1}) adds ${(colossusDamagePercent(item.ilvl) * 100).toFixed(1)}% summon damage; Colossus damage bonuses cap at 25% combined.</div>`;
         if (augment.id === 'multiply' && p?.summonTargetForAugment) {
-          const equippedSlot = RING_SLOTS.find((slot) => p.char.equip?.[slot] === item || (item.uid && p.char.equip?.[slot]?.uid === item.uid));
+          const equippedSlot = [...RING_SLOTS, 'necklace'].find((slot) => p.char.equip?.[slot] === item || (item.uid && p.char.equip?.[slot]?.uid === item.uid));
           const equippedAug = equippedSlot && p.augs?.find((entry) => entry.sourceSlot === equippedSlot && entry.sourceIndex === sourceIndex);
           const target = equippedAug && p.summonTargetForAugment(equippedAug);
           if (target) h += `<div class="dim">This affix grants +1 maximum capacity to ${escapeHtml(target)} only.</div>`;
@@ -150,7 +151,7 @@ export function itemTooltip(item, opts = {}) {
       }
       if (item.legendary) {
         const L = LEGENDARY[item.legendary];
-        h += `<div class="tt-leg"><b>${L.name}:</b> ${escapeHtml(legendaryDesc(item))}</div>`;
+        h += `<div class="tt-leg"><b>${escapeHtml(L.name)}:</b> ${escapeHtml(legendaryDesc(item, p?.classId || null))}${L.classId && CLASSES[L.classId] ? `<div class="dim">Requires ${escapeHtml(CLASSES[L.classId].name)}</div>` : ''}${L.affected ? `<div class="dim">Affects: ${escapeHtml(L.affected)}</div>` : ''}${L.stacking ? `<div class="dim">Stacking: ${escapeHtml(L.stacking)}</div>` : ''}</div>`;
       }
       h += relicLines(item, trees);
       if (item.maxSockets) {
@@ -185,26 +186,34 @@ export function itemGearTip(item, opts = {}) {
   if (!item) return { html: '' };
   const c = G.char;
   const canCompare = item.type === 'gear' && !item.unid;
-  const equippedSlot = canCompare && item.slot === 'ring' && c?.equip
-    ? RING_SLOTS.find((slot) => c.equip[slot])
-    : canCompare && item.slot && c?.equip
-      ? slotFor(c.equip, item, c.classId)
-      : null;
-  const equipped = equippedSlot ? c.equip[equippedSlot] : null;
+  const multiSlots = item.slot === 'ring' ? RING_SLOTS : item.slot === 'trinket' ? ['trinket1', 'trinket2'] : null;
+  const equippedSlot = canCompare && item.slot && c?.equip && !multiSlots ? slotFor(c.equip, item, c.classId) : null;
+  const compareSlots = multiSlots && c?.equip ? multiSlots.filter((slot) => c.equip[slot]) : null;
+  const equipped = compareSlots ? compareSlots.map((slot) => c.equip[slot]) : equippedSlot ? c.equip[equippedSlot] : null;
   const compare = opts.compare !== undefined ? opts.compare : equipped;
   const tooltipOpts = { ...opts };
   delete tooltipOpts.compare;
+  if (opts.compare === undefined && compareSlots) tooltipOpts.compareSlots = compareSlots;
   return {
-    html: itemTooltip(item, { ...tooltipOpts, compare }) + (compare && compare !== item && compare.type === 'gear'
+    html: itemTooltip(item, { ...tooltipOpts, compare }) + (compare && (Array.isArray(compare) ? compare.length : compare.type === 'gear')
       ? '<div class="tt-compare-hint">Hold Shift to compare equipped gear</div>'
       : ''),
-    compareHtml: compare && compare !== item && compare.type === 'gear'
-      ? `<div class="tt-compare-heading">Currently Equipped</div>${itemTooltip(compare)}`
+    compareHtml: compare && (Array.isArray(compare) ? compare.length : compare.type === 'gear')
+      ? `<div class="tt-compare-heading">Currently Equipped${Array.isArray(compare) ? ` (${compare.length} compatible items)` : ''}</div>${(Array.isArray(compare) ? compare : [compare]).filter((equippedItem) => equippedItem && equippedItem !== item).map((equippedItem, index) => { const slot = tooltipOpts.compareSlots?.[index]; const label = slot?.startsWith('ring') ? `Ring ${slot.slice(4)}` : slot?.startsWith('trinket') ? `Trinket ${slot.slice(-1)}` : item.slot === 'ring' ? `Ring ${index + 1}` : `Trinket ${index + 1}`; return `<section class="tt-compare-item"><b>${Array.isArray(compare) ? `${label} - ` : ''}${escapeHtml(itemName(equippedItem))}</b>${itemTooltip(equippedItem)}</section>`; }).join('')}`
       : '',
   };
 }
 
 function cmp(other, item, kind) {
+  if (Array.isArray(other)) {
+    const score = (candidate) => {
+      if (!candidate) return Infinity;
+      const stats = itemStats(candidate, G.char?.classId || null);
+      const statScore = stats.reduce((sum, [stat, value]) => sum + Number(value || 0) * (['dmgPct','lifePct','armorPct','critChance','critDmg','skillsAll'].includes(stat) ? 8 : 1), 0);
+      return statScore + itemArmor(candidate) + (candidate.dmg ? (candidate.dmg[0] + candidate.dmg[1]) / 2 : 0);
+    };
+    other = other.filter(Boolean).sort((a, b) => score(a) - score(b))[0] || null;
+  }
   if (!other || other === item) return '';
   if (kind === 'dmg' && other.dmg) {
     const a = itemDmg(item), b = itemDmg(other);
