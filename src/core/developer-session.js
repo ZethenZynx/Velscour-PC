@@ -79,14 +79,14 @@ export function recordDeveloperEvent(type, details = {}, category = 'game') {
   };
   addCount(session.countsByCategory, group, 'other-category');
   addCount(session.countsByType, name, 'other-type');
-  const important = /error|exception|marker|transition|area-|combat-|guardian|recording-stop|movement-|collision-|position-invalid|position-recover|attack-interruption|input-focus-reset|input-mouse-(down|up)|chest-placement|chest-interaction|simulation-spike|external-operation-spike|accumulation/i.test(name);
+  const important = /error|exception|marker|transition|area-|combat-|guardian|recording-stop|movement-|collision-|position-invalid|position-recover|summon-navigation-recovery|attack-interruption|input-focus-reset|input-mouse-(down|up)|chest-placement|chest-interaction|simulation-spike|external-operation-spike|accumulation/i.test(name);
   if (session.events.length < EVENT_LIMIT) session.events.push(event);
   else session.droppedEvents++;
   if (important) {
     if (session.importantEvents.length < IMPORTANT_LIMIT) session.importantEvents.push(event);
     else session.droppedImportantEvents++;
   }
-  if (eventObserver && /error|exception|marker|transition|area-|combat-|movement-|collision-|position-invalid|position-recover|attack-interruption|chest-placement|chest-interaction|simulation-spike|external-operation-spike|accumulation/i.test(name)) {
+  if (eventObserver && /error|exception|marker|transition|area-|combat-|movement-|collision-|position-invalid|position-recover|summon-navigation-recovery|attack-interruption|chest-placement|chest-interaction|simulation-spike|external-operation-spike|accumulation/i.test(name)) {
     try { eventObserver(event); } catch { /* diagnostics must never affect gameplay */ }
   }
   return true;

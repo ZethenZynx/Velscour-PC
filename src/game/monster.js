@@ -30,6 +30,8 @@ import { UNIQUE_HEALTH_MULTIPLIER, rollUniqueAffixes, uniqueRegenPerSecond } fro
 import { adjustHulkingChampionHealth, applyToughHealthModifier } from './championBalance.mjs';
 import { attachKit as attachCastleKit, kitTick as tickCastleKit } from './castlekin.js';
 import { recordLegacyEvent } from './legacy.mjs';
+import { recoverStrandedSummon } from './summon-recovery.mjs';
+import { recordDeveloperEvent } from '../core/developer-session.js';
 
 const LEASH = 10; // minions fight what's within this many tiles of the hero
 const CHASE = 1.3, CHASE_MAX = 4.6; // monsters' pursuit pace: x1.3, up to 4.6 tiles/s (the hero runs 4.2) unless faster already
@@ -382,6 +384,26 @@ export class Monster extends Creature {
       if (this.nav) this.nav.path = null;
       return;
     }
+    if (this.summon && this.team === 'player' && w.player === this.owner) {
+      const recovery = recoverStrandedSummon(this, w, (event) => {
+        const { summon, world, ...details } = event;
+        recordDeveloperEvent('summon-navigation-recovery', {
+          ...details,
+          characterClass: world.player?.classId || world.player?.char?.classId || null,
+          summonId: summon.id ?? null, summonName: summon.name || null, summonKey: summon.summonKey || null,
+          summonedType: summon.arch || summon.type || summon.summonKey || summon.name || null,
+          environment: world.biome?.id || world.biome?.name || world.kind || null,
+          remainingDuration: summon.life ? Math.max(0, summon.life - (summon.lifeT || 0)) : null,
+          healthAfter: { current: summon.hp, maximum: summon.maxHp },
+          navigationResumed: event.status === 'recovered',
+        }, 'movement-collision');
+      });
+      if (recovery.status === 'recovered') {
+        sparkle(recovery.from.x, recovery.from.y, 10, '#80c0ff', 6, 0.35);
+        sparkle(recovery.to[0], recovery.to[1], 10, '#80c0ff', 6, 0.35);
+        return;
+      }
+    }
     if (this.wardTick) return this.wardTick(dt); // raid warding crystals (game/raid.js)
     const partyAttackSpeed = this.partyBuff && this.partyBuff.stats.as ? 1 + this.partyBuff.stats.as / 100 : 1;
     const berserkAttackSpeed = dungeonAffixes.includes('berserking') &&
@@ -598,8 +620,8 @@ export class Monster extends Creature {
     const F = this.fol || (this.fol = { ox: o.x, oy: o.y, hd: o.facing || 0, still: 0, at: false, go: false, wx: 0, wy: 0, wt: rand(0.5, 2), i: 0, n: 1, iT: 0 });
     const mx = o.x - F.ox, my = o.y - F.oy;
     if (mx * mx + my * my > 0.002) { F.hd = Math.atan2(my, mx); F.ox = o.x; F.oy = o.y; F.still = 0; F.go = false; } else F.still += dt;
-    // left far behind, or wedged for good: rejoin the hero
-    if (d > LEASH + 8 || (this.nav && this.nav.stuck >= 5 && d > 4)) return this.rejoin();
+    // Sustained navigation failures are handled centrally in Monster.update so
+    // summons fighting or running special AI receive the same safe recovery.
     if (F.still > 1.5 && (F.go || (d < 4.5 && w.map.los(this.x, this.y, o.x, o.y)))) return this.potter(dt, F, o); // only once it has caught up
     const [sx, sy] = this.slot(F, o) || [o.x, o.y];
     const ds = dist(this.x, this.y, sx, sy), home = sx === o.x && sy === o.y ? 1.6 : 0.3;
@@ -648,16 +670,6 @@ export class Monster extends Creature {
       if (this.nav) this.nav.stuck = 0;
       return;
     }
-  }
-
-  /** Blink back to the hero's side. */
-  rejoin() {
-    const o = this.owner, map = this.world.map;
-    sparkle(this.x, this.y, 10, '#80c0ff', 8, 0.4);
-    const [x, y] = map.randomNear(o.x, o.y, 1.5);
-    this.x = x; this.y = y; this.moving = false;
-    this.nav = null; this.foe = null; this.aggro = null;
-    sparkle(x, y, 10, '#80c0ff', 8, 0.4);
   }
 
   /**
