@@ -1,10 +1,10 @@
 // LocalStorage persistence for heroes.
 import { CLASSES } from '../data/classes.js';
 import { chooseDungeonAffix, normalizeDungeonAffixIds } from '../data/dungeonaffixes.js';
-import { MAX_LEVEL, MAX_DEPTH, FINAL_DEPTH } from '../data/depth.js';
-import { rollItem, HOLLOW, WEAPONS, OFFHANDS, ARMORS, MATERIALS, EQUIPMENT_TIERS, SLOTS, EQUIPMENT_TIER_5, TRINKET_ART_THEME, equipmentTierOf, AFFIX_BY_STAT, affixValue, powerLevel, tierOf, itemReqStat, charEffectiveStat, armsReason, augTarget, affixScale, flatDmgValue, LINE_MULT, PERK_MULT, rollLegendaryPower, LEGENDARY, GEMS } from '../data/items.js';
+import { MAX_LEVEL, MAX_DEPTH, FINAL_DEPTH, weaponRef } from '../data/depth.js';
+import { rollItem, HOLLOW, WEAPONS, OFFHANDS, ARMORS, MATERIALS, EQUIPMENT_TIERS, SLOTS, EQUIPMENT_TIER_5, TRINKET_ART_THEME, equipmentTierOf, AFFIX_BY_STAT, affixValue, powerLevel, tierOf, itemReqStat, charEffectiveStat, armsReason, augTarget, affixScale, flatDmgValue, FLAT_DMG_K, LINE_MULT, PERK_MULT, rollLegendaryPower, LEGENDARY, GEMS } from '../data/items.js';
 import { SCOPE_MUL, augPower, augmentable, AUGMENTS, rollAugments } from '../data/rings.js';
-import { equipmentProfile } from '../data/equipment-progression.js';
+import { EQUIPMENT_PROGRESSION_VERSION, PREVIOUS_POWER_BONUS, equipmentProfile } from '../data/equipment-progression.js';
 import { glyphOf } from '../data/relics.js';
 import { SKILLS, CLASS_SKILLS, MAX_SKILL_LEVEL } from '../data/skills.js';
 import { TALENTS, isTalentLockedByChoice, isTalentPrereqMet } from '../data/talents.js';
@@ -36,7 +36,9 @@ const OVERHAUL_EXTRA_KEYS = ['velscour_bard_heard', 'velscour_taunts_v1'];
 const WEAPON_COMPAT_BACKUP_PREFIX = KEY + '_weapon_compat_backup_v1_';
 const EQUIPMENT_IDENTITY_BACKUP_PREFIX = KEY + '_equipment_identity_backup_v1_';
 const EQUIPMENT_PROFILE_BACKUP_PREFIX = KEY + '_equipment_profile_backup_v2_';
+const EQUIPMENT_PROGRESSION_BACKUP_PREFIX = KEY + '_equipment_progression_backup_v3_';
 const RELIQUARY_EQUIPMENT_BACKUP_KEY = 'velscour_reliquary_equipment_identity_backup_v1';
+const RELIQUARY_EQUIPMENT_PROGRESSION_BACKUP_KEY = 'velscour_reliquary_equipment_progression_backup_v3';
 const SANCTUM_RECOVERY_BACKUP_PREFIX = KEY + '_sanctum_recovery_backup_v1_';
 const RANGER_ACT2_REPAIR_BACKUP_PREFIX = KEY + '_sanctum_ranger_act2_backup_v1_';
 const RANGER_ACT2_REPAIR_DONE = 'sanctumRangerAct2RestoreV1';
@@ -138,6 +140,24 @@ function backupEquipmentIdentityMigration(c) {
     return backup?.version === 1 && backup.characterId === c.id && backup.character?.id === c.id;
   } catch (error) {
     console.warn('Equipment appearance migration was skipped because the original character save could not be backed up and verified.', error);
+    return false;
+  }
+}
+
+/** Exact one-time snapshot before the finalized equipment budget migration. */
+function backupEquipmentProgressionMigration(c) {
+  if (!c?.id) return false;
+  const backupKey = EQUIPMENT_PROGRESSION_BACKUP_PREFIX + encodeURIComponent(c.id);
+  try {
+    let backup = JSON.parse(localStorage.getItem(backupKey) || 'null');
+    if (!backup || backup.version !== EQUIPMENT_PROGRESSION_VERSION || backup.characterId !== c.id || backup.character?.id !== c.id) {
+      backup = { version:EQUIPMENT_PROGRESSION_VERSION, characterId:c.id, characterName:c.name || '', savedAt:Date.now(), character:JSON.parse(JSON.stringify(c)) };
+      localStorage.setItem(backupKey, JSON.stringify(backup));
+      backup = JSON.parse(localStorage.getItem(backupKey) || 'null');
+    }
+    return backup?.version === EQUIPMENT_PROGRESSION_VERSION && backup.characterId === c.id && backup.character?.id === c.id;
+  } catch (error) {
+    console.warn('Equipment progression migration was skipped because its original character save could not be backed up and verified.', error);
     return false;
   }
 }
@@ -388,7 +408,7 @@ export function newCharData(classId, name) {
     attrs: { ...C.base }, statPoints: 0, skillPoints: 1, talentPoints: 0,
     skills: {}, talents: {}, granted: {}, skillTutorialSeen: false, skillRespecV1: true, skillRespecV2: true, [SKILL_POINT_LEVEL_RESET]: true, bar: Array(BAR_SIZE).fill(null),
     equip: Object.fromEntries(SLOTS.map((slot) => [slot, null])),
-    equipmentRecovery: [], equipmentOverhaulV1: true, equipmentOverhaulV2: true, equipmentIdentityMigrationV1: true,
+    equipmentRecovery: [], equipmentOverhaulV1: true, equipmentOverhaulV2: true, equipmentIdentityMigrationV1: true, equipmentProgressionV3: EQUIPMENT_PROGRESSION_VERSION,
     vanity: { head: null, body: null, weapon: null, offhand: null }, hideHelm: false,
     macros: newMacros(), // game/macros.js
     mastery: {}, rage: 0, hearth: 1, townSeed: (Math.random() * 1e9) | 0,
@@ -559,19 +579,37 @@ function isProtectedEquipment(item) {
   return !!(item?.relic || item?.cset || item?.setId || glyphOf(item));
 }
 
-function recoverSocketContents(item, character, summary) {
+function storeRecoveredVaultGem(vault, character, gem) {
+  for (const tab of vault?.tabs || []) {
+    const same = tab.find((entry) => entry && entry.type === 'gem' && entry.gem === gem.gem && entry.tier === gem.tier);
+    if (same) { same.count = (Number(same.count) || 1) + (Number(gem.count) || 1); return; }
+  }
+  for (const tab of vault?.tabs || []) {
+    const free = tab.findIndex((entry) => !entry);
+    if (free >= 0) { tab[free] = gem; return; }
+  }
+  // A full shared vault cannot discard displaced socket contents. Keep them in
+  // the existing protected character recovery tray instead.
+  if (!Array.isArray(character.equipmentRecovery)) character.equipmentRecovery = [];
+  character.equipmentRecovery.push(gem);
+}
+
+function recoverSocketContents(item, character, summary, vault = null) {
   if (!Array.isArray(item.gems)) item.gems = [];
   if (!Array.isArray(character.gemBag)) character.gemBag = Array(GEM_BAG_COLS * GEM_BAG_BASE_ROWS).fill(null);
   const capacity = Math.max(0, Math.floor(Number(item.sockets) || 0));
   const displaced = item.gems.splice(capacity);
   for (const gem of displaced) {
     if (!gem || gem.type !== 'gem') continue;
-    const same = character.gemBag.find((entry) => entry && entry.type === 'gem' && entry.gem === gem.gem && entry.tier === gem.tier);
-    if (same) same.count = (Number(same.count) || 1) + (Number(gem.count) || 1);
+    if (vault) storeRecoveredVaultGem(vault, character, gem);
     else {
-      let free = character.gemBag.findIndex((entry) => !entry);
-      if (free < 0) { free = character.gemBag.length; character.gemBag.push(null); }
-      character.gemBag[free] = gem;
+      const same = character.gemBag.find((entry) => entry && entry.type === 'gem' && entry.gem === gem.gem && entry.tier === gem.tier);
+      if (same) same.count = (Number(same.count) || 1) + (Number(gem.count) || 1);
+      else {
+        let free = character.gemBag.findIndex((entry) => !entry);
+        if (free < 0) { free = character.gemBag.length; character.gemBag.push(null); }
+        character.gemBag[free] = gem;
+      }
     }
     const recoveredCount = Math.max(1, Number(gem.count) || 1);
     summary.recoveredGems += recoveredCount;
@@ -580,13 +618,79 @@ function recoverSocketContents(item, character, summary) {
   return displaced.length > 0;
 }
 
-function normalizeOrdinaryEquipment(item, character, summary) {
+function deterministicEquipmentRoll(item, run) {
+  const previousRandom = Math.random;
+  let seed = 2166136261;
+  const text = `${item.uid || ''}|${item.slot}|${item.equipmentTier ?? item.rarity}|${item.ilvl}|${item.base || ''}`;
+  for (let i = 0; i < text.length; i++) seed = Math.imul(seed ^ text.charCodeAt(i), 16777619) >>> 0;
+  Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 0x100000000; };
+  try { return run(); } finally { Math.random = previousRandom; }
+}
+
+function legacyRollForAffix(item, line, tier) {
+  const definition = AFFIX_BY_STAT[line?.s];
+  if (!definition || definition.sc === 0) return null;
+  const oldBonus = PREVIOUS_POWER_BONUS[tier] || 0;
+  const oldPowerLevel = Math.max(1, Number(item.ilvl) || 1) + oldBonus;
+  const multiplier = line.perk ? PERK_MULT : LINE_MULT;
+  if (line.s === 'flatDmg') {
+    const scale = FLAT_DMG_K * weaponRef(oldPowerLevel) * multiplier;
+    return Math.max(0, Math.min(1, ((Number(line.v) / Math.max(scale, 1e-9)) - 1) / 3));
+  }
+  const span = definition.max - definition.min;
+  if (!span) return null;
+  const oldScale = affixScale(definition.sc, oldPowerLevel) * multiplier;
+  return Math.max(0, Math.min(1, (Number(line.v) / Math.max(oldScale, 1e-9) - definition.min) / span));
+}
+
+function rescaleExistingPowerProperties(item, tier, summary) {
+  const newBonus = equipmentProfile(item.slot, tier).powerBonus;
+  const oldBonus = PREVIOUS_POWER_BONUS[tier] || 0;
+  if (newBonus === oldBonus) return false;
+  let changed = false;
+  const oldPl = Math.max(1, Number(item.ilvl) || 1) + oldBonus;
+  const newPl = Math.max(1, Number(item.ilvl) || 1) + newBonus;
+  if (item.slot === 'weapon' && Array.isArray(item.dmg) && item.dmg.length === 2) {
+    const weapon = WEAPONS[item.base] || WEAPONS.sword;
+    const oldAverage = (6 + oldPl * 1.8 + 0.022 * oldPl * oldPl) * weapon.dmg;
+    const newAverage = (6 + newPl * 1.8 + 0.022 * newPl * newPl) * weapon.dmg;
+    const ratio = newAverage / Math.max(oldAverage, 1e-9);
+    const scaled = item.dmg.map((value) => Math.max(1, Math.round(Number(value) * ratio)));
+    if (scaled.some((value, index) => value !== item.dmg[index])) { item.dmg = scaled; summary.rescaledProperties++; changed = true; }
+  } else if ((item.slot === 'offhand' || ARMORS[item.slot]) && Number.isFinite(Number(item.armor))) {
+    const armorMultiplier = item.slot === 'offhand' ? (OFFHANDS[item.base] || OFFHANDS.shield).armor : ARMORS[item.slot].armor;
+    const oldBase = (8 + oldPl * 2.4 + 0.025 * oldPl * oldPl) * armorMultiplier;
+    const newBase = (8 + newPl * 2.4 + 0.025 * newPl * newPl) * armorMultiplier;
+    const scaled = Math.max(1, Math.round(Number(item.armor) * newBase / Math.max(oldBase, 1e-9)));
+    if (scaled !== item.armor) { item.armor = scaled; summary.rescaledProperties++; changed = true; }
+  }
+  const rescale = (line) => {
+    if (!line || line.implicit || !AFFIX_BY_STAT[line.s]) return;
+    const roll = legacyRollForAffix(item, line, tier);
+    if (roll === null) return;
+    const value = affixValue(AFFIX_BY_STAT[line.s], item.ilvl, tier, roll);
+    if (Number.isFinite(value) && value !== line.v) { line.v = value; summary.rescaledProperties++; changed = true; }
+  };
+  for (const line of item.affixes || []) rescale(line);
+  for (const line of item.enchant || []) rescale(line);
+  for (const augment of item.aug || []) {
+    if (!augment || !Number.isFinite(Number(augment.pow))) continue;
+    const scope = augment.sk ? SCOPE_MUL.skill : augment.kind ? SCOPE_MUL.kind : SCOPE_MUL.all;
+    const roll = Number(augment.pow) / Math.max(0.0001, augPower(oldPl) * scope);
+    const power = Math.round(augPower(newPl) * scope * roll * 100) / 100;
+    if (power !== augment.pow) { augment.pow = power; summary.rescaledProperties++; changed = true; }
+  }
+  return changed;
+}
+
+function normalizeOrdinaryEquipment(item, character, summary, { rescaleFromPreviousPower = false, vault = null } = {}) {
   if (!item || item.type !== 'gear' || !ORDINARY_EQUIPMENT_SLOTS.has(item.slot) || isProtectedEquipment(item)) return;
   const tier = Math.max(item.slot === 'trinket' ? EQUIPMENT_TIER_5 : 0, equipmentTierOf(item));
   item.equipmentTier = item.rarity = tier;
   const profile = equipmentProfile(item.slot, tier);
   const pl = powerLevel(Math.max(1, Number(item.ilvl) || 1), tier);
   let changed = false;
+  if (rescaleFromPreviousPower && rescaleExistingPowerProperties(item, tier, summary)) changed = true;
   const affixesBefore = JSON.stringify(item.affixes || []);
   const augmentsBefore = Array.isArray(item.aug) ? item.aug.length : 0;
 
@@ -594,8 +698,9 @@ function normalizeOrdinaryEquipment(item, character, summary) {
   const implicit = item.slot === 'trinket' ? [] : item.affixes.filter((line) => line?.implicit);
   const explicitCore = item.affixes.filter((line) => line && !line.implicit && line.core && !line.relic);
   const explicitRegular = item.affixes.filter((line) => line && !line.implicit && line.regular && !line.relic);
+  const existingPerks = item.affixes.filter((line) => line && !line.implicit && !line.relic && (line.perk || (line.regular && AFFIX_BY_STAT[line.s]?.perk)));
   const legacyLines = item.affixes.filter((line) => line && !line.implicit && !line.core && !line.regular && !line.relic);
-  const candidates = [...explicitCore, ...legacyLines, ...explicitRegular];
+  const candidates = [...explicitCore, ...legacyLines.filter((line) => !line.perk && !AFFIX_BY_STAT[line.s]?.perk), ...explicitRegular.filter((line) => !line.perk && !AFFIX_BY_STAT[line.s]?.perk)];
   const core = [];
   const usedStats = new Set();
   for (const line of candidates) {
@@ -613,21 +718,20 @@ function normalizeOrdinaryEquipment(item, character, summary) {
   }
   const regular = [];
   if (profile.regularAffixes) {
-    for (const line of [...explicitRegular, ...legacyLines, ...explicitCore]) {
+    for (const line of existingPerks) {
       if (!line.s || usedStats.has(line.s) || regular.length >= profile.regularAffixes) continue;
       usedStats.add(line.s);
-      regular.push({ ...line, core: undefined, regular: true });
+      regular.push({ ...line, core: undefined, perk: true, regular: true });
     }
     while (regular.length < profile.regularAffixes) {
       const template = rollItem(Math.max(1, Number(item.ilvl) || 1), { slot: item.slot, equipmentTier: tier, classId: character?.classId || item.artCls, generic: true });
-      const line = template?.affixes?.find((entry) => entry.regular && !usedStats.has(entry.s));
+      const line = template?.affixes?.find((entry) => entry.perk && entry.regular && !usedStats.has(entry.s));
       if (!line) break;
       usedStats.add(line.s);
       regular.push({ ...line });
       changed = true;
     }
   }
-  const allowedLines = new Set([...implicit, ...core, ...regular]);
   item.affixes = [...implicit, ...core, ...regular];
   if (JSON.stringify(item.affixes) !== affixesBefore) {
     summary.removedProperties += Math.max(0, (JSON.parse(affixesBefore)?.length || 0) - item.affixes.length);
@@ -656,7 +760,7 @@ function normalizeOrdinaryEquipment(item, character, summary) {
     }
   } else if (item.aug?.length) { summary.removedProperties += item.aug.length; item.aug = []; changed = true; }
 
-  const enchantEligible = item.slot !== 'trinket';
+  const enchantEligible = profile.enchanterStats > 0;
   const validEnchants = enchantEligible && Array.isArray(item.enchant) ? item.enchant.slice(0, 1) : [];
   if ((item.enchant?.length || 0) !== validEnchants.length) { summary.removedProperties += Math.max(1, (item.enchant?.length || 0) - validEnchants.length); changed = true; }
   item.enchant = validEnchants;
@@ -672,17 +776,17 @@ function normalizeOrdinaryEquipment(item, character, summary) {
   }
   const oldMax = Number(item.maxSockets);
   if (!Number.isFinite(oldMax) || oldMax !== maxSockets) { item.maxSockets = maxSockets; changed = true; }
-  if (recoverSocketContents(item, character || {}, summary)) changed = true;
+  if (recoverSocketContents(item, character || {}, summary, vault)) changed = true;
   if (item.slot === 'trinket') {
     if (item.sockets || item.maxSockets || item.gems.length) changed = true;
     item.sockets = item.maxSockets = 0;
-    if (recoverSocketContents(item, character || {}, summary)) changed = true;
+    if (recoverSocketContents(item, character || {}, summary, vault)) changed = true;
   }
   if (changed) summary.modifiedItems++;
 }
 
 function equipmentMigrationSummary() {
-  return { version: 2, acknowledged: false, appearanceIdentifiers: 0, modifiedItems: 0, removedProperties: 0, recoveredGems: 0, recoveredSigils: 0, convertedTrinkets: 0, recoveryItems: 0, accountStoredArtworks: 0 };
+  return { version: EQUIPMENT_PROGRESSION_VERSION, acknowledged: false, appearanceIdentifiers: 0, modifiedItems: 0, removedProperties: 0, rescaledProperties: 0, recoveredGems: 0, recoveredSigils: 0, convertedTrinkets: 0, recoveryItems: 0, accountStoredArtworks: 0 };
 }
 
 /** The Reliquary is account-wide; migrate persisted ordinary gear after an exact verified snapshot. */
@@ -697,9 +801,11 @@ function migrateReliquaryEquipmentArtwork(character) {
     if (summary.accountStoredArtworks && !saveReliquary()) return equipmentMigrationSummary();
     return summary;
   }
+  const originalTabs = vault.tabs;
+  const originalRecovery = Array.isArray(character.equipmentRecovery) ? JSON.stringify(character.equipmentRecovery) : null;
   try {
     const raw = localStorage.getItem('velscour_reliquary_v1');
-    if (!raw) { vault.equipmentArtworkIdentityV1 = 1; vault.equipmentProfileMigrationV2 = 1; saveReliquary(); return equipmentMigrationSummary(); }
+    if (!raw) { vault.equipmentArtworkIdentityV1 = 1; vault.equipmentProfileMigrationV2 = 1; vault.equipmentProfileMigrationV3 = EQUIPMENT_PROGRESSION_VERSION; saveReliquary(); return equipmentMigrationSummary(); }
     let backup = JSON.parse(localStorage.getItem(RELIQUARY_EQUIPMENT_BACKUP_KEY) || 'null');
     if (!backup || backup.version !== 1 || typeof backup.raw !== 'string') {
       backup = { version:1, savedAt:Date.now(), raw };
@@ -707,6 +813,12 @@ function migrateReliquaryEquipmentArtwork(character) {
       backup = JSON.parse(localStorage.getItem(RELIQUARY_EQUIPMENT_BACKUP_KEY) || 'null');
     }
     if (backup?.version !== 1 || backup.raw !== raw) return equipmentMigrationSummary();
+    // The legacy V2 path also normalizes item mechanics. Require and verify the
+    // V3 exact snapshot before it touches shared equipment or recovery storage.
+    const progressionBackup = { version:EQUIPMENT_PROGRESSION_VERSION, savedAt:Date.now(), raw };
+    localStorage.setItem(RELIQUARY_EQUIPMENT_PROGRESSION_BACKUP_KEY, JSON.stringify(progressionBackup));
+    const verifiedProgressionBackup = JSON.parse(localStorage.getItem(RELIQUARY_EQUIPMENT_PROGRESSION_BACKUP_KEY) || 'null');
+    if (verifiedProgressionBackup?.version !== EQUIPMENT_PROGRESSION_VERSION || verifiedProgressionBackup.raw !== raw) return equipmentMigrationSummary();
     const summary = equipmentMigrationSummary();
     if (!Array.isArray(character.equipmentRecovery)) character.equipmentRecovery = [];
     const misplacedPowers = [];
@@ -727,22 +839,83 @@ function migrateReliquaryEquipmentArtwork(character) {
       summary.convertedTrinkets++;
       summary.modifiedItems++;
     }
+    const workingTabs = JSON.parse(JSON.stringify(vault.tabs));
+    vault.tabs = workingTabs;
     eachGear(vault.tabs, (item) => {
       if (!item.artId) { item.artId = stableEquipmentArtId(item); summary.appearanceIdentifiers++; }
       const preferred = resolveEquipmentArtworkId(item, item.artCls || item.classId);
       if (preferred && preferred !== item.artId) { item.artId = preferred; summary.accountStoredArtworks++; }
       if (!Array.isArray(item.enchant)) item.enchant = [];
-      normalizeOrdinaryEquipment(item, character, summary);
+      deterministicEquipmentRoll(item, () => normalizeOrdinaryEquipment(item, character, summary, { rescaleFromPreviousPower:true, vault }));
     });
     summary.recoveryItems = character.equipmentRecovery.length;
     vault.equipmentArtworkIdentityV1 = 1;
     vault.equipmentProfileMigrationV2 = 1;
-    if (!saveReliquary()) { delete vault.equipmentArtworkIdentityV1; delete vault.equipmentProfileMigrationV2; return equipmentMigrationSummary(); }
+    vault.equipmentProfileMigrationV3 = EQUIPMENT_PROGRESSION_VERSION;
+    if (!saveReliquary()) {
+      vault.tabs = originalTabs;
+      if (originalRecovery !== null) character.equipmentRecovery = JSON.parse(originalRecovery); else delete character.equipmentRecovery;
+      delete vault.equipmentArtworkIdentityV1; delete vault.equipmentProfileMigrationV2; delete vault.equipmentProfileMigrationV3;
+      return equipmentMigrationSummary();
+    }
     const written = JSON.parse(localStorage.getItem('velscour_reliquary_v1') || 'null');
-    if (written?.equipmentArtworkIdentityV1 !== 1 || written?.equipmentProfileMigrationV2 !== 1) { delete vault.equipmentArtworkIdentityV1; delete vault.equipmentProfileMigrationV2; return equipmentMigrationSummary(); }
+    if (written?.equipmentArtworkIdentityV1 !== 1 || written?.equipmentProfileMigrationV2 !== 1 || written?.equipmentProfileMigrationV3 !== EQUIPMENT_PROGRESSION_VERSION) {
+      vault.tabs = originalTabs;
+      if (originalRecovery !== null) character.equipmentRecovery = JSON.parse(originalRecovery); else delete character.equipmentRecovery;
+      delete vault.equipmentArtworkIdentityV1; delete vault.equipmentProfileMigrationV2; delete vault.equipmentProfileMigrationV3;
+      return equipmentMigrationSummary();
+    }
     return summary;
   } catch (error) {
+    vault.tabs = originalTabs;
+    if (originalRecovery !== null) character.equipmentRecovery = JSON.parse(originalRecovery); else delete character.equipmentRecovery;
+    delete vault.equipmentArtworkIdentityV1; delete vault.equipmentProfileMigrationV2; delete vault.equipmentProfileMigrationV3;
     console.warn('Account-wide equipment appearance migration was deferred because its verified backup or save could not be completed.', error);
+    return equipmentMigrationSummary();
+  }
+}
+
+/** Versioned account-storage progression migration with an exact raw backup and atomic tab replacement. */
+function migrateReliquaryEquipmentProgression(character) {
+  const vault = reliquary();
+  if (vault.equipmentProfileMigrationV3 === EQUIPMENT_PROGRESSION_VERSION) return equipmentMigrationSummary();
+  let originalTabs = null;
+  const originalRecovery = Array.isArray(character.equipmentRecovery) ? JSON.stringify(character.equipmentRecovery) : null;
+  try {
+    const raw = localStorage.getItem('velscour_reliquary_v1');
+    if (!raw) {
+      vault.equipmentProfileMigrationV3 = EQUIPMENT_PROGRESSION_VERSION;
+      if (!saveReliquary()) { delete vault.equipmentProfileMigrationV3; return equipmentMigrationSummary(); }
+      return equipmentMigrationSummary();
+    }
+    const backup = { version:EQUIPMENT_PROGRESSION_VERSION, savedAt:Date.now(), raw };
+    localStorage.setItem(RELIQUARY_EQUIPMENT_PROGRESSION_BACKUP_KEY, JSON.stringify(backup));
+    const verifiedBackup = JSON.parse(localStorage.getItem(RELIQUARY_EQUIPMENT_PROGRESSION_BACKUP_KEY) || 'null');
+    if (verifiedBackup?.version !== EQUIPMENT_PROGRESSION_VERSION || verifiedBackup.raw !== raw) return equipmentMigrationSummary();
+
+    const summary = equipmentMigrationSummary();
+    originalTabs = vault.tabs;
+    let workingTabs;
+    try { workingTabs = JSON.parse(JSON.stringify(originalTabs)); }
+    catch { return equipmentMigrationSummary(); }
+    vault.tabs = workingTabs;
+    eachGear(vault.tabs, (item) => deterministicEquipmentRoll(item, () => normalizeOrdinaryEquipment(item, character, summary, { rescaleFromPreviousPower:true, vault })));
+    summary.recoveryItems = character.equipmentRecovery?.length || 0;
+    vault.equipmentProfileMigrationV3 = EQUIPMENT_PROGRESSION_VERSION;
+    const saved = saveReliquary();
+    const written = JSON.parse(localStorage.getItem('velscour_reliquary_v1') || 'null');
+    if (!saved || written?.equipmentProfileMigrationV3 !== EQUIPMENT_PROGRESSION_VERSION) {
+      vault.tabs = originalTabs;
+      if (originalRecovery !== null) character.equipmentRecovery = JSON.parse(originalRecovery); else delete character.equipmentRecovery;
+      delete vault.equipmentProfileMigrationV3;
+      return equipmentMigrationSummary();
+    }
+    return summary;
+  } catch (error) {
+    if (originalTabs) vault.tabs = originalTabs;
+    if (originalRecovery !== null) character.equipmentRecovery = JSON.parse(originalRecovery); else delete character.equipmentRecovery;
+    delete vault.equipmentProfileMigrationV3;
+    console.warn('Account-wide equipment progression migration was deferred because its backup or transactional save could not be verified.', error);
     return equipmentMigrationSummary();
   }
 }
@@ -750,6 +923,7 @@ function migrateReliquaryEquipmentArtwork(character) {
 /** Move legacy powers onto the dedicated trinket slot family after a verified original-save backup. */
 function migrateEquipmentPowerIdentity(c, canMigrate) {
   if (c.equipmentOverhaulV2 || !canMigrate) return null;
+  if (!backupEquipmentProgressionMigration(c)) return null;
   const powers = [];
   eachGear(c, (item) => { if (item.legendary && item.slot !== 'trinket' && !isProtectedEquipment(item)) powers.push(item); });
   if (!Array.isArray(c.equipmentRecovery)) c.equipmentRecovery = [];
@@ -772,13 +946,40 @@ function migrateEquipmentPowerIdentity(c, canMigrate) {
   }
   eachGear(c, (item) => {
     if (!item.artId) { item.artId = stableEquipmentArtId(item, c.classId); summary.appearanceIdentifiers++; }
-    normalizeOrdinaryEquipment(item, c, summary);
+    deterministicEquipmentRoll(item, () => normalizeOrdinaryEquipment(item, c, summary, { rescaleFromPreviousPower:true }));
   });
   c.equipmentOverhaulV1 = 1;
   c.equipmentOverhaulV2 = 1;
+  c.equipmentProgressionV3 = EQUIPMENT_PROGRESSION_VERSION;
+  summary.version = EQUIPMENT_PROGRESSION_VERSION;
   summary.recoveryItems = c.equipmentRecovery.length;
   return summary;
 }
+
+/** One-time, backup-gated migration to the finalized category budgets. */
+function migrateEquipmentProgressionV3(c, canMigrate) {
+  if (Number(c.equipmentProgressionV3) >= EQUIPMENT_PROGRESSION_VERSION || !canMigrate) return null;
+  if (!backupEquipmentProgressionMigration(c)) return null;
+  const summary = equipmentMigrationSummary();
+  let before;
+  try { before = JSON.parse(JSON.stringify(c)); } catch { return null; }
+  try {
+    if (!Array.isArray(c.equipmentRecovery)) c.equipmentRecovery = [];
+    const knownPreviousProfile = !!(c.equipmentOverhaulV2 || c.equipmentProfileMigrationV2);
+    eachGear(c, (item) => deterministicEquipmentRoll(item, () => normalizeOrdinaryEquipment(item, c, summary, {
+      rescaleFromPreviousPower:knownPreviousProfile,
+    })));
+    c.equipmentProgressionV3 = EQUIPMENT_PROGRESSION_VERSION;
+    summary.recoveryItems = c.equipmentRecovery.length;
+    return summary.modifiedItems || summary.recoveredGems || summary.rescaledProperties ? summary : null;
+  } catch (error) {
+    for (const key of Object.keys(c)) delete c[key];
+    Object.assign(c, before);
+    console.warn('Equipment progression migration was rolled back after an unexpected error.', error);
+    return null;
+  }
+}
+
 function rescaleFlatDmg(it, a) {
   const pl = powerLevel(it.ilvl || 1, equipmentTierOf(it)), A = AFFIX_BY_STAT.flatDmg;
   const roll = Math.max(0, Math.min(1, ((a.v || 1) / (affixScale(A.sc, pl) * (a.perk ? PERK_MULT : LINE_MULT)) - A.min) / (A.max - A.min)));
@@ -792,6 +993,7 @@ export function migrate(c) {
   const canMigrateEquipmentIdentity = c.equipmentIdentityMigrationV1 || backupEquipmentIdentityMigration(c);
   const canMigrateEquipmentOverhaul = backupEquipmentIdentityMigration(c);
   const accountEquipmentMigration = migrateReliquaryEquipmentArtwork(c);
+  const accountProgressionMigration = migrateReliquaryEquipmentProgression(c);
   // Legacy sealed gear is already fully rolled equipment; removing the flag
   // restores ordinary use without changing its stats, identity, or location.
   eachGear(c, (item) => { delete item.sealed; });
@@ -814,21 +1016,22 @@ export function migrate(c) {
     c.equipmentIdentityMigrationV1 = 1;
     if (equipmentIdentityCount) c.equipmentMigrationSummary = {
       version: 1, acknowledged: false, appearanceIdentifiers: equipmentIdentityCount,
-      modifiedItems: 0, removedProperties: 0, recoveredGems: 0, recoveredSigils: 0,
+      modifiedItems: 0, removedProperties: 0, rescaledProperties: 0, recoveredGems: 0, recoveredSigils: 0,
       convertedTrinkets: 0, recoveryItems: 0, accountStoredArtworks: accountEquipmentMigration.appearanceIdentifiers,
     };
   }
-  if (accountEquipmentMigration.appearanceIdentifiers || accountEquipmentMigration.modifiedItems || accountEquipmentMigration.convertedTrinkets || accountEquipmentMigration.recoveredGems) {
+  if (accountEquipmentMigration.appearanceIdentifiers || accountEquipmentMigration.modifiedItems || accountEquipmentMigration.convertedTrinkets || accountEquipmentMigration.recoveredGems || accountEquipmentMigration.rescaledProperties || accountProgressionMigration.modifiedItems || accountProgressionMigration.recoveredGems || accountProgressionMigration.rescaledProperties) {
     const prior = c.equipmentMigrationSummary || equipmentMigrationSummary();
     c.equipmentMigrationSummary = {
       ...prior,
       appearanceIdentifiers: (Number(prior.appearanceIdentifiers) || 0) + accountEquipmentMigration.appearanceIdentifiers,
-      modifiedItems: (Number(prior.modifiedItems) || 0) + accountEquipmentMigration.modifiedItems,
-      removedProperties: (Number(prior.removedProperties) || 0) + accountEquipmentMigration.removedProperties,
-      recoveredGems: (Number(prior.recoveredGems) || 0) + accountEquipmentMigration.recoveredGems,
-      recoveredSigils: (Number(prior.recoveredSigils) || 0) + accountEquipmentMigration.recoveredSigils,
+      modifiedItems: (Number(prior.modifiedItems) || 0) + accountEquipmentMigration.modifiedItems + accountProgressionMigration.modifiedItems,
+      removedProperties: (Number(prior.removedProperties) || 0) + accountEquipmentMigration.removedProperties + accountProgressionMigration.removedProperties,
+      rescaledProperties: (Number(prior.rescaledProperties) || 0) + accountEquipmentMigration.rescaledProperties + accountProgressionMigration.rescaledProperties,
+      recoveredGems: (Number(prior.recoveredGems) || 0) + accountEquipmentMigration.recoveredGems + accountProgressionMigration.recoveredGems,
+      recoveredSigils: (Number(prior.recoveredSigils) || 0) + accountEquipmentMigration.recoveredSigils + accountProgressionMigration.recoveredSigils,
       convertedTrinkets: (Number(prior.convertedTrinkets) || 0) + accountEquipmentMigration.convertedTrinkets,
-      accountStoredArtworks: (Number(prior.accountStoredArtworks) || 0) + accountEquipmentMigration.appearanceIdentifiers,
+      accountStoredArtworks: (Number(prior.accountStoredArtworks) || 0) + accountEquipmentMigration.accountStoredArtworks + accountProgressionMigration.accountStoredArtworks,
       recoveryItems: c.equipmentRecovery.length,
       acknowledged: false,
     };
@@ -864,12 +1067,28 @@ export function migrate(c) {
       appearanceIdentifiers: Number(prior?.appearanceIdentifiers) || 0,
       modifiedItems: (Number(prior?.modifiedItems) || 0) + equipmentSummary.modifiedItems,
       removedProperties: (Number(prior?.removedProperties) || 0) + equipmentSummary.removedProperties,
+      rescaledProperties: (Number(prior?.rescaledProperties) || 0) + equipmentSummary.rescaledProperties,
       recoveredGems: (Number(prior?.recoveredGems) || 0) + equipmentSummary.recoveredGems,
       recoveredSigils: (Number(prior?.recoveredSigils) || 0) + equipmentSummary.recoveredSigils,
       convertedTrinkets: (Number(prior?.convertedTrinkets) || 0) + equipmentSummary.convertedTrinkets,
       accountStoredArtworks: Number(prior?.accountStoredArtworks) || accountEquipmentMigration.appearanceIdentifiers,
       recoveryItems: c.equipmentRecovery.length,
       acknowledged: false,
+    };
+  }
+  const progressionSummary = migrateEquipmentProgressionV3(c, canMigrateEquipmentOverhaul);
+  if (progressionSummary) {
+    const prior = c.equipmentMigrationSummary || equipmentMigrationSummary();
+    c.equipmentMigrationSummary = {
+      ...prior,
+      version:EQUIPMENT_PROGRESSION_VERSION,
+      modifiedItems:(Number(prior.modifiedItems) || 0) + progressionSummary.modifiedItems,
+      removedProperties:(Number(prior.removedProperties) || 0) + progressionSummary.removedProperties,
+      rescaledProperties:(Number(prior.rescaledProperties) || 0) + progressionSummary.rescaledProperties,
+      recoveredGems:(Number(prior.recoveredGems) || 0) + progressionSummary.recoveredGems,
+      recoveredSigils:(Number(prior.recoveredSigils) || 0) + progressionSummary.recoveredSigils,
+      recoveryItems:c.equipmentRecovery.length,
+      acknowledged:false,
     };
   }
   delete c.sealT;

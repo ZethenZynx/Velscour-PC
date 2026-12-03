@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const data = new Map();
+let failingWriteKey = null;
 globalThis.localStorage = {
   getItem: (key) => data.has(key) ? data.get(key) : null,
-  setItem: (key, value) => data.set(String(key), String(value)),
+  setItem: (key, value) => { if (String(key) === failingWriteKey) throw new Error('simulated storage write failure'); data.set(String(key), String(value)); },
   removeItem: (key) => data.delete(key),
   key: (index) => [...data.keys()][index] ?? null,
   get length() { return data.size; },
@@ -14,7 +15,7 @@ globalThis.CustomEvent = class CustomEvent { constructor(type, detail) { this.ty
 globalThis.dispatchEvent = () => true;
 
 const { newCharData, migrate } = await import('../../src/game/save.js');
-const { rollItem, makeGem } = await import('../../src/data/items.js');
+const { ARMORS, rollItem, makeGem } = await import('../../src/data/items.js');
 const { resetReliquaryCache, reliquary } = await import('../../src/game/reliquary.js');
 
 test('legacy legendary powers become one-time trinkets with verified backup and protected overflow', () => {
@@ -31,6 +32,8 @@ test('legacy legendary powers become one-time trinkets with verified backup and 
   const backupKey = `velscour_saves_v1_equipment_identity_backup_v1_${encodeURIComponent(hero.id)}`;
   const backup = JSON.parse(localStorage.getItem(backupKey));
   assert.equal(backup.character.bag[0].legendary, 'thunder', 'the source power exists in the verified pre-migration backup');
+  const progressionBackup = JSON.parse(localStorage.getItem(`velscour_saves_v1_equipment_progression_backup_v3_${encodeURIComponent(hero.id)}`));
+  assert.equal(progressionBackup.character.bag[0].legendary, 'thunder', 'the V3 progression backup predates trinket conversion');
   assert.equal(oldGear.legendary, undefined, 'the power is removed from the source gear');
   assert.equal(hero.equipmentRecovery.length, 1, 'overflow is stored in character-bound recovery');
   assert.equal(hero.equipmentRecovery[0].legendary, 'thunder');
@@ -129,17 +132,31 @@ test('previously flagged saves repair stale placeholder art across worn, bag, st
   for (const entry of items) assert.equal(entry.item.artId, expected[entry.slot], 'repeat loads preserve the selected artwork');
 });
 
-test('an already-migrated Reliquary upgrades stale category art without rerolling item mechanics', () => {
+test('an already-migrated Reliquary applies the new progression once while preserving item identity and non-affix data', () => {
   const accountGear = rollItem(31, { slot:'shoulders', equipmentTier:3, classId:'paladin', generic:true });
   accountGear.artId = 'equipment:shoulders:paladin:material-3:v18';
-  const before = JSON.stringify({ equipmentTier:accountGear.equipmentTier, ilvl:accountGear.ilvl, tier:accountGear.tier, armor:accountGear.armor, affixes:accountGear.affixes, sockets:accountGear.sockets, gems:accountGear.gems });
+  const before = { equipmentTier:accountGear.equipmentTier, ilvl:accountGear.ilvl, tier:accountGear.tier, armor:accountGear.armor, affixes:accountGear.affixes, sockets:accountGear.sockets, gems:accountGear.gems };
   const tabs = Array.from({ length:6 }, () => Array(96).fill(null)); tabs[0][0] = accountGear;
   data.set('velscour_reliquary_v1', JSON.stringify({ tabs, codex:{}, lines:0, gold:0, equipmentArtworkIdentityV1:1, equipmentProfileMigrationV2:1 }));
   resetReliquaryCache();
   migrate(newCharData('paladin', 'Reliquary Artwork Refresh'));
   const saved = JSON.parse(data.get('velscour_reliquary_v1'));
   assert.equal(saved.tabs[0][0].artId, 'equipment:shoulders:paladin:material-3:v1');
-  assert.equal(JSON.stringify({ equipmentTier:saved.tabs[0][0].equipmentTier, ilvl:saved.tabs[0][0].ilvl, tier:saved.tabs[0][0].tier, armor:saved.tabs[0][0].armor, affixes:saved.tabs[0][0].affixes, sockets:saved.tabs[0][0].sockets, gems:saved.tabs[0][0].gems }), before);
+  assert.equal(saved.equipmentProfileMigrationV3, 3);
+  const migrated = saved.tabs[0][0];
+  assert.deepEqual({ equipmentTier:migrated.equipmentTier, ilvl:migrated.ilvl, tier:migrated.tier, sockets:migrated.sockets, gems:migrated.gems }, {
+    equipmentTier:before.equipmentTier, ilvl:before.ilvl, tier:before.tier, sockets:before.sockets, gems:before.gems,
+  });
+  const oldPl=before.ilvl+6, newPl=before.ilvl;
+  const oldBase=(8+oldPl*2.4+0.025*oldPl*oldPl)*ARMORS.shoulders.armor;
+  const newBase=(8+newPl*2.4+0.025*newPl*newPl)*ARMORS.shoulders.armor;
+  assert.equal(migrated.armor,Math.max(1,Math.round(before.armor*newBase/oldBase)),'base armor follows the new power contribution while preserving its roll');
+  assert.equal(migrated.affixes.length, before.affixes.length);
+  assert.equal(migrated.affixes[0].s, before.affixes[0].s);
+  const afterFirstMigration = JSON.stringify(migrated);
+  migrate(newCharData('paladin', 'Reliquary Artwork Refresh'));
+  const afterSecondMigration = JSON.parse(data.get('velscour_reliquary_v1'));
+  assert.equal(JSON.stringify(afterSecondMigration.tabs[0][0]), afterFirstMigration, 'subsequent loads do not rescale the property again');
 });
 
 test('profile migration is backup-gated, preserves core properties, caps sockets, recovers gems and is idempotent', () => {
@@ -165,19 +182,46 @@ test('profile migration is backup-gated, preserves core properties, caps sockets
   const backup = JSON.parse(localStorage.getItem(`velscour_saves_v1_equipment_identity_backup_v1_${encodeURIComponent(hero.id)}`));
   assert.equal(backup.character.equip.body.gems.length, 8, 'verified backup retains every pre-migration gem');
   assert.equal(body.equipmentTier, 7);
-  assert.equal(body.affixes.filter((line) => line.core && !line.implicit).length, 3);
-  assert.equal(body.sockets, 5);
-  assert.equal(body.maxSockets, 5);
-  assert.equal(body.gems.length, 5);
-  assert.equal(hero.gemBag.filter(Boolean).reduce((sum, gem) => sum + gem.count, 0), 4, 'over-cap body gems and the socketless cloak gem are recovered without loss');
+  assert.equal(body.affixes.filter((line) => line.core && !line.implicit).length, 2);
+  assert.equal(body.sockets, 4);
+  assert.equal(body.maxSockets, 4);
+  assert.equal(body.gems.length, 4);
+  assert.equal(hero.gemBag.filter(Boolean).reduce((sum, gem) => sum + gem.count, 0), 5, 'over-cap body gems and the socketless cloak gem are recovered without loss');
   assert.equal(cloak.sockets, 0);
   assert.equal(cloak.maxSockets, 0);
   assert.equal(ring.affixes.filter((line) => line.regular).length, 1);
   assert.equal(ring.aug.length, 1);
   assert.deepEqual({ affixes:special.affixes, sockets:special.sockets, gems:special.gems, relic:special.relic }, JSON.parse(specialBefore), 'special relic properties are untouched');
-  assert.equal(hero.equipmentMigrationSummary.recoveredGems, 4);
+  assert.equal(hero.equipmentMigrationSummary.recoveredGems, 5);
   assert.ok(hero.equipmentMigrationSummary.removedProperties >= 4);
   const after = JSON.stringify({ equip:hero.equip, bag:hero.bag, stash:hero.stash, gemBag:hero.gemBag, recovery:hero.equipmentRecovery });
   migrate(hero);
   assert.equal(JSON.stringify({ equip:hero.equip, bag:hero.bag, stash:hero.stash, gemBag:hero.gemBag, recovery:hero.equipmentRecovery }), after, 'repeat load does not reroll or duplicate migration results');
+});
+
+test('account progression migration rolls back a failed save and recovers overflow when the Reliquary is full', () => {
+  const hero=newCharData('wizard','Full Reliquary Recovery');
+  hero.equipmentIdentityMigrationV1=1; hero.equipmentOverhaulV1=1; hero.equipmentOverhaulV2=1;
+  const body=rollItem(220,{slot:'body',equipmentTier:7,generic:true});
+  body.sockets=5; body.maxSockets=9; body.gems=Array.from({length:5},()=>makeGem('emerald',3));
+  const tabs=Array.from({length:6},()=>Array.from({length:96},()=>({type:'gem',gem:'ruby',tier:1,count:1})));
+  tabs[0][0]=body;
+  const raw=JSON.stringify({tabs,codex:{},lines:0,gold:0,equipmentArtworkIdentityV1:1,equipmentProfileMigrationV2:1});
+  data.set('velscour_reliquary_v1',raw); resetReliquaryCache();
+
+  failingWriteKey='velscour_reliquary_v1';
+  try { migrate(hero); } finally { failingWriteKey=null; }
+  assert.equal(data.get('velscour_reliquary_v1'),raw,'failed write leaves the stored account save byte-for-byte unchanged');
+  assert.equal(reliquary().tabs[0][0].sockets,5,'failed migration restores the in-memory tabs');
+  assert.equal(hero.equipmentRecovery.length,0,'failed migration does not leave duplicate recovery contents');
+
+  migrate(hero);
+  const saved=JSON.parse(data.get('velscour_reliquary_v1'));
+  assert.equal(saved.tabs[0][0].sockets,4);
+  assert.equal(hero.equipmentRecovery.length,1,'a full shared store falls back to protected character recovery');
+  assert.equal(hero.equipmentRecovery[0].gem,'emerald');
+  assert.equal(hero.equipmentMigrationSummary.recoveredGems,1);
+  const once=JSON.stringify(hero.equipmentRecovery);
+  migrate(hero);
+  assert.equal(JSON.stringify(hero.equipmentRecovery),once,'retry after successful commit never duplicates recovered gems');
 });

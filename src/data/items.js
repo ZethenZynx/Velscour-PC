@@ -6,7 +6,7 @@ import { CLASSES } from './classes.js';
 import { SHEET_PRICE } from './tabs.js';
 import { CLASS_FOCUS } from './held.js';
 import { MAX_LEVEL, weaponRef } from './depth.js';
-import { EQUIPMENT_PROGRESSION, equipmentProfile, equipmentStatWeight } from './equipment-progression.js';
+import { EQUIPMENT_PROGRESSION, ENCHANTER_ELIGIBLE_SLOTS, equipmentProfile, equipmentStatWeight } from './equipment-progression.js';
 import { equipmentArtworkRecord, resolveEquipmentArtworkId } from './equipment-artwork.mjs';
 
 // The 20 equipment tiers unlock by depth. Each tier has its own drop weight;
@@ -15,26 +15,26 @@ import { equipmentArtworkRecord, resolveEquipmentArtworkId } from './equipment-a
 // as a save/API compatibility alias; there are no rarity groups in the tier
 // roll or its probability model.
 export const EQUIPMENT_TIERS = [
-  { id: 0, name: 'Tier 1', color: '#ff8040', weight: 32, lv: 0, perks: 0, sockets: 1, ringSockets: 0, bonus: 0, minIlvl: 1, fullIlvl: 1, minDepth: 1, value: 1 },
-  { id: 1, name: 'Tier 2', color: '#80c8ff', weight: 10, lv: 2, perks: 0, sockets: 2, ringSockets: 0, bonus: 1, minIlvl: 1, fullIlvl: 1, minDepth: 24, value: 2.5 },
-  { id: 2, name: 'Tier 3', color: '#fff080', weight: 6, lv: 4, perks: 1, sockets: 3, ringSockets: 1, bonus: 1.6, minIlvl: 3, fullIlvl: 8, minDepth: 48, value: 6 },
-  { id: 3, name: 'Tier 4', color: '#80e060', weight: 1, lv: 6, perks: 1, sockets: 3, ringSockets: 1, bonus: 2.2, minIlvl: 15, fullIlvl: 25, minDepth: 72, value: 15 },
-  { id: 4, name: 'Tier 5', color: '#c8c0b0', weight: 0.14, lv: 9, perks: 1, sockets: 4, ringSockets: 2, bonus: 2.8, minIlvl: 30, fullIlvl: 45, minDepth: 96, value: 40 },
-  { id: 5, name: 'Tier 6', color: '#e05040', weight: 0.0008, mfBonus: 0.9, lv: 12, perks: 2, sockets: 4, ringSockets: 2, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 120, value: 100 },
-  { id: 6, name: 'Tier 7', color: '#a08060', weight: 0.0008, mfBonus: 0.9, lv: 12.286, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 144, value: 106.764 },
-  { id: 7, name: 'Tier 8', color: '#ffb060', weight: 0.0008, mfBonus: 0.9, lv: 12.571, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 168, value: 113.985 },
-  { id: 8, name: 'Tier 9', color: '#c090ff', weight: 0.0008, mfBonus: 0.9, lv: 12.857, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 192, value: 121.695 },
-  { id: 9, name: 'Tier 10', color: '#f0f0f0', weight: 0.0008, mfBonus: 0.9, lv: 13.143, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 216, value: 129.926 },
-  { id: 10, name: 'Tier 11', color: '#ffc040', weight: 0.0008, mfBonus: 0.9, lv: 13.429, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 240, value: 138.714 },
-  { id: 11, name: 'Tier 12', color: '#fff4c0', weight: 0.0008, mfBonus: 0.9, lv: 13.714, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 264, value: 148.097 },
-  { id: 12, name: 'Tier 13', color: '#9060c0', weight: 0.0008, mfBonus: 0.9, lv: 14, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 288, value: 158.114 },
-  { id: 13, name: 'Tier 14', color: '#80a0ff', weight: 0.0008, mfBonus: 0.9, lv: 14.286, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 312, value: 168.808 },
-  { id: 14, name: 'Tier 15', color: '#c02030', weight: 0.0008, mfBonus: 0.9, lv: 14.571, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 336, value: 180.226 },
-  { id: 15, name: 'Tier 16', color: '#20e0ff', weight: 0.0008, mfBonus: 0.9, lv: 14.857, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 360, value: 192.417 },
-  { id: 16, name: 'Tier 17', color: '#ff6060', weight: 0.0008, mfBonus: 0.9, lv: 15.143, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 384, value: 205.432 },
-  { id: 17, name: 'Tier 18', color: '#e0c080', weight: 0.0008, mfBonus: 0.9, lv: 15.429, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 408, value: 219.327 },
-  { id: 18, name: 'Tier 19', color: '#ffe0f0', weight: 0.0008, mfBonus: 0.9, lv: 15.714, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 432, value: 234.162 },
-  { id: 19, name: 'Tier 20', color: '#ffd700', weight: 0.0008, mfBonus: 0.9, lv: 16, perks: 2, sockets: 5, ringSockets: 3, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 456, value: 250 }
+  { id: 0, name: 'Tier 1', color: '#ff8040', weight: 32, bonus: 0, minIlvl: 1, fullIlvl: 1, minDepth: 1, value: 1 },
+  { id: 1, name: 'Tier 2', color: '#80c8ff', weight: 10, bonus: 1, minIlvl: 1, fullIlvl: 1, minDepth: 24, value: 2.5 },
+  { id: 2, name: 'Tier 3', color: '#fff080', weight: 6, bonus: 1.6, minIlvl: 3, fullIlvl: 8, minDepth: 48, value: 6 },
+  { id: 3, name: 'Tier 4', color: '#80e060', weight: 1, bonus: 2.2, minIlvl: 15, fullIlvl: 25, minDepth: 72, value: 15 },
+  { id: 4, name: 'Tier 5', color: '#c8c0b0', weight: 0.14, bonus: 2.8, minIlvl: 30, fullIlvl: 45, minDepth: 96, value: 40 },
+  { id: 5, name: 'Tier 6', color: '#e05040', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 120, value: 100 },
+  { id: 6, name: 'Tier 7', color: '#a08060', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 144, value: 106.764 },
+  { id: 7, name: 'Tier 8', color: '#ffb060', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 168, value: 113.985 },
+  { id: 8, name: 'Tier 9', color: '#c090ff', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 192, value: 121.695 },
+  { id: 9, name: 'Tier 10', color: '#f0f0f0', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 216, value: 129.926 },
+  { id: 10, name: 'Tier 11', color: '#ffc040', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 240, value: 138.714 },
+  { id: 11, name: 'Tier 12', color: '#fff4c0', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 264, value: 148.097 },
+  { id: 12, name: 'Tier 13', color: '#9060c0', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 288, value: 158.114 },
+  { id: 13, name: 'Tier 14', color: '#80a0ff', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 312, value: 168.808 },
+  { id: 14, name: 'Tier 15', color: '#c02030', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 336, value: 180.226 },
+  { id: 15, name: 'Tier 16', color: '#20e0ff', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 360, value: 192.417 },
+  { id: 16, name: 'Tier 17', color: '#ff6060', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 384, value: 205.432 },
+  { id: 17, name: 'Tier 18', color: '#e0c080', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 408, value: 219.327 },
+  { id: 18, name: 'Tier 19', color: '#ffe0f0', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 432, value: 234.162 },
+  { id: 19, name: 'Tier 20', color: '#ffd700', weight: 0.0008, mfBonus: 0.9, bonus: 3.4, minIlvl: 50, fullIlvl: 70, minDepth: 456, value: 250 }
 ];
 // In Unbound, all fifteen upper tiers are eligible and fully unlocked. A fixed
 // 0.0008 weight per tier preserves the old .012 aggregate odds without a shared
@@ -79,9 +79,12 @@ export const rarityUnlock = equipmentTierUnlock;
 export const rarityAt = equipmentTierAtIlvl;
 /** Stat lines every item rolls (quality adds perk lines on top), and each line's multiplier on its affix's range. */
 export const CORE_LINES = 2, LINE_MULT = 1.5, PERK_MULT = 0.7;
-for (const R of EQUIPMENT_TIERS) R.affixes = [CORE_LINES + R.perks, CORE_LINES + R.perks];
+EQUIPMENT_TIERS.forEach((tier, index) => { tier.lv = EQUIPMENT_PROGRESSION[index].powerBonus; tier.powerBonus = EQUIPMENT_PROGRESSION[index].powerBonus; });
 /** An item's power level: its item level plus its quality's worth in levels. */
-export const powerLevel = (ilvl, equipmentTier) => ilvl + EQUIPMENT_TIERS[equipmentTier].lv;
+export const powerLevel = (ilvl, equipmentTier) => ilvl + EQUIPMENT_PROGRESSION[clamp(Math.floor(Number(equipmentTier) || 0), 0, EQUIPMENT_PROGRESSION.length - 1)].powerBonus;
+/** Trinket powers keep tier-based strength without granting the generic gear power bonus. */
+export const legendaryPowerLevel = (item) => Math.max(1, Number(item?.ilvl) || 1)
+  + EQUIPMENT_PROGRESSION[equipmentTierOf(item)].powerBonus;
 /** Display colour per quality id (also used for icon and staff tints). */
 export const RARITY_COLORS = EQUIPMENT_TIERS.map((r) => r.color);
 export const EQUIPMENT_TIER_COLORS = RARITY_COLORS;
@@ -419,7 +422,8 @@ export const ARMORS = {
   feet: { names: ['Boots', 'Heavy Boots', 'Chain Boots', 'Sabatons', 'War Boots'], icon: 'boots', armor: 0.51 },
 };
 
-// Affixes. slots: W weapon, O offhand, H head, B body, G hands, L legs, F feet, R ring.
+// Affixes. Slots: W weapon, O offhand, H head, S shoulders, B body, V bracers,
+// G gloves, E belt, C cloak, L legs, F boots, N necklace, R ring.
 export const AFFIXES = [
   { s: 'dmgPct', t: '+{v}% Damage', pre: 'Vicious', min: 6, max: 14, sc: 0.025, slots: 'WOGR' },
   { s: 'flatDmg', t: '+{v} Weapon Damage', pre: 'Jagged', min: 1, max: 4, sc: 0.07, slots: 'W' },
@@ -446,12 +450,12 @@ export const AFFIXES = [
   { s: 'resPoison', t: '+{v}% Poison Resistance', suf: 'of the Antidote', min: 5, max: 14, sc: 0.006, slots: 'OHBGLFR' },
   { s: 'resAll', t: '+{v}% All Resistances', suf: 'of the Prism', min: 3, max: 8, sc: 0.005, slots: 'OHBR', w: 0.5 },
   { s: 'lifeSteal', t: '{v}% Life Steal', pre: 'Vampiric', min: 1, max: 3, sc: 0.002, slots: 'WGR' },
-  { s: 'manaSteal', t: '{v}% Mana Steal', pre: 'Draining', min: 1, max: 3, sc: 0.002, slots: 'WGR', perk: 1 },
-  { s: 'moveSpeed', t: '+{v}% Movement Speed', pre: 'Fleet', min: 4, max: 10, sc: 0.002, slots: 'FL', perk: 1 },
-  { s: 'goldFind', t: '+{v}% Gold Find', suf: 'of Greed', min: 10, max: 30, sc: 0.01, slots: 'HGFR', perk: 1 },
-  { s: 'magicFind', t: '+{v}% Magic Find', suf: 'of Fortune', min: 5, max: 15, sc: 0.006, slots: 'HGFR', perk: 1 },
+  { s: 'manaSteal', t: '{v}% Mana Steal', pre: 'Draining', min: 1, max: 3, sc: 0.002, slots: 'WVGRE', perk: 1 },
+  { s: 'moveSpeed', t: '+{v}% Movement Speed', pre: 'Fleet', min: 4, max: 10, sc: 0.002, slots: 'FLSVEC', perk: 1 },
+  { s: 'goldFind', t: '+{v}% Gold Find', suf: 'of Greed', min: 10, max: 30, sc: 0.01, slots: 'HBGFRSVEFN', perk: 1 },
+  { s: 'magicFind', t: '+{v}% Magic Find', suf: 'of Fortune', min: 5, max: 15, sc: 0.006, slots: 'HBGFRSVEFN', perk: 1 },
   { s: 'block', t: '+{v}% Block Chance', pre: 'Stalwart', min: 3, max: 8, sc: 0.002, slots: 'O' },
-  { s: 'thorns', t: '{v} Thorns Damage', pre: 'Spiked', min: 2, max: 6, sc: 0.08, slots: 'OBL', perk: 1 },
+  { s: 'thorns', t: '{v} Thorns Damage', pre: 'Spiked', min: 2, max: 6, sc: 0.08, slots: 'OBLSVEC', perk: 1 },
   { s: 'physPct', t: '+{v}% Physical Damage', pre: 'Sharpened', min: 8, max: 18, sc: 0.02, slots: 'WG' },
   { s: 'firePct', t: '+{v}% Fire Damage', pre: 'Burning', min: 8, max: 18, sc: 0.02, slots: 'WOHR' },
   { s: 'coldPct', t: '+{v}% Cold Damage', pre: 'Frozen', min: 8, max: 18, sc: 0.02, slots: 'WOHR' },
@@ -464,9 +468,9 @@ export const AFFIXES = [
   { s: 'acidPct', t: '+{v}% Acid Damage', pre: 'Caustic', min: 8, max: 18, sc: 0.02, slots: 'WOHR' },
   { s: 'cdr', t: '+{v}% Cooldown Reduction', pre: 'Hastened', min: 3, max: 7, sc: 0.002, slots: 'HOGR', w: 0.6 },
   { s: 'areaPct', t: '+{v}% Area of Effect', pre: 'Vast', min: 5, max: 12, sc: 0.003, slots: 'WOB', w: 0.6 },
-  { s: 'projSpeed', t: '+{v}% Projectile Speed', pre: 'Hurtling', min: 6, max: 15, sc: 0.003, slots: 'WG', w: 0.6, perk: 1 },
-  { s: 'xpPct', t: '+{v}% Experience Gained', suf: 'of Learning', min: 3, max: 8, sc: 0.002, slots: 'HBR', w: 0.5, perk: 1 },
-  { s: 'bossDmg', t: '+{v}% Damage to Bosses', pre: 'Slayer\'s', min: 8, max: 18, sc: 0.01, slots: 'WGO', w: 0.5, perk: 1 },
+  { s: 'projSpeed', t: '+{v}% Projectile Speed', pre: 'Hurtling', min: 6, max: 15, sc: 0.003, slots: 'WGV', w: 0.6, perk: 1 },
+  { s: 'xpPct', t: '+{v}% Experience Gained', suf: 'of Learning', min: 3, max: 8, sc: 0.002, slots: 'HBRN', w: 0.5, perk: 1 },
+  { s: 'bossDmg', t: '+{v}% Damage to Bosses', pre: 'Slayer\'s', min: 8, max: 18, sc: 0.01, slots: 'WGOSVE', w: 0.5, perk: 1 },
   { s: 'skillsAll', t: '+{v} to All Skills', pre: 'Exalted', min: 1, max: 1, sc: 0, slots: 'WOHBR', w: 0.25, minPl: 30 },
   { s: 'skillTree0', t: '+{v} to {tree0} Skills', pre: 'Adept\'s', min: 1, max: 2, sc: 0, slots: 'WOH', w: 0.25, minPl: 10 },
   { s: 'skillTree1', t: '+{v} to {tree1} Skills', pre: 'Adept\'s', min: 1, max: 2, sc: 0, slots: 'WOH', w: 0.25, minPl: 10 },
@@ -597,7 +601,9 @@ const WHOLE = new Set(['extraProj', 'chainPlus', 'pierce']);
 export function legendaryStats(item, classId = null) {
   const L = item.legendary && LEGENDARY[item.legendary];
   if (!L || !L.stats || (classId && L.classId && classId !== L.classId)) return [];
-  const k = legendaryPowerScale(L, powerLevel(item.ilvl, equipmentTierOf(item)));
+  const k = legendaryPowerScale(L, item.slot === 'trinket'
+    ? legendaryPowerLevel(item)
+    : powerLevel(item.ilvl, equipmentTierOf(item)));
   return L.stats.map(([st, v]) => [st, WHOLE.has(st) ? v : Math.round(v * k)]);
 }
 /** The power's text with its scaled numbers. */
@@ -915,10 +921,11 @@ export function rollItem(ilvl, opts = {}) {
   }
   const R = EQUIPMENT_TIERS[equipmentTier];
   rollAffixes(item, profile.coreStats);
-  if (profile.regularAffixes) rollAffixes(item, profile.regularAffixes, false, 'regular');
+  if (profile.regularAffixes) rollAffixes(item, profile.regularAffixes, true, 'regular');
   item.maxSockets = rarity === EQUIPMENT_TIER_1 && HOLLOW[slot] !== undefined ? Math.max(profile.socketCapacity, HOLLOW[slot]) : profile.socketCapacity;
   if (item.maxSockets <= 1 || !chance(0.45)) item.sockets = 0;
   else {
+    // Natural generation must always leave room for paid socket upgrades.
     const candidates = Array.from({ length: item.maxSockets }, (_, n) => [n, Math.pow(0.58, n)]);
     item.sockets = weighted(candidates);
   }
@@ -1092,7 +1099,7 @@ export function rerollAffixes(item) {
 }
 /** Re-roll the single Enchanter line without changing the item's inherent core stats or jewelry affix. */
 export function rerollEnchanterStat(item) {
-  if (!item || item.type !== 'gear' || item.slot === 'trinket' || !Array.isArray(item.enchant) || !item.enchant.length) return false;
+  if (!item || item.type !== 'gear' || !ENCHANTER_ELIGIBLE_SLOTS.includes(item.slot) || !Array.isArray(item.enchant) || !item.enchant.length) return false;
   const temp = { ...item, affixes: [...(item.affixes || []), ...item.enchant.map((line) => ({ ...line }))] };
   const before = temp.affixes.length;
   rollAffixes(temp, 1);
@@ -1102,7 +1109,7 @@ export function rerollEnchanterStat(item) {
   return true;
 }
 export function addAffix(item) {
-  if (!item || item.type !== 'gear' || item.slot === 'trinket') return false;
+  if (!item || item.type !== 'gear' || !ENCHANTER_ELIGIBLE_SLOTS.includes(item.slot)) return false;
   if (!Array.isArray(item.enchant)) item.enchant = [];
   if (item.enchant.length >= 1) return false;
   const temp = { ...item, affixes: [...(item.affixes || [])] };

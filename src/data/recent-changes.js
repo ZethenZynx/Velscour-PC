@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-02",
+    "title": "Redistribute Tier 1–20 equipment progression",
+    "summary": "Centralize the finalized core, perk, socket, Enchanter, augment, legendary and power budgets for all 14 equipment categories; migrate saved gear transactionally with backups and exact recovery; preserve trinket-only powers and existing acquisition weights."
+  },
+  {
+    "date": "2026-12-02",
     "title": "Fix stamped equipment artwork startup validation",
     "summary": "Validate the cache-busted artwork URL's normalized asset path while retaining stamped URLs for loading. Assemble expected paths from segments so Pages stamping leaves validation rules intact, and test the actual stamped registry and shipped assets before deployment."
   },

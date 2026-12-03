@@ -21,6 +21,7 @@ import { sheetItem, bannerKitItem, BANNER_KIT_PRICE, goldLvl } from '../data/ite
 import { SHEET_PRICE } from '../data/tabs.js';
 import { potionCapacity, potionPurchaseQuote, setPotionCounts } from '../game/potionpurchase.js';
 import { keepUpgrade } from '../game/keep.js';
+import { EQUIPMENT_PROGRESSION, equipmentProfile } from '../data/equipment-progression.js';
 
 const VBY = Object.fromEntries(VENDORS.map((v) => [v.id, v]));
 const buyPrice = (base) => Math.max(1, Math.ceil(base * (1 - Math.min(40, G.player?.st?.markDiscount || 0) / 100)));
@@ -389,7 +390,7 @@ export const Vendor = {
         else btn(`Upgrade to +${(it.upg || 0) + 1}`, upgradeCost(it), true, () => { it.upg = (it.upg || 0) + 1; keepUpgrade(); sfx('thud'); UI.log(`${escapeHtml(itemName(it))} upgraded!`, '#ffd34a'); });
         box.appendChild(el('div', 'dim', 'Each upgrade: +10% base damage/armor and +4% to affix values.'));
       } else if (kind === 'enchant') {
-        if (it.slot === 'trinket') box.appendChild(el('div', 'dim', 'Trinkets cannot receive Enchanter stats.'));
+        if (!equipmentProfile(it.slot, equipmentTierOf(it)).enchanterStats) box.appendChild(el('div', 'dim', 'This equipment category cannot receive an Enchanter stat.'));
         else {
           if (!Array.isArray(it.enchant)) it.enchant = [];
           btn('Reroll Enchanter stat', enchantCost(it, false), it.enchant.length === 1, () => { if (rerollEnchanterStat(it)) sfx('arcane'); });
@@ -403,7 +404,7 @@ export const Vendor = {
           it.gems = [];
           sfx('gold');
         });
-        box.appendChild(el('div', 'dim', `Sockets by tier: ${EQUIPMENT_TIERS.map((r) => `${r.name} ${r.sockets}`).join(', ')}. Tier 1 items take up to 6 (weapons, body armor), 4 (helms, off-hands, legs) or 3 (hands, feet): bases for Glyphwords.`));
+        box.appendChild(el('div', 'dim', `Maximum sockets by tier: ${EQUIPMENT_PROGRESSION.map((r, index) => `${EQUIPMENT_TIERS[index].name} gear ${r.gearSockets} / jewelry ${r.jewelrySockets}`).join(', ')}. Tier 1 plain Glyphword bases retain their established category-specific capacity.`));
       }
     }
     body.appendChild(box);

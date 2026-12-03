@@ -3,11 +3,12 @@ import { G } from '../state.js';
 import { el, escapeHtml, fmtInt, fmtDmg } from '../core/util.js';
 import { shownWeapon, shownDmg, heroDmgLevel } from '../data/depth.js';
 import { SKILLS, effLevel } from '../data/skills.js';
-import { itemName, itemBaseLine, itemColor, itemStats, itemDmg, itemArmor, statLabel, EQUIPMENT_TIERS, equipmentTierOf, GEMS, gemStats, gemName, LEGENDARY, legendaryDesc, powerLevel, itemSellValue, SLOT_NAMES, POTION_INFO, MAX_GEM_TIER, augTarget, itemReqStat, charEffectiveStat, STAT_NAMES, slotFor, RING_SLOTS, equipmentClassIds } from '../data/items.js';
+import { itemName, itemBaseLine, itemColor, itemStats, itemDmg, itemArmor, statLabel, EQUIPMENT_TIERS, equipmentTierOf, GEMS, gemStats, gemName, LEGENDARY, legendaryDesc, powerLevel, legendaryPowerLevel, itemSellValue, SLOT_NAMES, POTION_INFO, MAX_GEM_TIER, augTarget, itemReqStat, charEffectiveStat, STAT_NAMES, slotFor, RING_SLOTS, equipmentClassIds } from '../data/items.js';
 import { AUGMENTS } from '../data/rings.js';
 import { colossusDamagePercent } from '../data/skill-capabilities.mjs';
 import { elem } from '../gfx/vfx.js';
 import { CLASSES } from '../data/classes.js';
+import { equipmentProfile } from '../data/equipment-progression.js';
 import { itemIconURL } from './icons.js';
 import { finishOf, gearFxOf } from '../core/gearart.js';
 import { readSheet, sheetTempo } from '../data/tabs.js';
@@ -111,7 +112,14 @@ export function itemTooltip(item, opts = {}) {
       const qualityLabel = item.relic === 'cov'
         ? `<b style="color:${RELIC_COLORS.cov}">Covenant Set · ${EQUIPMENT_TIERS[equipmentTierOf(item)]?.name || 'Tier 1'}</b>`
         : kind ? `<b style="color:${RELIC_COLORS[kind]}">${RELIC_NAMES[kind]}</b>` : EQUIPMENT_TIERS[equipmentTierOf(item)].name;
-      h += `<div class="tt-base">${escapeHtml(itemBaseLine(item))} · ${qualityLabel} ${SLOT_NAMES[item.slot]} · iLvl ${item.ilvl} · <span title="Item level plus its equipment tier's power contribution">Power ${powerLevel(item.ilvl, equipmentTierOf(item))}</span></div>`;
+      const powerLabel = item.slot === 'trinket'
+        ? `<span title="Tier-scaled strength used by this legendary power; trinkets receive no generic equipment power bonus">Legendary scale ${legendaryPowerLevel(item)}</span>`
+        : `<span title="Item level plus its equipment tier's power contribution">Power ${powerLevel(item.ilvl, equipmentTierOf(item))}</span>`;
+      h += `<div class="tt-base">${escapeHtml(itemBaseLine(item))} · ${qualityLabel} ${SLOT_NAMES[item.slot]} · iLvl ${item.ilvl} · ${powerLabel}</div>`;
+      if (!item.relic && !item.cset && !item.setId && !gw) {
+        const budget = equipmentProfile(item.slot, equipmentTierOf(item));
+        h += `<div class="dim">Natural core ${budget.coreStats} · Perks ${budget.regularAffixes} · Socket capacity ${budget.socketCapacity} · Enchanter ${budget.enchanterStats} · Skill augment ${budget.skillAugments} · Legendary powers ${budget.legendaryPowers}</div>`;
+      }
       if (item.slot === 'weapon' || item.slot === 'offhand') {
         const equipClasses = equipmentClassIds(item).filter((id) => CLASSES[id]);
         if (equipClasses.length) {
