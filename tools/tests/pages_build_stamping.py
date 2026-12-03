@@ -33,6 +33,18 @@ class PagesBuildStampingTests(unittest.TestCase):
         root = pages_build.ROOT
 
         self.assertNotIn("tools", pages_build.deployment_ignore(str(root), ["tools", "index.html"]))
+        self.assertTrue(
+            {
+                "package.json", "package-lock.json", "e2e", "test-results", "playwright-report",
+                "playwright.config.mjs", "playwright.production.config.mjs", "playwright.live.config.mjs",
+            }
+            <= pages_build.deployment_ignore(
+                str(root), [
+                    "package.json", "package-lock.json", "e2e", "test-results", "playwright-report",
+                    "playwright.config.mjs", "playwright.production.config.mjs", "playwright.live.config.mjs",
+                ]
+            )
+        )
         self.assertEqual(
             pages_build.deployment_ignore(
                 str(root / "tools"), ["sea3d.js", "airship3d.js", "tests", "pages_build.py"]

@@ -24,8 +24,22 @@ jobs:
     steps:
       - name: Check out the published revision
         uses: actions/checkout@v5
+      - name: Set up Node.js for browser tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install browser-test dependencies
+        run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
       - name: Prepare fresh, commit-stamped site
         run: python3 tools/pages_build.py /tmp/velscour-pages "${{ github.sha }}"
+      - name: Run Playwright against the stamped production artifact
+        env:
+          CI: true
+          VELSCOUR_TEST_ARTIFACT: /tmp/velscour-pages
+        run: npm run test:browser:production
       - name: Execute stamped runtime-module graph
         env:
           VELSCOUR_TEST_ARTIFACT: /tmp/velscour-pages
@@ -74,3 +88,18 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Smoke-test the deployed Pages build
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: npm run test:browser:live
+      - name: Upload Playwright diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14

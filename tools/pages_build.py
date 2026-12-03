@@ -150,7 +150,8 @@ def deployment_ignore(directory: str, names: list[str]) -> set[str]:
     ignored = {
         ".git", ".github", "node_modules", "__pycache__", ".pytest_cache", "artifacts",
         "_site", "docs", "source_art", "reference_sheets", "qa",
-        "template", "SHA256SUMS.txt",
+        "template", "SHA256SUMS.txt", "e2e", "test-results", "playwright-report", "package.json", "package-lock.json",
+        "playwright.config.mjs", "playwright.production.config.mjs", "playwright.live.config.mjs",
     }
     excluded = {name for name in names if name in ignored}
 

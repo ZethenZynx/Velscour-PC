@@ -2,6 +2,8 @@ __pycache__/
 *.pyc
 .DS_Store
 node_modules/
+playwright-report/
+test-results/
 tools/tests/out/
 assets/sprites/gear/*_helmets/placements.json.bak
 assets/sprites/gear/*_helmets/placements.json.tmp

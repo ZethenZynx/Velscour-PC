@@ -1,0 +1,15 @@
+{
+  "name": "velscour-unbounded-browser-tests",
+  "private": true,
+  "description": "Development-only browser regression tests for Velscour Unbounded.",
+  "scripts": {
+    "test:browser": "playwright test",
+    "test:browser:production": "playwright test --config=playwright.production.config.mjs",
+    "test:browser:live": "playwright test --config=playwright.live.config.mjs",
+    "test:browser:perf": "playwright test --grep \"@performance|Tessariel Keep\"",
+    "test:browser:keep": "playwright test --grep \"Tessariel Keep\""
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}
