@@ -19,7 +19,7 @@ import { stashRaw, listRaw } from './herobackup.js';
 import { jewelBoxMigrationComplete } from './jewelboxstorage.mjs';
 import { setPotionCounts } from './potionpurchase.js';
 import { normalizeDeathTauntHistory } from './deathtaunts.js';
-import { equipmentArtworkRecord } from '../data/equipment-artwork.mjs';
+import { resolveEquipmentArtworkId } from '../data/equipment-artwork.mjs';
 import { TOWN_REWARD_MAX_DEPTH } from './defiance.js';
 import {
   BAG_COLS, BAG_ROWS, GEM_BAG_COLS, GEM_BAG_BASE_ROWS, JEWEL_BOX_COLS, JEWEL_BOX_BASE_ROWS,
@@ -688,7 +688,15 @@ function equipmentMigrationSummary() {
 /** The Reliquary is account-wide; migrate persisted ordinary gear after an exact verified snapshot. */
 function migrateReliquaryEquipmentArtwork(character) {
   const vault = reliquary();
-  if (vault.equipmentProfileMigrationV2) return equipmentMigrationSummary();
+  if (vault.equipmentProfileMigrationV2) {
+    const summary = equipmentMigrationSummary();
+    eachGear(vault.tabs, (item) => {
+      const preferred = resolveEquipmentArtworkId(item, item.artCls || item.classId);
+      if (preferred && preferred !== item.artId) { item.artId = preferred; summary.accountStoredArtworks++; }
+    });
+    if (summary.accountStoredArtworks && !saveReliquary()) return equipmentMigrationSummary();
+    return summary;
+  }
   try {
     const raw = localStorage.getItem('velscour_reliquary_v1');
     if (!raw) { vault.equipmentArtworkIdentityV1 = 1; vault.equipmentProfileMigrationV2 = 1; saveReliquary(); return equipmentMigrationSummary(); }
@@ -721,6 +729,8 @@ function migrateReliquaryEquipmentArtwork(character) {
     }
     eachGear(vault.tabs, (item) => {
       if (!item.artId) { item.artId = stableEquipmentArtId(item); summary.appearanceIdentifiers++; }
+      const preferred = resolveEquipmentArtworkId(item, item.artCls || item.classId);
+      if (preferred && preferred !== item.artId) { item.artId = preferred; summary.accountStoredArtworks++; }
       if (!Array.isArray(item.enchant)) item.enchant = [];
       normalizeOrdinaryEquipment(item, character, summary);
     });
@@ -838,22 +848,14 @@ export function migrate(c) {
     });
     c.equipmentJewelryArtworkV1 = 1;
   }
-  // Visual-only migration from the former generic category placeholders to
-  // the newly available universal category icons. Existing class-catalog art
-  // is kept; no equipment stats, identity, or progression are changed.
-  if (!c.equipmentUniversalCategoryArtworkV1) {
-    eachGear(c, (item) => {
-      if (item.art || !['shoulders', 'bracers', 'belt', 'cloak'].includes(item.slot)) return;
-      const grade = Math.max(0, Math.min(9, Math.floor(Number(item.tier) || 0)));
-      if (grade >= 9) return; // retain the established fallback at the top material grade
-      const classTheme = item.artCls || c.classId || 'universal';
-      const classArtworkId = `equipment:${item.slot}:${classTheme}:material-${grade}:v1`;
-      item.artId = equipmentArtworkRecord(classArtworkId)
-        ? classArtworkId
-        : `equipment:${item.slot}:universal:material-${grade}:v1`;
-    });
-    c.equipmentUniversalCategoryArtworkV1 = 1;
-  }
+  // Reconcile every load, not only the old one-time migration: previously
+  // saved placeholder IDs and newly registered class artwork both need a
+  // deterministic visual-only upgrade. No item properties are recalculated.
+  if (canMigrateEquipmentIdentity) eachGear(c, (item) => {
+    const preferred = resolveEquipmentArtworkId(item, item.artCls || item.classId || c.classId);
+    if (preferred && preferred !== item.artId) item.artId = preferred;
+  });
+  c.equipmentUniversalCategoryArtworkV1 = 1;
   const equipmentSummary = migrateEquipmentPowerIdentity(c, canMigrateEquipmentOverhaul);
   if (equipmentSummary) {
     const prior = c.equipmentMigrationSummary;

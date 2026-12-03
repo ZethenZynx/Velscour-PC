@@ -7,7 +7,7 @@ import { SHEET_PRICE } from './tabs.js';
 import { CLASS_FOCUS } from './held.js';
 import { MAX_LEVEL, weaponRef } from './depth.js';
 import { EQUIPMENT_PROGRESSION, equipmentProfile, equipmentStatWeight } from './equipment-progression.js';
-import { equipmentArtworkRecord } from './equipment-artwork.mjs';
+import { equipmentArtworkRecord, resolveEquipmentArtworkId } from './equipment-artwork.mjs';
 
 // The 20 equipment tiers unlock by depth. Each tier has its own drop weight;
 // unlocking a new tier never divides or drains a shared probability pool.
@@ -954,6 +954,8 @@ export function rollItem(ilvl, opts = {}) {
     : categoryArtwork
       ? categoryArtworkId
     : `equipment:${slot}:${theme}:material-${tier}:v${randi(1, 18)}`);
+  const usableCategoryArtwork = opts.artId ? null : resolveEquipmentArtworkId(item, classId);
+  if (usableCategoryArtwork) item.artId = usableCategoryArtwork;
   return item;
 }
 

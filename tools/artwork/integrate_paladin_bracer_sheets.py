@@ -55,6 +55,7 @@ def main() -> None:
                 'path': path, 'sourceBounds': icon['sourceBounds'],
                 'sourceBoundaryClearancePx': icon['sourceBoundaryClearancePx'],
                 'outputBounds': icon['outputBounds'],
+                'outputBoundaryClearancePx': icon['outputBoundaryClearancePx'],
             })
         collection.update({
             'status': 'complete',
@@ -83,6 +84,15 @@ def main() -> None:
         meta = json.loads((PREVIEWS / meta_name).read_text(encoding='utf-8'))
         if len(meta['icons']) != 9 or meta.get('validation', {}).get('status') != 'passed':
             raise ValueError(f'{collection_id}: accepted replacement sheet failed validation')
+        for icon in meta['icons']:
+            record = by_id.get(icon['id'])
+            if not record:
+                raise ValueError(f'{collection_id}: {icon["id"]} is missing from the centralized artwork registry')
+            record.update({
+                'path': icon['path'], 'sourceSheet': collection_id,
+                'cell': icon['cell'], 'materialGrade': icon['materialGrade'],
+                'dimensions': [128, 128], 'bbox': icon['outputBounds'],
+            })
         collection['status'] = 'complete'
         collection['sourceSheet'] = {
             'path': meta['source'], 'status': 'validated',
@@ -96,6 +106,7 @@ def main() -> None:
                 'path': icon['path'], 'sourceBounds': icon['sourceBounds'],
                 'sourceBoundaryClearancePx': icon['sourceBoundaryClearancePx'],
                 'outputBounds': icon['outputBounds'],
+                'outputBoundaryClearancePx': icon['outputBoundaryClearancePx'],
             }
             for icon in meta['icons']
         ]

@@ -16,7 +16,7 @@ import { depthLevel } from '../data/depth.js';
 import { sheetIcon } from '../gfx/notation.js';
 import { filterPasses, labelFilterPasses, shouldSuppressPotionLabelForCapacity } from './lootfilter.js';
 import { rollSigil, SIGILS } from '../data/items.js';
-import { equipmentArtworkRecord, requestEquipmentArtwork } from '../data/equipment-artwork.mjs';
+import { equipmentArtworkRecord, requestEquipmentArtwork, resolveEquipmentArtworkId } from '../data/equipment-artwork.mjs';
 import { maybeAccountRelic } from './reliquary.js';
 import { heresyAllows } from './heresies.js';
 import { keyChance } from './unbound.js';
@@ -476,17 +476,16 @@ export function itemIcon(item, size = 48) {
   if (item.type === 'sheet') return sheetIcon(item, size);
   if (item.type === 'banner_kit') return bannerKitIcon(size);
   const equipmentTier = equipmentTierOf(item);
-  const artwork = item.artId && equipmentArtworkRecord(item.artId);
+  const resolvedArtId = item.type === 'gear' ? (resolveEquipmentArtworkId(item) || item.artId) : item.artId;
+  const artwork = resolvedArtId && equipmentArtworkRecord(resolvedArtId);
   const material = MATERIALS[clamp(Number.isFinite(Number(item.tier)) ? Math.floor(Number(item.tier)) : 0, 0, MATERIALS.length - 1)] || MATERIALS[0];
   if ((item.slot === 'ring' || item.slot === 'necklace') && !artwork) return ringIcon(material.color, elem((AUGMENTS[(item.aug && item.aug[0] || {}).id] || {}).el || 'arcane').glow, equipmentTier, size);
   if (item.slot === 'trinket' && !artwork) return trinketIcon(item, size);
-  if (item.art) { const a = artIcon(item, size); if (a) return a; }
-  { const g = gearIcon(item, size) || heldIcon(item, size); if (g) return g; } // body/head gear art, the held weapon designs
-  const key = artwork ? `equipment-art|${item.artId}|${size}` : `${item.icon}|${item.tier}|${equipmentTier}|${item.base}|${size}`;
+  const key = artwork ? `equipment-art|${resolvedArtId}|${size}` : `${item.icon}|${item.tier}|${equipmentTier}|${item.base}|${item.artId || ''}|${size}`;
   let c = iconCache.get(key);
   if (c) return c;
   if (artwork) {
-    const image = requestEquipmentArtwork(item.artId, () => iconCache.delete(key));
+    const image = requestEquipmentArtwork(resolvedArtId, () => iconCache.delete(key));
     if (image?.complete && image.naturalWidth > 0) {
       c = document.createElement('canvas'); c.width = c.height = size;
       const ctx = c.getContext('2d');
@@ -497,6 +496,8 @@ export function itemIcon(item, size = 48) {
       return c;
     }
   }
+  if (item.art) { const a = artIcon(item, size); if (a) return a; }
+  { const g = gearIcon(item, size) || heldIcon(item, size); if (g) return g; } // body/head gear art, the held weapon designs
   // Registered jewelry art is lazy-loaded; use the existing jewelry renderer
   // while its image is pending or unavailable instead of asking pixelart for a
   // legacy "ring" sprite (which was never part of that atlas).

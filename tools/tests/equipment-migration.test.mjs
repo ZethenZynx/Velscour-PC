@@ -65,7 +65,7 @@ test('account-wide Reliquary equipment receives stable artwork IDs after an exac
   assert.equal(reliquary().tabs[0][0].artId,saved.tabs[0][0].artId,'reloading does not reroll the artwork ID');
 });
 
-test('universal category artwork migration is visual-only and idempotent', () => {
+test('class-matched category artwork migration is visual-only and idempotent', () => {
   const hero = newCharData('ranger', 'Category Artwork Migration');
   const shoulders = rollItem(30, { slot:'shoulders', equipmentTier:4, generic:true });
   shoulders.artId = `equipment:shoulders:ranger:material-${shoulders.tier}:v7`;
@@ -73,7 +73,7 @@ test('universal category artwork migration is visual-only and idempotent', () =>
   const mechanics = JSON.stringify({ equipmentTier:shoulders.equipmentTier, tier:shoulders.tier, armor:shoulders.armor, affixes:shoulders.affixes, sockets:shoulders.sockets, gems:shoulders.gems });
   migrate(hero);
   const firstId = shoulders.artId;
-  assert.equal(firstId, `equipment:shoulders:universal:material-${shoulders.tier}:v1`);
+  assert.equal(firstId, `equipment:shoulders:ranger:material-${shoulders.tier}:v1`);
   assert.equal(JSON.stringify({ equipmentTier:shoulders.equipmentTier, tier:shoulders.tier, armor:shoulders.armor, affixes:shoulders.affixes, sockets:shoulders.sockets, gems:shoulders.gems }), mechanics);
   migrate(hero);
   assert.equal(shoulders.artId, firstId, 'reloading does not reroll the migrated appearance');
@@ -92,6 +92,54 @@ test('universal category artwork migration is visual-only and idempotent', () =>
   assert.equal(paladinShoulders.artId, `equipment:shoulders:paladin:material-${paladinShoulders.tier}:v1`);
   assert.equal(paladinBracers.artId, `equipment:bracers:paladin:material-${paladinBracers.tier}:v1`);
   assert.equal(paladinBelt.artId, `equipment:belt:paladin:material-${paladinBelt.tier}:v1`);
+});
+
+test('previously flagged saves repair stale placeholder art across worn, bag, stash, and recovery equipment', () => {
+  const hero = newCharData('paladin', 'Stale Artwork Repair');
+  hero.equipmentIdentityMigrationV1 = 1;
+  hero.equipmentUniversalCategoryArtworkV1 = 1; // reproduce saves that already ran the old one-time migration
+  hero.equipmentOverhaulV1 = hero.equipmentOverhaulV2 = 1;
+  const cases = [
+    ['shoulders', 'equip', 'shoulders', 3, 18],
+    ['bracers', 'bag', 0, 7, 18],
+    ['belt', 'stash', 0, 3, 18],
+    ['cloak', 'equipmentRecovery', 0, 7, 18],
+  ];
+  const items = [];
+  for (const [slot, location, key, grade, variant] of cases) {
+    const item = rollItem(grade * 10 + 1, { slot, equipmentTier:3, classId:'paladin', generic:true });
+    item.artId = `equipment:${slot}:paladin:material-${grade}:v${variant}`;
+    item.enchant = [];
+    if (location === 'equip') hero.equip[key] = item;
+    else hero[location][key] = item;
+    items.push({ slot, item, before: JSON.stringify({ equipmentTier:item.equipmentTier, ilvl:item.ilvl, tier:item.tier, armor:item.armor, damage:item.damage, affixes:item.affixes, sockets:item.sockets, gems:item.gems, legendary:item.legendary, aug:item.aug, enchant:item.enchant }) });
+  }
+  migrate(hero);
+  const expected = {
+    shoulders:'equipment:shoulders:paladin:material-3:v1',
+    bracers:'equipment:bracers:paladin:material-7:v1',
+    belt:'equipment:belt:paladin:material-3:v1',
+    cloak:'equipment:cloak:universal:material-7:v1',
+  };
+  for (const entry of items) {
+    assert.equal(entry.item.artId, expected[entry.slot], `${entry.slot} placeholder resolves to the best artwork`);
+    assert.equal(JSON.stringify({ equipmentTier:entry.item.equipmentTier, ilvl:entry.item.ilvl, tier:entry.item.tier, armor:entry.item.armor, damage:entry.item.damage, affixes:entry.item.affixes, sockets:entry.item.sockets, gems:entry.item.gems, legendary:entry.item.legendary, aug:entry.item.aug, enchant:entry.item.enchant }), entry.before, `${entry.slot} mechanics remain untouched`);
+  }
+  migrate(hero);
+  for (const entry of items) assert.equal(entry.item.artId, expected[entry.slot], 'repeat loads preserve the selected artwork');
+});
+
+test('an already-migrated Reliquary upgrades stale category art without rerolling item mechanics', () => {
+  const accountGear = rollItem(31, { slot:'shoulders', equipmentTier:3, classId:'paladin', generic:true });
+  accountGear.artId = 'equipment:shoulders:paladin:material-3:v18';
+  const before = JSON.stringify({ equipmentTier:accountGear.equipmentTier, ilvl:accountGear.ilvl, tier:accountGear.tier, armor:accountGear.armor, affixes:accountGear.affixes, sockets:accountGear.sockets, gems:accountGear.gems });
+  const tabs = Array.from({ length:6 }, () => Array(96).fill(null)); tabs[0][0] = accountGear;
+  data.set('velscour_reliquary_v1', JSON.stringify({ tabs, codex:{}, lines:0, gold:0, equipmentArtworkIdentityV1:1, equipmentProfileMigrationV2:1 }));
+  resetReliquaryCache();
+  migrate(newCharData('paladin', 'Reliquary Artwork Refresh'));
+  const saved = JSON.parse(data.get('velscour_reliquary_v1'));
+  assert.equal(saved.tabs[0][0].artId, 'equipment:shoulders:paladin:material-3:v1');
+  assert.equal(JSON.stringify({ equipmentTier:saved.tabs[0][0].equipmentTier, ilvl:saved.tabs[0][0].ilvl, tier:saved.tabs[0][0].tier, armor:saved.tabs[0][0].armor, affixes:saved.tabs[0][0].affixes, sockets:saved.tabs[0][0].sockets, gems:saved.tabs[0][0].gems }), before);
 });
 
 test('profile migration is backup-gated, preserves core properties, caps sockets, recovers gems and is idempotent', () => {

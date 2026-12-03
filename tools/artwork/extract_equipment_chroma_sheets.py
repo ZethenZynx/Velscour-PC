@@ -79,11 +79,26 @@ def despill(rgb: np.ndarray, alpha: np.ndarray, background: tuple[int, int, int]
     return np.rint(out).astype(np.uint8)
 
 
-def process(source: Path, output: Path, category: str, theme: str, preview: Path, requested_variant: int) -> list[dict]:
-    sheet = Image.open(source).convert('RGB')
+def process(source: Path, output: Path, category: str, theme: str, preview: Path, requested_variant: int, minimum_source_margin: float = 0.025) -> list[dict]:
+    source_image = Image.open(source).convert('RGBA')
+    source_alpha = np.asarray(source_image.getchannel('A'))
+    has_native_alpha = int(source_alpha.min()) < 250 and float(np.mean(source_alpha < 12)) >= 0.05
+    sheet = source_image.convert('RGB')
     w, h = sheet.size
     xs, ys = thirds(w), thirds(h)
     full = np.asarray(sheet)
+    if has_native_alpha and minimum_source_margin > 0.025:
+        for row in range(3):
+            for col in range(3):
+                x0, x1 = xs[col]; y0, y1 = ys[row]
+                cell_alpha = source_alpha[y0:y1, x0:x1]
+                yy, xx = np.where(cell_alpha > 12)
+                if len(xx) == 0:
+                    raise ValueError(f'{category} cell {row*3+col+1} is empty after alpha validation')
+                clearance = min(int(xx.min()), int(yy.min()), cell_alpha.shape[1]-int(xx.max()+1), cell_alpha.shape[0]-int(yy.max()+1))
+                if clearance < min(cell_alpha.shape) * minimum_source_margin:
+                    ratio = clearance / min(cell_alpha.shape)
+                    raise ValueError(f'{category} cell {row*3+col+1} has only {clearance}px boundary clearance ({ratio:.1%}); minimum is {minimum_source_margin:.0%}')
     records = []
     preview_tiles: list[Image.Image] = []
     for row in range(3):
@@ -94,19 +109,25 @@ def process(source: Path, output: Path, category: str, theme: str, preview: Path
             # The generated flat green is sampled from several cell corners.
             corners = np.concatenate((cell[:16, :16].reshape(-1, 3), cell[:16, -16:].reshape(-1, 3), cell[-16:, :16].reshape(-1, 3), cell[-16:, -16:].reshape(-1, 3)))
             bg = tuple(int(v) for v in np.median(corners, axis=0))
-            connected, alpha = connected_key_mask(cell, bg)
-            fg = despill(cell, alpha, bg, connected)
-            rgba = Image.fromarray(np.dstack((fg, alpha)), 'RGBA')
+            if has_native_alpha:
+                rgba = source_image.crop((x0, y0, x1, y1))
+                alpha = np.asarray(rgba.getchannel('A'))
+            else:
+                connected, alpha = connected_key_mask(cell, bg)
+                fg = despill(cell, alpha, bg, connected)
+                rgba = Image.fromarray(np.dstack((fg, alpha)), 'RGBA')
             visible = alpha > 12
             yy, xx = np.where(visible)
             if len(xx) == 0:
                 raise ValueError(f'{category} cell {row*3+col+1} is empty after keying')
             bounds = [int(xx.min()), int(yy.min()), int(xx.max() + 1), int(yy.max() + 1)]
             clearance = min(bounds[0], bounds[1], cw - bounds[2], ch - bounds[3])
-            if clearance < min(cw, ch) * 0.025:
-                raise ValueError(f'{category} cell {row*3+col+1} has only {clearance}px boundary clearance; reject rather than clip')
+            if clearance < min(cw, ch) * minimum_source_margin:
+                raise ValueError(f'{category} cell {row*3+col+1} has only {clearance}px boundary clearance ({clearance / min(cw, ch):.1%}); minimum is {minimum_source_margin:.0%}')
             cropped = rgba.crop(bounds)
-            max_dim = 108
+            # Keep at least 15% transparent margin around the visible art on
+            # every side of the standardized 128px canvas (88px max span).
+            max_dim = 88
             scale = min(max_dim / cropped.width, max_dim / cropped.height, 1.0)
             out_size = (max(1, round(cropped.width * scale)), max(1, round(cropped.height * scale)))
             cropped = cropped.resize(out_size, Image.Resampling.LANCZOS)
@@ -122,7 +143,8 @@ def process(source: Path, output: Path, category: str, theme: str, preview: Path
             ay, ax = np.where(opaque)
             final_bounds = [int(ax.min()), int(ay.min()), int(ax.max()+1), int(ay.max()+1)]
             edge_alpha = max(int(pix[0, :, 3].max()), int(pix[-1, :, 3].max()), int(pix[:, 0, 3].max()), int(pix[:, -1, 3].max()))
-            if edge_alpha != 0 or min(final_bounds[0], final_bounds[1], 127-final_bounds[2]+1, 127-final_bounds[3]+1) < 8:
+            final_clearance = min(final_bounds[0], final_bounds[1], 127-final_bounds[2]+1, 127-final_bounds[3]+1)
+            if edge_alpha != 0 or final_clearance < 19:
                 raise ValueError(f'{asset_path}: output edge/padding validation failed')
             artwork_id = f'equipment:trinket:{theme}:v{variant}' if category == 'trinket' else f'equipment:{category}:{theme}:material-{material_grade}:v{variant}'
             rec = {
@@ -132,6 +154,7 @@ def process(source: Path, output: Path, category: str, theme: str, preview: Path
                 'sourceBounds': bounds, 'sourceCell': [x0, y0, x1, y1],
                 'sourceCellSize': [cw, ch], 'sourceBoundaryClearancePx': clearance,
                 'outputBounds': final_bounds, 'outputAlphaEdgeMax': edge_alpha,
+                'outputBoundaryClearancePx': final_clearance,
                 'alphaPixels': int(opaque.sum()), 'sourceKeyColor': list(bg),
             }
             records.append(rec)
@@ -153,12 +176,21 @@ def main() -> None:
     ap.add_argument('--category', required=True, choices=['shoulders','bracers','belt','cloak','trinket'])
     ap.add_argument('--theme', default='universal')
     ap.add_argument('--variant', type=int, default=1)
+    ap.add_argument('--minimum-source-margin', type=float, default=0.025)
     ap.add_argument('--preview', type=Path, required=True)
+    ap.add_argument('--metadata', type=Path)
     args = ap.parse_args()
     if not 1 <= args.variant <= 18:
         raise SystemExit('--variant must be between 1 and 18')
-    records = process(args.source, args.output, args.category, args.theme, args.preview, args.variant)
-    print(json.dumps({'source': str(args.source), 'output': str(args.output), 'source_dimensions': list(Image.open(args.source).size), 'icons': records}, indent=2))
+    if not 0 <= args.minimum_source_margin < 0.5:
+        raise SystemExit('--minimum-source-margin must be between 0 and 0.5')
+    records = process(args.source, args.output, args.category, args.theme, args.preview, args.variant, args.minimum_source_margin)
+    result = {'source': str(args.source), 'output': str(args.output), 'source_dimensions': list(Image.open(args.source).size), 'icons': records}
+    serialized = json.dumps(result, indent=2)
+    if args.metadata:
+        args.metadata.parent.mkdir(parents=True, exist_ok=True)
+        args.metadata.write_text(serialized + '\n', encoding='utf-8')
+    print(serialized)
 
 
 if __name__ == '__main__':
