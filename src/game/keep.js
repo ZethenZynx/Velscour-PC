@@ -13,8 +13,41 @@ import {
 import { BIOME_BY_ID, CAMPAIGN_ENVIRONMENT_ROTATIONS } from '../data/biomes.js';
 import { depthLevel, MAX_LEVEL, isRaidDepth, ACTS, getActForDepth, FINAL_DEPTH } from '../data/depth.js';
 import { rollItem, equipmentTierAtIlvl, EQUIPMENT_TIERS, itemName, itemColor, goldPile, rollGem, equipmentTierOf } from '../data/items.js';
+import { profileExternalTiming, profileStart } from '../core/perfdiagnostics.js';
 
 const DAY = 86400000, WEEK = DAY * 7;
+const SAGAS_BY_METRIC = new Map(), CHALLENGES_BY_METRIC = new Map();
+const keepProgressRevisions = new WeakMap();
+for (const saga of SAGAS) for (const chapter of saga.ch) {
+  const list = SAGAS_BY_METRIC.get(chapter.m) || [];
+  if (!list.includes(saga)) list.push(saga);
+  SAGAS_BY_METRIC.set(chapter.m, list);
+}
+for (const challenge of CHALLENGES) {
+  const list = CHALLENGES_BY_METRIC.get(challenge.m) || [];
+  list.push(challenge);
+  CHALLENGES_BY_METRIC.set(challenge.m, list);
+}
+function touchKeepProgress(c, metric = null) {
+  if (!c || typeof c !== 'object') return;
+  let revisions = keepProgressRevisions.get(c);
+  if (!revisions) keepProgressRevisions.set(c, revisions = { state: 0, metrics: new Map() });
+  if (metric) revisions.metrics.set(metric, (revisions.metrics.get(metric) || 0) + 1);
+  else revisions.state++;
+}
+/** A volatile revision for UI invalidation; progression itself remains stored in the character save. */
+export function keepProgressRevision(c = G.char, metrics = null) {
+  if (!c || typeof c !== 'object') return metrics ? '' : 0;
+  const revisions = keepProgressRevisions.get(c);
+  if (!revisions) return metrics ? '' : 0;
+  if (Array.isArray(metrics)) return metrics.map((metric) => `${metric}:${revisions.metrics.get(metric) || 0}`).join(',');
+  if (metrics) return revisions.metrics.get(metrics) || 0;
+  return revisions.state;
+}
+export function keepProgressCandidateCounts(metric = null) {
+  return { sagaCandidates: (metric ? SAGAS_BY_METRIC.get(metric) || [] : SAGAS).length,
+    deedCandidates: (metric ? CHALLENGES_BY_METRIC.get(metric) || [] : CHALLENGES).length };
+}
 export const today = (t = Date.now()) => Math.floor(t / DAY);
 export const thisWeek = (t = Date.now()) => Math.floor((t - 4 * DAY) / WEEK);   // weeks turn on Monday (UTC)
 
@@ -158,6 +191,7 @@ export function takeSaga(id, c = G.char) {
   const s = SAGA_BY_ID[id], k = keepState(c);
   if (!s || k.sagas[id] || !sagaOpen(s, c)) return false;
   k.sagas[id] = { ch: 0, base: snapshot(c, s.ch[0]) };
+  touchKeepProgress(c, s.ch[0].m);
   checkSaga(c, s, true);
   return true;
 }
@@ -248,8 +282,9 @@ export const challengeName = (q) => q.name.replace('{biome}', biomeName(q.m.spli
 export const challengeText = (q) => q.text.replace(/\{biome\}/g, biomeName(q.m.split(':')[1]));
 function checkChallenges(c, m) {
   const k = keepState(c);
-  for (const q of CHALLENGES) {
-    if ((m && q.m !== m) || k.done[q.id]) continue;
+  const candidates = m ? CHALLENGES_BY_METRIC.get(m) || [] : CHALLENGES;
+  for (const q of candidates) {
+    if (k.done[q.id]) continue;
     if (metricValue(c, q.m) >= q.n) {
       k.done[q.id] = Date.now();
       owe(c, { kind: 'challenge', id: q.id, name: challengeName(q), text: challengeText(q), embers: q.embers, renown: q.renown, trophy: q.trophy, decor: q.decor });
@@ -260,21 +295,30 @@ function checkChallenges(c, m) {
 /** Everything a counter might have finished (or everything, with no m: arriving at the keep, a new board). */
 export function checkProgress(c = G.char, m = null) {
   if (!c) return;
+  const started = profileStart();
+  touchKeepProgress(c, m);
   const k = keepState(c), outer = !pend;
   if (outer) pend = [];
-  for (const s of SAGAS) { const st = k.sagas[s.id]; if (st && st.ch < s.ch.length && (!m || s.ch[st.ch].m === m)) checkSaga(c, s); }
+  const sagas = m ? SAGAS_BY_METRIC.get(m) || [] : SAGAS;
+  let activeSagaChecks = 0;
+  for (const s of sagas) { const st = k.sagas[s.id]; if (st && st.ch < s.ch.length && (!m || s.ch[st.ch].m === m)) { activeSagaChecks++; checkSaga(c, s); } }
   checkBounties(c, m);
   checkChallenges(c, m);
   checkWatches(c, m);
+  if (started) profileExternalTiming('keep.progress.evaluate', started, { metric: m || 'all', activeSagaChecks, challengesScanned: (m ? CHALLENGES_BY_METRIC.get(m) || [] : CHALLENGES).length });
   if (!outer) return;
   // what this check finished: a line each, or one line for a flood (a veteran's first visit finishes dozens at once)
   const list = pend, w = G.world; pend = null;
-  if (!list.length || !G.ui || !w || w.keepTest) return;
+  if (!list.length || !G.ui || !w || w.keepTest) {
+    G.ui?.keep?.refreshProgress?.(m);
+    return;
+  }
   const where = w.keep ? 'Claim from the Castellan.' : `The Castellan holds your reward${list.length > 1 ? 's' : ''} in <b style="color:${EMBER_COLOR}">Tessariel's Keep</b>.`;
   const tag = (r) => `<b style="color:${r.color || EMBER_COLOR}">${r.kind === 'challenge' ? 'Deed done' : r.kind === 'bounty' ? 'Bounty done' : r.kind === 'watch' ? (r.id.startsWith('m_') ? 'The March' : 'The Long Watch') : 'Saga'}:</b> ${escapeHtml(r.name)}`;
   if (list.length <= 2) for (const r of list) G.ui.log(`${tag(r)}. ${where}`, '#e8f0c0');
   else G.ui.log(`<b style="color:${EMBER_COLOR}">${list.length} deeds done:</b> ${list.slice(0, 2).map((r) => escapeHtml(r.name)).join(', ')} and ${list.length - 2} more. ${where}`, '#e8f0c0');
   if (G.player) sfx('levelup', 0.25);
+  G.ui?.keep?.refreshProgress?.(m);
 }
 let pend = null;   // rewards owed during one checkProgress
 // ------------------------------------------------------------------ the Long Watch (repeatable, past the throne)
@@ -340,6 +384,7 @@ export function claimAll(c = G.char) {
   k.embers += embers; k.renown += renown; c.gold += gold;
   got.unshift({ embers, renown, gold, n: k.owed.length, rankUp: renownRank(k.renown) > before ? renownRank(k.renown) : 0 });
   k.owed.length = 0;
+  touchKeepProgress(c);
   if (G.player) G.player.recompute();
   return got;
 }

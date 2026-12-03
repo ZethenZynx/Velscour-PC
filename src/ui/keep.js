@@ -12,23 +12,49 @@ import { addToBag } from '../game/player.js';
 import { CLASSES } from '../data/classes.js';
 import { EQUIPMENT_TIERS, SLOT_NAMES, equipmentTierOf } from '../data/items.js';
 import {
-  SAGAS, CHALLENGES, CHALLENGE_GROUPS, TROPHIES, TROPHY_BY_ID, DECOR, TRADE, TRADE_SLOTS, VAULT_STEPS, EXPEDITIONS, KINDLE,
+  SAGAS, BOUNTIES, CHALLENGES, CHALLENGE_GROUPS, TROPHIES, TROPHY_BY_ID, DECOR, TRADE, TRADE_SLOTS, VAULT_STEPS, EXPEDITIONS, KINDLE, WATCHES,
   RENOWN_MAX, RENOWN_TITLES, sagaReward, WATCH_MIN_DEPTH, MARCHES, renownNeed, renownRank, renownBonus, EMBER_COLOR, decorSources, trophySources, questCount,
 } from '../data/keep.js';
 import {
-  keepState, sagaList, takeSaga, progressOf, bountyBoard, bountyText, challengeName, challengeText, metricValue, claimAll, hasDecor,
+  keepState, sagaList, takeSaga, progressOf, bountyBoard, bountyText, challengeName, challengeText, metricValue, claimAll, hasDecor, keepProgressRevision,
   setDecor, tradeLevel, tradeOpen, buyArmor, vaultState, vaultOffer, claimVault, sendExpedition, expeditionDone, collectExpedition, kindled,
-  kindleReadyIn, today, warState, watchOpen, watchList, marchOpen, sagaLock, chapterHint,
+  kindleReadyIn, today, thisWeek, warState, watchOpen, watchList, marchOpen, sagaLock, chapterHint,
 } from '../game/keep.js';
 import { companionsOf } from '../game/keepfolk.js';
 import { keepArt, trophySprite } from '../gfx/keepart.js';
 import { keepProps } from '../world/keepworld.js';
+import { profileExternalTiming, profileStart } from '../core/perfdiagnostics.js';
 
 export const KEEP_TABS = [['sagas', 'Sagas'], ['bounties', 'Bounties'], ['deeds', 'Deeds'], ['trade', 'Ember Trade'], ['vault', 'Vault'], ['furnish', 'Furnish'], ['chronicle', 'Chronicle'], ['war', 'War Table']];
 const TABS = [['Quests', ...KEEP_TABS.slice(0, 3)], ['Rewards', ...KEEP_TABS.slice(3, 5)], ['The Hall', ...KEEP_TABS.slice(5)]];
+const keepTabMetrics = (tab, group) => tab === 'sagas' ? [...new Set(SAGAS.flatMap((s) => s.ch.map((q) => q.m)))]
+  : tab === 'bounties' ? [...new Set([...BOUNTIES, ...WATCHES, ...MARCHES].map((q) => q.m))]
+    : tab === 'deeds' ? [...new Set(CHALLENGES.filter((q) => q.group === (group || CHALLENGE_GROUPS[0])).map((q) => q.m))]
+      : tab === 'chronicle' ? ['clear', 'clearBoss', 'region', 'raid'] : [];
 const bar = (have, need, col = EMBER_COLOR, label = null) => `<div class="kp-bar"><div style="width:${Math.min(100, (100 * have) / Math.max(1, need))}%;background:${col}"></div><span>${label ?? `${fmtInt(have)} / ${fmtInt(need)}`}</span></div>`;
 const fmtT = (s) => (s == null ? '—' : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m ${Math.floor(s % 60)}s` : `${(Math.round(s * 10) / 10).toFixed(1)}s`);
 const ember = (n) => `<b class="kp-ember">${fmtInt(n)}</b>`;
+const keepUiCharacterIds = new WeakMap();
+let nextKeepUiCharacterId = 1;
+function keepTabStateKey(tab, c, k, now = Date.now()) {
+  if (tab === 'trade') return JSON.stringify(Object.entries(c.equip || {}).map(([slot, item]) => [slot, item?.id, item?.artId, item?.title, item?.baseName, item?.ilvl, item ? equipmentTierOf(item) : -1]));
+  if (tab === 'vault') return JSON.stringify({ vault: k.vault, offer: (k.vault.offer || []).map((item) => [item.id, item.artId, item.ilvl, item ? equipmentTierOf(item) : -1]) });
+  if (tab === 'furnish') return JSON.stringify([k.decor, k.have]);
+  if (tab === 'chronicle') return JSON.stringify([{ name: c.name, classId: c.classId, level: c.level, deepest: c.deepest, kills: c.kills, breach: c.breach?.best, keep: c.keep?.st, rec: c.keep?.rec, trophies: c.keep?.have?.trophy?.length }, ...companionsOf(c).map((h) => {
+    const save = h.save;
+    return [save?.name, save?.classId, save?.level, save?.deepest, save?.kills, save?.breach?.best, save?.keep?.st, save?.keep?.rec, save?.keep?.have?.trophy?.length];
+  })]);
+  if (tab === 'war') return JSON.stringify({ now: Math.floor(now / 1000), expeditions: k.exp, war: k.war, companions: companionsOf(c).map((h) => [h.name, h.cls, h.lvl]) });
+  // The bounty page shows a countdown that changes every second even when no quest event fires.
+  if (tab === 'bounties') return Math.floor(now / 1000);
+  return '';
+}
+function keepUiCharacterIdentity(c) {
+  if (!c || typeof c !== 'object') return '';
+  let id = keepUiCharacterIds.get(c);
+  if (!id) keepUiCharacterIds.set(c, id = nextKeepUiCharacterId++);
+  return id;
+}
 
 /** A thumbnail canvas of a decoration (atlas rect) or trophy (baked sprite), fitted to w x h. */
 function thumb(kind, id, w = 52, h = 64) {
@@ -59,8 +85,23 @@ export const KeepUI = {
   },
   close() { UI.closePanel('keep'); },
   render(body) {
+    const renderStarted = profileStart();
     const c = G.char, k = keepState(c);
     if (!c || !k) return;
+    // Other panels can request a global UI refresh for unrelated changes. Keep this sizeable
+    // panel intact unless its selected view or saved progression actually changed.
+    const group = this.group || CHALLENGE_GROUPS[0];
+    const metrics = keepTabMetrics(this.tab, group);
+    const identity = keepUiCharacterIdentity(c);
+    const renderKey = [identity, keepProgressRevision(c), keepProgressRevision(c, metrics), this.tab, this.group || '', keepTabStateKey(this.tab, c, k),
+      this.sel ? `${this.sel.kind}:${this.sel.slot}` : '', c.level || 1, c.deepest || 0, c.kills || 0,
+      k.embers, k.renown, k.owed.length, k.bounty.day, today(), thisWeek(), k.vault.week, k.vault.marks, k.vault.claimed ? 1 : 0, kindled(c) ? 1 : 0,
+      this.tab === 'war' ? Math.floor(Date.now() / 60000) : ''].join('|');
+    if (body.dataset.keepRenderKey === renderKey) {
+      if (renderStarted) profileExternalTiming('keep.ui.refresh.skipped', renderStarted, { tab: this.tab });
+      return;
+    }
+    body.dataset.keepRenderKey = renderKey;
     const scroll = body.scrollTop;
     body.innerHTML = '';
     // the head: Embers, Renown and its bar, the Flame, rewards waiting
@@ -96,8 +137,19 @@ export const KeepUI = {
       vault: () => this.vault(page, c, k), furnish: () => this.furnish(page, c, k), chronicle: () => this.chronicle(page, c, k), war: () => this.war(page, c, k) })[this.tab]?.();
     body.appendChild(page);
     body.scrollTop = scroll;
+    if (renderStarted) profileExternalTiming('keep.ui.render', renderStarted, { tab: this.tab });
   },
-  refresh() { UI.refresh(); },
+  refresh() {
+    const body = UI.panels.get('keep')?.body;
+    if (body) delete body.dataset.keepRenderKey;
+    UI.refresh();
+  },
+  refreshProgress(metric) {
+    if (!UI.isOpen('keep')) return false;
+    if (metric && !keepTabMetrics(this.tab, this.group).includes(metric)) return false;
+    UI.refresh();
+    return true;
+  },
 
   claim() {
     const got = claimAll(G.char);
@@ -112,7 +164,7 @@ export const KeepUI = {
     }
     rebuildDecor();
     claimCeremony(got);
-    G.game?.autosave?.(); this.refresh(); UI.refresh();
+    G.game?.autosave?.(); this.refresh();
   },
 
   // ---------------------------------------------------------------- tabs

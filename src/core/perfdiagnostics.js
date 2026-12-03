@@ -24,7 +24,7 @@ const INPUT_CODES = ['ShiftLeft', 'ShiftRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 
 let history = null, cursor = 0, count = 0, frameSerial = 0, prevRaf = 0, nextPaint = 0, latestCounts = null, latestCountsWorld = null;
 let frameStarted = 0, rafGap = 16.667, updateMs = 0, renderMs = 0, phases = null;
 let panel = null, graph = null;
-let longTaskObserver = null, longTasks = [], longTaskCount = 0, externalTimings = [], externalTimingTotals = Object.create(null);
+let longTaskObserver = null, longTasks = [], longTaskCount = 0, gcObserver = null, gcEntries = [], gcCount = 0, externalTimings = [], externalTimingTotals = Object.create(null);
 let frameTotals = null;
 let incidents = [], incidentSerial = 0, sessionStartPerfMs = 0;
 let accumulationAlerts = new Set();
@@ -112,10 +112,11 @@ export function setPerformanceProfilerEnabled(enabled) {
     frameTotals.lastLifecycleWorldId = G.world?.id ?? null;
     frameTotals.lastWorldLifecycle = G.world?.lifecycle ? { ...G.world.lifecycle } : null;
     frameTotals.lastVfxLifecycle = { ...(vfxStats().lifecycle || {}) };
-    mountPanel(); startLongTaskObserver();
+    mountPanel(); startLongTaskObserver(); startGcObserver();
   }
   else {
     stopLongTaskObserver();
+    stopGcObserver();
     // Stop monitoring without discarding the report; players can still export it while disabled.
     latestCounts = null; latestCountsWorld = null;
     prevRaf = nextPaint = 0; phases = null;
@@ -125,11 +126,12 @@ export function setPerformanceProfilerEnabled(enabled) {
 
 export function resetPerformanceStatistics() {
   stopLongTaskObserver();
+  stopGcObserver();
   history = null; latestCounts = null; latestCountsWorld = null; count = cursor = frameSerial = 0; resetFrameTotals();
-  longTasks = []; longTaskCount = 0; externalTimings = []; externalTimingTotals = Object.create(null);
+  longTasks = []; longTaskCount = 0; gcEntries = []; gcCount = 0; externalTimings = []; externalTimingTotals = Object.create(null);
   incidents = []; incidentSerial = 0;
   prevRaf = nextPaint = 0; phases = null;
-  if (performanceProfilerEnabled()) { allocateHistory(); mountPanel(); startLongTaskObserver(); }
+  if (performanceProfilerEnabled()) { allocateHistory(); mountPanel(); startLongTaskObserver(); startGcObserver(); }
   return true;
 }
 
@@ -165,6 +167,22 @@ function stopLongTaskObserver() {
   longTaskObserver?.disconnect();
   longTaskObserver = null;
 }
+
+function startGcObserver() {
+  if (gcObserver || typeof PerformanceObserver === 'undefined' || !PerformanceObserver.supportedEntryTypes?.includes('gc')) return;
+  try {
+    gcObserver = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        gcCount++;
+        gcEntries.push({ startTimeMs: Number(entry.startTime.toFixed(2)), durationMs: Number(entry.duration.toFixed(2)), kind: Number.isFinite(entry.detail?.kind) ? entry.detail.kind : null });
+        if (gcEntries.length > 128) gcEntries.shift();
+      }
+    });
+    gcObserver.observe({ type: 'gc', buffered: false });
+  } catch { gcObserver?.disconnect(); gcObserver = null; }
+}
+
+function stopGcObserver() { gcObserver?.disconnect(); gcObserver = null; }
 
 export function profileStart() {
   if (!performanceProfilerEnabled()) return 0;
@@ -671,6 +689,11 @@ export function performanceReport() {
   } : null;
   const nav = globalThis.navigator;
   const firstHeap = frames.find((frame) => frame.heapBytes > 0)?.heapBytes || null;
+  const timedOperation = (name) => {
+    const value = externalTimingTotals[name];
+    return value ? { calls: value.count, callsPerSecond: sessionStatus.elapsedMs > 0 ? Number((value.count * 1000 / sessionStatus.elapsedMs).toFixed(2)) : 0,
+      meanMs: Number((value.totalMs / value.count).toFixed(4)), maxMs: Number(value.maxMs.toFixed(3)) } : { calls: 0, callsPerSecond: 0, meanMs: 0, maxMs: 0 };
+  };
   return {
     title: 'Velscour Performance Diagnostics', sessionId: sessionStatus.sessionId, generatedAt: new Date().toISOString(), durationSeconds: Number((sessionStatus.elapsedMs / 1000).toFixed(3)),
     statisticsScope: { sessionStatistics: 'complete-recording', detailedFrames: 'bounded, downsampled retained ring plus all retained significant spike frames', totalFramesObserved: frameTotals?.frames || count, retainedFrames: count, retainedFrameLimit: CAP,
@@ -716,6 +739,15 @@ export function performanceReport() {
     },
     renderResolution: { scale: G.resScale || 1, devicePixelRatio: G.dpr || 1, canvasWidth: G.canvas?.width || 0, canvasHeight: G.canvas?.height || 0 },
     summaryMs: summaries,
+    tessarielsKeepPerformance: {
+      questEvaluation: timedOperation('keep.progress.evaluate'),
+      keepPanelDomBuild: timedOperation('keep.ui.render'),
+      keepPanelRefreshSkipped: timedOperation('keep.ui.refresh.skipped'),
+      autosaves: timedOperation('save.autosave'),
+      keepNpcUpdateMsPerFrame: { companionDirector: summaries.keepDirectorUpdateMs, companions: summaries.keepCompanionUpdateMs, townsfolk: summaries.keepFolkUpdateMs, lighting: summaries.keepLightingUpdateMs },
+      renderCostMsPerFrame: { floor: summaries.floorDrawMs, effects: summaries.effectDrawMs, lighting: summaries.lightingMs, ui: summaries.uiMs },
+      note: 'Quest and Keep UI timings are collected only during unified performance recording. Keep panel duration measures synchronous DOM creation and insertion; browsers do not expose a reliable per-panel style/layout duration. Frame phase timings and Long Task entries provide correlation. GC events are included only when the browser exposes PerformanceObserver gc entries.'
+    },
     frameSummariesByEnvironmentAndResolution: summarizeFrameGroups(frames),
     framePacing: {
       currentFps: rafGap > 0 ? Number((1000 / rafGap).toFixed(2)) : 0,
@@ -733,6 +765,11 @@ export function performanceReport() {
       observedCount: longTaskCount, retainedEntryCount: longTasks.length, retainedEntryLimit: MAX_LONG_TASKS, importantEntriesTruncated: longTaskCount > longTasks.length,
       entries: longTasks.slice().sort((a, b) => b.durationMs - a.durationMs).map((task) => ({ ...task, timestampUtc: new Date((performance.timeOrigin || Date.now() - performance.now()) + task.startTimeMs).toISOString() })),
     },
+    garbageCollection: {
+      supported: !!gcObserver, observedCount: gcCount, retainedEntryCount: gcEntries.length, retainedEntryLimit: 128,
+      totalDurationMs: Number(gcEntries.reduce((sum, entry) => sum + entry.durationMs, 0).toFixed(3)),
+      entries: gcEntries.slice().sort((a, b) => b.durationMs - a.durationMs),
+    },
     externalTimingSummary: Object.fromEntries(Object.entries(externalTimingTotals).map(([name, value]) => [name, {
       count: value.count, meanMs: Number((value.totalMs / value.count).toFixed(3)), minMs: Number((value.minMs === Infinity ? 0 : value.minMs).toFixed(3)), maxMs: Number(value.maxMs.toFixed(3)),
       byEnvironment: Object.fromEntries(Object.entries(value.byEnvironment).map(([environment, row]) => [environment, { count: row.count, meanMs: Number((row.totalMs / row.count).toFixed(3)), minMs: Number((row.minMs === Infinity ? 0 : row.minMs).toFixed(3)), maxMs: Number(row.maxMs.toFixed(3)) }]))
@@ -747,7 +784,7 @@ export function performanceReport() {
       firstSampledHeapBytes: firstHeap, growthBytes: firstHeap && peakHeapBytes ? peakHeapBytes - firstHeap : null,
       completeSessionSamples: frameTotals?.heap ? { ...frameTotals.heap, scope: 'complete recording; values sampled at supported entity-count sample points' } : null,
     },
-    availability: { jsHeap: !!performance.memory, gcEvents: false, gpuFrameTime: false, listenerCounts: false, timerCounts: false, offscreenCachesBytes: false },
+    availability: { jsHeap: !!performance.memory, gcEvents: !!gcObserver, gpuFrameTime: false, listenerCounts: false, timerCounts: false, offscreenCachesBytes: false, perPanelLayoutDuration: false },
     incidentCaptureScope: { triggersObserved: incidentSerial, capturesStored: incidents.length, captureLimit: MAX_INCIDENTS,
       capturesTruncated: incidentSerial > incidents.length, preWindowMs: INCIDENT_PRE_MS, postWindowMs: INCIDENT_POST_MS, sampleIntervalMs: CONTEXT_SAMPLE_MS,
       note: 'Frame spike totals and important event counts continue for the full recording; detailed incident windows are bounded to the most recent 24 captures.' },

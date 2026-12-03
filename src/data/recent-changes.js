@@ -2,6 +2,11 @@
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
   {
+    "date": "2026-12-03",
+    "title": "Reduce Tessariel's Keep progression and panel overhead",
+    "summary": "Keep quest completion remains event-driven, but Deed checks now use metric indexes instead of scanning the full catalog for every event. The Keep panel skips unchanged global refreshes, and unified performance reports record quest evaluations, Keep DOM builds, saves, Keep NPC frame costs, long tasks, and browser-supported garbage collection."
+  },
+  {
     "date": "2026-12-02",
     "title": "Redistribute Tier 1–20 equipment progression",
     "summary": "Centralize the finalized core, perk, socket, Enchanter, augment, legendary and power budgets for all 14 equipment categories; migrate saved gear transactionally with backups and exact recovery; preserve trinket-only powers and existing acquisition weights."

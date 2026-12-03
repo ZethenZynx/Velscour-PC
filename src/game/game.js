@@ -481,7 +481,10 @@ export const game = {
     const characterSaved = writeSave(G.char);
     const marksSaved = saveMarkXp();   // shared post-level-cap XP progress (game/marks.js)
     saveT = 0;
-    if (saveStart) profileRecord('save', profileEnd(saveStart));
+    if (saveStart) {
+      profileRecord('save', profileEnd(saveStart));
+      profileExternalTiming('save.autosave', saveStart, { keep: !!G.world?.keep, characterId: G.char.id || null });
+    }
     return characterSaved && marksSaved;
   },
 

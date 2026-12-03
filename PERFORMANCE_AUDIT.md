@@ -195,3 +195,32 @@ All comparisons above are isolated Node workloads and are sensitive to machine l
 ### Current disposition
 
 No newly confirmed code regression was found in the selective Keep import or in the tested combat hot paths, so I made no speculative rendering, AI, particle, or density changes. The only identified Keep-specific residual risk is preview work continuing after the five-second wait expires and re-entry decode cost after the Keep cache is released. Please capture and attach a fresh exported report from the current build during one reproducible session: about 2 minutes in town (idle, then walk), followed by 2 minutes of dense combat with the same build/settings. Keep the profiler enabled and include the environment, depth, class, companion count, and whether the Keep was entered immediately before the capture. That report is needed to distinguish current town, combat, and asset-transition costs before changing more runtime code.
+
+## Tessariel's Keep progression and interface follow-up (2026-12-03)
+
+### Findings
+
+- Keep quest checks were already called from progression events and Keep entry, not from the animation-frame loop. The catalog contains 11 Sagas / 116 chapters, 62 Bounties, and 239 Deeds (417 entries total). Completed Deeds and finished Saga chapters were already skipped.
+- Each metric event previously filtered all 239 Deeds, including when none matched. Static indexes now select only candidates for the changed metric. A synthetic clear event checks 5 relevant Deeds; the focused Node microbenchmark measured 0.434 μs per full-catalog scan versus 0.004 μs for indexed candidate iteration (99.1% lower for that isolated operation). This is not a whole quest-event or frame-time speedup claim.
+- The Keep panel had no private recurring timer and was absent from the active panel renderer while closed. Global UI refreshes did rebuild it when the selected view was unchanged. It now fingerprints the active view and its relevant state, redraws for changed progress or explicit Keep actions, and skips unrelated refreshes. Trade equipment, vault offers, furnishing ownership, Chronicle records, timed Bounty countdowns, and War Table timers are included so displayed data remains current.
+
+### Headless Edge sample
+
+The automated run used a fresh headless Edge profile, real game modules served locally, a generated Paladin, and the existing unified diagnostics. It entered the Keep with 41 NPCs and 7 townsfolk. In this software-rendered browser, measured frame intervals were:
+
+| Phase | p50 | p95 | p99 | Max |
+|---|---:|---:|---:|---:|
+| Idle, panel closed | 6.1 ms | 6.2 ms | 6.2 ms | 36.4 ms |
+| Keep panel open | 6.1 ms | 6.1 ms | 6.2 ms | 30.3 ms |
+| Castellan interaction | 6.1 ms | 6.1 ms | 6.2 ms | 6.2 ms |
+| After panel close | 6.1 ms | 6.2 ms | 6.2 ms | 6.2 ms |
+| Movement | 6.1 ms | 6.1 ms | 6.2 ms | 6.2 ms |
+| Quest completion | 6.1 ms | 6.1 ms | 6.2 ms | 6.2 ms |
+
+The long maxima occurred in the idle / panel phases and were not repeated during movement, NPC interaction, or the progress event. This headless sample is not a before/after desktop GPU benchmark and cannot establish user-device frame pacing. Across 100 unchanged global refresh calls, Edge spent 7.9 ms total with cache skips; 20 deliberately forced rebuilds took 21.1 ms total (about 1.06 ms each). Unified diagnostics counted 99 skipped refreshes, 24 actual DOM builds across the deliberately exercised views, 10 progression evaluations (mean 0.01 ms, max 0.1 ms at this browser's timer resolution), and one autosave. The test also confirmed a progression event increments its saved counter while the Keep panel is closed.
+
+Keep's measured per-frame costs stayed small in this run: townsfolk p95 0.1 ms / worst 0.2 ms, Keep lighting p99 0.1 ms, and world UI render p99 0.6 ms. Long Tasks and GC entries were both zero; this Edge runtime did not expose PerformanceObserver GC entries. The unified report now exposes quest counts/rates, Keep panel build/skip timing, autosave timing, Keep NPC phases, frame/render phases, Long Tasks, and GC when supported. Per-panel style/layout duration and GPU frame time are not exposed by the current browser APIs; frame and Long Task measurements provide correlation rather than fabricated subphase values.
+
+### Automated checks and limits
+
+Focused Keep quest/economy, content/persistence, rendering, metric-index/cache, profiler, and headless Edge tests passed. The repository-wide performance audit still has unrelated failures: the town lifecycle fixture's expired-hazard assertion, combat fixtures lacking a `localStorage` shim, and a Sea of Sand equipment expectation that predates the Tier 1–20 system. None of those fixtures or behaviors changed in this Keep update; the full audit is not green. Manual comparison on the user's hardware remains outside this automated result.

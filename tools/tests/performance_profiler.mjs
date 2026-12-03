@@ -54,6 +54,8 @@ assert.match(world, /profileRecordAIUpdate\(/, 'the slowest individual AI callba
 assert.match(world, /inactiveEnemiesSkipped.*deadCreaturesSkipped/s, 'recordings distinguish inactive and dead creature skips from updated creatures');
 assert.match(world, /creatureCallbacksMs.*creatureUpdateOverhead/s, 'the creature update pass exposes callback time versus loop/filter overhead');
 assert.match(profiler, /keepDirectorUpdateMs.*keepCompanionUpdateMs.*keepFolkUpdateMs.*townAgentUpdateMs/s, 'reports separate Keep directors, companions, townsfolk, and town agents');
+assert.match(profiler, /tessarielsKeepPerformance.*keep\.progress\.evaluate.*keep\.ui\.render.*save\.autosave/s, 'the unified performance report summarizes Keep quest, UI, and save costs');
+assert.match(profiler, /startGcObserver.*gcObserver\.observe/s, 'GC entries are recorded when the browser supports them');
 assert.match(profiler, /externalTimings/, 'transition work outside animation frames is exported separately');
 assert.match(game, /profileExternalTiming\('keep\.build'/, 'Keep build work is timed outside the animation frame');
 assert.match(game, /profileExternalTiming\('keep\.entryTotal'/, 'total Keep entry work is timed across async boundaries');
