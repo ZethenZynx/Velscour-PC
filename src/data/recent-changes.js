@@ -3,8 +3,8 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-02",
-    "title": "Fix equipment artwork manifest registration collision",
-    "summary": "Use the authoritative equipment artwork manifest as the sole generated-art registration source, reject duplicate IDs and invalid or mismatched asset paths, and verify every registration against its stable category and class identity."
+    "title": "Fix stamped equipment artwork startup validation",
+    "summary": "Validate the cache-busted artwork URL's normalized asset path while retaining stamped URLs for loading. Assemble expected paths from segments so Pages stamping leaves validation rules intact, and test the actual stamped registry and shipped assets before deployment."
   },
   {
     "date": "2026-12-02",

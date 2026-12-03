@@ -70,6 +70,17 @@ test('runtime artwork registry exactly matches the authoritative manifest with v
 test('artwork registration validation rejects duplicate IDs, bad paths, and category or class mismatches', () => {
   const valid = registry.assets.map(asset => ({ ...asset, url: asset.path }));
   assert.throws(() => validateEquipmentArtworkManifest([valid[0], valid[0]]), /duplicate ID/);
-  assert.throws(() => validateEquipmentArtworkManifest([{ ...valid[0], url: '../outside.png' }]), /invalid asset path/);
+  assert.throws(() => validateEquipmentArtworkManifest([{ ...valid[0], url: '../outside.png' }]), /local generated asset path/);
   assert.throws(() => validateEquipmentArtworkManifest([{ ...valid[0], url: valid[0].url.replace('/astronomer/', '/wizard/') }]), /does not match/);
+});
+
+test('all artwork categories validate in development and Pages-stamped URL forms', () => {
+  const buildId = `pages-${'a'.repeat(40)}`;
+  const development = registry.assets.map(asset => ({ ...asset, url: asset.path }));
+  const production = registry.assets.map(asset => ({ ...asset, url: `${asset.path}?v=${buildId}#icon` }));
+  assert.equal(validateEquipmentArtworkManifest(development), true);
+  assert.equal(validateEquipmentArtworkManifest(production), true);
+  for (let index = 0; index < registry.assets.length; index++) {
+    assert.equal(production[index].url, `${registry.assets[index].path}?v=${buildId}#icon`, 'validation must not rewrite the request URL');
+  }
 });

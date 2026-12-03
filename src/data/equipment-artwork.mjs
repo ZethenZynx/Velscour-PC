@@ -29,15 +29,25 @@ function registerEquipmentArtwork(id, url, metadata = {}) {
   if (typeof id !== 'string' || !id || typeof url !== 'string' || !url) throw new TypeError('Equipment artwork needs a stable ID and URL.');
   const facets = parseEquipmentArtworkId(id);
   if (!facets && metadata.allowCustomId !== true) throw new TypeError(`Unrecognized equipment artwork ID: ${id}`);
-  if (!url.startsWith('assets/equipment/generated/') || url.includes('\\') || url.split('/').includes('..') || /^[a-z][a-z0-9+.-]*:/i.test(url)) {
-    throw new TypeError(`Equipment artwork path must be a local generated asset path: ${id}`);
-  }
+  artworkPathForValidation(url, id);
   const existing = assets.get(id);
   if (existing) throw new Error(`Equipment artwork ID is already registered: ${id} (${existing.url})`);
   assets.set(id, Object.freeze({ ...metadata, id, ...facets, url }));
 }
 
+/** Strip cache-busting queries/fragments for checks, while callers retain the original URL. */
+function artworkPathForValidation(url, id) {
+  if (typeof url !== 'string' || !url) throw new TypeError(`Equipment artwork needs a stable ID and URL: ${id}`);
+  const path = url.split(/[?#]/, 1)[0];
+  if (!path.startsWith('assets/equipment/generated/') || path.includes('\\')
+      || path.split('/').includes('..') || /^[a-z][a-z0-9+.-]*:/i.test(path)) {
+    throw new TypeError(`Equipment artwork path must be a local generated asset path: ${id}`);
+  }
+  return path;
+}
+
 const ARTWORK_FOLDERS = Object.freeze({ shoulders: 'shoulders', bracers: 'bracers', belt: 'belts', cloak: 'cloaks' });
+const GENERATED_ARTWORK_ROOT = ['assets', 'equipment', 'generated'].join('/');
 
 /** Validate the authoritative manifest before mutating the runtime registry. */
 export function validateEquipmentArtworkManifest(records) {
@@ -47,29 +57,25 @@ export function validateEquipmentArtworkManifest(records) {
     if (!record || typeof record !== 'object') throw new TypeError('Equipment artwork manifest entries must be objects.');
     if (seen.has(record.id)) throw new Error(`Equipment artwork manifest contains a duplicate ID: ${record.id}`);
     seen.add(record.id);
-    if (typeof record.url !== 'string' || !record.url.startsWith('assets/equipment/generated/')
-        || record.url.includes('\\') || record.url.split('/').includes('..') || /^[a-z][a-z0-9+.-]*:/i.test(record.url)) {
-      throw new TypeError(`Equipment artwork manifest has an invalid asset path: ${record.id}`);
-    }
+    const path = artworkPathForValidation(record.url, record.id);
     const facets = parseEquipmentArtworkId(record.id);
     if (!facets) throw new TypeError(`Equipment artwork manifest has an invalid stable ID: ${record.id}`);
-    const path = record.url;
     const grade = String(facets.materialGrade).padStart(2, '0');
     const variant = facets.variant;
     let expectedPath = null;
-    if (facets.category === 'ring') expectedPath = `assets/equipment/generated/rings/ring_tier_${String(facets.rarityTier).padStart(2, '0')}.png`;
-    else if (facets.category === 'necklace') expectedPath = `assets/equipment/generated/necklaces/necklace_grade_${grade}_v${variant}.png`;
+    if (facets.category === 'ring') expectedPath = [GENERATED_ARTWORK_ROOT, 'rings', `ring_tier_${String(facets.rarityTier).padStart(2, '0')}.png`].join('/');
+    else if (facets.category === 'necklace') expectedPath = [GENERATED_ARTWORK_ROOT, 'necklaces', `necklace_grade_${grade}_v${variant}.png`].join('/');
     else if (facets.category === 'trinket') {
       const file = `trinket_grade_${String(variant - 1).padStart(2, '0')}_v${variant}.png`;
       expectedPath = facets.theme === 'magical-artifacts'
-        ? `assets/equipment/generated/trinkets/${file}`
-        : `assets/equipment/generated/trinkets/${facets.theme}/${file}`;
+        ? [GENERATED_ARTWORK_ROOT, 'trinkets', file].join('/')
+        : [GENERATED_ARTWORK_ROOT, 'trinkets', facets.theme, file].join('/');
     } else if (ARTWORK_FOLDERS[facets.category]) {
       const file = `${facets.category}_grade_${grade}_v${variant}.png`;
       const folder = ARTWORK_FOLDERS[facets.category];
       expectedPath = facets.theme === 'universal'
-        ? `assets/equipment/generated/${folder}/${file}`
-        : `assets/equipment/generated/${folder}/${facets.theme}/${file}`;
+        ? [GENERATED_ARTWORK_ROOT, folder, file].join('/')
+        : [GENERATED_ARTWORK_ROOT, folder, facets.theme, file].join('/');
     }
     if (!expectedPath || path !== expectedPath) {
       throw new TypeError(`Equipment artwork ID does not match its category, class, or grade path: ${record.id} -> ${record.url}`);

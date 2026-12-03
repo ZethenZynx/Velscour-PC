@@ -30,6 +30,10 @@ jobs:
         env:
           VELSCOUR_TEST_ARTIFACT: /tmp/velscour-pages
         run: node --experimental-loader ./tools/tests/three-module-loader.mjs ./tools/tests/runtime_module_execution.mjs /tmp/velscour-pages
+      - name: Validate stamped equipment artwork registry and assets
+        env:
+          VELSCOUR_PAGES_ARTIFACT: /tmp/velscour-pages
+        run: node ./tools/tests/equipment_artwork_stamped_manifest.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v6
       - name: Upload Pages artifact
