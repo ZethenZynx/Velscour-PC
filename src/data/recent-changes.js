@@ -3,8 +3,8 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-02",
-    "title": "Complete equipment artwork coverage and fix asset registration",
-    "summary": "Complete all 122 planned sprite sheets and register all 1,145 equipment artwork assets from the centralized manifest without eager image loading. Add 1,098 validated tracked icons across class-themed armor and universal categories, preserve stable art IDs, and reconcile the persistent artwork manifest."
+    "title": "Fix equipment artwork manifest registration collision",
+    "summary": "Use the authoritative equipment artwork manifest as the sole generated-art registration source, reject duplicate IDs and invalid or mismatched asset paths, and verify every registration against its stable category and class identity."
   },
   {
     "date": "2026-12-02",

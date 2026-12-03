@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {
+  equipmentArtworkRecord,
+  parseEquipmentArtworkId,
+  registeredEquipmentArtworkIds,
+  validateEquipmentArtworkManifest,
+} from '../../src/data/equipment-artwork.mjs';
 
 const progress = JSON.parse(fs.readFileSync(new URL('../../assets/equipment/completion-progress.json', import.meta.url), 'utf8'));
 const registry = JSON.parse(fs.readFileSync(new URL('../../assets/equipment/artwork-manifest.json', import.meta.url), 'utf8'));
@@ -40,4 +46,30 @@ test('accepted replacement cloak and magical trinket sheets are recorded as comp
     assert.equal(collection?.sourceSheet?.status, 'validated');
     assert.equal(collection?.validation?.status, 'passed');
   }
+});
+
+test('runtime artwork registry exactly matches the authoritative manifest with valid class and category paths', () => {
+  const ids = registeredEquipmentArtworkIds();
+  const expected = registry.assets.map(asset => asset.id);
+  assert.equal(new Set(ids).size, ids.length, 'runtime IDs are unique');
+  assert.deepEqual([...ids].sort(), [...expected].sort(), 'runtime registration has neither missing nor extra generated IDs');
+  assert.equal(validateEquipmentArtworkManifest(registry.assets.map(asset => ({ ...asset, url: asset.path }))), true);
+
+  for (const asset of registry.assets) {
+    const facets = parseEquipmentArtworkId(asset.id);
+    const registered = equipmentArtworkRecord(asset.id);
+    assert.ok(facets, `${asset.id} has a valid stable identity`);
+    assert.ok(registered, `${asset.id} is available at startup`);
+    assert.equal(registered.url, asset.path, `${asset.id} keeps its authoritative path`);
+    assert.equal(registered.category, facets.category, `${asset.id} category agrees with its ID`);
+    assert.equal(registered.theme, facets.theme, `${asset.id} class/theme agrees with its ID`);
+    assert.ok(fs.existsSync(new URL(`../../${asset.path}`, import.meta.url)), `${asset.path} exists`);
+  }
+});
+
+test('artwork registration validation rejects duplicate IDs, bad paths, and category or class mismatches', () => {
+  const valid = registry.assets.map(asset => ({ ...asset, url: asset.path }));
+  assert.throws(() => validateEquipmentArtworkManifest([valid[0], valid[0]]), /duplicate ID/);
+  assert.throws(() => validateEquipmentArtworkManifest([{ ...valid[0], url: '../outside.png' }]), /invalid asset path/);
+  assert.throws(() => validateEquipmentArtworkManifest([{ ...valid[0], url: valid[0].url.replace('/astronomer/', '/wizard/') }]), /does not match/);
 });
