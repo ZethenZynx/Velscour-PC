@@ -244,6 +244,26 @@ test('Covenant set drops use ordinary equipment profiles while set bonuses remai
   expect(issues).toEqual([]);
 });
 
+test('armor progression stays monotonic across equipment tiers and capped item levels @equipment @gameplay', async ({ page }) => {
+  const issues = watchBrowser(page);
+  await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout:90_000 });
+  await createIsolatedHero(page, `ArmorPW${Date.now().toString().slice(-6)}`);
+  const values = await page.evaluate(async () => {
+    const buildId=document.querySelector('meta[name="velscour-build-id"]')?.content||'';
+    const path='./src/data/items.js', I=await import(buildId.startsWith('pages-')?`${path}?v=${buildId}`:path);
+    const slots=['offhand','head','shoulders','body','bracers','hands','belt','cloak','legs','feet'];
+    return Object.fromEntries(slots.map(slot=>[slot,[1,50,100].map(ilvl=>Array.from({length:20},(_,tier)=>I.baseArmorAt(ilvl,tier,slot,1,slot==='offhand'?'shield':null)))]));
+  });
+  for(const [slot,levels] of Object.entries(values)) for(const tiers of levels) {
+    expect(tiers).toHaveLength(20);
+    expect(tiers.every((armor,index)=>index===0||armor>=tiers[index-1]),`${slot} armor is monotonic by tier`).toBe(true);
+  }
+  expect(values.body[2][19]).toBeGreaterThan(values.body[2][0]);
+  expect(issues).toEqual([]);
+});
+
 test('right-click ring equip fills an empty slot, chooses the best full-loadout replacement, and rejects a downgrade @inventory @gameplay', async ({ page }) => {
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });

@@ -15,7 +15,7 @@ globalThis.CustomEvent = class CustomEvent { constructor(type, detail) { this.ty
 globalThis.dispatchEvent = () => true;
 
 const { newCharData, migrate } = await import('../../src/game/save.js');
-const { ARMORS, rollItem, makeGem } = await import('../../src/data/items.js');
+const { ARMORS, rollItem, makeGem, baseArmorAt, powerLevel } = await import('../../src/data/items.js');
 const { equipmentSocketCapacity } = await import('../../src/data/equipment-progression.js');
 const { resetReliquaryCache, reliquary } = await import('../../src/game/reliquary.js');
 
@@ -45,6 +45,44 @@ test('legacy legendary powers become one-time trinkets with verified backup and 
 
   migrate(hero);
   assert.equal(hero.equipmentRecovery.filter((item) => item.legendary === 'thunder').length, 1, 'repeat loading cannot duplicate the power');
+});
+
+test('base armor scaling migrates character and Reliquary gear once with verified backups and preserves all other item data', () => {
+  const hero = newCharData('paladin','Armor Scaling Migration');
+  hero.equipmentArmorScalingV1 = 0;
+  const gear = rollItem(100,{slot:'body',equipmentTier:19,generic:true});
+  const tier=gear.equipmentTier, pl=powerLevel(gear.ilvl,tier), oldBase=(8+pl*2.4+0.025*pl*pl)*ARMORS.body.armor;
+  gear.armor=Math.round(oldBase*1.04); gear.uid='armor-identity'; gear.sockets=2; gear.gems=[{gem:'ruby',tier:2}]; gear.upg=3;
+  const before={uid:gear.uid,equipmentTier:gear.equipmentTier,ilvl:gear.ilvl,tier:gear.tier,affixes:JSON.stringify(gear.affixes),sockets:gear.sockets,gems:JSON.stringify(gear.gems),upg:gear.upg};
+  hero.equip.body=gear;
+  migrate(hero);
+  assert.ok(Math.abs(gear.armor-baseArmorAt(gear.ilvl,tier,'body',1.04)) <= 1, 'rounding the legacy armor value preserves its random roll within one armor point');
+  for(const [key,value] of Object.entries(before)) assert.equal(key==='affixes'?JSON.stringify(gear.affixes):key==='gems'?JSON.stringify(gear.gems):gear[key],value,`${key} remains unchanged`);
+  assert.equal(hero.equipmentMigrationSummary.armorBaseChanges,1);
+  const key=`velscour_saves_v1_equipment_armor_scaling_backup_v1_${encodeURIComponent(hero.id)}`;
+  assert.equal(JSON.parse(data.get(key)).character.equip.body.armor,Math.round(oldBase*1.04),'verified character backup retains the original armor value');
+  const once=JSON.stringify(gear);
+  migrate(hero);
+  assert.equal(JSON.stringify(gear),once,'repeat character load does not rescale armor again');
+
+  const accountGear=rollItem(70,{slot:'offhand',base:'shield',equipmentTier:15,generic:true});
+  const accountPl=powerLevel(accountGear.ilvl,accountGear.equipmentTier), accountOldBase=(8+accountPl*2.4+0.025*accountPl*accountPl)*1.22;
+  accountGear.armor=Math.round(accountOldBase*0.96); accountGear.uid='reliquary-armor';
+  const tabs=Array.from({length:6},()=>Array(96).fill(null)); tabs[0][0]=accountGear;
+  const raw=JSON.stringify({tabs,codex:{},lines:0,gold:0,equipmentArtworkIdentityV1:1,equipmentProfileMigrationV2:1,equipmentProfileMigrationV3:3,equipmentSocketCapacityV1:1,covenantStandardStatsV1:1});
+  data.set('velscour_reliquary_v1',raw); resetReliquaryCache();
+  migrate(newCharData('ranger','Reliquary Armor Migration'));
+  const saved=JSON.parse(data.get('velscour_reliquary_v1'));
+  const accountRoll = accountGear.armor / accountOldBase;
+  assert.ok(Math.abs(saved.tabs[0][0].armor-baseArmorAt(accountGear.ilvl,accountGear.equipmentTier,'offhand',accountRoll,'shield')) <= 1);
+  assert.equal(saved.tabs[0][0].uid,'reliquary-armor');
+  assert.equal(saved.tabs[0][0].equipmentTier,15);
+  assert.equal(saved.tabs[0][0].equipmentArmorScalingV1,undefined);
+  assert.equal(saved.equipmentArmorScalingV1,1);
+  const armorBackup = JSON.parse(data.get('velscour_reliquary_equipment_armor_scaling_backup_v1'));
+  const backedUpItem = JSON.parse(armorBackup.raw).tabs[0][0];
+  assert.equal(backedUpItem.uid,'reliquary-armor','the verified pre-armor snapshot retains the original item');
+  assert.equal(backedUpItem.armor,accountGear.armor,'the verified pre-armor snapshot retains the original armor value');
 });
 
 test('account-wide Reliquary equipment receives stable artwork IDs after an exact verified backup', () => {
@@ -135,10 +173,12 @@ test('previously flagged saves repair stale placeholder art across worn, bag, st
 
 test('an already-migrated Reliquary applies the new progression once while preserving item identity and non-affix data', () => {
   const accountGear = rollItem(31, { slot:'shoulders', equipmentTier:3, classId:'paladin', generic:true });
+  const legacyPowerLevel = powerLevel(accountGear.ilvl, accountGear.equipmentTier);
+  accountGear.armor = Math.round((8 + legacyPowerLevel * 2.4 + 0.025 * legacyPowerLevel * legacyPowerLevel) * ARMORS.shoulders.armor * 0.97);
   accountGear.artId = 'equipment:shoulders:paladin:material-3:v18';
   const before = { equipmentTier:accountGear.equipmentTier, ilvl:accountGear.ilvl, tier:accountGear.tier, armor:accountGear.armor, affixes:accountGear.affixes, sockets:accountGear.sockets, gems:accountGear.gems };
   const tabs = Array.from({ length:6 }, () => Array(96).fill(null)); tabs[0][0] = accountGear;
-  data.set('velscour_reliquary_v1', JSON.stringify({ tabs, codex:{}, lines:0, gold:0, equipmentArtworkIdentityV1:1, equipmentProfileMigrationV2:1 }));
+  data.set('velscour_reliquary_v1', JSON.stringify({ tabs, codex:{}, lines:0, gold:0, equipmentArtworkIdentityV1:1, equipmentProfileMigrationV2:1, equipmentProfileMigrationV3:3, equipmentSocketCapacityV1:1, covenantStandardStatsV1:1 }));
   resetReliquaryCache();
   migrate(newCharData('paladin', 'Reliquary Artwork Refresh'));
   const saved = JSON.parse(data.get('velscour_reliquary_v1'));
@@ -148,10 +188,7 @@ test('an already-migrated Reliquary applies the new progression once while prese
   assert.deepEqual({ equipmentTier:migrated.equipmentTier, ilvl:migrated.ilvl, tier:migrated.tier, sockets:migrated.sockets, gems:migrated.gems }, {
     equipmentTier:before.equipmentTier, ilvl:before.ilvl, tier:before.tier, sockets:before.sockets, gems:before.gems,
   });
-  const oldPl=before.ilvl+6, newPl=before.ilvl;
-  const oldBase=(8+oldPl*2.4+0.025*oldPl*oldPl)*ARMORS.shoulders.armor;
-  const newBase=(8+newPl*2.4+0.025*newPl*newPl)*ARMORS.shoulders.armor;
-  assert.equal(migrated.armor,Math.max(1,Math.round(before.armor*newBase/oldBase)),'base armor follows the new power contribution while preserving its roll');
+  assert.ok(Math.abs(migrated.armor-baseArmorAt(before.ilvl,before.equipmentTier,'shoulders',0.97)) <= 1,'base armor moves to the independent tier curve while preserving its random roll');
   assert.equal(migrated.affixes.length, before.affixes.length);
   assert.equal(migrated.affixes[0].s, before.affixes[0].s);
   const afterFirstMigration = JSON.stringify(migrated);

@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-04",
+    "title": "Rebalance base armor across equipment tiers",
+    "summary": "Armor now scales independently with item level and equipment tier across all armor slots. Tier progression remains meaningful after item level 100, while low-level high-tier armor no longer gains inflated virtual levels; existing character and Reliquary armor is migrated once with verified backups."
+  },
+  {
+    "date": "2026-12-04",
     "title": "Standardize set item stats and modifiers",
     "summary": "Covenant set pieces now use the regular equipment roll for their slot, tier, item level, and class. A one-time backed-up save migration replaces legacy set-only stat lines while preserving item identity, set membership, sockets, gems, and upgrades; set bonuses remain separate."
   },

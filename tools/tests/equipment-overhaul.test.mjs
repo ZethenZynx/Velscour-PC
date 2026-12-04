@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { EQUIPMENT_PROGRESSION, EQUIPMENT_SOCKET_CAPACITY, equipmentProfile, equipmentSocketCapacity } from '../../src/data/equipment-progression.js';
-import { AFFIXES, ARMORS, EQUIPMENT_TIERS, LEGENDARY, RING_SLOTS, TRINKET_SLOTS, EQUIPMENT_SLOT_GRID, SLOTS, fitsSlot, legendaryDesc, legendaryPowerLevel, legendaryPowerWeights, powerLevel, rollItem, rollLegendaryPower, socketCost, socketCapacityOf, canAddEquipmentSocket, slotFor, addAffix, rerollEnchanterStat } from '../../src/data/items.js';
+import { AFFIXES, ARMORS, EQUIPMENT_TIERS, LEGENDARY, RING_SLOTS, TRINKET_SLOTS, EQUIPMENT_SLOT_GRID, SLOTS, fitsSlot, legendaryDesc, legendaryPowerLevel, legendaryPowerWeights, powerLevel, baseArmorAt, armorTierMultiplier, rollItem, rollLegendaryPower, socketCost, socketCapacityOf, canAddEquipmentSocket, slotFor, addAffix, rerollEnchanterStat } from '../../src/data/items.js';
+import { armorDiv } from '../../src/data/depth.js';
 import { EQUIPMENT_ARTWORK_CACHE_LIMIT, equipmentArtworkCacheStats, equipmentArtworkFallback, equipmentArtworkRecord, parseEquipmentArtworkId, registeredEquipmentArtworkIds, resolveEquipmentArtworkId } from '../../src/data/equipment-artwork.mjs';
 import { rollAugments } from '../../src/data/rings.js';
 import { CLASSES } from '../../src/data/classes.js';
@@ -162,6 +163,29 @@ test('Covenant set pieces retain the complete ordinary item roll at matching slo
       assert.equal(actual.affixes.filter((line) => line.regular && line.perk).length, profile.regularAffixes);
     }
   } finally { Math.random = previousRandom; }
+});
+
+test('base armor follows a separate item-level and Tier 1-20 curve without inflating low-level high-tier gear', () => {
+  const slots = ['offhand','head','shoulders','body','bracers','hands','belt','cloak','legs','feet'];
+  for (const slot of slots) for (const ilvl of [1, 50, 100]) {
+    const values = Array.from({length:20}, (_, tier) => baseArmorAt(ilvl, tier, slot, 1, slot === 'offhand' ? 'shield' : null));
+    assert.ok(values.every((value, index) => index === 0 || value >= values[index - 1]), `${slot} at item level ${ilvl} increases monotonically by equipment tier`);
+    if (ilvl >= 50) assert.ok(values[0] < values[19], `${slot} keeps tier progression after item level 100`);
+    assert.ok(values.every((value) => value > 0));
+  }
+  for (let tier=0;tier<20;tier++) {
+    assert.equal(armorTierMultiplier(tier), 1 + tier * 0.02);
+    for (const ilvl of [1,50,100]) assert.ok(baseArmorAt(ilvl,tier,'body') < baseArmorAt(ilvl+1,tier,'body'));
+  }
+  const previous = (ilvl,tier,mult) => { const pl=ilvl+EQUIPMENT_PROGRESSION[tier].powerBonus; return (8+pl*2.4+0.025*pl*pl)*mult; };
+  assert.equal(baseArmorAt(100,0,'body'), Math.round(previous(100,0,ARMORS.body.armor)),'Tier 1 preserves its established level-100 baseline');
+  assert.ok(baseArmorAt(1,19,'body') < previous(1,19,ARMORS.body.armor),'separating tier from virtual item levels removes extreme low-item-level Tier 20 inflation');
+  const armorSlots=['offhand','head','shoulders','body','bracers','hands','belt','legs','feet'];
+  const oldSet=armorSlots.reduce((sum,slot)=>sum+previous(100,19,slot==='offhand'?1.22:ARMORS[slot].armor),0);
+  const newSet=armorSlots.reduce((sum,slot)=>sum+baseArmorAt(100,19,slot,1,slot==='offhand'?'shield':null),0);
+  const atLevel=(armor,depth)=>armor/(armor+armorDiv(depth));
+  assert.ok(newSet > oldSet && newSet < oldSet * 1.15,'level-100 Tier 20 armor gains are restrained relative to the previous curve');
+  assert.ok(atLevel(newSet,100)-atLevel(oldSet,100) < 0.04,'the full-slot Tier 20 change does not create an excessive mitigation jump');
 });
 
 test('new universal category artwork is registered, lazy, transparent, padded and production-sized', () => {

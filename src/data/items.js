@@ -422,6 +422,19 @@ export const ARMORS = {
   feet: { names: ['Boots', 'Heavy Boots', 'Chain Boots', 'Sabatons', 'War Boots'], icon: 'boots', armor: 0.51 },
 };
 
+/** Equipment tier adds a distinct armor multiplier; item level remains the independent base curve. */
+export const armorTierMultiplier = (equipmentTier) => 1 + Math.max(0, Math.min(EQUIPMENT_TIERS.length - 1, Math.floor(Number(equipmentTier) || 0))) * 0.02;
+export function baseArmorAt(ilvl, equipmentTier, slot, roll = 1, base = null) {
+  const armorScale = slot === 'offhand'
+    ? (OFFHANDS[base] || OFFHANDS.shield).armor
+    : ARMORS[slot]?.armor;
+  if (!Number.isFinite(armorScale)) return 0;
+  const level = Math.max(1, Number(ilvl) || 1);
+  const variation = Math.max(0.9, Math.min(1.1, Number(roll) || 1));
+  const levelCurve = 8 + level * 2.4 + 0.025 * level * level;
+  return Math.max(1, Math.round(levelCurve * armorTierMultiplier(equipmentTier) * armorScale * variation));
+}
+
 // Affixes. Slots: W weapon, O offhand, H head, S shoulders, B body, V bracers,
 // G gloves, E belt, C cloak, L legs, F boots, N necklace, R ring.
 export const AFFIXES = [
@@ -889,7 +902,7 @@ export function rollItem(ilvl, opts = {}) {
   } else if (slot === 'offhand') {
     item.base = opts.base || offhandBase();
     const O = OFFHANDS[item.base] || OFFHANDS.shield;
-    item.armor = Math.max(1, Math.round((8 + pl * 2.4 + 0.025 * pl * pl) * O.armor * (0.9 + Math.random() * 0.2)));
+    item.armor = baseArmorAt(ilvl, equipmentTier, slot, 0.9 + Math.random() * 0.2, item.base);
     item.icon = O.icon;
     item.baseName = O.names[Math.min(4, Math.floor(tier / 2))];
     if (O.block) item.affixes.push({ s: 'block', v: randi(O.block[0], O.block[1]), implicit: true });
@@ -912,7 +925,7 @@ export function rollItem(ilvl, opts = {}) {
   } else {
     item.base = slot;
     const A = ARMORS[slot];
-    item.armor = Math.max(1, Math.round((8 + pl * 2.4 + 0.025 * pl * pl) * A.armor * (0.9 + Math.random() * 0.2)));
+    item.armor = baseArmorAt(ilvl, equipmentTier, slot, 0.9 + Math.random() * 0.2);
     item.icon = A.icon;
     item.baseName = A.names[Math.min(4, Math.floor(tier / 2))];
   }
