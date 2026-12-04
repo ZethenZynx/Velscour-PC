@@ -1,6 +1,11 @@
-// Snapshot of every PR merged into this fork's main branch as of 2026-12-03.
+// Snapshot of every PR merged into this fork's main branch as of 2026-12-04.
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
+  {
+    "date": "2026-12-04",
+    "title": "Sort Inventory by item type, class, and progression",
+    "summary": "The Sort action now groups equipment by slot and class fit before tier and item level, orders sigils and gems by type and rank, sorts potions by type and rank, consolidates compatible stacks within their limits, and leaves locked items in their original slots."
+  },
   {
     "date": "2026-12-03",
     "title": "Prioritize inventory equipment recommendations",

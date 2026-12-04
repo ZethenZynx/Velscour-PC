@@ -7,9 +7,9 @@ import { UI, draggable, droppable } from './ui.js';
 import { itemCell, itemTooltip, itemGearTip, rarityClass } from './itemui.js';
 import {
   SLOTS, EQUIPMENT_SLOT_GRID, SLOT_NAMES, VANITY_SLOTS, shownEquip, itemName, itemColor, GEMS, gemName,
-  itemValue, fitsSlot, slotFor, unsocketCost, makeGem, canWearVanity, itemBaseDisplayName, compareEquipmentForStorage,
+  itemValue, fitsSlot, slotFor, unsocketCost, makeGem, canWearVanity, itemBaseDisplayName,
   itemReqStat, charEffectiveStat, canEquipItem, armsReason, BASE_REQ_STAT, STAT_NAMES, equipmentTierOf,
-  legendaryDesc, augTarget, powerLevel,
+  equipmentClassIds, itemArmor, newUid, LEGENDARY, legendaryDesc, augTarget, powerLevel,
 } from '../data/items.js';
 import { AUGMENTS } from '../data/rings.js';
 import { colossusDamagePercent } from '../data/skill-capabilities.mjs';
@@ -1176,7 +1176,7 @@ export function renderInventory(body, panel) {
   const actions = el('div', 'inv-title-actions');
 
   const sortBtn = el('button', 'btn small', 'Sort');
-  sortBtn.title = 'Sort gear by equipment tier, equipment type, item level, armor and sell value';
+  sortBtn.title = 'Sort equipment by slot, class suitability, tier and item level; then group sigils, gems, potions and other items. Locked items stay in place.';
   sortBtn.onclick = () => { sortBag(); sfx('ui'); };
   actions.appendChild(sortBtn);
 
@@ -1359,20 +1359,159 @@ function gemBagRowButton(c) {
   return b;
 }
 
+const INVENTORY_EQUIPMENT_SLOT_ORDER = Object.freeze({
+  weapon: 0, offhand: 1, head: 2, shoulders: 3, body: 4, bracers: 5,
+  hands: 6, belt: 7, legs: 8, feet: 9, cloak: 10, necklace: 11, ring: 12, trinket: 13,
+});
+const INVENTORY_TYPE_ORDER = Object.freeze({ gear: 0, sigil: 1, gem: 2, potion: 3, consumable: 4, miscellaneous: 5 });
+
+function inventoryClassFit(item, classId) {
+  if (!classId || item?.type !== 'gear') return 0;
+  const restrictions = [];
+  if (item.classId) restrictions.push([item.classId]);
+  const equipmentClasses = equipmentClassIds(item);
+  if (equipmentClasses.length) restrictions.push(equipmentClasses);
+  else if (['weapon', 'offhand'].includes(item.slot) && armsReason(classId, item)) restrictions.push([]);
+  const covenantClass = item.cset && COVENANT_BY_ID[item.cset]?.classId;
+  if (covenantClass) restrictions.push([covenantClass]);
+  const legendaryClass = item.legendary && LEGENDARY[item.legendary]?.classId;
+  if (legendaryClass) restrictions.push([legendaryClass]);
+  return restrictions.every((allowed) => allowed.includes(classId)) ? 0 : 1;
+}
+
+function inventoryItemGroup(item) {
+  if (item?.type === 'gear') return INVENTORY_TYPE_ORDER.gear;
+  if (item?.type === 'gem') return item.gem && GEMS[item.gem]?.sigil ? INVENTORY_TYPE_ORDER.sigil : INVENTORY_TYPE_ORDER.gem;
+  if (item?.type === 'potion') return INVENTORY_TYPE_ORDER.potion;
+  if (['sheet', 'banner_kit', 'consumable', 'material'].includes(item?.type)) return INVENTORY_TYPE_ORDER.consumable;
+  return INVENTORY_TYPE_ORDER.miscellaneous;
+}
+
+function inventoryStableValue(value) {
+  if (Array.isArray(value)) return value.map(inventoryStableValue);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, inventoryStableValue(value[key])]));
+}
+
+function inventoryItemIdentity(item) {
+  return String(item?.uid || item?.id || item?.rid || item?.name || item?.uname || JSON.stringify(inventoryStableValue(item || {})));
+}
+
+function inventoryStackKey(item) {
+  if (!item || item.locked || item.type === 'gear') return null;
+  const explicitMax = Number(item.maxStack ?? item.stackMax);
+  if (item.type !== 'gem' && !(item.stackable === true || (Number.isFinite(explicitMax) && explicitMax > 1))) return null;
+  const omit = new Set(['uid', 'count', 'quantity', 'stackable', 'locked']);
+  const detail = JSON.stringify(inventoryStableValue(Object.fromEntries(Object.entries(item).filter(([key]) => !omit.has(key)))));
+  return `${item.type || 'item'}:${detail}`;
+}
+
+function consolidateInventoryStacks(items) {
+  const result = [];
+  const stacks = new Map();
+  for (const item of items) {
+    const key = inventoryStackKey(item);
+    if (!key) { result.push(item); continue; }
+    const maximum = item.type === 'gem' ? Infinity : Math.max(1, Number(item.maxStack ?? item.stackMax) || Infinity);
+    const countField = Object.hasOwn(item, 'quantity') && !Object.hasOwn(item, 'count') ? 'quantity' : 'count';
+    let remaining = Math.max(1, Number(item[countField]) || 1);
+    const originalCount = remaining;
+    const compatible = stacks.get(key) || [];
+    for (const stack of compatible) {
+      const field = stack.countField;
+      const currentCount = Math.max(1, Number(stack.item[field]) || 1);
+      const room = maximum - currentCount;
+      if (room <= 0) continue;
+      const moved = Math.min(room, remaining);
+      stack.item[field] = currentCount + moved;
+      remaining -= moved;
+      if (!remaining) break;
+    }
+    const mergedIntoExisting = remaining < originalCount;
+    let firstNewStack = true;
+    while (remaining > 0) {
+      const amount = Math.min(maximum, remaining);
+      const stackItem = firstNewStack && !mergedIntoExisting ? item : { ...item };
+      if (stackItem !== item && item.uid) stackItem.uid = newUid();
+      stackItem[countField] = amount;
+      result.push(stackItem);
+      compatible.push({ item: stackItem, countField });
+      remaining -= amount;
+      firstNewStack = false;
+    }
+    if (compatible.length) stacks.set(key, compatible);
+  }
+  return result;
+}
+
+function compareInventoryItems(a, b, classId) {
+  const group = inventoryItemGroup(a) - inventoryItemGroup(b);
+  if (group) return group;
+  if (a.type === 'gear' && b.type === 'gear') {
+    const slot = (INVENTORY_EQUIPMENT_SLOT_ORDER[a.slot] ?? 99) - (INVENTORY_EQUIPMENT_SLOT_ORDER[b.slot] ?? 99);
+    if (slot) return slot;
+    const classFit = inventoryClassFit(a, classId) - inventoryClassFit(b, classId);
+    if (classFit) return classFit;
+    const tier = equipmentTierOf(b) - equipmentTierOf(a);
+    if (tier) return tier;
+    const itemLevel = (Number(b.ilvl) || 0) - (Number(a.ilvl) || 0);
+    if (itemLevel) return itemLevel;
+    const set = String(a.cset || '').localeCompare(String(b.cset || ''));
+    if (set) return set;
+    const aDamage = Array.isArray(a.dmg) ? a.dmg.reduce((sum, value) => sum + (Number(value) || 0), 0) : 0;
+    const bDamage = Array.isArray(b.dmg) ? b.dmg.reduce((sum, value) => sum + (Number(value) || 0), 0) : 0;
+    return (Number(b.upg) || 0) - (Number(a.upg) || 0) ||
+      bDamage - aDamage || itemArmor(b) - itemArmor(a) ||
+      (Number(b.sockets) || 0) - (Number(a.sockets) || 0) ||
+      String(a.base || '').localeCompare(String(b.base || '')) ||
+      String(itemName(a) || '').localeCompare(String(itemName(b) || '')) ||
+      inventoryItemIdentity(a).localeCompare(inventoryItemIdentity(b));
+  }
+  if (a.type === 'gem' && b.type === 'gem') {
+    const type = String(a.gem || '').localeCompare(String(b.gem || ''));
+    if (type) return type;
+    return (Number(b.tier) || 0) - (Number(a.tier) || 0) || inventoryItemIdentity(a).localeCompare(inventoryItemIdentity(b));
+  }
+  if (a.type === 'potion' && b.type === 'potion') {
+    return String(a.kind || a.potion || a.name || '').localeCompare(String(b.kind || b.potion || b.name || '')) ||
+      (Number(b.rank ?? b.tier ?? b.level) || 0) - (Number(a.rank ?? a.tier ?? a.level) || 0) ||
+      inventoryItemIdentity(a).localeCompare(inventoryItemIdentity(b));
+  }
+  const type = String(a.type || '').localeCompare(String(b.type || ''));
+  if (type) return type;
+  const kind = String(a.kind || a.subtype || a.itemType || '').localeCompare(String(b.kind || b.subtype || b.itemType || ''));
+  if (kind) return kind;
+  const name = String(a.name || a.uname || '').localeCompare(String(b.name || b.uname || ''));
+  if (name) return name;
+  const rank = (Number(b.rank ?? b.tier ?? b.ilvl) || 0) - (Number(a.rank ?? a.tier ?? a.ilvl) || 0);
+  if (rank) return rank;
+  const count = (Number(b.count ?? b.quantity) || 0) - (Number(a.count ?? a.quantity) || 0);
+  return count || inventoryItemIdentity(a).localeCompare(inventoryItemIdentity(b));
+}
+
+/** Sort unlocked backpack items predictably; locked objects remain in their original slots. */
 export function sortBag() {
   const c = G.char;
   if (!c) return;
   if (!Array.isArray(c.bag)) c.bag = Array(60).fill(null);
-  const items = (c.bag || []).filter(Boolean);
-  const rank = (it) => (it.type === 'gear' ? 0 : it.type === 'gem' ? 1 : 2);
-  items.sort((a, b) => {
-    const kind = rank(a) - rank(b);
-    if (kind) return kind;
-    if (a.type === 'gear' && b.type === 'gear') return compareEquipmentForStorage(a, b);
-    return equipmentTierOf(b) - equipmentTierOf(a) || (a.slot || '').localeCompare(b.slot || '') || (b.ilvl || 0) - (a.ilvl || 0);
+  const original = c.bag;
+  const lockedIndices = new Set();
+  const unlocked = [];
+  for (let index = 0; index < original.length; index++) {
+    const item = original[index];
+    if (!item) continue;
+    if (item.locked) lockedIndices.add(index);
+    else unlocked.push(item);
+  }
+  unlocked.sort((a, b) => compareInventoryItems(a, b, c.classId));
+  const items = consolidateInventoryStacks(unlocked);
+  items.sort((a, b) => compareInventoryItems(a, b, c.classId));
+  const bagLen = Math.max(60, original.length, items.length + lockedIndices.size);
+  let next = 0;
+  c.bag = Array.from({ length: bagLen }, (_, index) => {
+    if (lockedIndices.has(index)) return original[index];
+    return items[next++] || null;
   });
-  const bagLen = Math.max(60, c.bag.length, items.length);
-  c.bag = Array.from({ length: bagLen }, (_, i) => items[i] || null);
   UI.selected = null;
   changed();
 }
@@ -1380,22 +1519,23 @@ export function sortBag() {
 export function sortGemBag() {
   const c = G.char;
   if (!Array.isArray(c.gemBag)) c.gemBag = Array(30).fill(null);
-  const items = c.gemBag.filter(Boolean);
-  const gemRank = (it) => {
-    if (!it || it.type !== 'gem') return 99;
-    const g = GEMS[it.gem];
-    if (g && g.sigil) return 0;
-    if (g && g.special) return 1;
-    return 2;
-  };
-  items.sort((a, b) =>
-    gemRank(a) - gemRank(b) ||
-    (b.tier || 0) - (a.tier || 0) ||
-    (a.gem || '').localeCompare(b.gem || '') ||
-    (b.count || 1) - (a.count || 1)
-  );
-  const gemLen = Math.max(30, c.gemBag.length);
-  c.gemBag = Array(gemLen).fill(null).map((_, i) => items[i] || null);
+  const original = c.gemBag;
+  const lockedIndices = new Set(), unlocked = [];
+  for (let index = 0; index < original.length; index++) {
+    const item = original[index];
+    if (!item) continue;
+    if (item.locked) lockedIndices.add(index);
+    else unlocked.push(item);
+  }
+  unlocked.sort((a, b) => compareInventoryItems(a, b, c.classId));
+  const items = consolidateInventoryStacks(unlocked);
+  items.sort((a, b) => compareInventoryItems(a, b, c.classId));
+  const gemLen = Math.max(30, original.length, items.length + lockedIndices.size);
+  let next = 0;
+  c.gemBag = Array.from({ length: gemLen }, (_, index) => {
+    if (lockedIndices.has(index)) return original[index];
+    return items[next++] || null;
+  });
   UI.selected = null;
   changed();
 }

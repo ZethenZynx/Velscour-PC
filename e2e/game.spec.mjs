@@ -197,6 +197,73 @@ test('inventory recommendation controls stay on one row in vendor panels and acr
   await openVendorAndCheck('weapons');
 });
 
+test('Inventory Sort applies the class-aware hierarchy, protects locks, and persists sorted stacks', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  const name = `PWSORT${Date.now().toString().slice(-6)}`;
+  await createIsolatedHero(page, name);
+  await page.evaluate(() => {
+    const { G } = window.VELSCOUR;
+    const gear = (uid, slot, base, equipmentTier, ilvl, extra = {}) => ({
+      uid, id: uid, type: 'gear', slot, base, equipmentTier, rarity: equipmentTier, tier: 0, ilvl,
+      affixes: [], gems: [], sockets: 0, upg: 0, ...extra,
+    });
+    G.char.bag = Array(60).fill(null);
+    const items = [
+      gear('foreign-bow', 'weapon', 'bow', 5, 100),
+      gear('class-mace', 'weapon', 'mace', 2, 45),
+      gear('head-lower-ilvl', 'head', 'helm', 3, 25),
+      gear('head-higher-ilvl', 'head', 'helm', 3, 50),
+      { uid: 'sigil', type: 'gem', gem: 'sig', tier: 4, count: 1 },
+      { uid: 'ruby-a', type: 'gem', gem: 'ruby', tier: 2, count: 3 },
+      { uid: 'ruby-b', type: 'gem', gem: 'ruby', tier: 2, count: 4 },
+      { uid: 'locked', type: 'potion', kind: 'hp', rank: 1, name: 'Healing Potion', locked: true },
+      { uid: 'hp-rank2', type: 'potion', kind: 'hp', rank: 2, name: 'Healing Potion' },
+    ];
+    [11, 2, 29, 4, 20, 17, 9, 13, 25].forEach((index, i) => { G.char.bag[index] = items[i]; });
+  });
+  await page.locator('#hud-buttons [data-act="inventory"]').click({ force: true });
+  await page.locator('.panel[data-panel="inventory"] button[title^="Sort equipment"]').click();
+  const sorted = await page.evaluate(() => {
+    const { G } = window.VELSCOUR;
+    return {
+      bag: G.char.bag.filter(Boolean).map((item) => item.uid),
+      lockIndex: G.char.bag.findIndex((item) => item?.uid === 'locked'),
+      gemCount: G.char.bag.find((item) => item?.gem === 'ruby')?.count,
+    };
+  });
+  expect(sorted.bag.slice(0, 4)).toEqual(['class-mace', 'foreign-bow', 'head-higher-ilvl', 'head-lower-ilvl']);
+  expect(sorted.bag.slice(4, 6)).toEqual(['sigil', 'ruby-a']);
+  expect(sorted.gemCount).toBe(7);
+  expect(sorted.lockIndex).toBe(13);
+  await page.evaluate(() => window.VELSCOUR.G.ui.vendor.open('weapons'));
+  await expect(page.locator('.panel[data-panel="vendor"]')).toBeVisible();
+  await page.locator('.panel[data-panel="inventory"] button[title^="Sort equipment"]').click();
+  const vendorSort = await page.evaluate(() => window.VELSCOUR.G.char.bag.filter(Boolean).map((item) => item.uid));
+  expect(vendorSort).toEqual(sorted.bag);
+
+  const persistence = await page.evaluate(async () => {
+    const { G, game } = window.VELSCOUR;
+    const saved = await game.autosave();
+    const { listSaves } = await import('./src/game/save.js');
+    const record = listSaves().find((entry) => entry.id === G.char.id);
+    return { id: G.char.id, saved: !!saved, ids: record?.bag?.filter(Boolean).map((item) => item.uid), counts: record?.bag?.filter((item) => item?.gem === 'ruby').map((item) => item.count) };
+  });
+  expect(persistence.saved).toBeTruthy();
+  expect(persistence.ids).toEqual(sorted.bag);
+  expect(persistence.counts).toEqual([7]);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  const reloaded = await page.evaluate(async (id) => {
+    const { listSaves } = await import('./src/game/save.js');
+    const record = listSaves().find((entry) => entry.id === id);
+    return record?.bag?.filter(Boolean).map((item) => [item.uid, item.count || 1]);
+  }, persistence.id);
+  expect(reloaded?.map(([uid]) => uid)).toEqual(sorted.bag);
+  expect(reloaded?.find(([uid]) => uid === 'ruby-a')?.[1]).toBe(7);
+});
+
 test('boots, exercises an isolated character, covers Deep Rail Mines and benchmarks Tessariel Keep @performance', async ({ page }, testInfo) => {
   test.setTimeout(360_000);
   const issues = watchBrowser(page);
