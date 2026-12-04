@@ -1,6 +1,6 @@
 import { CLASSES } from '../data/classes.js';
-import { JEWELRY_SLOTS, RING_SLOTS, TRINKET_SLOTS, SLOTS, WEAPONS, canEquipItem, equipmentTierOf, fitsSlot, itemArmor, itemDmg, itemStats } from '../data/items.js';
-import { COVENANT_BY_ID, PIECE_BY_ID } from '../data/relics.js';
+import { JEWELRY_SLOTS, RING_SLOTS, TRINKET_SLOTS, SLOTS, WEAPONS, canEquipItem, equipmentTierOf, fitsSlot, itemArmor, itemDmg, itemStats, socketCapacityOf } from '../data/items.js';
+import { COVENANT_BY_ID, PIECE_BY_ID, relicBonuses } from '../data/relics.js';
 import { SKILLS } from '../data/skills.js';
 import { AUGMENTS } from '../data/rings.js';
 
@@ -53,14 +53,22 @@ function equipmentTier(item) { return equipmentTierOf(item); }
 function accessoryUtility(character, replacementSlot, replacementItem) {
   const values = Object.create(null);
   let equippedArmor = 0;
+  const equipment = { ...(character.equip || {}), [replacementSlot]: replacementItem || null };
   for (const slot of SLOTS) {
-    const item = slot === replacementSlot ? replacementItem : character.equip?.[slot];
+    const item = equipment[slot];
     if (!item) continue;
     equippedArmor += itemArmor(item);
     let pairs = [];
     try { pairs = itemStats(item, character.classId); } catch { /* tolerate older partial item records */ }
     for (const [key, value] of pairs) values[key] = (values[key] || 0) + (Number(value) || 0);
   }
+  // Set bonuses are part of the resulting loadout. Including their actual
+  // stat lines prevents a ring swap from being recommended on isolated item
+  // stats while silently breaking a valuable two-, three-, four- or five-piece
+  // bonus. Fixed bonuses from other equipment cancel between the two scores.
+  let setBonuses = [];
+  try { setBonuses = relicBonuses(equipment).stats; } catch { /* tolerate older partial set records */ }
+  for (const [key, value] of setBonuses) values[key] = (values[key] || 0) + (Number(value) || 0);
   const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
   const primary = CLASSES[character.classId]?.primary;
   const classInfo = CLASSES[character.classId] || {};
@@ -146,6 +154,32 @@ function accessoryUtility(character, replacementSlot, replacementItem) {
   return score;
 }
 
+/** Choose the best compatible ring slot by the change to the full character
+ * equipment score, including class-relevant stats, gems, augments and active
+ * set bonuses. Empty slots win before replacements; locked rings are protected.
+ */
+export function bestRingReplacement(character, item) {
+  if (!character?.equip || !item || item.type !== 'gear' || item.slot !== 'ring' || item.locked) return null;
+  const eligible = RING_SLOTS.filter((slot) => fitsSlot(item, slot, character.classId) && canEquipItem(character, item, slot));
+  const empty = eligible.find((slot) => !character.equip[slot]);
+  if (empty) {
+    const currentScore = accessoryUtility(character, empty, null);
+    const candidateScore = accessoryUtility(character, empty, item);
+    return { slot: empty, equipped: null, currentScore, candidateScore, delta: candidateScore - currentScore };
+  }
+  const choices = eligible.map((slot) => {
+    const equipped = character.equip[slot];
+    if (!equipped || equipped.locked) return null;
+    const currentScore = accessoryUtility(character, slot, equipped);
+    const candidateScore = accessoryUtility(character, slot, item);
+    return { slot, equipped, currentScore, candidateScore, delta: candidateScore - currentScore,
+      socketDelta: Math.max(0, socketCapacityOf(item) - (item.gems?.length || 0)) - Math.max(0, socketCapacityOf(equipped) - (equipped.gems?.length || 0)),
+      tierDelta: equipmentTier(item) - equipmentTier(equipped), levelDelta: (Number(item.ilvl) || 0) - (Number(equipped.ilvl) || 0) };
+  }).filter(Boolean);
+  choices.sort((a, b) => b.delta - a.delta || b.socketDelta - a.socketDelta || b.tierDelta - a.tierDelta || b.levelDelta - a.levelDelta || RING_SLOTS.indexOf(a.slot) - RING_SLOTS.indexOf(b.slot));
+  return choices[0] || null;
+}
+
 function assignedAugmentSkill(character, skillId) { return (character.bar || []).includes(skillId); }
 
 function primaryValue(item) {
@@ -159,9 +193,14 @@ function slotsForItem(character, item) {
 }
 
 function bestOpportunity(character, item, slots) {
+  if (item.slot === 'ring') {
+    const ringChoice = bestRingReplacement(character, item);
+    slots = ringChoice ? [ringChoice.slot] : [];
+  }
   let best = null;
   for (const slot of slots) {
     const equipped = character.equip?.[slot] || null;
+    if (RING_SLOTS.includes(slot) && equipped?.locked) continue;
     // Distinct legendary trinket powers are build choices, not a universal
     // ranking. Keep the recommendation neutral when replacing one with another
     // instead of letting tier or raw-stat arithmetic declare a winner.
@@ -362,7 +401,7 @@ function calculate(character, categories = DEFAULT_EQUIPMENT_RECOMMENDATION_CATE
   const bag = Array.isArray(character?.bag) ? character.bag : [];
   for (let index = 0; index < bag.length; index++) {
     const item = bag[index];
-    if (item?.type !== 'gear' || item.unid) continue;
+    if (item?.type !== 'gear' || item.unid || item.locked) continue;
     const slots = slotsForItem(character, item);
     if (!slots.length) continue;
     const opportunity = bestOpportunity(character, item, slots);

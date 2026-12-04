@@ -9,7 +9,7 @@ import {
   SLOTS, EQUIPMENT_SLOT_GRID, SLOT_NAMES, VANITY_SLOTS, shownEquip, itemName, itemColor, GEMS, gemName,
   itemValue, fitsSlot, slotFor, unsocketCost, makeGem, canWearVanity, itemBaseDisplayName,
   itemReqStat, charEffectiveStat, canEquipItem, armsReason, BASE_REQ_STAT, STAT_NAMES, equipmentTierOf,
-  equipmentClassIds, itemArmor, newUid, socketCapacityOf, LEGENDARY, legendaryDesc, augTarget, powerLevel,
+  equipmentClassIds, itemArmor, newUid, socketCapacityOf, LEGENDARY, legendaryDesc, augTarget, powerLevel, RING_SLOTS,
 } from '../data/items.js';
 import { AUGMENTS } from '../data/rings.js';
 import { colossusDamagePercent } from '../data/skill-capabilities.mjs';
@@ -32,7 +32,7 @@ import { bagRows, nextRowCost, buyBagRow, BAG_MAX_ROWS, gemBagRows, nextGemBagRo
 import { Stash } from './stash.js';
 import { Reliquary } from './reliquary.js';
 import { keepSocket, keepUpgrade } from '../game/keep.js';
-import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_CATEGORIES, inventoryEquipmentRecommendations, invalidateEquipmentRecommendations } from '../game/equipment-recommendations.js';
+import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_CATEGORIES, inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement } from '../game/equipment-recommendations.js';
 import { recordLegacyEvent, recordLegacyEquipmentState } from '../game/legacy.mjs';
 
 export const DOLL = { shoulders:[1,1], head:[2,1], necklace:[4,1], weapon:[1,2], body:[2,2], offhand:[3,2], ring1:[4,2], bracers:[1,3], belt:[2,3], cloak:[3,3], ring2:[4,3], hands:[1,4], legs:[2,4], trinket1:[3,4], ring3:[4,4], feet:[2,5], trinket2:[3,5], ring4:[4,5] };
@@ -89,11 +89,25 @@ function openEquipmentRecovery() {
 export function equipFromBag(idx, slot) {
   const c = G.char, it = c.bag[idx];
   if (!it || it.type !== 'gear') return false;
+  if (it.locked) { UI.log('That item is locked. Unlock it first before equipping it.', '#ffd860'); sfx('error'); return false; }
   if (it.unid) { UI.log('Identify it first (buy it from the Gambler).', '#ff8080'); return false; }
   if ((it.req || 1) > c.level) { UI.log(`Requires level ${it.req}.`, '#ff8080'); sfx('error'); return false; }
-  const to = slot && fitsSlot(it, slot, c.classId) ? slot : slotFor(c.equip, it, c.classId);
+  let to = slot && fitsSlot(it, slot, c.classId) ? slot : null;
+  if (!slot && it.slot === 'ring') {
+    // Empty compatible slots are always preferred. When all four are occupied,
+    // share the same whole-loadout comparison used by recommendations/tooltips.
+    to = RING_SLOTS.find((target) => !c.equip[target] && fitsSlot(it, target, c.classId) && canEquipItem(c, it, target)) || null;
+    if (!to) {
+      const replacement = bestRingReplacement(c, it);
+      if (replacement?.equipped && replacement.delta > 0.001) to = replacement.slot;
+      else {
+        UI.log(replacement?.equipped ? 'This ring is not a meaningful upgrade over your equipped rings.' : 'No unlocked compatible ring slot is available.', '#c8b89c');
+        return false;
+      }
+    }
+  } else if (!slot) to = slotFor(c.equip, it, c.classId);
   if (!to && !slot && (it.slot === 'ring' || it.slot === 'trinket')) {
-    const choices = (it.slot === 'ring' ? RING_SLOTS : ['trinket1', 'trinket2']).filter((target) => c.equip[target]);
+    const choices = (it.slot === 'ring' ? RING_SLOTS : ['trinket1', 'trinket2']).filter((target) => c.equip[target] && !c.equip[target].locked);
     const label = (target) => `${target.startsWith('ring') ? `Ring ${target.slice(4)}` : `Trinket ${target.slice(-1)}`}: ${itemName(c.equip[target])}`;
     const buttons = choices.map((target) => ({ label: label(target), fn: () => equipFromBag(idx, target) }));
     buttons.push({ label: 'Cancel' });
@@ -322,6 +336,11 @@ function handleDropOnEquip(slot, data) {
     const from = data.slot;
     if (!from || from === slot) return false;
     const moving = c.equip[from], target = c.equip[slot];
+    if ((RING_SLOTS.includes(from) || RING_SLOTS.includes(slot)) && (moving?.locked || target?.locked)) {
+      UI.log('Unlock the protected ring before moving or replacing it.', '#ffd860');
+      sfx('error');
+      return false;
+    }
     if (!fitsSlot(moving, slot, c.classId) || (target && !fitsSlot(target, from, c.classId))) {
       const reason = armsReason(c.classId, moving, slot) || (target && armsReason(c.classId, target, from));
       if (reason) UI.log(reason, '#ff8080');

@@ -1,4 +1,4 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
@@ -46,7 +46,7 @@ const sortPaths = (paths) => [...new Set(paths)].sort();
 const isFullTestRequest = (message) =>
   /(?:^|\n)Test-Scope:\s*(?:full|major|critical)\b/i.test(message) || /\[(?:major|critical)\]/i.test(message);
 
-export function selectRegressionPlan({ changedFiles = [], commitMessage = '', forceFull = false, missingBase = false } = {}) {
+export function selectRegressionPlan({ changedFiles = [], commitMessage = '', forceFull = false, missingBase = false, e2eGroups = [] } = {}) {
   const paths = sortPaths(changedFiles);
   const message = String(commitMessage);
   const groups = new Set();
@@ -56,16 +56,20 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
     for (const file of NODE_TESTS[name] || []) nodeTests.add(file);
   };
 
+  for (const group of e2eGroups) if (NODE_TESTS[group]) addGroup(group);
+
+  const changedE2eSpecs = paths.filter((path) => path.startsWith('e2e/') && /\.spec\.[cm]?js$/i.test(path));
+
   const testInfrastructureChanged = paths.some((path) =>
     path.startsWith('.github/workflows/') ||
     path === 'playwright.config.mjs' || path.startsWith('playwright.') ||
     path === 'package.json' || path === 'package-lock.json' ||
-    path === 'tools/tests/select-browser-regressions.mjs' || path.startsWith('tools/playwright/') || path.startsWith('e2e/')
+    path === 'tools/tests/select-browser-regressions.mjs' || path.startsWith('tools/playwright/')
   );
   const sharedRuntimeChanged = paths.some((path) =>
     ['src/main.js', 'src/state.js', 'src/game/game.js', 'src/game/world.js', 'src/game/combat.js'].includes(path)
   );
-  const full = !!forceFull || !!missingBase || isFullTestRequest(message) || testInfrastructureChanged || sharedRuntimeChanged;
+  const full = !!forceFull || !!missingBase || isFullTestRequest(message) || testInfrastructureChanged || sharedRuntimeChanged || (changedE2eSpecs.length > 0 && e2eGroups.length === 0);
   const runtimeGraph = full || paths.some((path) =>
     path.startsWith('src/gfx/') || path.startsWith('tools/seaship') || path.startsWith('tools/airship')
   );
@@ -101,6 +105,7 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
     if (/perf|render|vfx|audio/i.test(basename) || /Test-Scope:\s*performance\b/i.test(message)) { addGroup('performance'); continue; }
     if (/portal|dungeon|biome|town|act|campaign|endgame|sanctum|boss/i.test(basename) || path.startsWith('src/world/')) { addGroup('gameplay'); continue; }
     if (path.startsWith('src/')) { addGroup('gameplay'); continue; }
+    if (changedE2eSpecs.includes(path)) continue;
     const standaloneTest = path.match(/^(tools\/tests\/[^/]+\.mjs)$/)?.[1];
     if (standaloneTest) nodeTests.add(standaloneTest);
   }
@@ -127,12 +132,39 @@ function readChangedFiles(base, head) {
   }
 }
 
+function readChangedE2eGroups(base, head, paths) {
+  const specs = paths.filter((path) => path.startsWith('e2e/') && /\.spec\.[cm]?js$/i.test(path));
+  if (!specs.length || !base || !head) return [];
+  try {
+    const diff = execFileSync('git', ['diff', '--unified=0', base, head, '--', ...specs], { encoding: 'utf8' });
+    const hunks = [];
+    let file = '';
+    for (const line of diff.split(/\r?\n/)) {
+      const fileMatch = line.match(/^\+\+\+ b\/(.+)$/);
+      if (fileMatch) { file = fileMatch[1]; continue; }
+      const hunkMatch = line.match(/^@@ .* \+(\d+)(?:,(\d+))? @@/);
+      if (hunkMatch && file) hunks.push({ file, line: Number(hunkMatch[1]) });
+    }
+    const groups = new Set();
+    for (const hunk of hunks) {
+      const lines = readFileSync(hunk.file, 'utf8').split(/\r?\n/);
+      let start = Math.min(lines.length - 1, Math.max(0, hunk.line - 1));
+      while (start >= 0 && !/^\s*test(?:\.(?:only|skip|fixme))?\s*\(/.test(lines[start])) start--;
+      if (start < 0) continue;
+      const title = lines.slice(start, Math.min(lines.length, start + 8)).join(' ');
+      for (const [, tag] of title.matchAll(/@([a-z][a-z0-9-]*)/gi)) if (NODE_TESTS[tag]) groups.add(tag);
+    }
+    return [...groups];
+  } catch { return []; }
+}
+
 function main() {
   const [base = '', head = 'HEAD'] = process.argv.slice(2);
   const forceFull = /^(?:1|true|yes)$/i.test(process.env.FULL_REGRESSION || '');
   const { changedFiles, missingBase } = readChangedFiles(base, head);
   const commitMessage = execFileSync('git', ['log', '-1', '--format=%B', head], { encoding: 'utf8' });
-  const plan = selectRegressionPlan({ changedFiles, commitMessage, forceFull, missingBase });
+  const e2eGroups = readChangedE2eGroups(base, head, changedFiles);
+  const plan = selectRegressionPlan({ changedFiles, commitMessage, forceFull, missingBase, e2eGroups });
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `level=${plan.level}\nfull=${plan.full}\nbrowser_grep=${plan.browserGrep}\nnode_tests=${plan.nodeTests.join(' ')}\nruntime_graph=${plan.runtimeGraph}\nequipment_artwork=${plan.equipmentArtwork}\n`);
   }

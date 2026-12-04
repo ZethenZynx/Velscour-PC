@@ -32,6 +32,15 @@ test('critical shared runtime and explicit scope requests run the complete suite
   assert.equal(selectRegressionPlan({ changedFiles: ['README.md'], missingBase: true }).full, true);
 });
 
+test('changed Playwright scenarios select their tagged areas without treating test content as infrastructure', () => {
+  const focused = selectRegressionPlan({ changedFiles: ['e2e/game.spec.mjs'], e2eGroups: ['inventory', 'gameplay'] });
+  assert.equal(focused.full, false);
+  assert.match(focused.browserGrep, /@inventory/);
+  assert.match(focused.browserGrep, /@gameplay/);
+  assert.ok(focused.nodeTests.includes('tools/tests/equipment-recommendations.test.mjs'));
+  assert.equal(selectRegressionPlan({ changedFiles: ['e2e/game.spec.mjs'] }).full, true, 'unclassified browser test edits fail conservatively');
+});
+
 test('specialized production integrity scans run only for affected asset families or full validation', () => {
   const equipmentAsset = selectRegressionPlan({ changedFiles: ['assets/equipment/generated/item.png'] });
   assert.equal(equipmentAsset.equipmentArtwork, true);

@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-04",
+    "title": "Fix right-click ring equipping and full-loadout comparisons",
+    "summary": "Right-click equips a ring into an eligible empty slot or replaces the unlocked ring with the best whole-loadout gain. Comparisons account for class-relevant stats, socketed gems, free socket capacity and set-bonus stat changes; locked rings and non-upgrades are protected."
+  },
+  {
+    "date": "2026-12-04",
     "title": "Fix source-less hazard damage and combat update exceptions",
     "summary": "Environmental damage now handles missing owners safely, and delayed hazards preserve their hostile team through impact so they reach the intended targets. Regression coverage exercises source-less and dead-source hazards, projectile hits, persistent areas, and rapid Ranger, pet, and projectile damage."
   },

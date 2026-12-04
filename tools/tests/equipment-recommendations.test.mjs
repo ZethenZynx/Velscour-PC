@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations } from '../../src/game/equipment-recommendations.js';
+import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement } from '../../src/game/equipment-recommendations.js';
+import { itemGearTip } from '../../src/ui/itemui.js';
 import { COVENANT_BY_ID } from '../../src/data/relics.js';
 import { SKILLS } from '../../src/data/skills.js';
 import { G, loadSettings, saveSettings, SETTINGS_KEY } from '../../src/state.js';
@@ -266,6 +267,62 @@ test('ring recommendations use all four ring slots and choose the strongest genu
   invalidateEquipmentRecommendations();
   const weaker = inventoryEquipmentRecommendations(c);
   assert.notEqual(weaker.get(0)?.type, 'green', 'a higher item level alone cannot claim a direct/stat upgrade');
+});
+
+test('ring replacement chooses the first eligible empty slot and shares its choice with recommendation highlights', () => {
+  const c = character();
+  c.equip.ring1 = gear('ring', 20, 0);
+  c.equip.ring2 = null; c.equip.ring3 = null; c.equip.ring4 = null;
+  const candidate = gear('ring', 25, 0, { affixes: [{ s: 'dmgPct', v: 12 }] });
+  assert.equal(bestRingReplacement(c, candidate)?.slot, 'ring2');
+  c.bag = [candidate];
+  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.slot, 'ring2');
+});
+
+test('ring replacement evaluates all four loadouts, protects locked rings, and agrees with the highlight slot', () => {
+  const c = character();
+  c.equip.ring1 = gear('ring', 30, 0, { uid: 'locked-ring', locked: true, affixes: [{ s: 'dmgPct', v: 0 }] });
+  c.equip.ring2 = gear('ring', 30, 0, { uid: 'ring-two', affixes: [{ s: 'dmgPct', v: 4 }] });
+  c.equip.ring3 = gear('ring', 30, 0, { uid: 'ring-three', affixes: [{ s: 'dmgPct', v: 8 }] });
+  c.equip.ring4 = gear('ring', 30, 0, { uid: 'ring-four', affixes: [{ s: 'dmgPct', v: 16 }] });
+  const candidate = gear('ring', 30, 0, { affixes: [{ s: 'dmgPct', v: 12 }] });
+  const choice = bestRingReplacement(c, candidate);
+  assert.equal(choice?.slot, 'ring2', 'ring2 has the largest whole-loadout gain; the locked ring is never a candidate');
+  c.bag = [candidate]; invalidateEquipmentRecommendations();
+  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.slot, choice.slot);
+  const previousCharacter = G.char;
+  try {
+    G.char = c;
+    const tip = itemGearTip(candidate);
+    assert.match(tip.compareHtml, /Best replacement: Ring 2/);
+    assert.match(tip.compareHtml, /Estimated whole-loadout change/);
+  } finally { G.char = previousCharacter; }
+});
+
+test('locked ring candidates do not receive an equip recommendation', () => {
+  const c = character();
+  c.equip.ring1 = gear('ring', 20, 0);
+  c.bag = [gear('ring', 50, 0, { locked: true, affixes: [{ s: 'dmgPct', v: 50 }] })];
+  assert.equal(inventoryEquipmentRecommendations(c).has(0), false);
+  assert.equal(bestRingReplacement(c, c.bag[0]), null);
+});
+
+test('ring replacement accounts for set bonus thresholds instead of raw ring stats alone', () => {
+  const c = character();
+  const set = COVENANT_BY_ID.templar, previousBonus = set.bonus;
+  set.bonus = [['dmgPct', 1], ['dmgPct', 2], ['dmgPct', 5000]];
+  const covenant = (slot, rid) => gear(slot, 30, 0, { relic: 'cov', cset: 'templar', rid, affixes: [] });
+  try {
+    c.equip.head = covenant('head', 'piece-head');
+    c.equip.body = covenant('body', 'piece-body');
+    c.equip.hands = covenant('hands', 'piece-hands');
+    c.equip.ring1 = covenant('ring', 'piece-ring');
+    c.equip.ring2 = gear('ring', 30, 0, { affixes: [{ s: 'dmgPct', v: 2 }] });
+    c.equip.ring3 = gear('ring', 30, 0, { affixes: [{ s: 'dmgPct', v: 4 }] });
+    c.equip.ring4 = gear('ring', 30, 0, { affixes: [{ s: 'dmgPct', v: 8 }] });
+    const candidate = gear('ring', 30, 0, { affixes: [{ s: 'dmgPct', v: 40 }] });
+    assert.equal(bestRingReplacement(c, candidate)?.slot, 'ring2', 'replace a weaker non-set ring and preserve the active four-piece bonus');
+  } finally { set.bonus = previousBonus; invalidateEquipmentRecommendations(); }
 });
 
 test('distinct legendary trinket powers remain unranked instead of being promoted by tier alone', () => {

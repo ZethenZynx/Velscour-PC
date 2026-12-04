@@ -179,6 +179,63 @@ test('equipment socket capacities stay authoritative and the Jeweler panel omits
   expect(issues).toEqual([]);
 });
 
+test('right-click ring equip fills an empty slot, chooses the best full-loadout replacement, and rejects a downgrade @inventory @gameplay', async ({ page }) => {
+  const issues = watchBrowser(page);
+  await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout:90_000 });
+  await createIsolatedHero(page, `RingPW${Date.now().toString().slice(-6)}`);
+  await page.locator('#hud-buttons [data-act="inventory"]').click({ force:true });
+  await expect(page.locator('.panel[data-panel="inventory"]')).toBeVisible();
+
+  const resetRings = async (worn, candidate) => page.evaluate(async ({worn,candidate}) => {
+    const {G} = window.VELSCOUR;
+    const {UI} = await import('./src/ui/ui.js');
+    const {rollItem} = await import('./src/data/items.js');
+    const ring = ({uid,value,locked=false,gems=[]}) => ({type:'gear',slot:'ring',base:'ring',uid,uname:uid,ilvl:30,req:1,tier:0,equipmentTier:0,armor:0,affixes:[{s:'dmgPct',v:value}],enchant:[],gems,aug:[],sockets:gems.length,upg:0,locked});
+    for (let i=0;i<4;i++) G.char.equip[`ring${i+1}`] = worn[i] ? ring(worn[i]) : null;
+    // Occupy every backpack slot so replacement must safely return the old
+    // ring into the exact slot vacated by the selected candidate.
+    G.char.bag = Array.from({length:40},(_,index)=>index ? rollItem(1,{slot:'head',equipmentTier:0,generic:true}) : null);
+    G.char.bag[0] = ring(candidate);
+    G.player.recompute();
+    UI.refresh();
+  }, {worn,candidate});
+  const rightClickRing = async () => {
+    await page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="0"] img').click({button:'right',force:true});
+  };
+  const equipment = () => page.evaluate(({RING_SLOTS}) => {
+    const {G}=window.VELSCOUR;
+    return {worn:RING_SLOTS.map((slot)=>G.char.equip[slot]?.uid||null),bag:G.char.bag[0]?.uid||null,bagGems:G.char.bag[0]?.gems?.length||0};
+  }, {RING_SLOTS:['ring1','ring2','ring3','ring4']});
+
+  await resetRings([
+    {uid:'ring-weakest',value:0},{uid:'ring-two',value:2},{uid:'ring-three',value:5},{uid:'ring-strongest',value:20},
+  ], {uid:'candidate-upgrade',value:15});
+  await rightClickRing();
+  expect(await equipment()).toEqual({worn:['candidate-upgrade','ring-two','ring-three','ring-strongest'],bag:'ring-weakest',bagGems:0});
+
+  await resetRings([
+    {uid:'locked-one',value:0,locked:true},{uid:'socketed-ring',value:2,gems:[{gem:'ruby',tier:0}]},
+    {uid:'locked-three',value:5,locked:true},{uid:'locked-four',value:20,locked:true},
+  ], {uid:'socket-preserving-upgrade',value:100});
+  await rightClickRing();
+  expect(await equipment()).toEqual({worn:['locked-one','socket-preserving-upgrade','locked-three','locked-four'],bag:'socketed-ring',bagGems:1});
+
+  await resetRings([
+    {uid:'ring-one',value:1},{uid:'ring-two',value:2},{uid:'ring-three',value:3},null,
+  ], {uid:'candidate-empty',value:8});
+  await rightClickRing();
+  expect(await equipment()).toEqual({worn:['ring-one','ring-two','ring-three','candidate-empty'],bag:null,bagGems:0});
+
+  await resetRings([
+    {uid:'ring-one',value:10},{uid:'ring-two',value:12},{uid:'ring-three',value:14},{uid:'ring-four',value:16},
+  ], {uid:'candidate-downgrade',value:5});
+  await rightClickRing();
+  expect(await equipment()).toEqual({worn:['ring-one','ring-two','ring-three','ring-four'],bag:'candidate-downgrade',bagGems:0});
+  expect(issues).toEqual([]);
+});
+
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { window.VELSCOUR_TEST_MENU = true; });
