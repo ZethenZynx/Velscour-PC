@@ -123,9 +123,21 @@ test.beforeEach(async ({ page }) => {
 function watchBrowser(page) {
   const issues = [];
   page.on('pageerror', (error) => issues.push(`pageerror: ${error.stack || error.message}`));
-  page.on('console', (message) => { if (message.type() === 'error') issues.push(`console: ${message.text()}`); });
+  page.on('console', (message) => {
+    // Network failures are recorded with their request URL in the handlers
+    // below; Chromium's generic console line loses that context. Keep actual
+    // script/runtime console errors here.
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) issues.push(`console: ${message.text()}`);
+  });
   page.on('requestfailed', (request) => { if (request.url().startsWith('http://127.0.0.1:4173/')) issues.push(`request failed: ${request.url()} ${request.failure()?.errorText || ''}`); });
-  page.on('response', (response) => { if (response.status() >= 400 && response.url().startsWith('http://127.0.0.1:4173/')) issues.push(`HTTP ${response.status()}: ${response.url()}`); });
+  page.on('response', (response) => {
+    if (response.status() < 400) return;
+    const url = new URL(response.url());
+    // The Recent Changes panel gracefully falls back to its local snapshot
+    // when unauthenticated GitHub API requests hit public rate limits.
+    if (url.hostname === 'api.github.com' && [403, 429].includes(response.status())) return;
+    issues.push(`HTTP ${response.status()}: ${response.url()}`);
+  });
   return issues;
 }
 
