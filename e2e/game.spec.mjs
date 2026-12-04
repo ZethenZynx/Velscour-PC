@@ -202,7 +202,9 @@ test('right-click ring equip fills an empty slot, chooses the best full-loadout 
     UI.refresh();
   }, {worn,candidate});
   const rightClickRing = async () => {
-    await page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="0"] img').click({button:'right',force:true});
+    const bagSlot = page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="0"]');
+    await expect(bagSlot).toHaveCount(1);
+    await bagSlot.click({button:'right',force:true});
   };
   const equipment = () => page.evaluate(({RING_SLOTS}) => {
     const {G}=window.VELSCOUR;
