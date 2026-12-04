@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TREASURE_IMPS, IMP_BY_ID, IMP_SPRITE_PATH, IMP_MOVEMENT_PATTERNS, IMP_MAX_FOREGROUND_PIXELS, TREASURE_IMP_ESCAPE_DURATION, TREASURE_IMP_KILL_GOLD_BONUS, TREASURE_IMP_SPAWN_DELAY_MIN, TREASURE_IMP_SPAWN_DELAY_MAX, TREASURE_IMP_TRAIL_INTERVAL_MIN, TREASURE_IMP_TRAIL_INTERVAL_MAX, advanceTreasureImpSpawnTimer, hasTreasureImpArea, selectImpMovementPattern, selectPrismaticRewards, selectTreasureImp, treasureImpAreaKey, treasureImpDeathGoldPayout, treasureImpEligible, treasureImpGoldReserve, treasureImpPayoutMultiplier, treasureImpSpawnDelay, treasureImpSpriteScale, treasureImpTrailInterval, treasureImpTrailType } from '../../src/data/treasureimps.js';
+import { TREASURE_IMPS, IMP_BY_ID, IMP_SPRITE_PATH, IMP_MOVEMENT_PATTERNS, IMP_MAX_FOREGROUND_PIXELS, TREASURE_IMP_ESCAPE_DURATION, TREASURE_IMP_KILL_GOLD_BONUS, TREASURE_IMP_MIXED_GEM_CHANCE, TREASURE_IMP_SPAWN_DELAY_MIN, TREASURE_IMP_SPAWN_DELAY_MAX, TREASURE_IMP_TRAIL_INTERVAL_MIN, TREASURE_IMP_TRAIL_INTERVAL_MAX, advanceTreasureImpSpawnTimer, hasTreasureImpArea, selectImpMovementPattern, selectPrismaticRewards, selectTreasureImp, treasureImpAreaKey, treasureImpDeathGoldPayout, treasureImpEligible, treasureImpGemTrailAllowed, treasureImpGemTrailInterval, treasureImpGemTrailLimit, treasureImpGoldReserve, treasureImpPayoutMultiplier, treasureImpSpawnDelay, treasureImpSpriteScale, treasureImpTrailInterval, treasureImpTrailType } from '../../src/data/treasureimps.js';
 import { canEarnInfernalMarks } from '../../src/game/endgame.js';
 import { newCharData, migrate } from '../../src/game/save.js';
 import { itemValue, itemSellValue } from '../../src/data/items.js';
@@ -31,10 +31,40 @@ for (const imp of TREASURE_IMPS) {
 }
 const impRuntime = readFileSync(new URL('../../src/game/happenings.js', import.meta.url), 'utf8');
 assert.match(impRuntime, /treasureImpTrailInterval\(\)/, 'runtime uses the tested randomized trail interval');
-assert.doesNotMatch(impRuntime, /TREASURE_IMP_TRAIL_DROP_LIMIT|impTrailDrops|impTrailGemDrops/, 'runtime has no per-imp trail reward cap');
 const trailDropFunction = impRuntime.match(/function dropImpTrailLoot\(world, m, dt\) \{[\s\S]*?\n\}/)?.[0] || '';
 assert.ok(trailDropFunction.includes('m.impDiscovered') && trailDropFunction.includes('m.moving') && trailDropFunction.includes('m.status?.fear?.t'), 'drops require an actively fleeing, discovered imp');
 assert.doesNotMatch(trailDropFunction, /nearestHostile/, 'trail rewards continue regardless of player distance until flight ends');
+assert.match(trailDropFunction,/treasureImpGemTrailAllowed\(m\.impVariant, m\.impTrailGemDrops \|\| 0\)/,'all gem trails consult the per-creature cumulative limit');
+assert.match(impRuntime,/impTrailTimer: \['gems', 'highGems'\]\.includes\(treasureImpTrailType\(variant\.id\)\)[\s\S]*?impTrailGemDrops: 0/,'each newly spawned imp starts an independent gem counter and gem-specific timer');
+assert.equal(treasureImpGemTrailLimit('jewel'),2,'Jewel Imps can leave at most two fleeing gems');
+assert.equal(treasureImpGemTrailLimit('mystic'),1,'Mystic Imps can leave at most one fleeing gem');
+for (const id of ['hoarder','jackpot','prismatic']) assert.equal(treasureImpGemTrailLimit(id),1,`${id} mixed trail is limited to one gem`);
+assert.equal(treasureImpGemTrailLimit('treasure'),0,'non-gem trail variants are not changed');
+assert.equal(treasureImpGemTrailInterval('jewel',()=>0),1.5);
+assert.equal(treasureImpGemTrailInterval('jewel',()=>1),2.25);
+assert.equal(treasureImpGemTrailInterval('mystic',()=>0),2.5);
+assert.equal(TREASURE_IMP_MIXED_GEM_CHANCE,0.02,'mixed trail gem chance is reduced from 18% to 2%');
+let jewelCount=0,mysticCount=0,mixedCount=0,otherCount=0;
+for(let i=0;i<100;i++){
+  if(treasureImpGemTrailAllowed('jewel',jewelCount))jewelCount++;
+  if(treasureImpGemTrailAllowed('mystic',mysticCount))mysticCount++;
+  if(treasureImpGemTrailAllowed('hoarder',mixedCount))mixedCount++;
+  if(treasureImpGemTrailAllowed('treasure',otherCount))otherCount++;
+}
+assert.deepEqual([jewelCount,mysticCount,mixedCount,otherCount],[2,1,1,0],'prolonging one encounter cannot exceed its cap and separate imps keep independent counters');
+let simSeed=0x51a7e;
+const simRandom=()=>{simSeed=(Math.imul(simSeed,1664525)+1013904223)>>>0;return simSeed/0x100000000;};
+function simulateGemFlee(min,max,chancePerDrop=1,cap=Infinity){let time=0,count=0,wait=min+simRandom()*(max-min);while(time+wait<TREASURE_IMP_ESCAPE_DURATION){time+=wait;if(simRandom()<chancePerDrop&&count<cap)count++;wait=min+simRandom()*(max-min);}return count;}
+function averageGemFlee(min,max,chancePerDrop,cap,runs=10000){let total=0;for(let i=0;i<runs;i++)total+=simulateGemFlee(min,max,chancePerDrop,cap);return total/runs;}
+const oldJewelAverage=averageGemFlee(TREASURE_IMP_TRAIL_INTERVAL_MIN,TREASURE_IMP_TRAIL_INTERVAL_MAX,1,Infinity);
+const newJewelAverage=averageGemFlee(1.5,2.25,1,treasureImpGemTrailLimit('jewel'));
+const oldMysticAverage=averageGemFlee(TREASURE_IMP_TRAIL_INTERVAL_MIN,TREASURE_IMP_TRAIL_INTERVAL_MAX,1,Infinity);
+const newMysticAverage=averageGemFlee(2.5,3.5,1,treasureImpGemTrailLimit('mystic'));
+const oldMixedAverage=averageGemFlee(TREASURE_IMP_TRAIL_INTERVAL_MIN,TREASURE_IMP_TRAIL_INTERVAL_MAX,0.18,Infinity);
+const newMixedAverage=averageGemFlee(TREASURE_IMP_TRAIL_INTERVAL_MIN,TREASURE_IMP_TRAIL_INTERVAL_MAX,TREASURE_IMP_MIXED_GEM_CHANCE,treasureImpGemTrailLimit('hoarder'));
+assert.ok(oldJewelAverage>100&&newJewelAverage===2,'38-second simulation reduces Jewel trail average from over 100 gems to the 2-gem cap');
+assert.ok(oldMysticAverage>100&&newMysticAverage===1,'38-second simulation reduces Mystic trail average from over 100 gems to the 1-gem cap');
+assert.ok(oldMixedAverage>15&&newMixedAverage<1,'mixed-trail simulation reduces the old ~18 gem average to under one');
 const initialReserve = treasureImpGoldReserve(100, 2, 1.5);
 assert.ok(initialReserve > 0, 'reserve scales from depth gold scaling and the applicable reward multiplier');
 assert.equal(treasureImpDeathGoldPayout(initialReserve, initialReserve), Math.round(initialReserve * 1.25), 'early kill pays the full reserve plus the 25% kill bonus');
@@ -65,6 +95,12 @@ assert.ok(treasureImpPayoutMultiplier(IMP_BY_ID.treasure, () => 0.99) > 1, 'gene
 assert.ok(treasureImpPayoutMultiplier(IMP_BY_ID.jackpot, () => 0.5) > treasureImpPayoutMultiplier(IMP_BY_ID.treasure, () => 0.5), 'Jackpot payout has a rarity premium');
 assert.ok(treasureImpPayoutMultiplier(IMP_BY_ID.prismatic, () => 0.5) > treasureImpPayoutMultiplier(IMP_BY_ID.treasure, () => 0.5), 'Prismatic payout has a rarity premium');
 assert.ok(treasureImpPayoutMultiplier(IMP_BY_ID.jackpot, () => 0.99) <= 2.4, 'death payout multiplier remains capped');
+assert.match(impRuntime,/case 'jewel': impDropGems\(world, m, lvl, randi\(4, 6\), qty, 8\)/,'Jewel Imp death gems are independent of the fleeing counter');
+assert.match(impRuntime,/case 'mystic': impDropGems\(world, m, lvl, randi\(2, 3\), qty, 18\)/,'Mystic Imp death gems retain their higher-rank reward');
+assert.match(trailDropFunction,/rollGroundGem\(lvl \+ 5, world\)/,'Jewel fleeing gems preserve their existing rank eligibility input');
+assert.match(trailDropFunction,/rollGroundGem\(lvl \+ 18, world\)/,'Mystic fleeing gems preserve their existing rank eligibility input');
+const deathHandler=impRuntime.slice(impRuntime.indexOf('export function createTreasureImp')).match(/m\.onDeath = \(\) => \{[\s\S]*?\n  \};/)?.[0]||'';
+assert.ok(deathHandler.includes('grantImpReward(world, m, variant')&&!deathHandler.includes('impTrailGemDrops'),'death rewards remain separate from the fleeing-gem counter');
 assert.equal(IMP_MOVEMENT_PATTERNS.length, 5, 'multiple movement patterns are available');
 assert.equal(selectImpMovementPattern(() => 0).id, 'steady');
 assert.equal(selectImpMovementPattern(() => 0.999999).id, 'erratic');
@@ -77,7 +113,7 @@ const forestArea = treasureImpAreaKey({ biome: { id: 'dark_forest' }, depth: 24 
 const castleArea = treasureImpAreaKey({ biome: { id: 'castle' }, depth: 24 });
 assert.notEqual(forestArea, castleArea, 'separate environments at the same depth have separate guarantees');
 assert.equal(treasureImpAreaKey({ biome: { id: 'dark_forest' }, depth: 24 }), forestArea, 'returning to the same environment retains its stable guarantee key');
-assert.notEqual(treasureImpAreaKey({ rift: { tier: 2 }, biome: { id: 'catacombs' } }), treasureImpAreaKey({ rift: { tier: 3 }, biome: { id: 'catacombs' } }), 'each endgame rift tier has its own stable guarantee key');
+assert.notEqual(treasureImpAreaKey({ endgameRun: {}, depth: 102, biome: { id: 'catacombs' } }), treasureImpAreaKey({ endgameRun: {}, depth: 103, biome: { id: 'catacombs' } }), 'each Infinite Endgame depth has its own stable imp guarantee key');
 assert.equal(hasTreasureImpArea(forestArea, [forestArea]), true);
 assert.equal(hasTreasureImpArea(castleArea, [forestArea]), false);
 assert.equal(treasureImpSpawnDelay(() => 0), TREASURE_IMP_SPAWN_DELAY_MIN, 'new environment timers start at the 30-second minimum');
@@ -138,4 +174,4 @@ const merchantValue = itemValue({ ...item, vendorValueMult: 2.5 });
 assert.ok(merchantValue > itemValue(item) * 2.4, 'merchant equipment has substantially higher vendor value');
 assert.equal(itemSellValue({ ...item, vendorValueMult: 2.5 }), Math.max(1, Math.floor(merchantValue / 4)), 'vendor value and actual sell payout use the same calculation');
 
-console.log('Treasure Imp registry, reserve-funded trails and kill bonuses, varied death payouts, spawn timing, progression gates, movement patterns, Prismatic rewards, save migration, and merchant value checks passed.');
+console.log(`Treasure Imp regressions passed. Gem escape simulation (10,000 each): Jewel ${oldJewelAverage.toFixed(2)} -> ${newJewelAverage.toFixed(2)}; Mystic ${oldMysticAverage.toFixed(2)} -> ${newMysticAverage.toFixed(2)}; mixed ${oldMixedAverage.toFixed(2)} -> ${newMixedAverage.toFixed(2)}. Death rewards and gem tier inputs remain unchanged.`);

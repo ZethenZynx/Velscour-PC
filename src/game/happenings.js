@@ -31,7 +31,7 @@ import { setupWorldObjects } from './worldobjects.js';
 import { setupDungeonEvent } from './dungeonevents.js';
 import { LEGACY_SHRINE_DESCRIPTIONS, shrineFloatingMessage, showShrineActivationMessage } from './shrineeffects.js';
 import { grantMarksWithBonus } from './marks.js';
-import { IMP_BY_ID, IMP_SPRITE_PATH, TREASURE_IMP_ESCAPE_DURATION, TREASURE_IMP_SPAWN_DELAY_MAX, TREASURE_IMP_SPAWN_DELAY_MIN, TREASURE_IMP_SPAWN_RETRY_DELAY, advanceTreasureImpSpawnTimer, canSpawnTreasureImp, hasActiveTreasureImp, hasTreasureImpArea, selectImpMovementPattern, selectPrismaticRewards, selectTreasureImp, treasureImpAreaKey, treasureImpDeathGoldPayout, treasureImpGoldReserve, treasureImpPayoutMultiplier, treasureImpSpawnDelay, treasureImpSpriteScale, treasureImpTrailInterval, treasureImpTrailType } from '../data/treasureimps.js';
+import { IMP_BY_ID, IMP_SPRITE_PATH, TREASURE_IMP_ESCAPE_DURATION, TREASURE_IMP_MIXED_GEM_CHANCE, TREASURE_IMP_SPAWN_DELAY_MAX, TREASURE_IMP_SPAWN_DELAY_MIN, TREASURE_IMP_SPAWN_RETRY_DELAY, advanceTreasureImpSpawnTimer, canSpawnTreasureImp, hasActiveTreasureImp, hasTreasureImpArea, selectImpMovementPattern, selectPrismaticRewards, selectTreasureImp, treasureImpAreaKey, treasureImpDeathGoldPayout, treasureImpGemTrailAllowed, treasureImpGemTrailInterval, treasureImpGoldReserve, treasureImpPayoutMultiplier, treasureImpSpawnDelay, treasureImpSpriteScale, treasureImpTrailInterval, treasureImpTrailType } from '../data/treasureimps.js';
 import { endgameUnlocked, canEarnInfernalMarks } from './endgame.js';
 import { makeCovenant } from '../data/relics.js';
 import { grantMarks } from './marks.js';
@@ -524,13 +524,16 @@ function grantImpReward(world, m, variant, options = {}) {
 
 function dropImpTrailLoot(world, m, dt) {
   if (G.paused || !m.impDiscovered || m.disabled() || !m.moving || !(m.status?.fear?.t > 0)) return;
+  const type = treasureImpTrailType(m.impVariant);
+  const gemOnlyTrail = type === 'gems' || type === 'highGems';
+  if (gemOnlyTrail && !treasureImpGemTrailAllowed(m.impVariant, m.impTrailGemDrops || 0)) return;
   m.impTrailTimer = (m.impTrailTimer ?? treasureImpTrailInterval()) - dt;
   if (m.impTrailTimer > 0) return;
-  const type = treasureImpTrailType(m.impVariant), lvl = depthLevel(world.depth);
+  const lvl = depthLevel(world.depth);
   if (type === 'gems') {
-    impDrop(world, m, 'item', { item: rollGroundGem(lvl + 5, world) }, true);
+    if (treasureImpGemTrailAllowed(m.impVariant, m.impTrailGemDrops || 0) && impDrop(world, m, 'item', { item: rollGroundGem(lvl + 5, world) }, true)) m.impTrailGemDrops = (m.impTrailGemDrops || 0) + 1;
   } else if (type === 'highGems') {
-    impDrop(world, m, 'item', { item: rollGroundGem(lvl + 18, world) }, true);
+    if (treasureImpGemTrailAllowed(m.impVariant, m.impTrailGemDrops || 0) && impDrop(world, m, 'item', { item: rollGroundGem(lvl + 18, world) }, true)) m.impTrailGemDrops = (m.impTrailGemDrops || 0) + 1;
   } else {
     // Gold is drawn from the spawn-time reserve; the final remainder and kill bonus are paid on death.
     const reserve = Math.max(0, Number(m.impGoldReserve) || 0);
@@ -539,11 +542,11 @@ function dropImpTrailLoot(world, m, dt) {
       const amount = Math.min(reserve, requested);
       if (amount > 0 && impDrop(world, m, 'gold', { amount }, true)) m.impGoldReserve = Math.max(0, reserve - amount);
     }
-    if (type === 'mixed' && chance(0.18)) {
-      impDrop(world, m, 'item', { item: rollGroundGem(lvl + 4, world) }, true);
+    if (type === 'mixed' && treasureImpGemTrailAllowed(m.impVariant, m.impTrailGemDrops || 0) && chance(TREASURE_IMP_MIXED_GEM_CHANCE)) {
+      if (impDrop(world, m, 'item', { item: rollGroundGem(lvl + 4, world) }, true)) m.impTrailGemDrops = (m.impTrailGemDrops || 0) + 1;
     }
   }
-  m.impTrailTimer = treasureImpTrailInterval();
+  m.impTrailTimer = gemOnlyTrail ? treasureImpGemTrailInterval(m.impVariant) : treasureImpTrailInterval();
 }
 
 function discoverImp(world, m) {
@@ -572,7 +575,8 @@ export function createTreasureImp(world, at, variant, options = {}) {
     impSpawnSource: options.event ? 'dungeon-event' : options.specialEncounter || 'natural',
     impGoldReserve: goldReserve, impGoldOriginalReserve: goldReserve, impGoldModifier: goldModifier, impGoldForfeited: false,
     impMovementPattern: selectImpMovementPattern(), impPatternTimer: rand(0, 0.12), impPatternSign: chance(0.5) ? 1 : -1,
-    impTrailTimer: treasureImpTrailInterval() });
+    impTrailTimer: ['gems', 'highGems'].includes(treasureImpTrailType(variant.id))
+      ? treasureImpGemTrailInterval(variant.id) : treasureImpTrailInterval(), impTrailGemDrops: 0 });
   m.maxHp *= 30; m.hp = m.maxHp; m.speed = 3.5;
   m.moves = null; m.summoner = false; m.proj = null; m.aoeCaster = false;
   // Match the normalized sprite foreground to the actual legacy imp sprite height.

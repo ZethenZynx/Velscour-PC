@@ -36,6 +36,23 @@ test('Forbidden Sanctum returns to its recorded entry and consumes its portal', 
   expect(result).toMatchObject({consumed:true,removed:true,hidden:true,active:false,useResult:false});
 });
 
+test('Treasure Imp gem trails use reduced frequencies and per-encounter limits', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  const policy = await page.evaluate(async () => {
+    const data = await import('./src/data/treasureimps.js');
+    return {
+      jewelLimit: data.treasureImpGemTrailLimit('jewel'),
+      mysticLimit: data.treasureImpGemTrailLimit('mystic'),
+      mixedLimit: data.treasureImpGemTrailLimit('hoarder'),
+      jewelInterval: [data.treasureImpGemTrailInterval('jewel', () => 0), data.treasureImpGemTrailInterval('jewel', () => 1)],
+      mysticInterval: [data.treasureImpGemTrailInterval('mystic', () => 0), data.treasureImpGemTrailInterval('mystic', () => 1)],
+      mixedGemChance: data.TREASURE_IMP_MIXED_GEM_CHANCE,
+      treasureLimit: data.treasureImpGemTrailLimit('treasure'),
+    };
+  });
+  expect(policy).toEqual({ jewelLimit:2, mysticLimit:1, mixedLimit:1, jewelInterval:[1.5,2.25], mysticInterval:[2.5,3.5], mixedGemChance:0.02, treasureLimit:0 });
+});
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { window.VELSCOUR_TEST_MENU = true; });
 });

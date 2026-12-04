@@ -39,6 +39,15 @@ export const TREASURE_IMP_TRAIL_INTERVAL_MIN = 0.25;
 export const TREASURE_IMP_TRAIL_INTERVAL_MAX = 0.5;
 export const TREASURE_IMP_ESCAPE_DURATION = 38;
 export const TREASURE_IMP_KILL_GOLD_BONUS = 0.25;
+// Gem-specific trails are slower than gold trails and have a lifetime cap on
+// each imp instance. Mixed caches keep their gold cadence but can leave only
+// one gem during the entire escape.
+const IMP_GEM_TRAIL_POLICY = Object.freeze({
+  jewel: Object.freeze({ min: 1.5, max: 2.25, limit: 2 }),
+  mystic: Object.freeze({ min: 2.5, max: 3.5, limit: 1 }),
+  mixed: Object.freeze({ min: TREASURE_IMP_TRAIL_INTERVAL_MIN, max: TREASURE_IMP_TRAIL_INTERVAL_MAX, limit: 1 }),
+});
+export const TREASURE_IMP_MIXED_GEM_CHANCE = 0.02;
 const TREASURE_IMP_TRAIL_GOLD_BASE_PER_DEPTH = 0.18;
 const TREASURE_IMP_TRAIL_GOLD_RANDOM_MEAN = (0.7 + 1.5) / 2;
 
@@ -61,6 +70,24 @@ export function treasureImpDeathGoldPayout(remaining, original) {
 }
 
 export function treasureImpTrailType(id) { return IMP_TRAIL_TYPES[id] || 'gold'; }
+
+export function treasureImpGemTrailLimit(id) {
+  const type = treasureImpTrailType(id);
+  return IMP_GEM_TRAIL_POLICY[id]?.limit ?? (type === 'mixed' ? IMP_GEM_TRAIL_POLICY.mixed.limit : 0);
+}
+
+export function treasureImpGemTrailAllowed(id, dropped = 0) {
+  const count = Math.max(0, Math.floor(Number(dropped) || 0));
+  return Number.isFinite(count) && count < treasureImpGemTrailLimit(id);
+}
+
+export function treasureImpGemTrailInterval(id, random = Math.random) {
+  const type = treasureImpTrailType(id);
+  const policy = IMP_GEM_TRAIL_POLICY[id] || (type === 'mixed' ? IMP_GEM_TRAIL_POLICY.mixed : null);
+  if (!policy) return treasureImpTrailInterval(random);
+  const unit = Math.max(0, Math.min(1, Number(random()) || 0));
+  return policy.min + unit * (policy.max - policy.min);
+}
 
 /** Randomized interval between collectible trail drops while an imp is actively fleeing. */
 export function treasureImpTrailInterval(random = Math.random) {
