@@ -4,7 +4,7 @@ import { GAME_BUILD_ID, GAME_VERSION } from '../data/build-version.js';
 import { audioDiagnosticReport, clearAudioDiagnosticRecording, recordAudioDiagnosticMarker, startAudioDiagnosticRecording, stopAudioDiagnosticRecording } from './audio.js';
 import { performanceReport, resetPerformanceStatistics, setPerformanceProfilerEnabled } from './perfdiagnostics.js';
 import { beginDeveloperSession, clearDeveloperSession, developerRecordingActive, developerSessionReport, developerSessionStatus, endDeveloperSession, recordDeveloperEvent } from './developer-session.js';
-import { resetVfxDiagnostics } from '../gfx/vfx.js';
+import { resetVfxDiagnostics, stopVfxDiagnostics } from '../gfx/vfx.js';
 import { resetKeepCacheDiagnostics } from '../gfx/keepart.js';
 
 function copy(value) {
@@ -39,6 +39,7 @@ export function startUnifiedDiagnosticRecording() {
   if (!startAudioDiagnosticRecording({ sessionId: session.id })) {
     setPerformanceProfilerEnabled(false);
     endDeveloperSession('audio-recorder-unavailable');
+    stopVfxDiagnostics();
     return false;
   }
   return true;
@@ -49,6 +50,7 @@ export function stopUnifiedDiagnosticRecording(reason = 'stopped') {
   stopAudioDiagnosticRecording();
   setPerformanceProfilerEnabled(false);
   endDeveloperSession(reason);
+  stopVfxDiagnostics();
   return true;
 }
 

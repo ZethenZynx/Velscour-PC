@@ -184,7 +184,7 @@ export class Projectile {
     if (this.heal && this.src && this.src.owner) leechHeal(this.src.owner, c, d, 0.2);
     if (this.ricochet) return this.ricochetFrom(c);
     if (this.chain > 0) chainHit(w, this.src, c.x, c.y, w.hostiles(this.team, c.x, c.y, 5).find((x) => x !== c), this.chain - 1, d * 0.7, this.el, this.E.glow);
-    if (this.exp) explode(w, this.src, c.x, c.y, this.exp, this.dmg.map((v) => v * 0.6), this.el, { ...this.o, sound: true, exclude: new Set([c.id]) }, this.fx === 'rocket' || this.fx === 'bomb' ? 'explosion' : 'explosion');
+    if (this.exp) explode(w, this.src, c.x, c.y, this.exp, this.dmg.map((v) => v * 0.6), this.el, { ...this.o, team: this.team, sound: true, exclude: new Set([c.id]) }, this.fx === 'rocket' || this.fx === 'bomb' ? 'explosion' : 'explosion');
     if (this.split && !this.child) {
       this.split = false;
       const base = Math.atan2(this.vy, this.vx);
@@ -233,20 +233,20 @@ export class Projectile {
   }
   impact() {
     if (this.blast) { // Shield Throw's finale: the shield bursts into holy light
-      explode(this.world, this.src, this.x, this.y, this.blast, this.dmg.map((v) => v * BLAST_DMG), this.el, { ...this.o, sound: true }, 'holy');
+      explode(this.world, this.src, this.x, this.y, this.blast, this.dmg.map((v) => v * BLAST_DMG), this.el, { ...this.o, team: this.team, sound: true }, 'holy');
       addEffect(new Ring(this.x, this.y, 0.2, this.blast * 1.15, 0.4, this.E.glow, 6, { fill: true }));
       sparkle(this.x, this.y, 26, '#ffffff', 18, 0.5);
       this.dead = true;
       return;
     }
-    if (this.exp) explode(this.world, this.src, this.x, this.y, this.exp, this.dmg.map((v) => v * 0.7), this.el, { ...this.o, exclude: new Set(this.hitSet) });
+    if (this.exp) explode(this.world, this.src, this.x, this.y, this.exp, this.dmg.map((v) => v * 0.7), this.el, { ...this.o, team: this.team, exclude: new Set(this.hitSet) });
     else burst(this.x, this.y, this.z, this.el, 6, 1.5, { size: 0.8 });
     this.dead = true;
   }
   land() {
     const w = this.world;
-    if (this.exp) explode(w, this.src, this.x, this.y, this.exp, this.dmg, this.el, this.o, this.fx === 'rock' ? 'eruption' : 'explosion');
-    else aoe(w, this.src, this.x, this.y, 0.8, roll(this.dmg), this.el, this.o);
+    if (this.exp) explode(w, this.src, this.x, this.y, this.exp, this.dmg, this.el, { ...this.o, team: this.team }, this.fx === 'rock' ? 'eruption' : 'explosion');
+    else aoe(w, this.src, this.x, this.y, 0.8, roll(this.dmg), this.el, { ...this.o, team: this.team });
     if (this.split && !this.child) {
       for (let i = 0; i < 4; i++) {
         const a = rand(TAU);
@@ -286,9 +286,9 @@ export class Delayed {
   update(dt) {
     this.t += dt;
     if (this.t >= this.delay) {
-      explode(this.world, this.src, this.x, this.y, this.r, this.dmg, this.el, this.o || {}, this.fx === 'meteor' ? 'meteor' : this.fx);
+      explode(this.world, this.src, this.x, this.y, this.r, this.dmg, this.el, { ...this.o, team: this.team }, this.fx === 'meteor' ? 'meteor' : this.fx);
       if (typeof this.onImpact === 'function') this.onImpact(this);
-      if (this.fx === 'meteor' && this.o && this.o.burn) this.world.addHazard(new Area({ world: this.world, src: this.src, x: this.x, y: this.y, r: this.r * 0.7, dur: 3, tick: 0.5, dmg: this.dmg.map((v) => v * 0.15), el: this.el, fx: 'fire' }));
+      if (this.fx === 'meteor' && this.o && this.o.burn) this.world.addHazard(new Area({ world: this.world, src: this.src, team: this.team, x: this.x, y: this.y, r: this.r * 0.7, dur: 3, tick: 0.5, dmg: this.dmg.map((v) => v * 0.15), el: this.el, fx: 'fire' }));
       return false;
     }
     if (this.fx === 'meteor' && chance(dt * 40)) {

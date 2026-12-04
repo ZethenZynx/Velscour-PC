@@ -13,7 +13,7 @@ assert.match(mainSource, /game\.update\(dt\)/);
 // skipped controls and the entire world update until the timer reached zero.
 assert.match(gameSource, /if \(G\.hitStop > 0\) G\.hitStop = Math\.max\(0, G\.hitStop - dt\);/);
 assert.doesNotMatch(gameSource, /else\s+if\s*\(G\.hitStop\s*>\s*0\)/);
-assert.match(gameSource, /if \(!G\.paused\)\s*\{\s*controls\.update\(dt\);[\s\S]*?w\.update\(dt\);/);
+assert.match(gameSource, /if \(!G\.paused && G\.hearthSuspendedWorld !== w\)\s*\{\s*controls\.update\(dt\);[\s\S]*?w\.update\(dt\);/);
 
 // Reproduce repeated qualifying hits at 120 rendered frames per second. Under
 // the old branch, each world tick renewed a 35 ms global stop, so only one in

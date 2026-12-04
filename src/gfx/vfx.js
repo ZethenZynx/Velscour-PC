@@ -60,6 +60,8 @@ const lifecycle = { particlesCreated: 0, particlesRemoved: 0, decalsCreated: 0, 
 // Detailed effect provenance is only collected during a unified recording. Type totals are exact;
 // stack provenance is sampled to keep diagnostics cheap in particle-heavy fights.
 let vfxDiagnostics = null, vfxSourceSampleCounter = 0;
+let damageNumberDiagnostics = null, collectingDamageNumberDiagnostics = false;
+const damageNumberDiagnosticsActive = () => collectingDamageNumberDiagnostics && !!damageNumberDiagnostics;
 const vfxMetadata = new WeakMap();
 const VFX_SOURCE_SAMPLE_EVERY = 64;
 const VFX_DIAGNOSTIC_TYPE_LIMIT = 256, VFX_DIAGNOSTIC_SOURCE_LIMIT = 128;
@@ -135,8 +137,13 @@ export function resetVfxDiagnostics() {
   vfxDiagnostics = { particles: { byType: Object.create(null), sourceLifetimes: Object.create(null), baselineActiveByType: baselineByType(particles) },
     effects: { byType: Object.create(null), sourceLifetimes: Object.create(null), baselineActiveByType: baselineByType(effects) },
     startedAt: new Date().toISOString(), sourceSampleEvery: VFX_SOURCE_SAMPLE_EVERY };
+  damageNumberDiagnostics = { created: 0, byStyle: Object.create(null), spriteCacheHits: 0, spriteCacheMisses: 0,
+    glyphCanvasesGenerated: 0, spriteCanvasesCreated: 0, spriteCanvasesReused: 0, spriteCacheEvictions: 0 };
+  collectingDamageNumberDiagnostics = true;
   vfxSourceSampleCounter = 0;
 }
+
+export function stopVfxDiagnostics() { collectingDamageNumberDiagnostics = false; }
 
 export function vfxDiagnosticReport() {
   if (!vfxDiagnostics) return { active: false, note: 'Effect provenance is collected only during a unified diagnostic recording.' };
@@ -169,6 +176,8 @@ export function vfxDiagnosticReport() {
   return { active: developerRecordingActive(), startedAt: vfxDiagnostics.startedAt, exactTypeTotals: true,
     sourceAttribution: `baseline active counts include type only; new objects use owner metadata when available, otherwise one stack sample per ${VFX_SOURCE_SAMPLE_EVERY} creations`,
     particles: summarize('particles', particles), effects: summarize('effects', effects),
+    damageNumbers: damageNumberDiagnostics ? { ...damageNumberDiagnostics, byStyle: { ...damageNumberDiagnostics.byStyle },
+      spriteCacheEntries: numCache.size, glyphStyleSets: glyphSets.size, pooledSpriteCanvases: numFree.length, activeNumbers: texts.length } : null,
     particleSourceLifetimes: sourceLifetimes('particles'), effectSourceLifetimes: sourceLifetimes('effects') };
 }
 
@@ -872,6 +881,7 @@ function glyph(gs, ch) {
   g.fillStyle = lg;
   g.fillText(ch, o + 2, ty);
   e = { line, fill, adv, w };
+  if (damageNumberDiagnosticsActive()) damageNumberDiagnostics.glyphCanvasesGenerated++;
   if (glyphSets.get(gs.key) === gs) gs.map.set(ch, e);
   return e;
 }
@@ -892,12 +902,15 @@ function tintDamageColor(rgb, amount) {
 function numSprite(text, style, color) {
   const key = style + '|' + (color || '') + '|' + text;
   let c = numCache.get(key);
-  if (c) { numCache.delete(key); numCache.set(key, c); return c; }
+  if (c) { if (damageNumberDiagnosticsActive()) damageNumberDiagnostics.spriteCacheHits++; numCache.delete(key); numCache.set(key, c); return c; }
+  if (damageNumberDiagnosticsActive()) damageNumberDiagnostics.spriteCacheMisses++;
   const gs = glyphSet(style, color), { o, h } = gs, gl = [];
   let tw = 0;
   for (const ch of text) { const e = glyph(gs, ch); gl.push(e); tw += e.adv; }
   const w = Math.ceil(tw) + o * 2 + 4;
-  c = numFree.pop() || makeCanvas(w, h);
+  c = numFree.pop();
+  if (c) { if (damageNumberDiagnosticsActive()) damageNumberDiagnostics.spriteCanvasesReused++; }
+  else { c = makeCanvas(w, h); if (damageNumberDiagnosticsActive()) damageNumberDiagnostics.spriteCanvasesCreated++; }
   c.width = w; c.height = h; // (also clears a reused canvas)
   const g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
@@ -906,7 +919,7 @@ function numSprite(text, style, color) {
   for (const layer of ['line', 'fill']) { let pen = x0; for (const e of gl) { g.drawImage(e[layer], Math.round(pen), 0); pen += e.adv; } }
   if (glyphSets.get(gs.key) === gs) {
     numCache.set(key, c);
-    if (numCache.size > 400) { const k = numCache.keys().next().value, old = numCache.get(k); numCache.delete(k); if (numFree.length < 32) numFree.push(old); }
+    if (numCache.size > 400) { const k = numCache.keys().next().value, old = numCache.get(k); numCache.delete(k); if (damageNumberDiagnosticsActive()) damageNumberDiagnostics.spriteCacheEvictions++; if (numFree.length < 32) numFree.push(old); }
   }
   return c;
 }
@@ -914,6 +927,10 @@ function numSprite(text, style, color) {
 /** A damage number. style: hit | crit (bleeds) | hurt (damage the hero takes) | dot (colour = element glow). */
 export function damageText(x, y, z, amount, style = 'hit', color = null, target = null) {
   const S = DMG_STYLE[style];
+  if (damageNumberDiagnosticsActive()) {
+    damageNumberDiagnostics.created++;
+    damageNumberDiagnostics.byStyle[style] = (damageNumberDiagnostics.byStyle[style] || 0) + 1;
+  }
   if (texts.length > 120) texts.shift();
   const crit = style === 'crit';
   const hasEnemyBar = target && target.team === 'enemy' && healthBarVisible(target, 'overhead');

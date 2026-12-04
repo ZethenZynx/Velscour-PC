@@ -46,7 +46,7 @@ assert.ok(populated.creatures.slice(3).every((creature) => creature.x >= 40 && c
 
 function trackedWorld() {
   const usedBuffers = [];
-  return { usedBuffers, map: { isFloor: () => true }, hostiles(team, x, y, radius, out = []) { out.length = 0; usedBuffers.push(out); return out; }, alliesOf(team, x, y, radius, out = []) { out.length = 0; usedBuffers.push(out); return out; } };
+  return { usedBuffers, map: { isFloor: () => true, solid: () => false }, hostiles(team, x, y, radius, out = []) { out.length = 0; usedBuffers.push(out); return out; }, alliesOf(team, x, y, radius, out = []) { out.length = 0; usedBuffers.push(out); return out; } };
 }
 
 const projectileWorld = trackedWorld();

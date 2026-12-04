@@ -273,7 +273,7 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
       return 0;
     }
     if (!o.elementalComponent && fromPlayer && owner.raidDmgMul) scaleOutgoing(owner.raidDmgMul);
-      if (!o.elementalComponent && owner.status?.disarm?.t > 0) scaleOutgoing(0.5);
+    if (!o.elementalComponent && owner?.status?.disarm?.t > 0) scaleOutgoing(0.5);
     if (fromPlayer && !o.elementalComponent) {
       const st = owner.st;
       if (['elite', 'champion', 'unique'].includes(tgt.rank) && tgt.rank !== 'boss') scaleOutgoing(1 + Math.max(0, st.markEliteDamage || 0) / 100);

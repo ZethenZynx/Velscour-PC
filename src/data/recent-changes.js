@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-04",
+    "title": "Fix source-less hazard damage and combat update exceptions",
+    "summary": "Environmental damage now handles missing owners safely, and delayed hazards preserve their hostile team through impact so they reach the intended targets. Regression coverage exercises source-less and dead-source hazards, projectile hits, persistent areas, and rapid Ranger, pet, and projectile damage."
+  },
+  {
+    "date": "2026-12-04",
     "title": "Rebalance equipment socket capacity by slot and tier",
     "summary": "Equipment socket limits now follow the approved equipment-slot and Tier 1–20 table. Saved excess gems and Sigils are recovered safely, special gear follows the same caps, and the Jeweler no longer lists the removed legacy limits."
   },

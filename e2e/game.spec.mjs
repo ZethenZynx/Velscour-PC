@@ -212,16 +212,183 @@ function watchBrowser(page) {
   return issues;
 }
 
-async function createIsolatedHero(page, name = `PW${Date.now().toString().slice(-7)}`) {
+async function createIsolatedHero(page, name = `PW${Date.now().toString().slice(-7)}`, classId = 'paladin') {
   await page.getByRole('button', { name: /Heroes/ }).click();
   await expect(page.locator('.class-card')).toHaveCount(19, { timeout: 15_000 });
-  await page.locator('.class-card[data-id="paladin"]').click();
+  await page.locator(`.class-card[data-id="${classId}"]`).click();
   await page.locator('.name-input').fill(name);
   await page.getByRole('button', { name: 'Begin' }).click();
   await expect(page.locator('#hud')).not.toHaveClass(/hidden/, { timeout: 45_000 });
   await expect(page.locator('#area-name')).not.toBeEmpty();
   return name;
 }
+
+test('source-less environmental damage and hazard ticks resolve without combat exceptions', async ({ page }) => {
+  const issues = watchBrowser(page);
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWNULL${Date.now().toString().slice(-6)}`);
+  const result = await page.evaluate(async () => {
+    const { G, game } = window.VELSCOUR;
+    G.godMode = true;
+    const { BIOME_BY_ID } = await import('./src/data/biomes.js');
+    await game.teleportToBiome(BIOME_BY_ID.catacombs, { ignoreLevelGate: true, depthOverride: 12 });
+    const w = G.world;
+    const hazardWorld = { id: 'source-less-hazard-test', depth: 12, time: 0, dungeonAffixes: [], hazards: [], player: null,
+      hostiles: (team) => team === 'enemy' ? [target] : [],
+      addHazard(hazard) { hazard.world = this; this.hazards.push(hazard); return hazard; },
+      removeHazard(hazard) { const index = this.hazards.indexOf(hazard); if (index >= 0) this.hazards.splice(index, 1); hazard.world = null; } };
+    // Use a controlled enemy record so live boss mechanics and world updates
+    // cannot consume its health between the individual hazard assertions.
+    const target = { id: -91001, team: 'enemy', dead: false, targetable: true, maxHp: 1e12, hp: 1e12,
+      status: {}, curses: {}, res: {}, rank: 'normal', x: w.player.x, y: w.player.y, r: 0.3, world: hazardWorld };
+    const { hit } = await import('./src/game/combat.js');
+    const { explode, Delayed, Area, Projectile } = await import('./src/game/hazards.js');
+    const { updateWorldHazards } = await import('./src/game/world-hazard-lifecycle.mjs');
+    const damageFrom = (run) => { const before = target.hp; run(); return before - target.hp; };
+    const direct = damageFrom(() => hit(null, target, 25, 'phys', { noVariance: true, crit: false, silent: true }));
+    const explosion = damageFrom(() => explode(hazardWorld, null, target.x, target.y, 2, 30, 'phys', { team: 'enemy', noVariance: true, crit: false, silent: true }));
+    const delayed = hazardWorld.addHazard(new Delayed({ world: hazardWorld, src: null, team: 'enemy', x: target.x, y: target.y, r: 2, delay: 0.1, dmg: 35, el: 'phys', o: { noVariance: true, crit: false, silent: true } }));
+    const beforeDelayed = target.hp; updateWorldHazards(hazardWorld, 0.2);
+    const delayedDamage = beforeDelayed - target.hp;
+    const removedSource = { team: 'enemy', dead: true, world: hazardWorld, x: target.x, y: target.y };
+    hazardWorld.addHazard(new Delayed({ world: hazardWorld, src: removedSource, x: target.x, y: target.y, r: 2, delay: 0.1, dmg: 33, el: 'phys', o: { noVariance: true, crit: false, silent: true } }));
+    const beforeDeadSource = target.hp; updateWorldHazards(hazardWorld, 0.2);
+    const deadSourceDamage = beforeDeadSource - target.hp;
+    const area = hazardWorld.addHazard(new Area({ world: hazardWorld, src: null, team: 'enemy', x: target.x, y: target.y, r: 2, dur: 1.2, tick: 0.5, tickT: 0, dmg: [40, 40], el: 'phys', fx: 'none', o: { noVariance: true, crit: false, silent: true } }));
+    const beforeArea = target.hp; updateWorldHazards(hazardWorld, 0.6); updateWorldHazards(hazardWorld, 0.5);
+    const areaDamage = beforeArea - target.hp;
+    const projectile = new Projectile({ world: hazardWorld, src: null, team: 'enemy', x: target.x, y: target.y, ang: 0, dmg: [32, 32], el: 'phys', o: { noVariance: true, crit: false, silent: true } });
+    const beforeProjectile = target.hp; projectile.onHit(target); const projectileDamage = beforeProjectile - target.hp;
+    const detachedWorld = { id: 'stale-test-world' }, beforeStale = target.hp;
+    const staleWorldDamage = hit({ team: 'enemy', world: detachedWorld }, target, 50, 'phys', { noVariance: true, crit: false, silent: true });
+    const liveTarget = w.creatures.find((creature) => creature.team === 'enemy' && !creature.dead && creature.rank === 'normal');
+    if (!liveTarget) throw new Error('world-loop hazard regression requires a live normal enemy');
+    const originalSeparate = w.separate; let postHazardWorldUpdates = 0;
+    w.separate = function(...args) { postHazardWorldUpdates++; return originalSeparate.apply(this, args); };
+    const hpBeforeLiveHazard = liveTarget.hp;
+    w.addHazard(new Area({ world: w, src: null, team: 'player', x: liveTarget.x, y: liveTarget.y,
+      r: 0.8, dur: 0.35, tick: 0.05, dmg: [1, 1], el: 'phys', fx: 'none',
+      o: { noVariance: true, crit: false, silent: true, noStatus: true } }));
+    await new Promise((resolve) => setTimeout(resolve, 550));
+    w.separate = originalSeparate;
+    return { direct, explosion, delayedDamage, deadSourceDamage, areaDamage, projectileDamage,
+      delayedRemoved: !hazardWorld.hazards.includes(delayed), staleWorldDamage, staleWorldTargetUnchanged: target.hp === beforeStale,
+      liveWorldHazardAppliedDamage: liveTarget.hp < hpBeforeLiveHazard, postHazardWorldUpdates };
+  });
+  expect(result).toEqual({ direct: 25, explosion: 30, delayedDamage: 35, deadSourceDamage: 33, areaDamage: 80, projectileDamage: 32,
+    delayedRemoved: true, staleWorldDamage: 0, staleWorldTargetUnchanged: true,
+    liveWorldHazardAppliedDamage: true, postHazardWorldUpdates: expect.any(Number) });
+  expect(result.postHazardWorldUpdates).toBeGreaterThan(0);
+  expect(issues).toEqual([]);
+});
+
+test('rapid Ranger, pet and projectile hits preserve frame delivery @performance', async ({ page }, testInfo) => {
+  const issues = watchBrowser(page);
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWHIT${Date.now().toString().slice(-6)}`, 'ranger');
+  const report = await page.evaluate(async () => {
+    const { G, game } = window.VELSCOUR;
+    G.godMode = true;
+    const { BIOME_BY_ID } = await import('./src/data/biomes.js');
+    await game.teleportToBiome(BIOME_BY_ID.catacombs, { ignoreLevelGate: true, depthOverride: 12 });
+    const w = G.world, p = w.player;
+    p.dead = false; p.hp = p.maxHp; p.world = w;
+    const { Projectile } = await import('./src/game/hazards.js');
+    const { hit } = await import('./src/game/combat.js');
+    const diagnostics = await import('./src/core/developer-diagnostics.js');
+    const target = { id: -91002, team: 'enemy', dead: false, targetable: true, maxHp: 1e12, hp: 1e12,
+      status: {}, curses: {}, res: {}, rank: 'normal', x: p.x, y: p.y, r: 0.3, world: w };
+    const pet = { team: 'player', owner: p, world: w, summon: true, dmg: 10, level: p.level };
+    const projectile = () => new Projectile({ world: w, src: p, team: 'player', x: p.x, y: p.y, ang: 0, speed: 10, range: 5, fx: 'arrow', el: 'phys', dmg: [30, 50] });
+    const originalSetItem = Storage.prototype.setItem;
+    const storageWrites = [];
+    Storage.prototype.setItem = function(key, value) {
+      if (key === 'velscour_legacy_v1') {
+        const started = performance.now();
+        try { return originalSetItem.call(this, key, value); }
+        finally { storageWrites.push({ durationMs: performance.now() - started, bytes: String(value).length }); }
+      }
+      return originalSetItem.call(this, key, value);
+    };
+    G.settings.developerMode = true;
+    // Let the procedural terrain and first visible chunk finish drawing before
+    // collecting hit-driven frame intervals.
+    await new Promise((resolve) => setTimeout(resolve, 1800));
+    const recordingStarted = diagnostics.startUnifiedDiagnosticRecording();
+    if (!recordingStarted) throw new Error('Could not start unified performance recording');
+    const scenarios = [], longTasks = [];
+    const longTaskObserver = typeof PerformanceObserver === 'function'
+      ? new PerformanceObserver((entries) => { for (const entry of entries.getEntries()) longTasks.push({ startTime: +entry.startTime.toFixed(2), durationMs: +entry.duration.toFixed(2), name: entry.name }); })
+      : null;
+    try { longTaskObserver?.observe({ type: 'longtask', buffered: true }); } catch {}
+    const run = async (name, { numbers = true, muted = false } = {}) => {
+      const previousNumbers = G.settings.dmgNumbers;
+      const priorMuted = { ...(G.settings.audio?.muted || {}) };
+      G.settings.dmgNumbers = numbers;
+      if (G.settings.audio?.muted) { G.settings.audio.muted.weaponImpact = muted; G.settings.audio.muted.critical = muted; }
+      const frames = [], start = performance.now(), heapBefore = performance.memory?.usedJSHeapSize ?? null, longTaskStart = longTasks.length;
+      let last = 0, eventIndex = 0, resolveRun;
+      const complete = new Promise((resolve) => { resolveRun = resolve; });
+      const tick = (now) => {
+        if (last) frames.push(now - last);
+        last = now;
+        for (let i = 0; i < 9; i++, eventIndex++) {
+          const amount = 20 + (eventIndex % 180);
+          target.hp = Math.min(target.maxHp, target.hp + amount);
+          if (i % 3 === 0) hit(p, target, amount, 'phys', { crit: false });
+          else if (i % 3 === 1) hit(pet, target, amount, 'phys', { crit: false });
+          else { const shot = projectile(); shot.onHit(target); }
+        }
+        if (now - start < 1500) requestAnimationFrame(tick); else resolveRun();
+      };
+      requestAnimationFrame(tick); await complete;
+      G.settings.dmgNumbers = previousNumbers;
+      if (G.settings.audio?.muted) Object.assign(G.settings.audio.muted, priorMuted);
+      frames.sort((a, b) => a - b);
+      const q = (part) => +(frames[Math.min(frames.length - 1, Math.floor((frames.length - 1) * part))] || 0).toFixed(2);
+      const elapsedMs = performance.now() - start, gaps = frames.length;
+      const exceed = Object.fromEntries([16.7, 33.3, 50, 100].map((threshold) => [threshold, frames.filter((gap) => gap > threshold).length]));
+      scenarios.push({ name, events: eventIndex, frames: gaps, elapsedMs: +elapsedMs.toFixed(1), averageFps: +(gaps * 1000 / elapsedMs).toFixed(1),
+        p50FrameGapMs: q(.5), p95FrameGapMs: q(.95), p99FrameGapMs: q(.99), p999FrameGapMs: q(.999), maxFrameGapMs: q(1),
+        onePercentLowFps: +(1000 / Math.max(0.01, q(.99))).toFixed(1), pointOnePercentLowFps: +(1000 / Math.max(0.01, q(.999))).toFixed(1),
+        framesExceedingMs: exceed, longTasks: longTasks.slice(longTaskStart),
+        heapBeforeBytes: heapBefore, heapAfterBytes: performance.memory?.usedJSHeapSize ?? null,
+        eventsPerSecond: +(eventIndex * 1000 / elapsedMs).toFixed(1) });
+    };
+    try {
+      await run('numbers-and-sounds-enabled');
+      await run('numbers-disabled', { numbers: false });
+      await run('combat-sounds-muted', { muted: true });
+      await new Promise((resolve) => setTimeout(resolve, 2600));
+      longTaskObserver?.disconnect();
+      const unified = diagnostics.stopUnifiedDiagnosticRecording('rapid-combat-hit-regression');
+      const diagnosticReport = diagnostics.unifiedDiagnosticReport();
+      const { legacyStatsSnapshot } = await import('./src/game/legacy.mjs');
+      return { scenarios, storageWrites, legacyDamageProgress: legacyStatsSnapshot()['combat.damage.phys'] || 0,
+        diagnosticRecordingStopped: !!unified,
+        damageTextMs: diagnosticReport.sections.performance.completeSessionStatistics?.timingMs?.combatTextMs || null,
+        damageNumberCache: diagnosticReport.sections.performance.lifecycle?.visualEffectSources?.damageNumbers || null,
+        legacyPersistenceMetrics: Object.fromEntries(Object.entries(diagnosticReport.recording.metrics || {}).filter(([key]) => key.startsWith('legacy.persist.'))),
+        hitSpikes: diagnosticReport.sections.performance.framePacing?.spikeFrames?.slice(0, 8) || [] };
+    } finally { Storage.prototype.setItem = originalSetItem; }
+  });
+  await testInfo.attach('rapid-combat-hit-performance.json', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
+  console.log('Rapid combat-hit benchmark:', JSON.stringify(report));
+  expect(report.scenarios).toHaveLength(3);
+  for (const sample of report.scenarios) {
+    expect(sample.events).toBeGreaterThan(100);
+    expect(sample.frames).toBeGreaterThan(3);
+    expect(sample.p99FrameGapMs).toBeGreaterThan(0);
+  }
+  expect(report.diagnosticRecordingStopped).toBe(true);
+  expect(report.legacyDamageProgress).toBeGreaterThan(0);
+  expect(report.storageWrites.length).toBeGreaterThan(0);
+  expect(issues).toEqual([]);
+});
 
 async function awakenTestTitle(page) {
   const gate = page.locator('.title-gate');
