@@ -40,6 +40,10 @@ for (const stage of ['requiredArtLoad', 'buildAndSpawn', 'creatureArtLoad', 'lev
   assert.match(game, new RegExp(`profileExternalTiming\\('breach\\.${stage}'`), `Eternal Breach reports ${stage}`);
 }
 assert.match(profiler, /completeFrameTimeDistributions.*p50.*p90.*p95.*p99.*p99_9/s, 'complete-session frame distributions remain available after detailed frame samples wrap');
+assert.match(profiler, /MAX_ENVIRONMENT_HISTOGRAMS = 128/, 'per-environment percentile storage has a fixed memory bound');
+assert.match(profiler, /frameProcessingOverBudget.*browserFrameGapOverBudget/s, 'per-environment processing and browser scheduling misses are distinguished');
+assert.match(profiler, /percentileMs: value\.distributions[\s\S]*histogramQuantile/, 'per-environment percentiles use bounded full-recording histograms');
+assert.match(profiler, /gpuExecutionMs: \{ supported: false/, 'Canvas 2D does not invent GPU timings');
 assert.match(main, /renderResolutionScale\(G\.settings\)/, 'backing-store resolution follows the selected graphics preset');
 assert.doesNotMatch(main, /adaptRes|ar\.upAt/, 'performance variation no longer silently changes render resolution');
 assert.match(resolution, /graphicsPreset === 'extreme' \? 0\.7 : 1/, 'standard rendering retains native resolution and only the explicit preset reduces backing-store scale');

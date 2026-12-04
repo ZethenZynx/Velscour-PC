@@ -1,6 +1,11 @@
-// Snapshot of every PR merged into this fork's main branch as of 2026-12-02.
+// Snapshot of every PR merged into this fork's main branch as of 2026-12-03.
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
+  {
+    "date": "2026-12-03",
+    "title": "Improve environment-specific frame-stutter diagnostics",
+    "summary": "Unified Developer Mode reports now retain bounded per-environment p50/p90/p95/p99/p99.9 frame, update, render, and browser-gap distributions plus 16.67/33.33/50/100 ms counts. CPU utilization and GPU completion timings are explicitly marked unavailable when the browser cannot measure them; a Playwright workload samples town, Keep, and outdoor gameplay."
+  },
   {
     "date": "2026-12-03",
     "title": "Reduce Tessariel's Keep progression and panel overhead",

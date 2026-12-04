@@ -224,3 +224,26 @@ Keep's measured per-frame costs stayed small in this run: townsfolk p95 0.1 ms /
 ### Automated checks and limits
 
 Focused Keep quest/economy, content/persistence, rendering, metric-index/cache, profiler, and headless Edge tests passed. The repository-wide performance audit still has unrelated failures: the town lifecycle fixture's expired-hazard assertion, combat fixtures lacking a `localStorage` shim, and a Sea of Sand equipment expectation that predates the Tier 1–20 system. None of those fixtures or behaviors changed in this Keep update; the full audit is not green. Manual comparison on the user's hardware remains outside this automated result.
+
+## Game-wide frame-stutter follow-up (2026-12-03)
+
+### Investigation and evidence
+
+- The existing unified Developer Mode profiler already measures game-loop and render phases, simulation time/catch-up, draw and entity counts, effect counts, asset/build operations, autosaves, long tasks, JS heap where exposed, and GC where exposed. It remains opt-in. The suspected Keep quest/UI loop was not reproduced as a hotspot: fresh headless Edge measured quest evaluation at 0.03 ms mean / 0.1 ms max, skipped 99 unchanged refreshes, and observed no long tasks in the Keep idle, interaction, movement, and quest-event windows.
+- Added a repeatable isolated Playwright workload for the starting town, Forsaken Wilds, Castle, Dark Forest, Catacombs, Deep Rail Mines, and Tessariel's Keep. It samples each settled scene for 1.25 seconds and attaches a full unified diagnostics report. Test characters and saves are isolated.
+- Settled RAF intervals were generally 16.7 ms p50/p95. In two Deep Rail Mines runs, one measured p50/p95/p99/max of 16.7/16.8/166.6/616.7 ms with two long tasks (longest 624 ms); the repeat measured 16.7/16.7/16.8/16.8 ms with none. This shows variable cold-render / browser work, not a consistent minecart-protection or gameplay-update-loop slowdown.
+- Full traces correlated the largest transition frames with synchronous Canvas floor-chunk drawing: floorDraw reached 3,752.8 ms in Castle, 8,172.2 ms in Dark Forest, and 847 ms in Deep Rail Mines in one headless SwiftShader run. The same frames reported much smaller world, AI, and creature-update work. These are cold-transition frames in software-rendered Chromium; they were not repeatable in settled windows, and do not establish the user's hardware/GPU cost. High enemy counts provide context but were not established as the cause of floor drawing.
+- Canvas 2D does not expose GPU command completion timestamps. The profiler now explicitly labels game CPU processing, browser RAF gaps, and GPU execution support separately; RAF gaps are not presented as GPU time.
+
+### Diagnostics change and regression coverage
+
+- The unified report now retains fixed 0.5 ms histograms per environment for frame processing, browser frame gap, game update, and render phases. It reports p50/p90/p95/p99/p99.9, misses against the 60 Hz budget, and processing/gap counts above 16.67/33.33/50/100 ms. Histogram memory is bounded to 128 distinct environments; beyond that, worst time and threshold counters remain available.
+- Added a Playwright regression workload that checks full-session per-environment percentiles and threshold counters for the seven locations, captures RAF intervals and long tasks, and attaches entity/hazard/loot counts and browser measurement limitations. It passed twice without browser errors.
+- No rendering/gameplay optimization was made: the conspicuous floor-draw samples were cold scene transitions in a software renderer, while settled measurements were inconsistent. Changing chunk size or graphical behavior without target-device confirmation would be speculative. The improved exported report now preserves environment percentiles and the phases active during spikes so a target-device capture can establish whether first-draw costs also affect the user's hardware.
+
+### Checks and limits
+
+- Targeted multi-environment Playwright capture: passed twice, isolated save, no console/page errors, and environment histogram checks passed.
+- Headless Edge Keep capture: passed; 6.1 ms median RAF intervals, no long tasks in the measured Keep windows, and no GC entries (observer unsupported in that Edge build).
+- `node tools/tests/performance_audit.mjs`: not green. Unrelated existing fixtures failed: Legacy combat tests lacked a `localStorage` shim, a projectile fixture lacked `map.solid`, environmental-trap expectations failed, and Sea of Sand expected the retired rarity-group behavior. Other reported performance microbenchmarks passed; those fixtures were not changed.
+- No user-device/GPU timing, 30-minute endurance run, or full spell/summon/boss-combat A/B was available. Existing Playwright coverage exercises real generated environments and Deep Rail Mines transportation, but this measurement workload does not claim every class-specific combat scenario.

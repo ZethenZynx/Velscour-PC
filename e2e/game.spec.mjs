@@ -53,6 +53,7 @@ test('Treasure Imp gem trails use reduced frequencies and per-encounter limits',
   expect(policy).toEqual({ jewelLimit:2, mysticLimit:1, mixedLimit:1, jewelInterval:[1.5,2.25], mysticInterval:[2.5,3.5], mixedGemChance:0.02, treasureLimit:0 });
 });
 
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { window.VELSCOUR_TEST_MENU = true; });
 });
@@ -77,10 +78,16 @@ async function createIsolatedHero(page, name = `PW${Date.now().toString().slice(
   return name;
 }
 
+async function awakenTestTitle(page) {
+  const gate = page.locator('.title-gate');
+  if (await gate.isVisible().catch(() => false)) await gate.click();
+}
+
 test('boots, exercises an isolated character, covers Deep Rail Mines and benchmarks Tessariel Keep @performance', async ({ page }, testInfo) => {
   test.setTimeout(360_000);
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
   try {
     await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
   } catch (error) {
@@ -206,6 +213,7 @@ test('boots, exercises an isolated character, covers Deep Rail Mines and benchma
   expect(keepMetrics.idle.p99Ms).toBeLessThan(2000);
   expect(keepMetrics.interfaceOpen.p99Ms).toBeLessThan(2000);
   await testInfo.attach('tessariels-keep-performance.json', { body: JSON.stringify(keepMetrics, null, 2), contentType: 'application/json' });
+  await recordRepresentativeEnvironments(page, testInfo);
   expect(issues, issues.join('\n')).toEqual([]);
 });
 
@@ -276,4 +284,59 @@ async function verifyDeepRailMines(page) {
     return { began, transitioned: G.world !== w, cleared: !run.ride && !p.minecartTransportToken && !G.cine, newArea: G.world.biome?.id === 'catacombs' };
   });
   expect(interrupted).toEqual({ began: true, transitioned: true, cleared: true, newArea: true });
+}
+
+
+async function recordRepresentativeEnvironments(page, testInfo) {
+  const started = await page.evaluate(async () => {
+    const { G } = window.VELSCOUR;
+    const diagnostics = await import('./src/core/developer-diagnostics.js');
+    G.settings.developerMode = true;
+    G.char.depth = 12;
+    return diagnostics.startUnifiedDiagnosticRecording();
+  });
+  expect(started).toBe(true);
+  const samples = [];
+  const sampleCurrentEnvironment = async (label) => {
+    const sample = await page.evaluate(async (name) => {
+      const { G } = window.VELSCOUR;
+      const frames = [], longTasks = [];
+      let observer = null;
+      try { observer = new PerformanceObserver((list) => longTasks.push(...list.getEntries().map((entry) => Math.round(entry.duration)))); observer.observe({ type: 'longtask' }); } catch {}
+      const start = performance.now(); let prior = 0;
+      await new Promise((resolve) => { const tick = (now) => { if (prior) frames.push(now - prior); prior = now; if (now - start < 1250) requestAnimationFrame(tick); else resolve(); }; requestAnimationFrame(tick); });
+      observer?.disconnect(); frames.sort((a, b) => a - b);
+      const q = (p) => +(frames[Math.min(frames.length - 1, Math.floor((frames.length - 1) * p))] || 0).toFixed(2);
+      return { label: name, biome: G.world?.biome?.id || G.world?.kind || 'unknown', frames: frames.length, p50IntervalMs: q(.5), p95IntervalMs: q(.95), p99IntervalMs: q(.99), maxIntervalMs: q(1), longTaskCount: longTasks.length, longestTaskMs: Math.max(0, ...longTasks), enemies: G.world?.creatures?.filter((creature) => creature.team === 'enemy' && !creature.dead).length || 0, hazards: G.world?.hazards?.length || 0, groundItems: G.world?.loot?.length || 0 };
+    }, label);
+    expect(sample.frames, label + ' should produce animation frames').toBeGreaterThan(0);
+    samples.push(sample);
+  };
+  const visit = async (id) => {
+    await page.evaluate(async (biomeId) => {
+      const { G, game } = window.VELSCOUR;
+      const { BIOME_BY_ID } = await import('./src/data/biomes.js');
+      const biome = BIOME_BY_ID[biomeId];
+      if (!biome) throw new Error('Performance scenario biome missing: ' + biomeId);
+      await game.teleportToBiome(biome, { ignoreLevelGate: true, depthOverride: 12 });
+    }, id);
+    await page.waitForFunction((biomeId) => window.VELSCOUR.G.world?.biome?.id === biomeId && document.querySelector('#loading')?.classList.contains('hidden'), id, { timeout: 90_000 });
+    await sampleCurrentEnvironment(id);
+  };
+  await sampleCurrentEnvironment('tessariels_keep');
+  await visit('overworld');
+  const report = await page.evaluate(async () => {
+    const diagnostics = await import('./src/core/developer-diagnostics.js');
+    diagnostics.stopUnifiedDiagnosticRecording('multi-environment-performance-regression-test');
+    return diagnostics.unifiedDiagnosticReport().sections.performance;
+  });
+  const environments = report.completeSessionStatistics?.environments || {};
+  for (const name of ['The Forsaken Wilds', "Tessariel's Keep"]) {
+    expect(environments[name], 'full-recording performance summary for ' + name).toBeTruthy();
+    expect(environments[name].percentileMs?.frameMs?.['99.9']).toEqual(expect.any(Number));
+    expect(environments[name].frameProcessingOverBudget?.['100']?.frames).toEqual(expect.any(Number));
+    expect(environments[name].browserFrameGapOverBudget?.['100']?.frames).toEqual(expect.any(Number));
+  }
+  await testInfo.attach('multi-environment-frame-performance.json', { body: JSON.stringify({ environment: 'headless Playwright browser; browser/GPU limitations are recorded in the unified report', samples, completeSessionStatistics: report.completeSessionStatistics, framePacing: report.framePacing, frameSummariesByEnvironmentAndResolution: report.frameSummariesByEnvironmentAndResolution, longTasks: report.longTasks, garbageCollection: report.garbageCollection, measurementCapabilities: report.runtime?.measurementCapabilities }, null, 2), contentType: 'application/json' });
+  console.log('Multi-environment performance sample:', JSON.stringify({ samples, spikes: (report.framePacing?.spikeFrames || []).slice(0, 10).map(({ environment, depth, frameMs, gapMs, updateMs, renderMs, expensiveSubsystems }) => ({ environment, depth, frameMs, gapMs, updateMs, renderMs, expensiveSubsystems })), longTasks: report.longTasks?.observedCount, measurementCapabilities: report.runtime?.measurementCapabilities }));
 }

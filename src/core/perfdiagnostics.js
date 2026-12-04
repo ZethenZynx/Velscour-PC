@@ -16,6 +16,8 @@ const DEPTH_DRAW_KIND_KEYS = Array.from({ length: 16 }, (_, kind) => `depthDrawK
 const KEYS = ['frameMs', 'gapMs', 'updateMs', 'renderMs', 'renderSetupMs', 'floorDrawMs', 'groundDrawMs', 'renderSortMs', 'depthQueueBuildMs', 'depthQueueSortMs', 'depthDrawMs', 'depthDrawChunkTotalMs', 'depthDrawChunkMaxMs', ...DEPTH_DRAW_KIND_KEYS, 'keepDecorFxMs', 'keepLightShaftDrawMs', 'effectDrawMs', 'ambientTopDrawMs', 'ambientDebugDrawMs', 'ambientWorldFxDrawMs', 'particleDrawMs', 'topHazardDrawMs', 'topEffectDrawMs', 'lightingMs', 'screenOverlayMs', 'skyFrontMs', 'seeThroughMs', 'screenFeedbackMs', 'hudLabelsMs', 'combatTextMs', 'cinematicOverlayMs', 'automapMs', 'worldMs', 'aiMs', 'playerUpdateMs', ...PLAYER_TIMING_KEYS, 'creatureUpdateMs', 'creatureUpdateCallbacksMs', 'creatureUpdateOverheadMs', 'townLifeUpdateMs', 'keepDirectorUpdateMs', 'keepCompanionUpdateMs', 'keepFolkUpdateMs', 'keepLightingUpdateMs', 'townAgentUpdateMs', 'otherNpcUpdateMs', 'doorUpdateMs', 'aiSlowestCallbackMs', 'pathMs', 'collisionMs', 'hazardMs', 'lootMs', 'vfxMs', 'uiMs', 'enemyHistoryMs', 'minimapMs', 'eventsMs', 'environmentMs', 'saveMs'];
 const DISTRIBUTION_KEYS = ['frameMs', 'gapMs', 'updateMs', 'renderMs'];
 const HISTOGRAM_WIDTH_MS = 0.5, HISTOGRAM_MAX_BUCKET = 2048;
+const MAX_ENVIRONMENT_HISTOGRAMS = 128;
+const FRAME_TIME_THRESHOLDS_MS = [16.67, 33.33, 50, 100];
 const AI_TIMING_KEYS = ['playerUpdateMs', ...PLAYER_TIMING_KEYS, 'creatureUpdateMs', 'townLifeUpdateMs', 'keepDirectorUpdateMs', 'keepCompanionUpdateMs', 'keepFolkUpdateMs', 'keepLightingUpdateMs', 'townAgentUpdateMs', 'otherNpcUpdateMs', 'doorUpdateMs', 'aiSlowestCallbackMs'];
 const COUNT_KEYS = ['creatures', 'enemies', 'inactiveEnemies', 'offscreenCreatures', 'deadCreatures', 'creaturesVisited', 'creaturesUpdated', 'inactiveEnemiesSkipped', 'deadCreaturesSkipped', 'npcs', 'companions', 'keepFolk', 'keepDirectors', 'keepLightingUpdaters', 'townAgents', 'corpses', 'projectiles', 'hazards', 'traps', 'groundItems', 'lootLabels', 'particles', 'visibleParticles', 'effects', 'groundEffects', 'topEffects', 'decals', 'gore', 'damageText', 'audio', 'spatialCandidates', 'collisionPairs', 'pathSearches', 'renderQueue', 'renderViews', 'renderCreatures', 'renderWalls', 'renderProps', 'renderLoot'];
 const CONTEXT_SAMPLE_MS = 100, INCIDENT_PRE_MS = 3000, INCIDENT_POST_MS = 2500, MAX_INCIDENTS = 24;
@@ -444,8 +446,22 @@ export function profileFinishFrame(world) {
   if (frameMs > 50) frameTotals.over50msFrames++;
   if (frameMs > 100) frameTotals.over100msFrames++;
   const environment = world?.biome?.name || world?.biome?.id || world?.kind || 'unknown';
-  const env = frameTotals.environments[environment] || (frameTotals.environments[environment] = { frames: 0, totalFrameMs: 0, worstFrameMs: 0, overBudgetFrames: 0 });
+  let env = frameTotals.environments[environment];
+  if (!env) {
+    const environmentCount = Object.keys(frameTotals.environments).length;
+    env = frameTotals.environments[environment] = { frames: 0, totalFrameMs: 0, worstFrameMs: 0, overBudgetFrames: 0,
+      processingOver: { 16.67: 0, 33.33: 0, 50: 0, 100: 0 }, gapOver: { 16.67: 0, 33.33: 0, 50: 0, 100: 0 },
+      distributions: environmentCount < MAX_ENVIRONMENT_HISTOGRAMS ? Object.fromEntries(DISTRIBUTION_KEYS.map((key) => [key, new Uint32Array(HISTOGRAM_MAX_BUCKET + 1)])) : null };
+  }
   env.frames++; env.totalFrameMs += frameMs; env.worstFrameMs = Math.max(env.worstFrameMs, frameMs); if (rafGap > FRAME_BUDGET_MS) env.overBudgetFrames++;
+  for (const threshold of FRAME_TIME_THRESHOLDS_MS) {
+    if (frameMs > threshold) env.processingOver[threshold]++;
+    if (rafGap > threshold) env.gapOver[threshold]++;
+  }
+  if (env.distributions) for (const key of DISTRIBUTION_KEYS) {
+    const value = key === 'frameMs' ? frameMs : key === 'gapMs' ? rafGap : key === 'updateMs' ? updateMs : renderMs;
+    env.distributions[key][Math.min(HISTOGRAM_MAX_BUCKET, Math.max(0, Math.floor(value / HISTOGRAM_WIDTH_MS)))]++;
+  }
   if (frameMs > FRAME_BUDGET_MS || rafGap > FRAME_BUDGET_MS) {
     const spike = { severityMs: Number(Math.max(frameMs, rafGap).toFixed(3)), frameMs: Number(frameMs.toFixed(3)), gapMs: Number(rafGap.toFixed(3)), performanceNowMs: Number(now.toFixed(3)),
       timestampUtc: new Date((performance.timeOrigin || Date.now() - performance.now()) + now).toISOString(), environment,
@@ -714,7 +730,15 @@ export function performanceReport() {
       diagnosticOverhead: { ...frameTotals.diagnosticOverhead, meanMs: frameTotals.diagnosticOverhead.samples ? Number((frameTotals.diagnosticOverhead.totalMs / frameTotals.diagnosticOverhead.samples).toFixed(4)) : 0,
         percentOfRecordedProcessing: frameTotals.sums.frameMs ? Number((frameTotals.diagnosticOverhead.totalMs * 100 / frameTotals.sums.frameMs).toFixed(3)) : 0 },
       significantSpikes: frameTotals.significantSpikes.slice().sort((a, b) => b.severityMs - a.severityMs),
-      environments: Object.fromEntries(Object.entries(frameTotals.environments).map(([name, value]) => [name, { ...value, averageFrameMs: value.frames ? Number((value.totalFrameMs / value.frames).toFixed(3)) : 0 }]))
+      environments: Object.fromEntries(Object.entries(frameTotals.environments).map(([name, value]) => [name, {
+        frames: value.frames, averageProcessingMs: value.frames ? Number((value.totalFrameMs / value.frames).toFixed(3)) : 0,
+        worstProcessingMs: Number(value.worstFrameMs.toFixed(3)), framesOver60HzBudget: value.overBudgetFrames,
+        percentOver60HzBudget: value.frames ? Number((value.overBudgetFrames * 100 / value.frames).toFixed(2)) : 0,
+        frameProcessingOverBudget: Object.fromEntries(Object.entries(value.processingOver).map(([threshold, frames]) => [threshold, { frames, percent: value.frames ? Number((frames * 100 / value.frames).toFixed(2)) : 0 }])),
+        browserFrameGapOverBudget: Object.fromEntries(Object.entries(value.gapOver).map(([threshold, frames]) => [threshold, { frames, percent: value.frames ? Number((frames * 100 / value.frames).toFixed(2)) : 0 }])),
+        percentileMs: value.distributions ? Object.fromEntries(DISTRIBUTION_KEYS.map((key) => [key, Object.fromEntries([[50, .5], [90, .9], [95, .95], [99, .99], [99.9, .999]].map(([label, percentile]) => [label, histogramQuantile(value.distributions[key], value.frames, percentile)]))])) : null,
+        percentileNote: value.distributions ? 'Fixed 0.5 ms histogram over every recorded frame for this environment; overflow is bucketed at >=1024 ms.' : `Percentiles omitted after ${MAX_ENVIRONMENT_HISTOGRAMS} distinct environments to keep diagnostic memory bounded.`
+      }]))
     } : null,
     build: { version: GAME_VERSION, id: GAME_BUILD_ID },
     character: G.char?.name || null, depth: G.world?.depth ?? null, environment: G.world?.biome?.name || G.world?.kind || null,
@@ -729,6 +753,14 @@ export function performanceReport() {
       hardwareConcurrency: Number.isFinite(nav?.hardwareConcurrency) ? nav.hardwareConcurrency : null,
       deviceMemoryGiB: Number.isFinite(nav?.deviceMemory) ? nav.deviceMemory : null,
       renderer: 'Canvas 2D', contextAttributes: G.ctx?.getContextAttributes?.() || null,
+      measurementCapabilities: {
+        mainThreadGameProcessingMs: 'Measured per frame and split into update/render/subsystem phases.',
+        processCpuUtilizationPercent: { supported: false, reason: 'A browser page cannot read reliable process-wide CPU utilization; synchronous game processing is timed instead.' },
+        browserFrameGapMs: 'Measured from requestAnimationFrame intervals; includes browser scheduling and presentation delay, not a GPU timer.',
+        gpuExecutionMs: { supported: false, reason: 'Canvas 2D does not expose GPU command completion timestamps in this runtime.' },
+        javascriptHeapBytes: { supported: !!performance.memory, reason: performance.memory ? null : 'This browser does not expose performance.memory.' },
+        garbageCollection: { supported: typeof PerformanceObserver !== 'undefined' && !!PerformanceObserver.supportedEntryTypes?.includes('gc') }
+      }
     },
     graphicsSettings: {
       resolutionScale: G.resScale || 1, devicePixelRatio: G.dpr || 1, fpsCap: G.settings?.fpsCap ?? null,

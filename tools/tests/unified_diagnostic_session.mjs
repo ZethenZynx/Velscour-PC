@@ -65,14 +65,25 @@ for (let i = 0; i < 4; i++) {
 assert.equal(profileBeginFrame(performance.now(), { rawDeltaMs: 16.67, simulationDeltaMs: 16.67 }), true);
 await new Promise((resolve) => setTimeout(resolve, 55));
 profileFinishFrame(G.world);
+G.world.biome.name = 'Second Diagnostic Environment';
+assert.equal(profileBeginFrame(performance.now(), { rawDeltaMs: 16.67, simulationDeltaMs: 16.67 }), true);
+profileFinishFrame(G.world);
 
 let report = unifiedDiagnosticReport();
 assert.equal(report.sessionId, sessionId);
 assert.equal(report.recording.metadata.game.version, report.game.version);
 assert.equal(report.sections.performance.sessionId, sessionId);
 assert.equal(report.sections.audio.sessionId, sessionId);
-assert.equal(report.sections.performance.completeSessionStatistics.framesObserved, 7);
+assert.equal(report.sections.performance.completeSessionStatistics.framesObserved, 8);
 assert.ok(report.sections.performance.completeSessionStatistics.completeFrameTimeDistributions.percentiles.frameMs.p50 !== null, 'whole-session frame percentiles are retained independently of the detailed-frame ring');
+const environmentStats = report.sections.performance.completeSessionStatistics.environments;
+assert.equal(environmentStats['Diagnostics Cave'].frames, 7, 'per-environment histograms retain every frame for the first environment');
+assert.equal(environmentStats['Second Diagnostic Environment'].frames, 1, 'environment changes split full-session samples');
+assert.ok(Number.isFinite(environmentStats['Diagnostics Cave'].percentileMs.frameMs['99.9']), 'per-environment percentile summaries are available');
+assert.ok(Number.isFinite(environmentStats['Diagnostics Cave'].frameProcessingOverBudget['100'].frames), 'per-environment processing thresholds are counted');
+assert.ok(Number.isFinite(environmentStats['Diagnostics Cave'].browserFrameGapOverBudget['100'].frames), 'browser frame gaps are distinguished from game processing');
+assert.equal(report.sections.performance.runtime.measurementCapabilities.processCpuUtilizationPercent.supported, false, 'browser pages do not claim unavailable process CPU utilization');
+assert.equal(report.sections.performance.runtime.measurementCapabilities.gpuExecutionMs.supported, false, 'Canvas2D reports GPU timing as unsupported rather than estimating it');
 assert.equal(report.sections.performance.frames[0].playerSkillAttemptMs, 2.5, 'player skill attempts have explicit per-frame timing');
 assert.equal(report.sections.performance.frames[0].playerWalkToMs, 1.25, 'player walkTo has explicit per-frame timing');
 assert.equal(report.sections.performance.frames[0].depthQueueBuildMs, 3.5, 'depth queue construction is split from its sort');
