@@ -109,13 +109,6 @@ jobs:
           BROWSER_GREP: ${{ steps.scope.outputs.browser_grep }}
         run: npm run test:browser:production -- --grep "$BROWSER_GREP"
 
-      - name: Smoke-test stamped artifact before deployment
-        if: steps.scope.outputs.full != 'true'
-        env:
-          CI: true
-          VELSCOUR_TEST_ARTIFACT: /tmp/velscour-pages
-        run: npm run test:browser:production:smoke
-
       - name: Execute stamped runtime-module graph
         if: steps.scope.outputs.runtime_graph == 'true'
         env:

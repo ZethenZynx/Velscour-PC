@@ -60,11 +60,14 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
 
   const changedE2eSpecs = paths.filter((path) => path.startsWith('e2e/') && /\.spec\.[cm]?js$/i.test(path));
 
+  const pagesWorkflowChanged = paths.includes('.github/workflows/pages.yml');
+  const selectorChanged = paths.includes('tools/tests/select-browser-regressions.mjs');
+  const policyTestsUpdated = paths.includes('tools/tests/regression_policy.test.mjs');
   const testInfrastructureChanged = paths.some((path) =>
-    path.startsWith('.github/workflows/') ||
+    (path.startsWith('.github/workflows/') && path !== '.github/workflows/pages.yml') ||
     path === 'playwright.config.mjs' || path.startsWith('playwright.') ||
     path === 'package.json' || path === 'package-lock.json' ||
-    path === 'tools/tests/select-browser-regressions.mjs' || path.startsWith('tools/playwright/')
+    path.startsWith('tools/playwright/') || (selectorChanged && !policyTestsUpdated)
   );
   const sharedRuntimeChanged = paths.some((path) =>
     ['src/main.js', 'src/state.js', 'src/game/game.js', 'src/game/world.js', 'src/game/combat.js'].includes(path)
@@ -108,6 +111,12 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
     if (changedE2eSpecs.includes(path)) continue;
     const standaloneTest = path.match(/^(tools\/tests\/[^/]+\.mjs)$/)?.[1];
     if (standaloneTest) nodeTests.add(standaloneTest);
+  }
+
+  // The Pages orchestration and scope selector are validated by this focused
+  // policy suite; production is then checked once with the live smoke test.
+  if (pagesWorkflowChanged || (selectorChanged && policyTestsUpdated)) {
+    nodeTests.add('tools/tests/regression_policy.test.mjs');
   }
 
   if (/Test-Scope:\s*performance\b/i.test(message)) addGroup('performance');

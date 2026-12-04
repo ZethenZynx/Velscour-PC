@@ -32,6 +32,21 @@ test('critical shared runtime and explicit scope requests run the complete suite
   assert.equal(selectRegressionPlan({ changedFiles: ['README.md'], missingBase: true }).full, true);
 });
 
+test('Pages workflow and covered scope-policy edits use focused checks instead of the full game suite', () => {
+  const workflow = selectRegressionPlan({ changedFiles: ['.github/workflows/pages.yml'] });
+  assert.equal(workflow.full, false);
+  assert.deepEqual(workflow.nodeTests, ['tools/tests/regression_policy.test.mjs']);
+
+  const selector = selectRegressionPlan({
+    changedFiles: ['tools/tests/select-browser-regressions.mjs', 'tools/tests/regression_policy.test.mjs'],
+  });
+  assert.equal(selector.full, false);
+  assert.deepEqual(selector.nodeTests, ['tools/tests/regression_policy.test.mjs', 'tools/tests/select-browser-regressions.mjs']);
+
+  assert.equal(selectRegressionPlan({ changedFiles: ['tools/tests/select-browser-regressions.mjs'] }).full, true,
+    'selector edits without matching policy tests remain conservative');
+});
+
 test('changed Playwright scenarios select their tagged areas without treating test content as infrastructure', () => {
   const focused = selectRegressionPlan({ changedFiles: ['e2e/game.spec.mjs'], e2eGroups: ['inventory', 'gameplay'] });
   assert.equal(focused.full, false);

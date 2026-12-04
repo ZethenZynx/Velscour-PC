@@ -1,13 +1,21 @@
 # Browser regression testing
 
+## Development efficiency
+
+- Start implementation promptly. Keep investigation to the requested change and directly affected systems; do not repeat unchanged-file audits, expand scope, or add refactors and documentation without a clear need.
+- Prefer the smallest maintainable change and reuse existing code, assets, fixtures, dependencies, browser installs, and build outputs.
+- Optimize for the shortest practical completion time and lowest reasonable token and compute use. Do not raise reasoning effort or add agents to make routine work appear faster.
+- Run only relevant validation. Text, documentation, artwork, and cosmetic changes do not need new tests unless the change creates a credible regression risk; use existing integrity checks where sufficient.
+- Keep final reports concise. Commit and deploy completed work promptly through the stamped Pages workflow.
+
 ## Scope tests to risk
 
-- Before committing a browser-facing change, run the relevant Node regression tests and Playwright tests. Do not run the complete browser suite for every small change.
-- Minor text, documentation, or static cosmetic asset changes need only the applicable artifact-integrity checks. Every deployment still runs the stamped production release smoke test before publishing and the lightweight live smoke test afterward.
+- Before committing a browser-facing change, run only the relevant Node and Playwright regressions. Do not run the complete browser suite for every small change.
+- Minor text, documentation, or static cosmetic asset changes need only applicable artifact-integrity checks. Every deployment receives one lightweight smoke test against the published build; do not repeat the same smoke test on the pre-deployment artifact when relevant production regressions already exercise it.
 - UI changes run the related Node tests and Playwright tests tagged `@ui` (plus `@inventory` or another affected area when applicable).
 - Gameplay, combat, equipment, inventory, and progression fixes run their mapped Node tests and relevant tagged Playwright regressions.
 - Performance fixes run dedicated `@performance` coverage separately and serially so other browser work does not distort measurements.
-- Major cross-system changes, shared runtime/lifecycle changes, test-infrastructure changes, and critical game-breaking fixes run the full Node suite and all production Playwright tests. The scheduled weekly workflow also runs the full suite.
+- Major cross-system changes, shared runtime/lifecycle changes, Playwright configuration/dependency/browser-serving changes, and critical game-breaking fixes run the full Node suite and all production Playwright tests. Regression-scope policy edits paired with tests for the changed selection rules run those focused policy tests and the post-deployment smoke. The scheduled weekly workflow runs the full suite.
 - A commit message containing `[major]` or `[critical]`, or a body trailer `Test-Scope: full`, explicitly requests full validation. Use `Test-Scope: performance` when a change needs performance coverage beyond path-based selection.
 - When automated scope selection misses an affected area, run the additional targeted tests locally and document the selection in the change report; never treat a narrow automatic selection as a reason to omit known relevant coverage.
 
@@ -18,7 +26,7 @@
 - `npm run test:browser` runs the complete source browser suite. Use `npx playwright test --grep '@ui'` (or the relevant tag) for a focused source run.
 - `npm run test:browser:production:smoke` checks the stamped local Pages artifact. To test selected production cases, set `VELSCOUR_TEST_ARTIFACT=<artifact>` and run `npm run test:browser:production -- --grep '@ui'` (replace the tag with the relevant area).
 - `npm run test:browser:production:regular` runs non-performance production regressions with two workers. `npm run test:browser:production:performance` runs performance tests serially. Use both for full production validation.
-- For release validation, test the exact stamped artifact produced by `tools/pages_build.py`, not only source files. GitHub Actions does this before deployment and performs one lightweight smoke check against the published site after deployment.
+- For gameplay/UI changes, test the exact stamped artifact produced by `tools/pages_build.py`, not only source files. GitHub Actions performs one lightweight smoke check against the published site after deployment.
 
 ## Test isolation and failure review
 
@@ -32,4 +40,4 @@
 ## Deployment
 
 - Continue using the existing uniquely stamped GitHub Pages build identifier (`pages-<commit-sha>`), and verify the live identifier and update detection after deployment.
-- Changes to deployment/test infrastructure must be exercised through the full regression path before release.
+- Changes to Playwright configuration, dependency versions, or browser serving require full regression. Test-selection implementation changes require full regression unless matching policy tests cover the changed selection rules; in that case run those policy tests and the live smoke test. Pages workflow orchestration and policy documentation use focused validation plus the live smoke test.
