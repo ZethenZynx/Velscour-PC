@@ -24,8 +24,8 @@ async function createIsolatedHero(page, name = `PW${Date.now().toString().slice(
   return name;
 }
 
-test('boots, exercises an isolated character, and benchmarks Tessariel Keep @performance', async ({ page }, testInfo) => {
-  test.setTimeout(240_000);
+test('boots, exercises an isolated character, covers Deep Rail Mines and benchmarks Tessariel Keep @performance', async ({ page }, testInfo) => {
+  test.setTimeout(360_000);
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   try {
@@ -118,6 +118,7 @@ test('boots, exercises an isolated character, and benchmarks Tessariel Keep @per
   await page.getByRole('button', { name: 'Play' }).click({ force: true });
   await expect(page.locator('#hud')).not.toHaveClass(/hidden/, { timeout: 45_000 });
   await expect(page.locator('#hud')).toContainText(name);
+  await verifyDeepRailMines(page);
   const keepReady = await page.evaluate(async () => {
     const { G } = window.VELSCOUR;
     G.char.level = 100; G.char.deepest = 75; G.char.visitedAct4Town = true; G.char.lastTown = 'act4';
@@ -154,3 +155,72 @@ test('boots, exercises an isolated character, and benchmarks Tessariel Keep @per
   await testInfo.attach('tessariels-keep-performance.json', { body: JSON.stringify(keepMetrics, null, 2), contentType: 'application/json' });
   expect(issues, issues.join('\n')).toEqual([]);
 });
+
+async function verifyDeepRailMines(page) {
+  await page.evaluate(async () => {
+    const { G, game } = window.VELSCOUR;
+    G.char.depth = 12; G.godMode = false;
+    const { BIOME_BY_ID } = await import('./src/data/biomes.js');
+    await game.teleportToBiome(BIOME_BY_ID.deep_mines);
+  });
+  await page.waitForFunction(() => window.VELSCOUR.G.world?.biome?.id === 'deep_mines' && window.VELSCOUR.G.world.overworldScenario?.type === 'mines', null, { timeout: 60_000 });
+
+  const ride = await page.evaluate(async () => {
+    const { G, game } = window.VELSCOUR, w = G.world, run = w.overworldScenario, p = w.player, s = run.at;
+    const cart = s.cart, enemy = w.creatures.find((m) => m.team === 'enemy' && !m.dead && typeof m.pickTarget === 'function');
+    if (!enemy) throw new Error('no enemy available for minecart protection regression');
+    p.x = s.outAt[0] - 0.9; p.y = s.outAt[1] - 0.9; p.hp = Math.max(1, p.hp); p.invuln = 0;
+    enemy.aggro = p; enemy.target = p; enemy.foe = p;
+    enemy.action = { kind: 'melee', target: p, t: 0, windup: 1 }; enemy.state = 'windup';
+    let hazardHit = 0, hazardUpdates = 0;
+    const hazard = { team: 'enemy', update() { hazardUpdates++; hazardHit += hit(enemy, p, 500, 'shadow', { force: true, stun: true }); return true; }, draw() {} };
+    const { hit } = await import('./src/game/combat.js');
+    w.addHazard(hazard);
+    p.status.stun = { t: 2 }; p.status.poison = { t: 2, dps: 500, src: enemy }; p.kbx = 4; p.kby = -3;
+    const hp = p.hp;
+    cart.portal.use();
+    const board = !!run.ride && !!p.minecartTransportToken && !enemy.aggro && !enemy.action && !p.status.stun && !p.kbx && !p.kby;
+    const forcedHit = hit(enemy, p, 500, 'fire', { force: true, stun: true, knock: 10 });
+    const dotHit = hit(enemy, p, 500, 'poison', { force: true, dot: true });
+    const areaHit = hit(enemy, p, 500, 'cold', { force: true, aoe: true, slow: true });
+    const environmentHit = hit(null, p, 500, 'fire', { force: true, affixHazard: true });
+    const blocked = p.hp === hp && !p.status.stun && p.kbx === 0 && p.kby === 0;
+    for (let i = 0; i < 60 * 30 && run.ride; i++) { G.time += 1 / 60; game.update(1 / 60); }
+    const arrived = !run.ride && !p.minecartTransportToken && p.z === 0 && run.shaftAt(p.x, p.y) === run.at;
+    const queuedAttackRemoved = !w.hazards.includes(hazard) && hazardHit === 0 && hazardUpdates === 0;
+    const resumedTargeting = (enemy.x = p.x + 0.8, enemy.y = p.y + 0.8, enemy.aggro = p, enemy.pickTarget() === p);
+    const attacker = w.creatures.find((m) => m.team === 'enemy' && !m.dead && typeof m.pickTarget === 'function');
+    p.dead = false; p.invuln = 0; p.st.block = 0; p.st.markEvasion = 0; p.st.armor = 0; p.st.reduce = 0;
+    const hpAtArrival = p.hp;
+    if (attacker) attacker.world = w;
+    const damage = attacker ? hit(attacker, p, 50, 'phys', { force: true, crit: false, silent: true }) : 0;
+    const resumedDamage = { amount: damage, hpBefore: hpAtArrival, hpAfter: p.hp, dead: p.dead, invuln: p.invuln, worldMatches: !!attacker && attacker.world === p.world };
+    return { board, forcedHit, dotHit, areaHit, environmentHit, blocked, arrived, queuedAttackRemoved, resumedTargeting, resumedDamage };
+  });
+  expect({ ...ride, resumedDamage: undefined }).toEqual({ board: true, forcedHit: 0, dotHit: 0, areaHit: 0, environmentHit: 0, blocked: true, arrived: true, queuedAttackRemoved: true, resumedTargeting: true, resumedDamage: undefined });
+  expect(ride.resumedDamage.amount, JSON.stringify(ride.resumedDamage)).toBeGreaterThan(0);
+  expect(ride.resumedDamage.hpAfter, JSON.stringify(ride.resumedDamage)).toBeLessThan(ride.resumedDamage.hpBefore);
+
+  const returnRide = await page.evaluate(() => {
+    const { G, game } = window.VELSCOUR, w = G.world, run = w.overworldScenario, p = w.player, lower = run.at;
+    const cart = run.parkedAt(lower);
+    if (!cart) throw new Error('downward journey did not leave a return cart');
+    p.x = lower.offIn[0]; p.y = lower.offIn[1];
+    cart.portal.use();
+    const began = !!run.ride && run.ride.up && !!p.minecartTransportToken;
+    for (let i = 0; i < 60 * 30 && (run.ride || G.cine); i++) { G.time += 1 / 60; game.update(1 / 60); }
+    return { began, released: !run.ride && !p.minecartTransportToken, returned: run.at === cart.shaft && run.shaftAt(p.x, p.y) === cart.shaft, grounded: p.z === 0 && w.map.walkable(p.x, p.y) };
+  });
+  expect(returnRide).toEqual({ began: true, released: true, returned: true, grounded: true });
+
+  const interrupted = await page.evaluate(async () => {
+    const { G, game } = window.VELSCOUR, w = G.world, run = w.overworldScenario, p = w.player, s = run.at;
+    p.x = s.outAt[0] - 0.9; p.y = s.outAt[1] - 0.9;
+    s.cart.portal.use();
+    const began = !!run.ride && !!p.minecartTransportToken;
+    const { BIOME_BY_ID } = await import('./src/data/biomes.js');
+    await game.teleportToBiome(BIOME_BY_ID.catacombs);
+    return { began, transitioned: G.world !== w, cleared: !run.ride && !p.minecartTransportToken && !G.cine, newArea: G.world.biome?.id === 'catacombs' };
+  });
+  expect(interrupted).toEqual({ began: true, transitioned: true, cleared: true, newArea: true });
+}
