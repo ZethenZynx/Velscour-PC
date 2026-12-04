@@ -1,5 +1,41 @@
 import { test, expect } from '@playwright/test';
 
+test('Forbidden Sanctum returns to its recorded entry and consumes its portal', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  const result = await page.evaluate(async () => {
+    const { heresyOriginEntryLocation, heresyOriginReturnPosition, placeHeresyExitAtBoss, consumeHeresySanctumPortal } =
+      await import('./src/game/heresyportal.mjs');
+    const blocked = [{ x:8.5, y:9.5, r:0.35 }];
+    const map = {
+      walkable(x,y) { return x >= 0 && y >= 0 && x < 20 && y < 20 && blocked.every((b) => Math.hypot(x-b.x,y-b.y) >= b.r); },
+      circleFree(x,y,r) { return this.walkable(x,y) && blocked.every((b) => Math.hypot(x-b.x,y-b.y) >= b.r+r); },
+      findPath(sx,sy,x,y) { return this.walkable(sx,sy) && this.walkable(x,y) ? [[sx,sy],[x,y]] : null; },
+    };
+    const findReachableSpot = (terrain, anchor, x, y, radius = 0, step = 0.25, body = 0.42) => {
+      const valid = (px,py) => terrain.walkable(px,py) && terrain.circleFree(px,py,body) && !!terrain.findPath(...anchor,px,py,9000,Math.max(0.28,body-0.04));
+      if (valid(x,y)) return [x,y];
+      for (let r=step;r<=radius+1e-6;r+=step) for(let dy=-r;dy<=r+1e-6;dy+=step) for(let dx=-r;dx<=r+1e-6;dx+=step)
+        if(Math.abs(Math.hypot(dx,dy)-r)<=step*0.72&&valid(x+dx,y+dy)) return [x+dx,y+dy];
+      return null;
+    };
+    const origin = { map, startPos:[2.5,2.5], player:{x:5.5,y:6.5}, portals:[] };
+    const enteredAt = heresyOriginEntryLocation(origin);
+    origin.player.x = 15.5; origin.player.y = 15.5;
+    const returned = heresyOriginReturnPosition(origin,{returnLocation:enteredAt},findReachableSpot);
+    const exit = {x:18.5,y:18.5};
+    const bossPoint = placeHeresyExitAtBoss({map,startPos:origin.startPos},exit,{x:8.5,y:9.5},findReachableSpot);
+    const portal = {type:'heresy-sanctum',active:true,use(){return true;},challengeWorld:{}};
+    origin.portals.push(portal);
+    const consumed = consumeHeresySanctumPortal(origin,portal);
+    return {enteredAt,returned,bossPoint,exit:[exit.x,exit.y],consumed,removed:!origin.portals.includes(portal),hidden:portal.hidden,active:portal.active,useResult:portal.use()};
+  });
+  expect(result.enteredAt).toEqual({x:5.5,y:6.5});
+  expect(result.returned).toEqual([5.5,6.5]);
+  expect(result.bossPoint).toBeTruthy();
+  expect(result.exit).toEqual(result.bossPoint);
+  expect(result).toMatchObject({consumed:true,removed:true,hidden:true,active:false,useResult:false});
+});
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { window.VELSCOUR_TEST_MENU = true; });
 });
