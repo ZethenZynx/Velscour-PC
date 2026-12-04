@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-04",
+    "title": "Add vendor-specific buyback tabs",
+    "summary": "Items sold to a vendor can be repurchased there for the gold received, including partial gem stacks. Buyback records remain available across vendor windows in the same zone and character session, then clear on zone or character changes."
+  },
+  {
+    "date": "2026-12-04",
     "title": "Target jewelry augments to individual skills",
     "summary": "Ring and necklace augments now name one compatible ability. Multiplicity grants a fixed +1 per affix, Echo excludes summons and pets, and existing broad jewelry augments migrate once without changing unrelated item properties."
   },

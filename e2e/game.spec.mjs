@@ -323,6 +323,79 @@ test('right-click ring equip fills an empty slot, chooses the best full-loadout 
   expect(issues).toEqual([]);
 });
 
+test('vendors retain isolated buyback stock in-zone and support exact partial stack repurchases @inventory @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout:90_000 });
+  await createIsolatedHero(page, `BuybackPW${Date.now().toString().slice(-6)}`);
+  const initial = await page.evaluate(async () => {
+    const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'';
+    const load=(path)=>import(stamp.startsWith('pages-')?`./${path}?v=${stamp}`:`./${path}`);
+    const [{G},{Vendor},{rollItem,makeGem,itemSellValue}]=await Promise.all([load('src/state.js'),load('src/ui/vendor.js'),load('src/data/items.js')]);
+    G.char.gold=100000; G.char.bag=Array(40).fill(null); G.char.gemBag=Array(30).fill(null);
+    const equipment=rollItem(12,{slot:'body',equipmentTier:0,generic:true}); equipment.uid='buyback-equipment-1'; equipment.gems=[{gem:'ruby',tier:1}]; equipment.sockets=1;
+    G.char.bag[0]=equipment;
+    Vendor.open('armor');
+    const before=G.char.gold, proceeds=Math.max(1,Math.round(itemSellValue(equipment)*(1+(G.player?.st?.markSell||0)/100)));
+    Vendor.sell({where:'bag',idx:0});
+    const equipmentRecord=Vendor.buyback.armor?.[0];
+    const afterArmorSale=G.char.gold;
+    Vendor.open('weapons');
+    const weapon=rollItem(12,{slot:'weapon',equipmentTier:0,generic:true}); weapon.uid='buyback-weapon-1'; G.char.bag[0]=weapon; Vendor.sell({where:'bag',idx:0});
+    const weaponRows=Vendor.buyback.weapons?.length||0, armorRows=Vendor.buyback.armor?.length||0;
+    Vendor.open('armor');
+    return {before,proceeds,afterArmorSale,afterWeaponSale:G.char.gold,equipmentRecord,weaponRows,armorRows};
+  });
+  expect(initial.armorRows).toBe(1); expect(initial.weaponRows).toBe(1);
+  expect(initial.equipmentRecord.item.uid).toBe('buyback-equipment-1');
+  expect(initial.equipmentRecord.item.gems).toEqual([{gem:'ruby',tier:1}]);
+  await page.getByRole('tab',{name:/Buyback/}).click();
+  await expect(page.locator('.vendor-buyback-row')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.panel[data-panel="vendor"]')).toBeHidden();
+  await page.evaluate(async () => { const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'',path='src/ui/vendor.js'; const {Vendor}=await import(stamp.startsWith('pages-')?`./${path}?v=${stamp}`:`./${path}`); Vendor.open('armor'); });
+  await page.getByRole('tab',{name:/Buyback/}).click();
+  await expect(page.locator('.vendor-buyback-row')).toHaveCount(1);
+  const equipmentGold = await page.evaluate(() => window.VELSCOUR.G.char.gold);
+  const sellPrice = initial.afterArmorSale - initial.before;
+  expect(equipmentGold).toBe(initial.afterWeaponSale);
+  expect(sellPrice).toBe(initial.proceeds);
+  await page.locator('.vendor-buyback-button').click();
+  const repurchased = await page.evaluate(() => ({gold:window.VELSCOUR.G.char.gold,item:window.VELSCOUR.G.char.bag.find((it)=>it?.uid==='buyback-equipment-1')}));
+  expect(repurchased.gold).toBe(equipmentGold-sellPrice);
+  expect(repurchased.item.gems).toEqual([{gem:'ruby',tier:1}]);
+
+  const gemState = await page.evaluate(async () => {
+    const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'';
+    const load=(path)=>import(stamp.startsWith('pages-')?`./${path}?v=${stamp}`:`./${path}`);
+    const {G}=window.VELSCOUR,{Vendor}=await load('src/ui/vendor.js'),{makeGem,itemSellValue}=await load('src/data/items.js'),{UI}=await load('src/ui/ui.js');
+    const gem=makeGem('ruby',3); gem.count=5; gem.locked=false; gem.uid='buyback-gem-stack'; G.char.gemBag[0]=gem;
+    Vendor.open('gems');
+    const originalGold=G.char.gold, soldValue=Math.max(1,Math.round(itemSellValue(gem)*5*(1+(G.player?.st?.markSell||0)/100)));
+    const confirm=UI.confirm; UI.confirm=(_title,_body,accept)=>accept();
+    try { Vendor.sellAllGems(); } finally { UI.confirm=confirm; }
+    Vendor.open('gems');
+    return {originalGold,soldValue,count:Vendor.buyback.gems?.[0]?.remainingCount||0,gold:G.char.gold};
+  });
+  expect(gemState.count).toBe(5); expect(gemState.gold-gemState.originalGold).toBe(gemState.soldValue);
+  await page.getByRole('tab',{name:/Buyback/}).click();
+  const gemRow = page.locator('.vendor-buyback-row').first();
+  await gemRow.locator('.vendor-buyback-quantity').fill('2');
+  const partialPrice = Number((await gemRow.locator('.vendor-buyback-price').textContent()).replace(/\D/g,''));
+  await gemRow.locator('.vendor-buyback-button').click();
+  const partial = await page.evaluate(async () => { const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'',path='src/ui/vendor.js'; const {Vendor}=await import(stamp.startsWith('pages-')?`./${path}?v=${stamp}`:`./${path}`); return {gold:window.VELSCOUR.G.char.gold,stack:window.VELSCOUR.G.char.gemBag.find((it)=>it?.uid==='buyback-gem-stack'),remaining:Vendor.buyback.gems?.[0]?.remainingCount}; });
+  expect(partial.stack.count).toBe(2); expect(partial.remaining).toBe(3); expect(gemState.gold-partial.gold).toBe(partialPrice);
+
+  await page.evaluate(async () => {
+    const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'',path='src/ui/vendor.js';
+    const {G}=window.VELSCOUR,{Vendor}=await import(stamp.startsWith('pages-')?`./${path}?v=${stamp}`:`./${path}`);
+    G.world={id:'buyback-test-next-zone'}; Vendor.open('armor');
+  });
+  await page.getByRole('tab',{name:/Buyback/}).click();
+  await expect(page.locator('.vendor-buyback-row')).toHaveCount(0);
+  await expect(page.locator('.vendor-buyback-empty')).toContainText('before you leave this zone');
+});
+
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { window.VELSCOUR_TEST_MENU = true; });

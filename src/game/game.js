@@ -659,6 +659,7 @@ export const game = {
 
   quitToTitle() {
     G.world?.overworldScenario?.abortTransport?.('quit-to-title');
+    Vendor.clearBuyback();
     this.restoreContactTravelState(G.world);
     if (!this.autosave()) return false;
     closeHearthPortals();
@@ -684,6 +685,7 @@ export const game = {
   setWorld(world, start, oldWorld) {
     const transitionStarted = developerRecordingActive() ? profileStart() : 0;
     const p = G.player;
+    if (oldWorld !== world) Vendor.clearBuyback();
     if (oldWorld && oldWorld !== world && oldWorld.overworldScenario?.type === 'mines')
       oldWorld.overworldScenario.abortTransport?.('zone-transition');
     const resumedHearthInstance = world?._hearthResumePending === true;

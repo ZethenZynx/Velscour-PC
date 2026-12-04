@@ -794,6 +794,19 @@ body.touch .reliquary-panel .codex-cell { width: 34px; height: 34px; }
 
 /* vendors */
 .shop-grid { display: grid; grid-template-columns: repeat(8, 44px); grid-auto-rows: 44px; gap: 3px; }
+.vendor-tabs { display:flex; gap:6px; margin:6px 0 9px; border-bottom:1px solid #72532e; padding-bottom:6px; }
+.vendor-tab.active { border-color:#d8ae62; color:#ffe0a0; box-shadow:inset 0 -2px 0 #d8ae62; }
+.vendor-buyback-empty { padding:16px 8px; text-align:center; }
+.vendor-buyback-list { display:grid; gap:6px; max-height:48vh; overflow:auto; padding:2px; }
+.vendor-buyback-row { display:grid; grid-template-columns:44px minmax(100px,1fr) auto; gap:9px; align-items:center; padding:6px; border:1px solid #4b3928; background:#160f0caa; }
+.vendor-buyback-icon { position:relative; width:40px; height:40px; }
+.vendor-buyback-details { display:grid; grid-template-columns:minmax(100px,1fr) auto; align-items:center; gap:3px 8px; min-width:0; }
+.vendor-buyback-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.vendor-buyback-qty-label { color:var(--text-dim); font-size:11px; }
+.vendor-buyback-quantity { width:64px; min-height:25px; padding:2px 5px; color:var(--text); background:#100b09; border:1px solid #765a36; border-radius:3px; }
+.vendor-buyback-actions { display:flex; align-items:center; gap:8px; }
+.vendor-buyback-price { position:static; white-space:nowrap; }
+.vendor-buyback-button { white-space:nowrap; }
 .vendor-wrap { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 .vendor-greet { font-style: italic; color: var(--text-dim); margin-bottom: 8px; max-width: 520px; }
 .service-box { border: 1px solid var(--line); padding: 8px; border-radius: 4px; background: rgba(0,0,0,.35); margin-bottom: 8px; }
@@ -1261,6 +1274,9 @@ body.touch #log { font-size: 12px; bottom: calc(var(--hud-w) * var(--hud-k) + 4p
 body.touch #xp-text { font-size: 8px; }
 body.touch .bag { grid-template-columns: repeat(10, 36px); grid-auto-rows: 36px; }
 body.touch .shop-grid { grid-template-columns: repeat(6, 36px); grid-auto-rows: 36px; }
+body.touch .vendor-buyback-row { grid-template-columns:36px minmax(90px,1fr); }
+body.touch .vendor-buyback-icon { width:34px; height:34px; }
+body.touch .vendor-buyback-actions { grid-column:2; justify-content:flex-end; }
 body.touch .vendor-panel { max-width: 46vw; }
 body.touch .stash-panel { max-width: 46vw; }
 body.touch .stash-panel .stash-grid { grid-template-columns: repeat(10, 36px); }

@@ -22,6 +22,7 @@ import { SHEET_PRICE } from '../data/tabs.js';
 import { potionCapacity, potionPurchaseQuote, setPotionCounts } from '../game/potionpurchase.js';
 import { keepUpgrade } from '../game/keep.js';
 import { equipmentProfile } from '../data/equipment-progression.js';
+import { buybackQuote, completeBuyback, recordBuybackSale } from '../game/vendor-buyback.mjs';
 
 const VBY = Object.fromEntries(VENDORS.map((v) => [v.id, v]));
 const buyPrice = (base) => Math.max(1, Math.ceil(base * (1 - Math.min(40, G.player?.st?.markDiscount || 0) / 100)));
@@ -31,7 +32,31 @@ export const Vendor = {
   active: null,
   stock: {},
   shopSel: null,
+  shopTab: 'shop',
+  buybackSel: null,
+  buyback: Object.create(null),
+  buybackWorld: null,
+  buybackCharacter: null,
   body: null,
+
+  clearBuyback() {
+    this.buyback = Object.create(null);
+    this.buybackWorld = null;
+    this.buybackCharacter = null;
+    this.buybackSel = null;
+  },
+
+  syncBuybackZone() {
+    if (this.buybackWorld !== G.world || this.buybackCharacter !== G.char) this.clearBuyback();
+    this.buybackWorld = G.world;
+    this.buybackCharacter = G.char;
+  },
+
+  recordSale(item, proceeds, quantity = 1) {
+    this.syncBuybackZone();
+    if (this.active) return recordBuybackSale(this.buyback, this.active, item, proceeds, quantity);
+    return null;
+  },
 
   restock() {
     const c = G.char;
@@ -60,9 +85,12 @@ export const Vendor = {
   },
 
   open(vid) {
+    this.syncBuybackZone();
     UI.closeAll();
     this.active = vid;
     this.shopSel = null;
+    this.buybackSel = null;
+    this.shopTab = 'shop';
     const v = VBY[vid];
     sfx('ui');
     UI.openPanel('vendor', `${v.name} - ${v.title}`, (b) => this.render(b), { onClose: () => { this.active = null; this.body = null; UI.closePanel('character'); UI.closePanel('inventory'); }, cls: vid === 'gems' ? 'vendor-panel gem-vendor-panel' : vid === 'alchemist' ? 'vendor-panel alchemist-vendor-panel' : 'vendor-panel' });
@@ -87,6 +115,15 @@ export const Vendor = {
     droppable(sellZone, (data) => (data.type === 'item' ? this.sell(data) : false), (data) => data.type === 'item');
     body.appendChild(sellZone);
     droppable(body, (data) => (data.type === 'item' ? this.sell(data) : false), (data) => data.type === 'item');
+    const tabs = el('div', 'vendor-tabs');
+    for (const [id, label] of [['shop', 'Stock / Services'], ['buyback', `Buyback (${(this.buyback[this.active] || []).length})`]]) {
+      const tab = el('button', `btn small vendor-tab${this.shopTab === id ? ' active' : ''}`, label);
+      tab.type = 'button'; tab.setAttribute('role', 'tab'); tab.setAttribute('aria-selected', String(this.shopTab === id));
+      tab.onclick = () => { this.shopTab = id; this.shopSel = null; this.buybackSel = null; sfx('ui'); UI.refresh(); };
+      tabs.appendChild(tab);
+    }
+    body.appendChild(tabs);
+    if (this.shopTab === 'buyback') { this.buybackList(body); return; }
     switch (this.active) {
       case 'weapons': this.shopGrid(body, this.stock.weapons); break;
       case 'armor': this.shopGrid(body, this.stock.armor); break;
@@ -153,6 +190,99 @@ export const Vendor = {
     }
   },
 
+  buybackList(body) {
+    const items = this.buyback[this.active] || [];
+    body.appendChild(el('div', 'inv-section-title', `Items sold to ${escapeHtml(VBY[this.active]?.name || 'this vendor')} <span>${items.length} available</span>`));
+    if (!items.length) {
+      body.appendChild(el('div', 'dim vendor-buyback-empty', 'Items you sell here can be bought back before you leave this zone.'));
+      return;
+    }
+    const list = el('div', 'vendor-buyback-list');
+    items.forEach((entry, index) => {
+      const it = entry.item;
+      const row = el('div', `vendor-buyback-row ${rarityClass(it)}`);
+      row.dataset.buybackIndex = String(index);
+      const icon = el('div', 'vendor-buyback-icon'); icon.appendChild(itemCell(it)); row.appendChild(icon);
+      const details = el('div', 'vendor-buyback-details');
+      details.appendChild(el('b', 'vendor-buyback-name', escapeHtml(itemName(it))));
+      if (it.type === 'gem' && entry.remainingCount > 1) details.appendChild(el('span', 'dim', `Stack · ${fmtInt(entry.remainingCount)} remaining`));
+      const quantity = el('input', 'vendor-buyback-quantity');
+      quantity.type = 'number'; quantity.min = '1'; quantity.max = String(entry.remainingCount); quantity.step = '1'; quantity.value = '1';
+      quantity.setAttribute('aria-label', `Buyback quantity for ${itemName(it)}`);
+      const stackable = it.type === 'gem' && entry.remainingCount > 1;
+      if (stackable) {
+        details.appendChild(el('label', 'vendor-buyback-qty-label', 'Quantity'));
+        details.appendChild(quantity);
+      } else quantity.value = '1';
+      row.appendChild(details);
+      const actions = el('div', 'vendor-buyback-actions');
+      const priceLabel = el('span', 'shop-price vendor-buyback-price');
+      const quote = () => buybackQuote(entry, stackable ? quantity.value : entry.remainingCount);
+      const refreshPrice = () => {
+        const q = quote();
+        priceLabel.textContent = `${fmtInt(q.price)}g`;
+        button.disabled = G.char.gold < q.price || !this.canStoreBuyback(it);
+        button.title = G.char.gold < q.price ? 'Not enough gold' : !this.canStoreBuyback(it) ? 'No inventory space available' : `Buy back for ${fmtInt(q.price)} gold`;
+      };
+      const button = el('button', 'btn small vendor-buyback-button', 'Buy back');
+      button.type = 'button';
+      button.onclick = () => this.repurchase(index, stackable ? quantity.value : entry.remainingCount);
+      quantity.addEventListener('input', refreshPrice);
+      refreshPrice();
+      actions.append(priceLabel, button); row.appendChild(actions);
+      UI.tip(row, () => itemGearTip(it, { price: quote().price, priceLabel: 'Buyback price', hint: 'Repurchased items return to your inventory.' }));
+      list.appendChild(row);
+    });
+    body.appendChild(list);
+  },
+
+  canStoreBuyback(item) {
+    const c = G.char;
+    if (item?.type !== 'gem') return !!c?.bag?.some((slot) => !slot);
+    const signature = (gem) => {
+      if (!gem || gem.type !== 'gem' || gem.gem !== item.gem || gem.tier !== item.tier || !!gem.locked !== !!item.locked) return false;
+      const clean = (value) => { const copy = { ...value }; delete copy.count; delete copy.uid; return copy; };
+      return JSON.stringify(clean(gem)) === JSON.stringify(clean(item));
+    };
+    return !!c?.gemBag && (c.gemBag.some(signature) || c.gemBag.some((slot) => !slot));
+  },
+
+  storeBuybackItem(item) {
+    const c = G.char;
+    if (item.type !== 'gem') return addToBag(c, item);
+    if (!Array.isArray(c.gemBag)) return false;
+    const clean = (value) => { const copy = { ...value }; delete copy.count; delete copy.uid; return copy; };
+    const same = c.gemBag.find((gem) => gem?.type === 'gem' && gem.gem === item.gem && gem.tier === item.tier
+      && !!gem.locked === !!item.locked && JSON.stringify(clean(gem)) === JSON.stringify(clean(item)));
+    if (same) { same.count = (same.count || 1) + (item.count || 1); return true; }
+    const index = c.gemBag.findIndex((slot) => !slot);
+    if (index < 0) return false;
+    c.gemBag[index] = item;
+    return true;
+  },
+
+  repurchase(index, quantity = 1) {
+    this.syncBuybackZone();
+    const entries = this.buyback[this.active] || [], entry = entries[index], c = G.char;
+    const result = completeBuyback(entry, c, quantity, {
+      canStore: (item) => this.canStoreBuyback(item),
+      store: (item) => this.storeBuybackItem(item),
+    });
+    if (!result.ok) {
+      UI.log(result.reason === 'gold' ? 'Not enough gold to buy that item back.' : result.reason === 'capacity' ? 'Make room in your inventory first.' : 'That buyback is no longer available.', '#ff8080');
+      sfx('error'); UI.refresh(); return false;
+    }
+    if (entry.remainingCount <= 0) {
+      entries.splice(index, 1);
+      if (!entries.length) delete this.buyback[this.active];
+      if (this.buybackSel === index) this.buybackSel = null;
+    }
+    sfx('gold');
+    UI.log(`Bought back <span style="color:${itemColor(result.item)}">${escapeHtml(itemName(result.item))}</span> for ${fmtInt(result.price)} gold.`);
+    changed();
+    return true;
+  },
+
   buy(data, toIdx) {
     const c = G.char;
     const it = data.list[data.i];
@@ -184,6 +314,7 @@ export const Vendor = {
     const n = it.type === 'gem' ? 1 : 1;
     const price = sellPrice(itemSellValue(it) * n);
     const sellIt = () => {
+      const sold = it.type === 'gem' ? { ...it, count: 1 } : it;
       if (it.type === 'gem' && (it.count || 1) > 1) {
         it.count--;
       } else if (ref.where === 'gemBag') {
@@ -192,6 +323,7 @@ export const Vendor = {
         c.bag[ref.idx] = null;
       }
       c.gold += price;
+      this.recordSale(sold, price, 1);
       recordLegacyEvent('itemSold',{amount:it.type==='gem'?Math.max(1,Number(it.count)||1):1});
       sfx('gold');
       UI.log(`Sold ${escapeHtml(itemName(it))} for ${fmtInt(price)} gold.`, '#ffd34a');
@@ -217,7 +349,7 @@ export const Vendor = {
     UI.confirm('Sell all gear?', `Sell <b>${sold.length}</b> piece${sold.length > 1 ? 's' : ''} of gear for <span class="gold-text">${fmtInt(total)} gold</span>?<br>${kinds}` +
       `<br><span class="dim">Gems in your Gem Bag are kept${gems ? `; ${gems} socketed gem${gems > 1 ? 's go' : ' goes'} with ${gems > 1 ? 'their' : 'its'} gear` : ''}. Equipped gear and locked items are not sold.</span>`, () => {
       let n = 0, gold = 0;
-      for (const { it, i } of sold) if (c.bag[i] === it) { c.bag[i] = null; gold += price(it); n++; } // still where it was
+      for (const { it, i } of sold) if (c.bag[i] === it) { c.bag[i] = null; const proceeds = price(it); this.recordSale(it, proceeds); gold += proceeds; n++; } // still where it was
       c.gold += gold;
       if(n)recordLegacyEvent('itemSold',{amount:n});
       if (UI.selected && UI.selected.where === 'bag' && !c.bag[UI.selected.idx]) UI.selected = null;
@@ -239,7 +371,7 @@ export const Vendor = {
     const totalCount = sold.reduce((a, { it }) => a + (it.count || 1), 0);
     UI.confirm('Sell all gems?', `Sell <b>${totalCount}</b> gem${totalCount > 1 ? 's' : ''} (${sold.length} stack${sold.length > 1 ? 's' : ''}) for <span class="gold-text">${fmtInt(total)} gold</span>?<br><span class="dim">Locked gems are not sold.</span>`, () => {
       let n = 0, gold = 0;
-      for (const { it, i } of sold) if (c.gemBag[i] === it) { c.gemBag[i] = null; gold += price(it); n += (it.count || 1); }
+      for (const { it, i } of sold) if (c.gemBag[i] === it) { c.gemBag[i] = null; const proceeds = price(it); this.recordSale(it, proceeds, it.count || 1); gold += proceeds; n += (it.count || 1); }
       c.gold += gold;
       if(n)recordLegacyEvent('itemSold',{amount:n});
       if (UI.selected && UI.selected.where === 'gemBag' && !c.gemBag[UI.selected.idx]) UI.selected = null;
