@@ -53,6 +53,68 @@ test('Treasure Imp gem trails use reduced frequencies and per-encounter limits',
   expect(policy).toEqual({ jewelLimit:2, mysticLimit:1, mixedLimit:1, jewelInterval:[1.5,2.25], mysticInterval:[2.5,3.5], mixedGemChance:0.02, treasureLimit:0 });
 });
 
+test('Velscour becomes clickable and eligible for summoned creature attacks when phase one begins', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWVEL${Date.now().toString().slice(-5)}`);
+
+  await page.evaluate(async () => {
+    const { G, game } = window.VELSCOUR;
+    G.char.level = 70; G.char.depth = 60; G.godMode = true;
+    await game.finalBoss(60);
+  });
+  await page.waitForFunction(() => window.VELSCOUR.G.world?.velscour?.phase === 1, null, { timeout: 60_000 });
+  await page.waitForFunction(() => {
+    const boss = window.VELSCOUR.G.world?.boss;
+    return boss?.targetBox?.length === 4 || boss?.sbox?.length === 4;
+  }, null, { timeout: 20_000 });
+
+  const attackPoint = await page.evaluate(async () => {
+    const { G } = window.VELSCOUR;
+    const { SKILLS } = await import('./src/data/skills.js');
+    const melee = SKILLS['paladin.1.0'];
+    if (!melee || melee.kind !== 'melee') throw new Error('Paladin melee regression skill is unavailable');
+    G.char.skills[melee.id] = 1; G.char.bar[0] = melee.id;
+    G.player.recompute(); G.player.castLock = 0; G.player.cooldowns = {};
+    const boss = G.world.boss, box = boss.targetBox || boss.sbox;
+    const { pickPlayerTarget } = await import('./src/game/targeting.js');
+    const candidates = [];
+    for (let row = 0; row <= 8; row++) for (let col = 0; col <= 8; col++) {
+      const x = box[0] + (box[2] - box[0]) * (col + 0.5) / 9, y = box[1] + (box[3] - box[1]) * (row + 0.5) / 9;
+      if (document.elementFromPoint(x, y) === G.ctx.canvas && pickPlayerTarget(G.world.creatures, x, y) === boss) candidates.push({ x, y });
+    }
+    if (!candidates.length) throw new Error(`Velscour hitbox has no unobstructed clickable point: ${JSON.stringify({ box, minimap: document.querySelector('#minimap-wrap')?.getBoundingClientRect().toJSON() })}`);
+    return candidates[Math.floor(candidates.length / 2)];
+  });
+  await page.mouse.move(attackPoint.x, attackPoint.y);
+  await page.waitForFunction(() => window.VELSCOUR.G.hover === window.VELSCOUR.G.world?.boss, null, { timeout: 3_000 });
+  await page.mouse.click(attackPoint.x, attackPoint.y);
+  await page.waitForFunction(() => window.VELSCOUR.G.player.attackTarget?.target === window.VELSCOUR.G.world?.boss, null, { timeout: 5_000 });
+
+  const summonResult = await page.evaluate(async () => {
+    const { G } = window.VELSCOUR, w = G.world, p = G.player, boss = w.boss, fight = w.velscour;
+    const { Monster } = await import('./src/game/monster.js');
+    const { dist } = await import('./src/core/util.js');
+    const [x, y] = w.map.nudge(boss.x + 1.1, boss.y, 0.35);
+    const summon = new Monster({ x, y, team: 'player', owner: p, summon: true, ai: 'melee', targetable: true,
+      r: 0.3, dmg: 500, maxHp: 1000, hp: 1000, speed: 3, atk: { type: 'melee', cd: 1 }, atkCd: 1 });
+    w.add(summon);
+    const acquired = summon.pickFoe() === boss;
+    if (acquired) {
+      summon.cd = 0;
+      summon.aiMelee(1 / 60, boss, dist(summon.x, summon.y, boss.x, boss.y));
+      const queuedAttack = summon.action?.kind === 'melee' && summon.action.target === boss;
+      fight.bank = boss.maxHp * 0.02;
+      const hpBefore = boss.hp;
+      if (queuedAttack) summon.perform(summon.action);
+      return { acquired, queuedAttack, damaged: boss.hp < hpBefore, targetable: boss.targetable, includedInHostiles: w.hostiles('player', p.x, p.y, 30).includes(boss) };
+    }
+    return { acquired, queuedAttack: false, damaged: false, targetable: boss.targetable, includedInHostiles: w.hostiles('player', p.x, p.y, 30).includes(boss) };
+  });
+  expect(summonResult).toEqual({ acquired: true, queuedAttack: true, damaged: true, targetable: true, includedInHostiles: true });
+});
+
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { window.VELSCOUR_TEST_MENU = true; });

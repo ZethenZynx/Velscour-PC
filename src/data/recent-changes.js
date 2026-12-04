@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-03",
+    "title": "Restore Velscour boss targeting",
+    "summary": "Make Velscour targetable when his vulnerable phase begins, restore click and summon attack eligibility, and place his phase-one landing point in a clear area of the arena."
+  },
+  {
+    "date": "2026-12-03",
     "title": "Improve environment-specific frame-stutter diagnostics",
     "summary": "Unified Developer Mode reports now retain bounded per-environment p50/p90/p95/p99/p99.9 frame, update, render, and browser-gap distributions plus 16.67/33.33/50/100 ms counts. CPU utilization and GPU completion timings are explicitly marked unavailable when the browser cannot measure them; a Playwright workload samples town, Keep, and outdoor gameplay."
   },

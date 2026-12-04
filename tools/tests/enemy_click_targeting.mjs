@@ -39,7 +39,7 @@ const [controls, renderer, creature, happenings, slimeArt] = await Promise.all([
   'src/game/controls.js', 'src/game/render.js', 'src/game/creature.js', 'src/game/happenings.js', 'src/gfx/slimeart.js',
 ].map(path => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')));
 assert.match(controls, /pickPlayerTarget\(w\?\.creatures, sx, sy\)/, 'mouse hover uses the centralized hostile picker');
-assert.ok(controls.indexOf('else if (isPlayerTargetable(G.hover))') < controls.indexOf('else if (it && !shift)'), 'a directly hovered hostile takes priority over overlapping scenery');
+assert.ok(controls.indexOf('else if (isPlayerTargetable(G.hover))') < controls.indexOf("else if (it) { this.mode = 'interact'; p.attackTarget = null; p.interact = it; }"), 'a directly hovered hostile takes priority over overlapping scenery');
 assert.match(renderer, /setCreatureTargetBounds\(o, \[x0, y0, x1, y1\], anchor\)/, 'rendering projects actual custom sprite bounds into the hit box');
 assert.match(creature, /lastTargetBounds = transformedSpriteBounds/, 'custom art and animated creature renderers publish their visible bounds');
 assert.match(happenings, /m\.artFrame\s*=\s*\(\)\s*=>/, 'event Treasure Imp variants use custom rendered art covered by the shared hit-box path');

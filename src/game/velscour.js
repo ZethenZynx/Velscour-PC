@@ -39,7 +39,7 @@ export const PACE = 1 / 220;      // the most of his life he can lose a second (
 export const ENRAGE_T = 15 * 60;  // he executes the hero after fifteen minutes (slow builds: geared rangers took 9-12)
 const C = { x: 22, y: 17.5, rx: 16, ry: 13.5 }; // the arena ellipse
 // his throne (gfx/velscourthrone.js, tiles 21-22 x 10-11): where he sits, how high the seat is, where he lands
-const SEAT = [22.95, 12.2], SEAT_Z = 74, FRONT = [22.5, 15];
+const SEAT = [22.95, 12.2], SEAT_Z = 74, FRONT = [17.5, 17.5]; // west of the dais and clear of fixed HUD panels at arena entry
 const SEALS = [[22, 6.5, 'North'], [35, 17.5, 'East'], [22, 28.5, 'South'], [9, 17.5, 'West']];
 const OBELISKS = [[12, 10], [32, 10], [12, 24], [32, 24]];
 const LANTERNS = [[13.5, 20], [30.5, 20]];
@@ -184,7 +184,10 @@ class VelscourFight {
   begin() {
     const m = this.m, w = this.world;
     this.stand();
-    this.phase = 1; this.t = 0; m.awake = true;
+    // setupVelscour leaves him untargetable while seated. Once the encounter
+    // starts, phase one is vulnerable: restore eligibility for pointer target
+    // selection, hostile queries, summon AI, and combat damage together.
+    this.phase = 1; this.t = 0; m.awake = true; m.targetable = true; m.invuln = 0; m.hiddenT = 0; m.alpha = 1;
     this.lastHp = m.hp;
     m.patterns = ['slam', 'charge', 'volley', 'meteor'];
     m.patternQ = [];

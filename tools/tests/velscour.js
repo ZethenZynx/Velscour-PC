@@ -43,7 +43,7 @@ const noauto = process.argv.includes('noauto');
   const ph = () => page.evaluate(() => { const V = window.VELSCOUR.G.world.velscour, m = V.m; return { phase: V.phase, hp: +(m.hp / m.maxHp).toFixed(3), invuln: m.invuln > 0, targetable: m.targetable !== false, label: V.label(), parts: V.parts.filter((c) => !c.dead).map((c) => c.vk), sealed: V.gateTiles.length, dark: V.world.darkK }; });
   const dmg = (frac) => page.evaluate((frac) => { const V = window.VELSCOUR.G.world.velscour, m = V.m; m.hp = Math.max(1, m.hp - m.maxHp * frac); V.lastHp = m.hp; }, frac);
   let s = await ph();
-  check(s.phase === 1 && s.sealed > 0, `phase 1 begins and the arena seals (${s.label})`);
+  check(s.phase === 1 && s.sealed > 0 && s.targetable && !s.invuln, `phase 1 begins vulnerable and targetable, and the arena seals (${s.label})`);
   await shot('velscour_p1');
   // the damage cap: a huge hit only takes a few seconds' worth
   await page.evaluate(async () => { const { hit } = await import('/src/game/combat.js'); const w = window.VELSCOUR.G.world, V = w.velscour, m = V.m; V.bank = 0; hit(w.player, m, m.maxHp * 0.15, 'phys', { force: true }); });
