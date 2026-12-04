@@ -338,8 +338,8 @@ export class Player extends Creature {
     if (allocationSignature !== this._multiplicityAllocationSignature) {
       this._multiplicityAllocationSignature = allocationSignature;
       for (const { augment, skill, reason } of allocation.assignments) recordDeveloperDiagnosticEvent('equipment-affix-multiplicity-allocation', {
-        classId: this.classId, affixSource: augment.sourceKey || null, scope: augment.all ? 'all' : augment.sk ? 'skill' : 'kind',
-        scopeTarget: augment.all ? null : augment.sk || augment.kind || null, summonSkillId: skill?.id || null,
+        classId: this.classId, affixSource: augment.sourceKey || null, scope: 'skill',
+        scopeTarget: augment.sk || null, summonSkillId: skill?.id || null,
         summonType: skill?.m?.sum || null, addedCapacity: skill ? 1 : 0, reason,
       }, skill ? 'info' : 'debug');
     }
@@ -364,7 +364,10 @@ export class Player extends Creature {
     for (const x of this.augs) if (augHits(x, sk)) {
       if (x.id === 'multiply' && sk.capabilities?.summoning
         && !this.multiplicityAssignments?.some((entry) => entry.augment.sourceKey === x.sourceKey && entry.skill?.id === sk.id)) continue;
-      a = a || {}; a[x.id] = (a[x.id] || 0) + x.pow;
+      a = a || {};
+      // Multiplicity is a fixed +1 for each equipped affix, independent of
+      // item level or stored legacy power values.
+      a[x.id] = (a[x.id] || 0) + (x.id === 'multiply' ? 1 : x.pow);
     }
     this.augCache.set(sk.id, a);
     return a;
@@ -376,7 +379,7 @@ export class Player extends Creature {
     let damage = 0, size = 0;
     const itemLevels = [];
     for (const augment of this.augs || []) {
-      const matches = sk ? augHits(augment, sk) : (augment.all || augment.kind === 'summon');
+      const matches = !!sk && augHits(augment, sk);
       if (augment.id !== 'colossus' || !matches) continue;
       damage += colossusDamagePercent(augment.itemLevel);
       size += colossusSizePercent(augment.pow);

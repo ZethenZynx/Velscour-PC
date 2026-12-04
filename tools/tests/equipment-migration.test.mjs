@@ -18,6 +18,8 @@ const { newCharData, migrate } = await import('../../src/game/save.js');
 const { ARMORS, rollItem, makeGem, baseArmorAt, powerLevel } = await import('../../src/data/items.js');
 const { equipmentSocketCapacity } = await import('../../src/data/equipment-progression.js');
 const { resetReliquaryCache, reliquary } = await import('../../src/game/reliquary.js');
+const { augmentSkillEligible } = await import('../../src/data/rings.js');
+const { SKILLS } = await import('../../src/data/skills.js');
 
 test('legacy legendary powers become one-time trinkets with verified backup and protected overflow', () => {
   const hero = newCharData('ranger', 'Migration Test');
@@ -264,4 +266,32 @@ test('account progression migration rolls back a failed save and recovers overfl
   const once=JSON.stringify(hero.equipmentRecovery);
   migrate(hero);
   assert.equal(JSON.stringify(hero.equipmentRecovery),once,'retry after successful commit never duplicates recovered gems');
+});
+
+test('legacy broad jewelry augments migrate once to eligible named skills and fixed Multiplicity', () => {
+  data.clear(); resetReliquaryCache();
+  const hero = newCharData('ranger', 'Skill Augment Migration');
+  const ring = rollItem(90, { slot:'ring', equipmentTier:4 });
+  const gem = makeGem('ruby', 2);
+  ring.uid = 'skill-augment-migration-ring'; ring.sockets = 1; ring.gems = [gem];
+  ring.aug = [{ id:'multiply', all:true, pow:77 }];
+  hero.equip.ring1 = ring;
+  const legacyEcho = rollItem(90, { slot:'ring', equipmentTier:4 });
+  legacyEcho.aug = [{ id:'echo', kind:'summon', pow:2 }];
+  hero.bag[0] = legacyEcho;
+
+  migrate(hero);
+  assert.equal(ring.aug.length, 1);
+  assert.equal(ring.aug[0].id, 'multiply');
+  assert.equal(ring.aug[0].pow, 1, 'legacy Multiplicity values are reset to the fixed +1');
+  assert.ok(ring.aug[0].sk && !ring.aug[0].all && !ring.aug[0].kind, 'legacy broad scope becomes one named skill');
+  assert.equal(augmentSkillEligible('multiply', SKILLS[ring.aug[0].sk]), true, 'migrated Multiplicity target supports the effect');
+  assert.equal(ring.uid, 'skill-augment-migration-ring');
+  assert.equal(ring.sockets, 1); assert.deepEqual(ring.gems, [gem], 'migration preserves sockets and gems');
+  assert.equal(legacyEcho.aug[0].id, 'echo');
+  assert.ok(legacyEcho.aug[0].sk && !legacyEcho.aug[0].all && !legacyEcho.aug[0].kind, 'legacy Echo scope becomes a named ability');
+  assert.equal(augmentSkillEligible('echo', SKILLS[legacyEcho.aug[0].sk]), true, 'Echo migration rejects summoning abilities');
+  const savedAugments = JSON.stringify([ring.aug, legacyEcho.aug]);
+  migrate(hero);
+  assert.equal(JSON.stringify([ring.aug, legacyEcho.aug]), savedAugments, 'reloading an already-migrated save does not reroll or restack modifiers');
 });

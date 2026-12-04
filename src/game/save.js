@@ -3,7 +3,7 @@ import { CLASSES } from '../data/classes.js';
 import { chooseDungeonAffix, normalizeDungeonAffixIds } from '../data/dungeonaffixes.js';
 import { MAX_LEVEL, MAX_DEPTH, FINAL_DEPTH, weaponRef } from '../data/depth.js';
 import { rollItem, makeGem, WEAPONS, OFFHANDS, ARMORS, MATERIALS, EQUIPMENT_TIERS, SLOTS, EQUIPMENT_TIER_5, TRINKET_ART_THEME, equipmentTierOf, AFFIX_BY_STAT, affixValue, powerLevel, baseArmorAt, tierOf, itemReqStat, charEffectiveStat, armsReason, augTarget, affixScale, flatDmgValue, FLAT_DMG_K, LINE_MULT, PERK_MULT, rollLegendaryPower, LEGENDARY, GEMS } from '../data/items.js';
-import { SCOPE_MUL, augPower, augmentable, AUGMENTS, rollAugments } from '../data/rings.js';
+import { SCOPE_MUL, augPower, augmentSkillEligible, AUGMENTS, rollAugments } from '../data/rings.js';
 import { EQUIPMENT_PROGRESSION_VERSION, PREVIOUS_POWER_BONUS, equipmentProfile, equipmentSocketCapacity } from '../data/equipment-progression.js';
 import { glyphOf, COVENANT_BY_ID } from '../data/relics.js';
 import { SKILLS, CLASS_SKILLS, MAX_SKILL_LEVEL } from '../data/skills.js';
@@ -490,6 +490,7 @@ function migrateLegacyGearItem(it) {
   if (it.slot === 'ring' && Array.isArray(it.aug)) {
     for (const a of it.aug) {
       if (!a) continue;
+      if (a.id === 'multiply') { a.pow = 1; continue; }
       const scope = a.sk ? SCOPE_MUL.skill : a.kind ? SCOPE_MUL.kind : SCOPE_MUL.all;
       const maxPow = Math.round(augPower(pl) * scope * 1.15 * 100) / 100;
       if (a.pow > maxPow) a.pow = maxPow;
@@ -570,6 +571,75 @@ function eachGear(o, fn, depth = 0) {
   if (!o || typeof o !== 'object' || depth > 6) return;
   if (o.type === 'gear') fn(o);
   for (const k in o) if (o[k] && typeof o[k] === 'object') eachGear(o[k], fn, depth + 1);
+}
+
+function normalizeSkillAugment(item, classId) {
+  if (!Array.isArray(item?.aug) || !item.aug.length) return false;
+  if (item.slot !== 'ring' && item.slot !== 'necklace') { item.aug = []; return true; }
+  const prior = item.aug[0], id = prior?.id;
+  if (!AUGMENTS[id]) { item.aug = []; return true; }
+  const classSkills = CLASS_SKILLS[classId] || Object.values(CLASS_SKILLS).flat();
+  const valid = (skill) => augmentSkillEligible(id, skill);
+  let skill = SKILLS[prior.sk];
+  const broadScope = !prior.sk;
+  if (!valid(skill)) skill = null;
+  if (!skill) {
+    let candidates = classSkills.filter(valid);
+    if (prior.kind) {
+      const matchingKind = candidates.filter((candidate) => candidate.kind === prior.kind);
+      if (matchingKind.length) candidates = matchingKind;
+    }
+    candidates.sort((a, b) => a.id.localeCompare(b.id));
+    if (!candidates.length) { item.aug = []; return true; }
+    const seed = String(item.uid || `${item.slot}:${item.base || item.baseName || ''}:${id}`);
+    let hash = 2166136261;
+    for (let i = 0; i < seed.length; i++) hash = Math.imul(hash ^ seed.charCodeAt(i), 16777619);
+    skill = candidates[(hash >>> 0) % candidates.length];
+  }
+  const power = id === 'multiply' ? 1 : Math.max(0.1, Number(prior.pow) || 1)
+    * (broadScope ? SCOPE_MUL.skill / (prior.kind ? SCOPE_MUL.kind : SCOPE_MUL.all) : 1);
+  const normalized = { id, sk: skill.id, pow: Math.round(power * 100) / 100 };
+  const changed = prior.sk !== normalized.sk || prior.kind !== undefined || prior.all !== undefined || prior.pow !== normalized.pow || item.aug.length !== 1;
+  item.aug = [normalized];
+  if (changed && (item.slot === 'ring' || item.slot === 'necklace') && item.rname && !item.uname) {
+    item.rname = `${AUGMENTS[id].word} ${item.baseName} of ${augTarget(normalized)}`;
+  }
+  return changed;
+}
+
+function migrateCharacterSkillAugments(character) {
+  if (character.skillSpecificEquipmentAugmentsV1) return 0;
+  let changed = 0;
+  eachGear(character, (item) => { if (normalizeSkillAugment(item, character.classId || item.artCls || null)) changed++; });
+  character.skillSpecificEquipmentAugmentsV1 = 1;
+  return changed;
+}
+
+function migrateReliquarySkillAugments(character) {
+  const vault = reliquary();
+  if (vault.skillSpecificEquipmentAugmentsV1) return 0;
+  let raw;
+  try { raw = localStorage.getItem('velscour_reliquary_v1'); } catch { return 0; }
+  const backupKey = 'velscour_equipment_skill_augments_backup_v1';
+  let working;
+  try {
+    if (raw) {
+      const backup = { version: 1, raw };
+      localStorage.setItem(backupKey, JSON.stringify(backup));
+      if (JSON.parse(localStorage.getItem(backupKey) || 'null')?.raw !== raw) return 0;
+    }
+    working = JSON.parse(JSON.stringify(vault.tabs || []));
+  } catch { return 0; }
+  let changed = 0;
+  eachGear(working, (item) => { if (normalizeSkillAugment(item, item.classId || item.artCls || character.classId || null)) changed++; });
+  const original = vault.tabs;
+  vault.tabs = working;
+  vault.skillSpecificEquipmentAugmentsV1 = 1;
+  if (!saveReliquary()) { vault.tabs = original; delete vault.skillSpecificEquipmentAugmentsV1; return 0; }
+  let written;
+  try { written = JSON.parse(localStorage.getItem('velscour_reliquary_v1') || 'null'); } catch { written = null; }
+  if (written?.skillSpecificEquipmentAugmentsV1 !== 1) { vault.tabs = original; delete vault.skillSpecificEquipmentAugmentsV1; return 0; }
+  return changed;
 }
 
 function stableEquipmentArtId(item, fallbackClass = 'universal') {
@@ -716,7 +786,7 @@ function rescaleExistingPowerProperties(item, tier, summary) {
   for (const line of item.affixes || []) rescale(line);
   for (const line of item.enchant || []) rescale(line);
   for (const augment of item.aug || []) {
-    if (!augment || !Number.isFinite(Number(augment.pow))) continue;
+    if (!augment || augment.id === 'multiply' || !Number.isFinite(Number(augment.pow))) continue;
     const scope = augment.sk ? SCOPE_MUL.skill : augment.kind ? SCOPE_MUL.kind : SCOPE_MUL.all;
     const roll = Number(augment.pow) / Math.max(0.0001, augPower(oldPl) * scope);
     const power = Math.round(augPower(newPl) * scope * roll * 100) / 100;
@@ -794,13 +864,13 @@ function normalizeOrdinaryEquipment(item, character, summary, { rescaleFromPrevi
   }
 
   if (item.slot === 'ring' || item.slot === 'necklace') {
-    const validAug = (item.aug || []).find((entry) => entry && AUGMENTS[entry.id]
-      && (!entry.sk || (SKILLS[entry.sk] && augmentable(SKILLS[entry.sk]))));
+    const validAug = (item.aug || []).find((entry) => entry && AUGMENTS[entry.id] && entry.sk && SKILLS[entry.sk] && augmentSkillEligible(entry.id, SKILLS[entry.sk]));
     if (!validAug) {
       item.aug = rollAugments(tier, pl, character?.classId || item.artCls || null, character?.skills || {});
       changed = true;
     } else {
       item.aug = [validAug];
+      if (validAug.id === 'multiply' && validAug.pow !== 1) { validAug.pow = 1; changed = true; }
       if (augmentsBefore > 1) { summary.removedProperties += augmentsBefore - 1; changed = true; }
     }
   } else if (item.aug?.length) { summary.removedProperties += item.aug.length; item.aug = []; changed = true; }
@@ -1285,6 +1355,8 @@ export function migrate(c) {
   const canMigrateEquipmentIdentity = c.equipmentIdentityMigrationV1 || backupEquipmentIdentityMigration(c);
   const canMigrateEquipmentOverhaul = backupEquipmentIdentityMigration(c);
   const accountEquipmentMigration = migrateReliquaryEquipmentArtwork(c);
+  migrateCharacterSkillAugments(c);
+  migrateReliquarySkillAugments(c);
   const accountProgressionMigration = migrateReliquaryEquipmentProgression(c);
   const accountSocketMigration = migrateReliquarySocketCapacity(c);
   const accountCovenantMigration = migrateReliquaryCovenantStats(c);
@@ -1731,6 +1803,7 @@ export function migrate(c) {
       acknowledged:false,
     };
   }
+  migrateCharacterSkillAugments(c);
   migrateClassWeaponEquipment(c);
   // Existing Covenant item properties retain their own one-time compatibility migration above.
   // Migrate legacy gems from c.bag into c.gemBag (or overflow into c.jewelBox)
@@ -1776,7 +1849,7 @@ export function migrate(c) {
         const targetCls = CLASS_SKILLS[parts[0]] ? parts[0] : c.classId;
         const targetTree = Number(parts[1]) || 0;
         const oldIdx = Number(parts[2]) || 0;
-        const allPool = (CLASS_SKILLS[targetCls] || []).filter(augmentable);
+        const allPool = (CLASS_SKILLS[targetCls] || []).filter((skill) => augmentSkillEligible(a.id, skill));
         const treePool = allPool.filter((s) => s.tree === targetTree);
         const pool = treePool.length ? treePool : allPool;
         if (pool.length) {

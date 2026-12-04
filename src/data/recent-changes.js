@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-04",
+    "title": "Target jewelry augments to individual skills",
+    "summary": "Ring and necklace augments now name one compatible ability. Multiplicity grants a fixed +1 per affix, Echo excludes summons and pets, and existing broad jewelry augments migrate once without changing unrelated item properties."
+  },
+  {
+    "date": "2026-12-04",
     "title": "Rebalance base armor across equipment tiers",
     "summary": "Armor now scales independently with item level and equipment tier across all armor slots. Tier progression remains meaningful after item level 100, while low-level high-tier armor no longer gains inflated virtual levels; existing character and Reliquary armor is migrated once with verified backups."
   },

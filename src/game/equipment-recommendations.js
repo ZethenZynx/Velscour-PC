@@ -296,16 +296,6 @@ function skillSynergy(character, item) {
       targets.add(id);
       modifierStrength += strength;
     }
-    // Kind-scoped ring augments directly change the behavior of learned skills
-    // of that kind, so they are skill synergies too. Generic all-skill augments
-    // remain excluded because they are not targeted at the character's skills.
-    if (!id && augment?.kind) {
-      let matched = 0;
-      for (const [skillId, skill] of Object.entries(SKILLS)) {
-        if (skill.classId === character.classId && skill.kind === augment.kind && Number(learned[skillId]) > 0) { targets.add(skillId); matched++; }
-      }
-      modifierStrength += strength * matched;
-    }
   }
   if (!targets.size) return null;
   const activeCount = [...targets].filter((id) => assigned.has(id)).length;

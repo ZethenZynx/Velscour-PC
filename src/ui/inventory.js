@@ -11,8 +11,7 @@ import {
   itemReqStat, charEffectiveStat, canEquipItem, armsReason, BASE_REQ_STAT, STAT_NAMES, equipmentTierOf,
   equipmentClassIds, itemArmor, newUid, socketCapacityOf, LEGENDARY, legendaryDesc, augTarget, powerLevel, RING_SLOTS,
 } from '../data/items.js';
-import { AUGMENTS } from '../data/rings.js';
-import { colossusDamagePercent } from '../data/skill-capabilities.mjs';
+import { AUGMENTS, describeAugment } from '../data/rings.js';
 import { buildEquipmentStatReport } from '../game/statbreakdown.mjs';
 import { CLASSES, ATTRS } from '../data/classes.js';
 import { allocateAttrs } from '../game/attrs.js';
@@ -936,7 +935,7 @@ function statsBlock() {
     if (gemNames.length) lines.push(`Sockets: ${gemNames.join(', ')}`);
     const glyph = (breakdown.audit.itemPowers || []).find((power) => power.slot === slot);
     if (glyph && POWERS[glyph.power]) lines.push(`${glyph.glyph || 'Item power'}: ${powerText(POWERS[glyph.power], powerLevel(glyph.ilvl, 5))}`);
-    for (const augment of item.augments || []) { const def = AUGMENTS[augment.id]; if (def) lines.push(`${def.name} (${augTarget(augment)}): ${def.desc(augment.pow || 1)}`); }
+    for (const augment of item.aug || item.augments || []) { const def = AUGMENTS[augment.id]; if (def) lines.push(`${def.name} (${augTarget(augment)}): ${describeAugment(augment, { itemLevel: equipped?.ilvl })}`); }
     if (item.legendary) lines.push(legendaryDesc(c.equip[slot]));
     return lines;
   };
@@ -1053,7 +1052,7 @@ function statsBlock() {
   for (const control of [search, filterOver, filterCapped, hideZero]) control.addEventListener(control === search ? 'input' : 'change', renderResults);
   renderResults();
   const itemPowers = breakdown.audit.itemPowers || [];
-  const powerItems = Object.entries(breakdown.audit.bySlot || {}).filter(([slot, item]) => item.legendary || (item.augments || []).length || itemPowers.some((power) => power.slot === slot));
+  const powerItems = Object.entries(breakdown.audit.bySlot || {}).filter(([slot, item]) => item.legendary || (item.aug || item.augments || []).length || itemPowers.some((power) => power.slot === slot));
   const setPowers = breakdown.audit.setSources || [];
   let powers = null;
   if (powerItems.length || setPowers.length) {
@@ -1065,18 +1064,10 @@ function statsBlock() {
       if (equipped?.legendary) descriptions.push(legendaryDesc(equipped));
       const glyphPower = itemPowers.find((power) => power.slot === slot);
       if (glyphPower && POWERS[glyphPower.power]) descriptions.push(`${glyphPower.glyph}: ${powerText(POWERS[glyphPower.power], powerLevel(glyphPower.ilvl, 5))}`);
-      for (const aug of item.augments || []) {
+      for (const aug of item.aug || item.augments || []) {
         const A = AUGMENTS[aug.id];
         if (A) {
-          let text = A.desc(aug.pow || 1);
-          if (aug.id === 'colossus') {
-            const itemLevel = Math.max(1, Number(aug.itemLevel) || 1), damage = colossusDamagePercent(itemLevel) * 100;
-            text += ` iLvl ${itemLevel} contributes ${damage.toFixed(1)}% summon damage; combined cap 25%.`;
-          }
-          if (aug.id === 'multiply') {
-            const target = G.player?.summonTargetForAugment?.(aug);
-            text += target ? ` Allocated to ${target} only (+1 capacity).` : ' Allocated to one learned, bounded summon ability.';
-          }
+          let text = describeAugment(aug, { itemLevel: aug.itemLevel || equipped?.ilvl });
           descriptions.push(`${A.name} (${augTarget(aug)}): ${text}`);
         }
       }

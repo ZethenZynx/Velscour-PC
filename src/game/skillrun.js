@@ -550,10 +550,9 @@ export function castSkill(p, sk, L, tx, ty, opts = {}) {
 function withMore(sk, extra) {
   const m = { ...sk.m };
   if (sk.kind === 'rain') m.n = (m.n || 12) + extra * 4;
-  else if (sk.kind === 'chain') m.n = (m.n || 4) + extra * 2;
+  else if (sk.kind === 'chain') m.n = (m.n || 4) + extra;
   else if (sk.kind === 'orbit') m.n = (m.n || 3) + extra;
   else if (['proj', 'strike', 'nova', 'cyclone', 'fissure', 'trap', 'summon', 'melee', 'corpse', 'dash'].includes(sk.kind) || m.n) m.n = (m.n || 1) + extra;
-  if (m.max) m.max += extra;
   const updated = { ...sk, m };
   if (sk.kind === 'proj') {
     const previous = sk.projectilePattern || { baseCount: Math.max(1, Math.floor(sk.m.n || 1)), bonusCount: 0 };

@@ -117,17 +117,19 @@ test('higher-tier eligible skill synergy takes priority over lower-tier synergy 
   assert.notEqual(result.get(2)?.type, 'blue', 'unrelated gear remains ineligible');
 });
 
-test('skill synergy requires a learned skill belonging to the current class', () => {
+test('skill synergy requires one named learned skill belonging to the current class', () => {
   const c = character();
   const skillId = Object.keys(SKILLS).find((id) => SKILLS[id].classId !== c.classId);
   c.bag = [gear('ring', 30, 0, { aug: [{ id: 'ignite', sk: skillId, pow: 1 }] })];
   assert.equal(inventoryEquipmentRecommendations(c).size, 0);
   c.bag[0].aug[0].sk = 'paladin.0.0';
   assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'blue');
-  c.bag[0] = gear('ring', 30, 0, { aug: [{ id: 'storm', kind: SKILLS['paladin.0.0'].kind, pow: 1 }] });
-  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'blue', 'kind-scoped augment directly improves learned matching skills');
+  c.bag[0] = gear('ring', 30, 0, { aug: [{ id: 'storm', sk: 'paladin.0.0', pow: 1 }] });
+  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'blue', 'a named augment directly improves its learned ability');
+  c.bag[0].aug = [{ id: 'storm', kind: SKILLS['paladin.0.0'].kind, pow: 1 }];
+  assert.notEqual(inventoryEquipmentRecommendations(c).get(0)?.type, 'blue', 'legacy kind-scoped augments do not imply whole-category synergy');
   c.bag[0].aug = [{ id: 'storm', all: true, pow: 1 }];
-  assert.equal(inventoryEquipmentRecommendations(c).size, 0, 'generic all-skill augments are not a targeted synergy');
+  assert.notEqual(inventoryEquipmentRecommendations(c).get(0)?.type, 'blue', 'generic all-skill augments are not a targeted synergy');
 });
 
 test('class restrictions and item requirements are respected; disabled recommendations return none', () => {

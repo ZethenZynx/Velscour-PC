@@ -1,10 +1,8 @@
-// Rings and their skill augments. A hero wears up to four rings (ring1-4). Every ring carries exactly one
-// augments; each augment changes how a skill behaves (burning hammers, lightning-tethered orbits, chain lightning,
-// meteors on hit, extra projectiles...) for one skill, a kind of skill, or (weaker) every skill. The runtime is
-// game/augments.js; a skill's hits carry its augments in o.aug (skillrun.castSkill), summons inherit them.
+// Rings and their skill augments. Each jewelry augment names one ability; the
+// ability's own hits carry it through game/augments.js.
 import { pick, chance, rand } from '../core/util.js';
-import { CLASS_SKILLS } from './skills.js';
-import { colossusDamagePercent, colossusSizePercent, skillCapabilities } from './skill-capabilities.mjs';
+import { CLASS_SKILLS, SKILLS } from './skills.js';
+import { colossusDamagePercent, colossusSizePercent, isEchoCompatible, isMultiplicityCompatible, skillCapabilities } from './skill-capabilities.mjs';
 
 const pc = (v) => `${Math.round(v * 100)}%`;
 
@@ -22,22 +20,26 @@ export const AUGMENTS = {
   rift: { name: 'Void Rift', el: 'shadow', word: 'Hollow', desc: (p) => `${pc(Math.min(0.4, 0.1 * p))} chance on hit to tear open a void rift for 2.6s that drags enemies in and shreds those at its heart for ${pc(0.3 * p)} of the hit 3x a second (~${pc(2.7 * p)} in all).`, hit: (p) => [0.3 * p, 'a pulse, 3 a second for 2.6 s'] },
   blood: { name: 'Blood Pact', el: 'blood', word: 'Sanguine', desc: (p) => `Hits make enemies bleed for ${pc(0.25 * p)} of the hit a second for 3s, and heal you for ${(2 * p).toFixed(1)}% of the damage dealt.`, hit: (p) => [0.25 * p, 'of bleeding a second, 3 s'] },
   shatter: { name: 'Shrapnel', el: 'phys', word: 'Splintering', desc: (p) => `${pc(Math.min(0.6, 0.2 * p))} chance on hit to burst into ${4 + Math.round(p)} shards for ${pc(0.35 * p)} of the hit each.`, hit: (p) => [0.35 * p, 'a shard'] },
-  multiply: { name: 'Multiplicity', el: 'arcane', word: 'Manifold', desc: (p, context = {}) => {
-    const pattern = `Adds +${multN(p)} to matching non-summon ability effect patterns.`;
-    const capacity = context.summonTarget ? `Adds +1 maximum capacity to ${context.summonTarget}.` : 'If its scope matches a learned, bounded summon ability, it adds +1 maximum capacity there.';
-    return `${pattern} ${capacity} Each affix selects one summon ability; stacked affixes add one slot each.`;
+  multiply: { name: 'Multiplicity', el: 'arcane', word: 'Manifold', desc: (_p, context = {}) => {
+    const skill = context.skill;
+    if (skill?.capabilities?.summoning) return `+1 ${skill.name} maximum.`;
+    if (skill?.kind === 'rain') return '+1 volley.';
+    if (skill?.kind === 'chain') return '+1 chain repeat.';
+    if (skill?.kind === 'orbit') return '+1 orbiting weapon.';
+    return `+1 ${skill?.kind === 'proj' ? 'projectile' : 'effect'}${skill?.kind === 'proj' ? '' : ' count'}.`;
   } },
   colossus: { name: 'Colossus', el: 'arcane', word: 'Colossal', desc: (p, itemLevel = null) => {
     const size = colossusSizePercent(p), damage = itemLevel == null ? null : colossusDamagePercent(itemLevel);
     return `+${pc(0.35 * p)} area/effect size. Summons from this item grow ${pc(size)}; summon damage gains ${damage == null ? '2.1%–14% based on this item’s level' : pc(damage)}. Combined Colossus summon damage caps at 25%.`;
   } },
   haste: { name: 'Quickening', el: 'cold', word: 'Quickened', desc: (p) => `${pc(Math.min(0.6, 0.25 * p))} lower mana cost and cooldown.` },
-  echo: { name: 'Echo', el: 'arcane', word: 'Echoing', desc: (p) => `${pc(Math.min(0.6, 0.2 * p))} chance to cast a compatible skill a second time for free. Movement, summon, and buff abilities are excluded.` },
+  echo: { name: 'Echo', el: 'arcane', word: 'Echoing', desc: (p) => `${pc(Math.min(0.6, 0.2 * p))} chance to cast twice for free.` },
 };
 export const AUG_IDS = Object.keys(AUGMENTS);
-export const multN = (p) => Math.max(1, Math.round(p * 1.2));
+// Multiplicity is a count of affixes, never a power-level-derived value.
+export const multN = (affixCount) => Math.max(0, Math.floor(Number(affixCount) || 0));
 
-/** What an augment may target: one skill, a kind of skill, or every skill. */
+/** Legacy scope weights are retained only for save migration/rescaling. */
 export const SCOPE_MUL = { skill: 1.6, kind: 1.0, all: 0.6 };
 /** An augment's power by the ring's power level (item level + rarity worth, data/items.js powerLevel). */
 export const augPower = (pl) => 0.6 + pl * 0.008;
@@ -55,33 +57,43 @@ export function augmentable(sk) {
   return !!sk && (capabilities.damage || capabilities.summoning || (capabilities.buff && !!sk.m?.pulse));
 }
 
-/**
- * Roll the single augment of new jewelry at power level pl. learned: the hero's skills {id: points} (jewelry favours skills in
- * use). Mythic rings split their power between two augments.
- */
-export function rollAugments(rarity, pl, classId, learned = {}) {
-  const n = 1;
-  const pool = (CLASS_SKILLS[classId] || []).filter(augmentable);
-  const used = new Set(), out = [];
-  for (let i = 0; i < n; i++) {
-    let id = pick(AUG_IDS);
-    for (let g = 0; g < 6 && used.has(id); g++) id = pick(AUG_IDS);
-    used.add(id);
-    const r = Math.random();
-    let a;
-    if (r < 0.58 && pool.length) {
-      const mine = pool.filter((s) => learned[s.id]);
-      const sk = mine.length && chance(0.7) ? pick(mine) : pick(pool);
-      a = { id, sk: sk.id };
-    } else if (r < 0.88 && pool.length) {
-      a = { id, kind: pick(pool).kind };
-    } else a = { id, all: true };
-    const scope = a.sk ? 'skill' : a.kind ? 'kind' : 'all';
-    a.pow = Math.round(augPower(pl) * SCOPE_MUL[scope] * rand(0.9, 1.1) * 100) / 100;
-    out.push(a);
-  }
-  return out;
+export function augmentSkillEligible(id, skill) {
+  if (!augmentable(skill)) return false;
+  if (id === 'multiply') return isMultiplicityCompatible(skill);
+  if (id === 'echo') return isEchoCompatible(skill);
+  if (id === 'colossus') return !!skillCapabilities(skill).summoning;
+  return true;
 }
 
-/** Does augment a apply to skill sk? */
-export const augHits = (a, sk) => a.all || (a.sk ? a.sk === sk.id : a.kind === sk.kind);
+/** Concise effect text names the one ability modified by this jewelry augment. */
+export function describeAugment(augment, context = {}) {
+  const def = AUGMENTS[augment?.id], skill = SKILLS[augment?.sk];
+  if (!def) return '';
+  if (augment.id === 'colossus' && skill) {
+    const damage = context.itemLevel ? `${pc(colossusDamagePercent(context.itemLevel))} summon damage` : 'summon damage based on item level';
+    return `${skill.name}: +${pc(colossusSizePercent(augment.pow))} summon size and ${damage}; combined damage bonus caps at 25%.`;
+  }
+  const text = def.desc(augment.pow || 1, augment.id === 'multiply' ? { skill } : undefined);
+  return skill ? `${skill.name}: ${text}` : text;
+}
+
+/**
+ * Roll one jewelry augment at power level pl. Learned skills in use receive a
+ * modest preference when selecting its named ability.
+ */
+export function rollAugments(rarity, pl, classId, learned = {}) {
+  const pool = (CLASS_SKILLS[classId] || []).filter(augmentable);
+  const available = AUG_IDS.filter((id) => pool.some((skill) => augmentSkillEligible(id, skill)));
+  if (!available.length || !pool.length) return [];
+  const id = pick(available), eligible = pool.filter((skill) => augmentSkillEligible(id, skill));
+  const learnedEligible = eligible.filter((skill) => learned[skill.id]);
+  const skill = learnedEligible.length && chance(0.7) ? pick(learnedEligible) : pick(eligible);
+  const augment = { id, sk: skill.id };
+  // Multiplicity contributes one count per affix; other effects retain their
+  // existing power scaling, now without weaker kind/all-skill scope penalties.
+  augment.pow = id === 'multiply' ? 1 : Math.round(augPower(pl) * SCOPE_MUL.skill * rand(0.9, 1.1) * 100) / 100;
+  return [augment];
+}
+
+/** Every newly migrated jewelry augment names exactly one ability. */
+export const augHits = (a, sk) => !!a?.sk && a.sk === sk?.id;
