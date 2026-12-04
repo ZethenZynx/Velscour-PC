@@ -82,7 +82,9 @@ export function describeAugment(augment, context = {}) {
  * modest preference when selecting its named ability.
  */
 export function rollAugments(rarity, pl, classId, learned = {}) {
-  const pool = (CLASS_SKILLS[classId] || []).filter(augmentable);
+  // Generic equipment rolls may not have a character context. Still give the
+  // augment a real named ability so it never falls back to a broad skill scope.
+  const pool = (CLASS_SKILLS[classId] || Object.values(CLASS_SKILLS).flat()).filter(augmentable);
   const available = AUG_IDS.filter((id) => pool.some((skill) => augmentSkillEligible(id, skill)));
   if (!available.length || !pool.length) return [];
   const id = pick(available), eligible = pool.filter((skill) => augmentSkillEligible(id, skill));

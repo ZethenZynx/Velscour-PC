@@ -53,6 +53,9 @@ for (let i = 0; i < 500; i++) {
   if (rolled.id === 'multiply') assert.equal(rolled.pow, 1, 'generated Multiplicity stays +1 regardless of item level');
   if (rolled.id === 'echo') assert.equal(isEchoCompatible(SKILLS[rolled.sk]), true, 'generated Echo targets only compatible abilities');
 }
+const genericRoll = rollAugments(10, 100, null, {});
+assert.equal(genericRoll.length, 1, 'class-neutral equipment rolls retain one named augment');
+assert.ok(augmentSkillEligible(genericRoll[0].id, SKILLS[genericRoll[0].sk]), 'class-neutral augments also name an eligible ability');
 
 near(colossusDamagePercent(1), 0.021, 'iLvl 1 contribution');
 near(colossusDamagePercent(50), 0.07, 'iLvl 50 contribution');
