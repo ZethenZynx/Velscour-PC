@@ -204,12 +204,14 @@ function classSetFor(character, item) {
   const set = setId ? COVENANT_BY_ID[setId] : null;
   const piece = item?.rid ? PIECE_BY_ID[item.rid] : null;
   if (!set || piece?.set !== setId) return null;
-  const restrictions = [set.classes, set.classId, piece.classes, piece.classId]
-    .flatMap((value) => Array.isArray(value) ? value : value ? [value] : []);
+  const restrictions = [set, piece].map((record) => {
+    if (Array.isArray(record.classes)) return record.classes;
+    return record.classId ? [record.classId] : null;
+  }).filter(Boolean);
   // A set is purple only when its authoritative set/piece definition names
   // the intended class. Untagged, shared sets remain eligible for normal
   // direct/stat/progression recommendations.
-  if (!restrictions.length || !restrictions.includes(character.classId)) return null;
+  if (!restrictions.length || restrictions.some((classes) => !classes.includes(character.classId))) return null;
   const worn = Object.values(character.equip || {}).filter((equipped) => equipped?.cset === setId).length;
   const nextBonus = [2, 3, 4, 5].find((threshold) => threshold > worn);
   return { set, worn, nextBonus, score: worn * 10 + (nextBonus ? 1 : 0) };
@@ -250,14 +252,20 @@ function skillSynergy(character, item) {
   for (const augment of item.aug || []) {
     if (!AUGMENTS[augment?.id]) continue;
     const id = augment?.sk || augment?.skillId;
-    if (id && SKILLS[id]?.classId === character.classId && Number(learned[id]) > 0) targets.add(id);
+    const strength = Math.max(0, Number(AUGMENTS[augment.id].hit?.(Number(augment.pow) || 1)?.[0]) || 0);
+    if (id && SKILLS[id]?.classId === character.classId && Number(learned[id]) > 0) {
+      targets.add(id);
+      modifierStrength += strength;
+    }
     // Kind-scoped ring augments directly change the behavior of learned skills
     // of that kind, so they are skill synergies too. Generic all-skill augments
     // remain excluded because they are not targeted at the character's skills.
     if (!id && augment?.kind) {
+      let matched = 0;
       for (const [skillId, skill] of Object.entries(SKILLS)) {
-        if (skill.classId === character.classId && skill.kind === augment.kind && Number(learned[skillId]) > 0) targets.add(skillId);
+        if (skill.classId === character.classId && skill.kind === augment.kind && Number(learned[skillId]) > 0) { targets.add(skillId); matched++; }
       }
+      modifierStrength += strength * matched;
     }
   }
   if (!targets.size) return null;
