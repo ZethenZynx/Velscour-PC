@@ -31,6 +31,7 @@ import { findReachableInteractableSpot } from '../core/interactable-hit.js';
 import { FINAL_DEPTH, MAX_DEPTH, depthLevel, blockStart, isSuperbossDepth, superbossForDepth, getActForDepth, isActFinaleDepth, ACTS } from '../data/depth.js';
 import { addDefiance, clearDefiance, defianceText, tickBlessing } from './defiance.js';
 import { snapshotHeresyProgression, restoreHeresyProgression, heresyDeathProgression, heresyDifficultyDepth, heresyChallengeMatches } from './heresyprogression.mjs';
+import { heresyOriginEntryLocation, heresyOriginReturnPosition, placeHeresyExitAtBoss, consumeHeresySanctumPortal } from './heresyportal.mjs';
 import { setupHappenings, announceDungeonAffixes, happeningsTick, eventImpsTick, spawnGuaranteedImp, townHappening, townTick, beginVictoryTownCelebration, recordDepth, markNemesis } from './happenings.js';
 import { setupWorldObjects, worldObjectsTick, clearWorldObjectBuffs } from './worldobjects.js';
 import { setupDungeonEvent, dungeonEventTick } from './dungeonevents.js';
@@ -732,6 +733,14 @@ export const game = {
       world.add(s);
     }
     G.world = world;
+    if (world.kind === 'dungeon' && G.char?.heresyRewards) {
+      const sanctumKey = this.heresyRunKey(world);
+      const rewards = G.char.heresyRewards;
+      if (rewards.sanctumAttempts?.[sanctumKey] || rewards.sanctumClaims?.[sanctumKey]) {
+        for (const portal of [...(world.portals || [])])
+          if (portal?.type === 'heresy-sanctum') consumeHeresySanctumPortal(world, portal);
+      }
+    }
     recordLegacySkillState(G.char);
     if (oldWorld !== world && !resumedHearthInstance && !world.contactTravel && !world.practice) {
       if (world.kind === 'town') recordLegacyEvent('townVisit',{townId:world.townId||(world.keep?'tessariel_keep':world.biome?.id)||''});
@@ -2849,7 +2858,20 @@ export const game = {
     const effectiveDepth = heresyDifficultyDepth(G.char, MAX_DEPTH);
     if (!heresyChallengeMatches(portal.challengeWorld, G.char, effectiveDepth)) portal.challengeWorld = this.makeHeresyChallenge('sanctum', origin);
     if (!portal.challengeWorld) return false;
-    return !!this.enterHeresyChallenge(origin, portal.challengeWorld);
+    const key = this.heresyRunKey(origin);
+    const c = G.char;
+    c.heresyRewards ||= { bountyClaims:{}, huntClaims:{}, sanctumClaims:{}, sanctumAttempts:{}, retributionClaims:{}, throneComplete:false };
+    c.heresyRewards.sanctumAttempts ||= {};
+    if (c.heresyRewards.sanctumAttempts[key]) return false;
+    // This is written before enterHeresyChallenge's save boundary. If the tab
+    // closes immediately after transition, regenerating this dungeon still
+    // cannot restore a second entry portal for the same encounter.
+    c.heresyRewards.sanctumAttempts[key] = true;
+    const entered = this.enterHeresyChallenge(origin, portal.challengeWorld);
+    if (!entered) { delete c.heresyRewards.sanctumAttempts[key]; return false; }
+    consumeHeresySanctumPortal(origin, portal);
+    this.autosave();
+    return true;
   },
 
   enterHeresyThrone() {
@@ -2887,9 +2909,18 @@ export const game = {
       const back = origin || G.world?.heresyChallenge?.origin;
       this.restoreHeresyChallengeProgress(challenge);
       if (!back) { this.enterTown(); return; }
-      const start = back.startPos || [back.player?.x || gen.start[0], back.player?.y || gen.start[1]];
-      const safe = findReachableInteractableSpot(back.map, start, start[0], start[1], 5, 0.4, 0.42) || start;
-      this.setWorld(back, safe, challenge); void warmEnemyArt(back);
+      const savedStart = Array.isArray(back.startPos) ? [...back.startPos] : null;
+      const safe = kind === 'sanctum'
+        ? heresyOriginReturnPosition(back, challenge.heresyChallenge, findReachableInteractableSpot)
+        : null;
+      const start = safe || (savedStart && findReachableInteractableSpot(back.map, savedStart, savedStart[0], savedStart[1], 5, 0.4, 0.42))
+        || savedStart || [back.player?.x || gen.start[0], back.player?.y || gen.start[1]];
+      this.setWorld(back, start, challenge);
+      // setWorld normally makes the arrival point the new level start. A
+      // challenge return resumes the same dungeon, so preserve its original
+      // generation anchor and all systems that refer to it.
+      if (savedStart) back.startPos = savedStart;
+      void warmEnemyArt(back);
       this.autosave();
       HUD.setArea(back.biome?.name || 'Dungeon', `Depth ${back.depth || c.depth}${worldRank(back) ? ` · Heresy ${worldRank(back)}` : ''}`, back.dungeonAffixes || []);
       playMusic(locationMusicKind(back)); setAmbience(back.biome?.id || 'hell');
@@ -2926,6 +2957,7 @@ export const game = {
     }
     challenge.onBossKilled = (boss) => {
       if (!boss?.heresyChallengeFinal) return;
+      if (kind === 'sanctum') placeHeresyExitAtBoss(challenge, challengeExit, boss, findReachableInteractableSpot);
       challenge.heresyChallenge.completed = true;
       challengeExit.active = true; challengeExit.color = '#40a0ff'; challengeExit.label = 'Return from the Sanctum';
       this.completeHeresyChallenge(challenge, origin);
@@ -2983,6 +3015,11 @@ export const game = {
     if (!heresyChallengeMatches(challenge, character, effectiveDepth)) return false;
     const progression = snapshotHeresyProgression(character, origin, challenge.heresyChallenge.kind, effectiveDepth);
     challenge.heresyChallenge.progression = progression;
+    if (challenge.heresyChallenge.kind === 'sanctum') {
+      challenge.heresyChallenge.returnLocation = heresyOriginEntryLocation(origin) ||
+        (Number.isFinite(Number(progression.origin?.x)) && Number.isFinite(Number(progression.origin?.y))
+          ? { x:Number(progression.origin.x), y:Number(progression.origin.y) } : null);
+    }
     challenge.heresyChallenge.progressionRestored = false;
     character.heresyEncounterContext = progression;
     // Save the real progression before entering the challenge's virtual scaling depth.

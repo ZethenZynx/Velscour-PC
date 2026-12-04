@@ -17,6 +17,7 @@ import { makeMonster } from './monster.js';
 import { hit } from './combat.js';
 import { applyToughHealthModifier } from './championBalance.mjs';
 import { accountHeresySelection, campaignVictoryRecorded, endgame, saveAccountHeresySelection } from './endgame.js';
+import { consumeHeresySanctumPortal } from './heresyportal.mjs';
 
 export { HERESIES, HERESY_BY_ID, HERESY_MAX_RANK, heresyRank, heresyMods, KEYS_RANK, MARKS_RANK };
 
@@ -146,11 +147,20 @@ export function spawnHeresyEncounters(world, makePortal = null) {
   H.encountersSpawned = true;
   const plan = H.encounters || (H.encounters = rollHeresyEncounters(H.rank));
   const c = G.char;
-  c.heresyRewards ||= { bountyClaims: {}, huntClaims: {}, sanctumClaims: {}, retributionClaims: {}, throneComplete: false };
+  c.heresyRewards ||= { bountyClaims: {}, huntClaims: {}, sanctumClaims: {}, sanctumAttempts: {}, retributionClaims: {}, throneComplete: false };
+  c.heresyRewards.sanctumAttempts ||= {};
   const runKey = `${world.biome?.id || 'dungeon'}:${world.depth || 1}:${Number(world.environmentTrapSeed || world.chestSeed || 0) >>> 0}`;
   if (c.heresyRewards.huntClaims?.[runKey]) plan.hunt = false;
   if (c.heresyRewards.retributionClaims?.[runKey]) plan.retribution = false;
-  if (c.heresyRewards.sanctumClaims?.[runKey]) plan.sanctum = false;
+  const sanctumAlreadyUsed = !!(c.heresyRewards.sanctumClaims?.[runKey] || c.heresyRewards.sanctumAttempts?.[runKey]);
+  if (sanctumAlreadyUsed) {
+    plan.sanctum = false;
+    // A restored dungeon snapshot may still contain the old portal object.
+    // Remove it as well as suppressing a newly rolled encounter so the saved
+    // state cannot resurrect another entry after a reload.
+    for (const portal of [...(world.portals || [])])
+      if (portal?.type === 'heresy-sanctum') consumeHeresySanctumPortal(world, portal);
+  }
   const roster = (world.roster || world.biome?.roster || []).filter((id) => ARCH[id]);
   const reachable = world.map.movementReachable?.(world.startPos || [world.player?.x || 0, world.player?.y || 0], 0.24) || [];
   const pts = [];
