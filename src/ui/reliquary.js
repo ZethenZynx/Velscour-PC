@@ -425,7 +425,7 @@ function codexTip(e, got) {
   if (e.kind === 'g') {
     h += `<div class="tt-base">Glyphword · ${e.slots.map((s) => SLOT_NAMES[s]).join(' or ')} · ${e.sig.length} sockets</div>`;
     h += `<div style="color:${col}">'${e.sig.map((r) => SIGILS[r].name).join(' · ')}'</div>`;
-    if (!got) h += '<div class="dim">Not yet written by any of your heroes. Set these Sigils, in this order, in a plain (white) item with exactly that many sockets.</div>';
+    h += '<div class="dim">These legacy recipes require 2–6 Tier 1 sockets, while the approved Tier 1 maximum is 1. They cannot currently be crafted; the recipe progression needs a separate design decision.</div>';
   }
   if (!got && e.kind !== 'g') h += '<div class="dim">Not yet found by any of your heroes.</div>';
   if (got && e.kind === 'h') h += '<div class="dim">Click to withdraw a free Tier 1 copy, or drag this entry onto an empty backpack slot. Copies can be withdrawn without limit.</div>';

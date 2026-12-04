@@ -7,7 +7,7 @@
 //   (glyphOf), so prying the stones out makes it plain again.
 // Powers use the legendary flags the engine already runs (game/player.js, game/combat.js) and procs (game/relicprocs.js).
 import { chance, pick, clamp } from '../core/util.js';
-import { rollItem, affixValue, AFFIX_BY_STAT, GEMS, SIGILS, RELIC_HOOK, powerLevel, legendaryScale, LEGENDARY, EQUIPMENT_TIER_1, EQUIPMENT_TIER_6, WEAPONS, OFFHANDS, ARMORS, equipmentTierAtDepth, equipmentTierOf } from './items.js';
+import { rollItem, socketCapacityOf, affixValue, AFFIX_BY_STAT, GEMS, SIGILS, RELIC_HOOK, powerLevel, legendaryScale, LEGENDARY, EQUIPMENT_TIER_1, EQUIPMENT_TIER_6, WEAPONS, OFFHANDS, ARMORS, equipmentTierAtDepth, equipmentTierOf } from './items.js';
 import { G } from '../state.js';
 
 // ---------------------------------------------------------------- line values
@@ -265,7 +265,7 @@ export function glyphOf(it) {
 
 // ---------------------------------------------------------------- making them
 const nameFor = (base) => base;
-function shapeRelic(it, kind, id, name, lines, maxSock) {
+function shapeRelic(it, kind, id, name, lines) {
   if (kind === 'cov') {
     it.affixes = (it.affixes || []).filter((a) => a && a.implicit);
     const tier = equipmentTierOf(it);
@@ -273,10 +273,8 @@ function shapeRelic(it, kind, id, name, lines, maxSock) {
   }
   delete it.legendary; delete it.title; delete it.pre; delete it.suf; delete it.rname; delete it.art; delete it.artCls;
   it.relic = kind; it.rid = id; it.uname = nameFor(name);
-  if (kind === 'cov') {
-    it.maxSockets = maxSock;
-    it.sockets = Math.min(it.sockets, maxSock);
-  }
+  it.maxSockets = socketCapacityOf(it);
+  it.sockets = Math.min(Math.max(0, Number(it.sockets) || 0), it.maxSockets);
   it.gems = it.gems.slice(0, it.sockets);
   return it;
 }
@@ -291,7 +289,7 @@ export function makeHeirloom(ilvl, opts = {}) {
   it.tier = 0;
   it.rarity = it.equipmentTier = EQUIPMENT_TIER_1;
   it.icon = icon;
-  return shapeRelic(it, 'heir', H.id, H.name, [], it.maxSockets);
+  return shapeRelic(it, 'heir', H.id, H.name, []);
 }
 /** Stats-free Codex thumbnail data: rendering a locked/unlocked entry must not roll a physical item. */
 export function heirloomPreview(id) {
@@ -313,7 +311,7 @@ export function makeCovenant(ilvl, opts = {}) {
   const equipmentTier = Number.isFinite(opts.equipmentTier ?? opts.rarity) && (opts.equipmentTier ?? opts.rarity) >= minEquipmentTier && (opts.equipmentTier ?? opts.rarity) <= maxEquipmentTier ? (opts.equipmentTier ?? opts.rarity) : undefined;
   const it = rollItem(ilvl, { slot: P.slot, ...(equipmentTier === undefined ? {} : { equipmentTier }), maxEquipmentTier, minEquipmentTier, base: P.base, generic: true });
   it.cset = P.set;
-  return shapeRelic(it, 'cov', P.id, P.name, P.lines, P.slot === 'ring' ? 1 : 3);
+  return shapeRelic(it, 'cov', P.id, P.name, P.lines);
 }
 /** Compatibility no-op: existing saved Covenant gear is preserved exactly as stored. */
 export function migrateCovenantItem(item) {

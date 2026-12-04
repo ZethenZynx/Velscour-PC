@@ -3,27 +3,51 @@
 export const EQUIPMENT_PROGRESSION_VERSION = 3;
 
 export const EQUIPMENT_PROGRESSION = Object.freeze([
-  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, gearSockets:1, jewelrySockets:1, powerBonus:0 },
-  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, gearSockets:1, jewelrySockets:1, powerBonus:0 },
-  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, gearSockets:2, jewelrySockets:1, powerBonus:0 },
-  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, gearSockets:2, jewelrySockets:2, powerBonus:0 },
-  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, gearSockets:3, jewelrySockets:2, powerBonus:1 },
-  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, gearSockets:3, jewelrySockets:2, powerBonus:2 },
-  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, gearSockets:4, jewelrySockets:3, powerBonus:3 },
-  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, gearSockets:4, jewelrySockets:3, powerBonus:4 },
-  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, gearSockets:5, jewelrySockets:3, powerBonus:5 },
-  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, gearSockets:6, jewelrySockets:4, powerBonus:6 },
-  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, gearSockets:7, jewelrySockets:4, powerBonus:7 },
-  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, gearSockets:8, jewelrySockets:4, powerBonus:8 },
-  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, gearSockets:9, jewelrySockets:5, powerBonus:9 },
-  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, gearSockets:10, jewelrySockets:5, powerBonus:10 },
-  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, gearSockets:11, jewelrySockets:6, powerBonus:11 },
-  { majorPerks:2, standardPerks:2, minorPerks:1, jewelryPerks:2, gearSockets:12, jewelrySockets:6, powerBonus:12 },
-  { majorPerks:2, standardPerks:2, minorPerks:1, jewelryPerks:2, gearSockets:13, jewelrySockets:7, powerBonus:13 },
-  { majorPerks:2, standardPerks:2, minorPerks:1, jewelryPerks:2, gearSockets:14, jewelrySockets:7, powerBonus:14 },
-  { majorPerks:3, standardPerks:2, minorPerks:2, jewelryPerks:2, gearSockets:15, jewelrySockets:8, powerBonus:15 },
-  { majorPerks:3, standardPerks:2, minorPerks:2, jewelryPerks:2, gearSockets:16, jewelrySockets:8, powerBonus:16 },
+  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:0 },
+  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:0 },
+  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:0 },
+  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:0 },
+  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:1 },
+  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:2 },
+  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:3 },
+  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:4 },
+  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:5 },
+  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:6 },
+  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:7 },
+  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:8 },
+  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:9 },
+  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:10 },
+  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:11 },
+  { majorPerks:2, standardPerks:2, minorPerks:1, jewelryPerks:2, powerBonus:12 },
+  { majorPerks:2, standardPerks:2, minorPerks:1, jewelryPerks:2, powerBonus:13 },
+  { majorPerks:2, standardPerks:2, minorPerks:1, jewelryPerks:2, powerBonus:14 },
+  { majorPerks:3, standardPerks:2, minorPerks:2, jewelryPerks:2, powerBonus:15 },
+  { majorPerks:3, standardPerks:2, minorPerks:2, jewelryPerks:2, powerBonus:16 },
 ].map(Object.freeze));
+
+// Maximum unlocked socket capacity by the item's equipment slot and tier.
+// Tier values are stored zero-based; each row below is written Tier 1 to Tier 20.
+export const EQUIPMENT_SOCKET_CAPACITY = Object.freeze(Object.fromEntries(Object.entries({
+  weapon:    [1,2,3,3,4,4,5,5,5,6,6,6,6,7,7,7,7,8,8,8],
+  head:      [1,2,3,3,4,4,5,5,5,5,5,6,6,6,6,6,7,7,7,7],
+  shoulders: [1,2,3,3,4,4,5,5,5,5,5,5,5,5,6,6,6,6,6,6],
+  body:      [1,2,3,3,4,4,5,5,5,6,6,6,6,7,7,7,7,8,8,8],
+  offhand:   [1,2,3,3,4,4,5,5,5,5,5,6,6,6,6,6,7,7,7,7],
+  bracers:   [1,2,3,3,4,4,5,5,5,5,5,5,5,5,6,6,6,6,6,6],
+  hands:     [1,2,3,3,4,4,5,5,5,5,5,5,5,5,6,6,6,6,6,6],
+  belt:      [1,2,3,3,4,4,5,5,5,5,5,5,5,5,6,6,6,6,6,6],
+  cloak:     Array(20).fill(0),
+  legs:      [1,2,3,3,4,4,5,5,5,5,5,6,6,6,6,6,7,7,7,7],
+  feet:      [1,2,3,3,4,4,5,5,5,5,5,5,5,5,6,6,6,6,6,6],
+  necklace:  [1,1,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,5,5,5],
+  ring:      [0,0,1,1,2,2,3,3,3,3,3,3,3,3,3,4,4,4,4,4],
+  trinket:   Array(20).fill(0),
+}).map(([slot, capacities]) => [slot, Object.freeze(capacities)])));
+
+export function equipmentSocketCapacity(slot, tierId) {
+  const tier = Math.max(0, Math.min(19, Math.floor(Number(tierId) || 0)));
+  return EQUIPMENT_SOCKET_CAPACITY[slot]?.[tier] ?? 0;
+}
 
 // The immediately previous configuration used these tier power additions.
 // They are retained only to preserve existing roll quality during migration.
@@ -69,11 +93,11 @@ export function equipmentProfile(slot, tierId) {
   const row = EQUIPMENT_PROGRESSION[tier];
   let profile = 'minor';
   let regularAffixes = row.minorPerks;
-  let socketCapacity = row.gearSockets;
+  const socketCapacity = equipmentSocketCapacity(slot, tier);
   if (EQUIPMENT_PROFILES.major.includes(slot)) { profile = 'major'; regularAffixes = row.majorPerks; }
   else if (EQUIPMENT_PROFILES.standard.includes(slot)) { profile = 'standard'; regularAffixes = row.standardPerks; }
-  else if (EQUIPMENT_PROFILES.cloak.includes(slot)) { profile = 'cloak'; regularAffixes = row.minorPerks; socketCapacity = 0; }
-  else if (EQUIPMENT_PROFILES.jewelry.includes(slot)) { profile = 'jewelry'; regularAffixes = row.jewelryPerks; socketCapacity = row.jewelrySockets; }
+  else if (EQUIPMENT_PROFILES.cloak.includes(slot)) { profile = 'cloak'; regularAffixes = row.minorPerks; }
+  else if (EQUIPMENT_PROFILES.jewelry.includes(slot)) { profile = 'jewelry'; regularAffixes = row.jewelryPerks; }
   else if (EQUIPMENT_PROFILES.trinket.includes(slot)) {
     return { coreStats:0, regularAffixes:0, legendaryPowers:tier >= 4 ? 1 : 0, skillAugments:0, enchanterStats:0, socketCapacity:0, powerBonus:0, profile:'trinket' };
   }

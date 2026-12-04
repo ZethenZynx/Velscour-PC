@@ -9,7 +9,7 @@ import {
   SLOTS, EQUIPMENT_SLOT_GRID, SLOT_NAMES, VANITY_SLOTS, shownEquip, itemName, itemColor, GEMS, gemName,
   itemValue, fitsSlot, slotFor, unsocketCost, makeGem, canWearVanity, itemBaseDisplayName,
   itemReqStat, charEffectiveStat, canEquipItem, armsReason, BASE_REQ_STAT, STAT_NAMES, equipmentTierOf,
-  equipmentClassIds, itemArmor, newUid, LEGENDARY, legendaryDesc, augTarget, powerLevel,
+  equipmentClassIds, itemArmor, newUid, socketCapacityOf, LEGENDARY, legendaryDesc, augTarget, powerLevel,
 } from '../data/items.js';
 import { AUGMENTS } from '../data/rings.js';
 import { colossusDamagePercent } from '../data/skill-capabilities.mjs';
@@ -202,6 +202,7 @@ export function socketGem(gemIdx, target, fromWhere = null) {
   const gem = container ? container[gemIdx] : null;
   const it = getItem(target);
   if (!gem || gem.type !== 'gem' || !it || it.type !== 'gear') return false;
+  if ((Number(it.sockets) || 0) > socketCapacityOf(it)) { UI.log('This item exceeds its current socket capacity and must be updated before socketing.', '#ff8080'); sfx('error'); return false; }
   if (it.gems.length >= it.sockets) { UI.log(it.sockets ? 'No free sockets. Visit the Jeweler to add more.' : 'This item has no sockets. The Jeweler can add some.', '#ff8080'); sfx('error'); return false; }
   const was = glyphOf(it);
   it.gems.push({ gem: gem.gem, tier: gem.tier });
@@ -694,7 +695,7 @@ function getBagActions(idx, where = 'bag') {
     acts.push({ label: 'Equip', fn: () => equipFromBag(idx) });
     if (VANITY_SLOTS.includes(it.slot)) acts.push({ label: 'Wear as look', fn: () => wearLook(idx) });
   } else if (it.type === 'gem') {
-    const targets = [...SLOTS.map((s) => ({ where: 'equip', slot: s })), ...c.bag.map((b, i) => ({ where: 'bag', idx: i }))].filter((r) => { const x = getItem(r); return x && x.type === 'gear' && x.gems.length < x.sockets; });
+    const targets = [...SLOTS.map((s) => ({ where: 'equip', slot: s })), ...c.bag.map((b, i) => ({ where: 'bag', idx: i }))].filter((r) => { const x = getItem(r); return x && x.type === 'gear' && x.sockets <= socketCapacityOf(x) && x.gems.length < x.sockets; });
     if (targets.length) acts.push({ label: `Socket (${targets.length})`, fn: () => pickSocketTarget(idx, targets, 'bag') });
     if (G.ui.jewelBox && G.ui.jewelBox.active) acts.push({ label: 'Store in Jewel Box', fn: () => G.ui.jewelBox.store(idx, 'bag') });
   } else if (it.type === 'banner_kit') {
@@ -733,7 +734,7 @@ function getGemBagActions(idx) {
   const c = G.char, it = c.gemBag && c.gemBag[idx];
   if (!it) return [];
   const acts = [];
-  const targets = [...SLOTS.map((s) => ({ where: 'equip', slot: s })), ...c.bag.map((b, i) => ({ where: 'bag', idx: i }))].filter((r) => { const x = getItem(r); return x && x.type === 'gear' && x.gems.length < x.sockets; });
+  const targets = [...SLOTS.map((s) => ({ where: 'equip', slot: s })), ...c.bag.map((b, i) => ({ where: 'bag', idx: i }))].filter((r) => { const x = getItem(r); return x && x.type === 'gear' && x.sockets <= socketCapacityOf(x) && x.gems.length < x.sockets; });
   if (targets.length) acts.push({ label: `Socket (${targets.length})`, fn: () => pickSocketTarget(idx, targets, 'gemBag') });
   if (G.ui.jewelBox && G.ui.jewelBox.active) acts.push({ label: 'Store in Jewel Box', fn: () => G.ui.jewelBox.store(idx, 'gemBag') });
   if (G.ui.vendor && G.ui.vendor.active) acts.push({ label: `Sell (${fmtInt(Math.max(1, Math.floor(itemValue(it) / 4)))}g)`, fn: () => G.ui.vendor.sell({ where: 'gemBag', idx }) });

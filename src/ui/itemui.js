@@ -3,7 +3,7 @@ import { G } from '../state.js';
 import { el, escapeHtml, fmtInt, fmtDmg } from '../core/util.js';
 import { shownWeapon, shownDmg, heroDmgLevel } from '../data/depth.js';
 import { SKILLS, effLevel } from '../data/skills.js';
-import { itemName, itemBaseLine, itemColor, itemStats, itemDmg, itemArmor, statLabel, EQUIPMENT_TIERS, equipmentTierOf, GEMS, gemStats, gemName, LEGENDARY, legendaryDesc, powerLevel, legendaryPowerLevel, itemSellValue, SLOT_NAMES, POTION_INFO, MAX_GEM_TIER, augTarget, itemReqStat, charEffectiveStat, STAT_NAMES, slotFor, RING_SLOTS, equipmentClassIds } from '../data/items.js';
+import { itemName, itemBaseLine, itemColor, itemStats, itemDmg, itemArmor, statLabel, EQUIPMENT_TIERS, equipmentTierOf, socketCapacityOf, GEMS, gemStats, gemName, LEGENDARY, legendaryDesc, powerLevel, legendaryPowerLevel, itemSellValue, SLOT_NAMES, POTION_INFO, MAX_GEM_TIER, augTarget, itemReqStat, charEffectiveStat, STAT_NAMES, slotFor, RING_SLOTS, equipmentClassIds } from '../data/items.js';
 import { AUGMENTS } from '../data/rings.js';
 import { colossusDamagePercent } from '../data/skill-capabilities.mjs';
 import { elem } from '../gfx/vfx.js';
@@ -81,7 +81,7 @@ export function itemTooltip(item, opts = {}) {
     h += `<div class="tt-base">Sigil Stone · Rank ${r + 1} of ${SIGIL_MAX + 1} · drops from Depth ${sigilMinDepth(r)} onward${item.count > 1 ? ` · Stack of ${item.count}` : ''}</div><div class="tt-sep"></div>`;
     for (const [where, slot] of [['Weapon', 'weapon'], ['Armor, helm, shield', 'body'], ['Ring', 'ring']]) for (const [s, v] of sigilStats(r, slot)) h += `<div class="tt-gem">${where}: ${escapeHtml(label(s, v, trees))}</div>`;
     const uses = GLYPHWORDS.filter((w) => w.sig.includes(r)).map((w) => w.name);
-    h += `<div class="tt-sep"></div><div class="dim">Socket it like a gem. Set Sigils in the right order in a plain (white) item with exactly that many sockets to write a Glyphword${uses.length ? ` (${uses.slice(0, 4).map(escapeHtml).join(', ')}${uses.length > 4 ? '…' : ''})` : ''}.${r < SIGIL_MAX ? ` Fuse 3 at the Gem Forge for one ${SIGILS[r + 1].name}.` : ''}</div>`;
+    h += `<div class="tt-sep"></div><div class="dim">Socket this Sigil like a gem. Existing Glyphword recipes need 2–6 Tier 1 sockets, but Tier 1 gear now allows at most 1, so these recipes cannot currently be crafted.${uses.length ? ` This Sigil appears in: ${uses.slice(0, 4).map(escapeHtml).join(', ')}${uses.length > 4 ? '…' : ''}.` : ''}${r < SIGIL_MAX ? ` Fuse 3 at the Gem Forge for one ${SIGILS[r + 1].name}.` : ''}</div>`;
     void S;
   } else if (item.type === 'gem') {
     const g = GEMS[item.gem];
@@ -162,8 +162,9 @@ export function itemTooltip(item, opts = {}) {
         h += `<div class="tt-leg"><b>${escapeHtml(L.name)}:</b> ${escapeHtml(legendaryDesc(item, p?.classId || null))}${L.classId && CLASSES[L.classId] ? `<div class="dim">Requires ${escapeHtml(CLASSES[L.classId].name)}</div>` : ''}${L.affected ? `<div class="dim">Affects: ${escapeHtml(L.affected)}</div>` : ''}${L.stacking ? `<div class="dim">Stacking: ${escapeHtml(L.stacking)}</div>` : ''}</div>`;
       }
       h += relicLines(item, trees);
-      if (item.maxSockets) {
-        h += `<div class="tt-sep"></div><div class="dim">Sockets: ${item.sockets}/${item.maxSockets}</div>`;
+      const socketCapacity = socketCapacityOf(item);
+      {
+        h += `<div class="tt-sep"></div><div class="dim">Sockets: ${item.sockets || 0}/${socketCapacity}</div>`;
         for (let i = 0; i < item.sockets; i++) {
           const g = item.gems[i];
           if (g) h += `<div class="tt-gem">◆ ${escapeHtml(gemName(g.gem, g.tier))}: ${gemStats(g.gem, g.tier, item.slot).map(([s, v]) => escapeHtml(label(s, v, trees))).join(', ')}</div>`;

@@ -115,6 +115,70 @@ test('Velscour becomes clickable and eligible for summoned creature attacks when
   expect(summonResult).toEqual({ acquired: true, queuedAttack: true, damaged: true, targetable: true, includedInHostiles: true });
 });
 
+test('equipment socket capacities stay authoritative and the Jeweler panel omits the removed capacity paragraph', async ({ page }) => {
+  const issues = watchBrowser(page);
+  await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout:90_000 });
+  await createIsolatedHero(page, `Asterion`);
+
+  const generated = await page.evaluate(async () => {
+    const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const appImport = (path) => import(buildId.startsWith('pages-') ? `${path}?v=${buildId}` : path);
+    const I = await appImport('./src/data/items.js');
+    const P = await appImport('./src/data/equipment-progression.js');
+    const slots = ['weapon','head','shoulders','body','offhand','bracers','hands','belt','cloak','legs','feet','necklace','ring','trinket'];
+    const invalid = [];
+    for (let tier=0;tier<20;tier++) for (const slot of slots) {
+      const item = I.rollItem(I.EQUIPMENT_TIERS[tier].minIlvl, { slot, equipmentTier:tier, generic:true, classId:'wizard' });
+      const cap = P.equipmentSocketCapacity(slot,tier);
+      if (item && (item.maxSockets !== cap || item.sockets > cap || (cap === 0 && (item.sockets || item.maxSockets)))) invalid.push(`${slot}:${tier+1}`);
+    }
+    const covenant = (await appImport('./src/data/relics.js')).makeCovenant(100,{pieceId:'templar_wpn',equipmentTier:10,maxEquipmentTier:10});
+    const { G } = window.VELSCOUR;
+    const { UI } = await appImport('./src/ui/ui.js');
+    const { Vendor } = await appImport('./src/ui/vendor.js');
+    G.char.gold = 1e12;
+    G.char.bag[0] = I.rollItem(1,{slot:'weapon',equipmentTier:0,generic:true});
+    Vendor.open('socket');
+    UI.selected = { where:'bag',idx:0 };
+    Vendor.render();
+    const panel = document.querySelector('[data-panel="vendor"]');
+    const firstText = panel?.textContent || '';
+    const add = [...(panel?.querySelectorAll('button') || [])].find((button) => button.textContent.includes('Add socket'));
+    const initiallyEnabled = !!add && !add.disabled;
+    add?.click();
+    Vendor.render();
+    const afterAdd = [...(panel?.querySelectorAll('button') || [])].find((button) => button.textContent.includes('Add socket'));
+    const afterText = afterAdd?.textContent || '';
+    const afterDisabled = !!afterAdd?.disabled;
+    G.char.bag[1] = I.rollItem(1,{slot:'cloak',equipmentTier:0,generic:true});
+    UI.selected = { where:'bag',idx:1 };
+    Vendor.render();
+    const zeroText = panel?.textContent || '';
+    const zeroAdd = [...(panel?.querySelectorAll('button') || [])].find((button) => button.textContent.includes('Add socket'));
+    return {
+      invalid, slots:slots.length, tiers:20,
+      covenantCapacity:covenant?.maxSockets,
+      covenantExpectedCapacity:covenant ? P.equipmentSocketCapacity(covenant.slot,I.equipmentTierOf(covenant)) : null,
+      firstText, initiallyEnabled, afterText, afterDisabled,
+      zeroText, zeroAddDisabled:!!zeroAdd?.disabled,
+      noLegacyParagraph:!`${firstText}\n${afterText}\n${zeroText}`.includes('Maximum sockets by tier'),
+    };
+  });
+
+  expect(generated.invalid).toEqual([]);
+  expect(generated.covenantCapacity).toBe(generated.covenantExpectedCapacity);
+  expect(generated.firstText).toContain('Sockets 0/1');
+  expect(generated.initiallyEnabled).toBe(true);
+  expect(generated.afterText).toContain('Add socket (1/1)');
+  expect(generated.afterDisabled).toBe(true);
+  expect(generated.zeroText).toContain('Sockets 0/0');
+  expect(generated.zeroAddDisabled).toBe(true);
+  expect(generated.noLegacyParagraph).toBe(true);
+  expect(issues).toEqual([]);
+});
+
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { window.VELSCOUR_TEST_MENU = true; });

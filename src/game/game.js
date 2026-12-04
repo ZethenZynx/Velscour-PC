@@ -452,6 +452,7 @@ export const game = {
         if (equipmentSummary.appearanceIdentifiers) lines.push(`${equipmentSummary.appearanceIdentifiers} existing items received stable artwork identities. Their gameplay properties were retained except for conversions listed below.`);
         if (equipmentSummary.accountStoredArtworks) lines.push(`${equipmentSummary.accountStoredArtworks} account-stored items received stable artwork identities.`);
         if (equipmentSummary.modifiedItems) lines.push(`${equipmentSummary.modifiedItems} items were updated.`);
+        if (equipmentSummary.socketCapacityChanges) lines.push(`Socket capacities were recalculated for ${equipmentSummary.socketCapacityChanges} items using their equipment slot and tier. Excess socketed gems were returned without charge.`);
         if (equipmentSummary.removedProperties) lines.push(`${equipmentSummary.removedProperties} obsolete properties were removed.`);
         if (equipmentSummary.recoveredGems || equipmentSummary.recoveredSigils) lines.push(`${equipmentSummary.recoveredGems} gems and ${equipmentSummary.recoveredSigils} Sigils were recovered to your Gem Bag or protected storage.`);
         if (equipmentSummary.convertedTrinkets) lines.push(`${equipmentSummary.convertedTrinkets} legendary powers were moved onto trinkets.`);

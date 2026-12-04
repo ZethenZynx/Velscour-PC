@@ -10,7 +10,7 @@ import { emptyEquipSlot } from '../game/autoequip.js';
 import { noteFind } from '../game/reliquary.js';
 import { recordLegacyEvent } from '../game/legacy.mjs';
 import {
-  rollItem, rollGem, rollEquipmentTier, makeGem, itemValue, itemSellValue, itemName, itemColor, upgradeCost, socketCost, enchantCost, unsocketCost,
+  rollItem, rollGem, rollEquipmentTier, makeGem, itemValue, itemSellValue, itemName, itemColor, upgradeCost, socketCost, enchantCost, unsocketCost, canAddEquipmentSocket, socketCapacityOf,
   rerollEnchanterStat, addAffix, EQUIPMENT_TIERS, equipmentTierAtIlvl, equipmentTierAtDepth, POTION_PRICE, POTION_INFO, GEMS, gemName, SLOT_NAMES, WEAPONS, MAX_GEM_TIER, gemFuseCost, gemRefineCost, slotFor, gemMaxTier, sigilFuseCost, equipmentTierOf,
 } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
@@ -21,7 +21,7 @@ import { sheetItem, bannerKitItem, BANNER_KIT_PRICE, goldLvl } from '../data/ite
 import { SHEET_PRICE } from '../data/tabs.js';
 import { potionCapacity, potionPurchaseQuote, setPotionCounts } from '../game/potionpurchase.js';
 import { keepUpgrade } from '../game/keep.js';
-import { EQUIPMENT_PROGRESSION, equipmentProfile } from '../data/equipment-progression.js';
+import { equipmentProfile } from '../data/equipment-progression.js';
 
 const VBY = Object.fromEntries(VENDORS.map((v) => [v.id, v]));
 const buyPrice = (base) => Math.max(1, Math.ceil(base * (1 - Math.min(40, G.player?.st?.markDiscount || 0) / 100)));
@@ -374,7 +374,7 @@ export const Vendor = {
     }, (data) => data.type === 'item' && (data.where === 'bag' || data.where === 'equip'));
     const head = el('div', 'row');
     head.appendChild(slot);
-    head.appendChild(el('div', '', it && it.type === 'gear' ? `<b style="color:${itemColor(it)}">${escapeHtml(itemName(it))}</b><div class="dim">${EQUIPMENT_TIERS[equipmentTierOf(it)].name} · iLvl ${it.ilvl}${it.upg ? ` · +${it.upg}` : ''} · Sockets ${it.sockets}/${it.maxSockets}</div>` : '<span class="dim">Select or drag an item (bag or equipped) here.</span>'));
+    head.appendChild(el('div', '', it && it.type === 'gear' ? `<b style="color:${itemColor(it)}">${escapeHtml(itemName(it))}</b><div class="dim">${EQUIPMENT_TIERS[equipmentTierOf(it)].name} · iLvl ${it.ilvl}${it.upg ? ` · +${it.upg}` : ''} · Sockets ${it.sockets || 0}/${socketCapacityOf(it)}</div>` : '<span class="dim">Select or drag an item (bag or equipped) here.</span>'));
     box.appendChild(head);
     const btn = (label, cost, can, fn) => {
       cost = buyPrice(cost);
@@ -398,13 +398,12 @@ export const Vendor = {
           box.appendChild(el('div', 'dim', 'Each eligible item supports one additional Enchanter stat. Inherent stats, jewelry affixes, augments, and legendary powers are not rerolled here.'));
         }
       } else if (kind === 'socket') {
-        btn(`Add socket (${it.sockets}/${it.maxSockets})`, socketCost(it), it.sockets < it.maxSockets, () => { it.sockets++; sfx('thud'); });
+        btn(`Add socket (${it.sockets || 0}/${socketCapacityOf(it)})`, socketCost(it), canAddEquipmentSocket(it), () => { if (!canAddEquipmentSocket(it)) return; it.sockets = Math.max(0, Number(it.sockets) || 0) + 1; sfx('thud'); });
         btn('Remove all gems', unsocketCost(it), it.gems.length > 0, () => {
           for (const g of it.gems) addToBag(c, makeGem(g.gem, g.tier));
           it.gems = [];
           sfx('gold');
         });
-        box.appendChild(el('div', 'dim', `Maximum sockets by tier: ${EQUIPMENT_PROGRESSION.map((r, index) => `${EQUIPMENT_TIERS[index].name} gear ${r.gearSockets} / jewelry ${r.jewelrySockets}`).join(', ')}. Tier 1 plain Glyphword bases retain their established category-specific capacity.`));
       }
     }
     body.appendChild(box);

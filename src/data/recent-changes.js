@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-04",
+    "title": "Rebalance equipment socket capacity by slot and tier",
+    "summary": "Equipment socket limits now follow the approved equipment-slot and Tier 1–20 table. Saved excess gems and Sigils are recovered safely, special gear follows the same caps, and the Jeweler no longer lists the removed legacy limits."
+  },
+  {
+    "date": "2026-12-04",
     "title": "Sort Inventory by item type, class, and progression",
     "summary": "The Sort action now groups equipment by slot and class fit before tier and item level, orders sigils and gems by type and rank, sorts potions by type and rank, consolidates compatible stacks within their limits, and leaves locked items in their original slots."
   },

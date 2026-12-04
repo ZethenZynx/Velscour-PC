@@ -838,9 +838,6 @@ export const mfMul = (mf, id) => 1 + Math.max(0, mf) / 100 * (EQUIPMENT_TIERS[id
 const EPIC_A = ['Doom', 'Soul', 'Blood', 'Grim', 'Storm', 'Night', 'Wrath', 'Bone', 'Dread', 'Ember', 'Frost', 'Shadow', 'Hell', 'Star', 'Void', 'Rune', 'Gore', 'Plague', 'Dawn', 'Ash'];
 const EPIC_B = ['bringer', 'reaver', 'fang', 'song', 'ward', 'call', 'bane', 'shard', 'heart', 'grasp', 'veil', 'brand', 'mourn', 'fall', 'spire', 'maw', 'crest', 'thorn', 'whisper', 'edge'];
 
-/** Plain (Orange) items take extra sockets, as Glyphword bases (data/relics.js): this many per slot. */
-export const HOLLOW = { weapon: 6, body: 6, offhand: 4, head: 4, legs: 4, hands: 3, feet: 3, ring: 0 };
-
 export function rollItem(ilvl, opts = {}) {
   ilvl = Math.max(1, Math.round(ilvl));
   // Accept the old option keys at this boundary for save/data compatibility;
@@ -922,7 +919,7 @@ export function rollItem(ilvl, opts = {}) {
   const R = EQUIPMENT_TIERS[equipmentTier];
   rollAffixes(item, profile.coreStats);
   if (profile.regularAffixes) rollAffixes(item, profile.regularAffixes, true, 'regular');
-  item.maxSockets = rarity === EQUIPMENT_TIER_1 && HOLLOW[slot] !== undefined ? Math.max(profile.socketCapacity, HOLLOW[slot]) : profile.socketCapacity;
+  item.maxSockets = profile.socketCapacity;
   if (item.maxSockets <= 1 || !chance(0.45)) item.sockets = 0;
   else {
     // Natural generation must always leave room for paid socket upgrades.
@@ -1088,6 +1085,11 @@ export const goldScale = (lvl) => goldPile(lvl) / (3 + lvl * 2.2);
 
 export function upgradeCost(item) { return Math.round(60 * Math.pow(1.06, goldLvl(item.ilvl)) * Math.pow(1.7, item.upg || 0) * (1 + equipmentTierOf(item) * 0.5)); }
 export function socketCost(item) { return Math.round(150 * Math.pow(1.05, goldLvl(item.ilvl)) * Math.pow(2, item.sockets) * (1 + equipmentTierOf(item) * 0.3)); }
+export function socketCapacityOf(item) { return item?.type === 'gear' ? equipmentProfile(item.slot, equipmentTierOf(item)).socketCapacity : 0; }
+export function canAddEquipmentSocket(item) {
+  const capacity = socketCapacityOf(item);
+  return capacity > 0 && Math.max(0, Math.floor(Number(item.sockets) || 0)) < capacity;
+}
 export function enchantCost(item, add) { return Math.round((add ? 400 : 180) * Math.pow(1.055, goldLvl(item.ilvl)) * (1 + equipmentTierOf(item) * 0.6)); }
 export function unsocketCost(item) { return Math.round(50 * Math.pow(1.04, goldLvl(item.ilvl))); }
 

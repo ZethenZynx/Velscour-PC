@@ -20,11 +20,13 @@ const { openGame, report } = require('./harness');
   // ---- 1: data and drop odds
   const d = await page.evaluate(async () => {
     const I = await import('/src/data/items.js');
+    const P = await import('/src/data/equipment-progression.js');
     const R = await import('/src/data/relics.js');
     const { G } = window.VELSCOUR, c = G.char, p = G.player;
     const out = { bad: [] };
     for (const h of R.HEIRLOOMS) { if (!R.POWERS[h.power]) out.bad.push(h.id); for (const [s] of h.lines) if (!I.AFFIX_BY_STAT[s]) out.bad.push(h.id + ':' + s); }
-    for (const g of R.GLYPHWORDS) for (const sl of g.slots) if (I.HOLLOW[sl] < g.sig.length) out.bad.push(g.id);
+    out.glyphCapacityConflictCount = R.GLYPHWORDS.filter((g) => g.slots.every((sl) => P.equipmentSocketCapacity(sl, I.EQUIPMENT_TIER_1) < g.sig.length)).length;
+    out.glyphCount = R.GLYPHWORDS.length;
     const savedRandom = Math.random;
     const heirloom = R.makeHeirloom(999, { id: 'verdict' });
     const covenant = R.makeCovenant(15, { pieceId: 'templar_wpn', rarity: 1, maxRarity: 1 });
@@ -62,6 +64,7 @@ const { openGame, report } = require('./harness');
   });
   console.log(JSON.stringify(d.odds));
   check(!d.bad.length, `relic data consistent ${d.bad.join(',')}`);
+  check(d.glyphCapacityConflictCount === d.glyphCount, `Tier 1 Glyphword recipes are recognized as incompatible with the approved one-socket limit (${d.glyphCapacityConflictCount})`);
   check(Object.values(d.tier).every(Boolean), `Heirlooms remain Tier 1 and Covenant drops follow their eligible tier; existing Covenant equipment is not rewritten`);
   check(d.odds.heir > 2 && d.odds.heir < 35, `Heirloom drop chance is active for eligible account entries (${d.odds.heir.toFixed(2)}% of drops)`);
   check(d.odds.cov > 1 && d.odds.cov < 10, `Covenant pieces remain repeatable at eligible tiers (${d.odds.cov.toFixed(2)}% of drops)`);
@@ -69,27 +72,17 @@ const { openGame, report } = require('./harness');
   const live = await page.evaluate(async () => {
     const { G } = window.VELSCOUR, c = G.char, p = G.player;
     const I = await import('/src/data/items.js');
+    const P = await import('/src/data/equipment-progression.js');
     const R = await import('/src/data/relics.js');
     const { addToBag } = await import('/src/game/player.js');
-    const { socketGem } = await import('/src/ui/inventory.js');
     const Q = await import('/src/game/reliquary.js');
     const out = {};
     c.level = 120; c.gold = 1e9; p.recompute();
-    const staff = I.rollItem(110, { slot: 'weapon', rarity: 0, base: 'staff', generic: true }); staff.req = 1; staff.sockets = 4;
+    const staff = I.rollItem(110, { slot: 'weapon', equipmentTier:I.EQUIPMENT_TIER_1, base: 'staff', generic: true }); staff.req = 1;
     addToBag(c, staff);
-    const wantGlyph = R.GLYPH_BY_ID.starfall;
-    for (const r of wantGlyph.sig) addToBag(c, I.makeGem('sig', r));
-    for (const r of wantGlyph.sig) { const gi = c.bag.findIndex((b) => b && b.type === 'gem' && b.gem === 'sig' && b.tier === r); socketGem(gi, { where: 'bag', idx: c.bag.indexOf(staff) }); }
+    out.glyphCapacity = staff.maxSockets;
+    out.glyphRecipesUnavailableAtTier1 = R.GLYPHWORDS.every((recipe) => recipe.slots.every((slot) => recipe.sig.length > P.equipmentSocketCapacity(slot, I.EQUIPMENT_TIER_1)));
     out.glyph = I.itemName(staff);
-    out.codexGlyph = !!Q.reliquary().codex['g:starfall'];
-    out.sigilsNoted = Object.keys(Q.reliquary().codex).filter((k) => k.startsWith('s:')).length;
-    const bi = c.bag.indexOf(staff);
-    const { equipFromBag } = await import('/src/ui/inventory.js');
-    equipFromBag(bi, 'weapon');
-    out.procs = p.st.procs.map((x) => x.name);
-    out.skillsAll = p.st.skillsAll;
-    // pry the stones out: plain again
-    const g = staff.gems; staff.gems = []; out.plain = I.itemName(staff) !== 'Starfall'; staff.gems = g;
     // a full Templar set: bonuses and the Pyre power
     for (const q of R.COVENANTS[0].pieces) { const it = R.makeCovenant(110, { pieceId: q.id, preview: true }); it.req = 1; c.equip[q.slot] = it; Q.noteFind(it); }
     p.recompute();
@@ -101,21 +94,19 @@ const { openGame, report } = require('./harness');
     Q.addToVault(h); c.bag[c.bag.indexOf(h)] = null;
     out.prog = Q.codexProgress();
     out.tabs = Q.openTabs();
-    // auto-play writes a Glyphword from the bag's Sigils on a plain sword
+    // Auto-play must not bypass the authoritative Tier 1 socket limit.
     const { Auto } = await import('/tools/tests/auto_player.js');
     const sw = I.rollItem(115, { slot: 'weapon', rarity: 0, base: 'sword', generic: true }); sw.req = 1; sw.sockets = 0; addToBag(c, sw);
     addToBag(c, I.makeGem('sig', 0)); addToBag(c, I.makeGem('sig', 5));
     Auto.glyphwork();
     out.autoGlyph = I.itemName(sw);
+    out.autoSocketLimit = sw.maxSockets;
     return out;
   });
   console.log(JSON.stringify(live));
-  check(live.glyph === 'Starfall', `Sigils socketed in order write a Glyphword (${live.glyph})`);
-  check(live.codexGlyph && live.sigilsNoted >= 4, 'the Codex records the Glyphword and the Sigils');
-  check(live.procs.includes('Starfall') && live.skillsAll >= 1, 'the Glyphword power and its +1 to All Skills reach the hero');
-  check(live.plain, 'prying the Sigils out makes the staff plain again');
+  check(live.glyphCapacity === 1 && live.glyphRecipesUnavailableAtTier1, 'Tier 1 Glyphword crafting does not bypass the approved socket caps');
   check(live.setProcs.includes('Pyre of Vows') && live.reduce > 0, 'a full Covenant set gives its bonuses and power');
-  check(live.autoGlyph === 'Kindle', `auto-play writes a Glyphword at the jeweler (${live.autoGlyph})`);
+  check(live.autoSocketLimit === 1 && live.autoGlyph !== 'Kindle', 'auto-play cannot write an over-capacity Tier 1 Glyphword');
   check(live.codexHeir && live.prog.have >= 8, `Codex: ${live.prog.have}/${live.prog.total}`);
 
   // vault survives a reload for another hero
