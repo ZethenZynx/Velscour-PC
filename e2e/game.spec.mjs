@@ -151,4 +151,4 @@ test('boots, exercises an isolated character, and benchmarks Tessariel Keep @per
   expect(keepMetrics.interfaceOpen.p99Ms).toBeLessThan(750);
   await testInfo.attach('tessariels-keep-performance.json', { body: JSON.stringify(keepMetrics, null, 2), contentType: 'application/json' });
   expect(issues, issues.join('\n')).toEqual([]);
-});\n
+});
