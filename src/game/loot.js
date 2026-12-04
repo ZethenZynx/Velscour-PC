@@ -785,7 +785,7 @@ export function dropEndgameCompletionRewards(world, bonus = {}) {
   if (bonusChestItems > 0) {
     const contents = [];
     const currentTier = endgameCompletionChestMaxEquipmentTier(completedDepth, G.char?.level);
-    const rewardPlan = endgameCompletionChestPlan(performanceRank, currentTier);
+    const rewardPlan = endgameCompletionChestPlan(bonusChestItems, currentTier);
     for (const entry of rewardPlan) {
       if (entry.equipmentTier == null) {
         // At the first tier, retain the exact earned reward quantity without
@@ -800,7 +800,7 @@ export function dropEndgameCompletionRewards(world, bonus = {}) {
       contents.push(item);
     }
     const [cx,cy] = completionChestPosition(world, player);
-    run.completionChest = { id:`${run.id}:completion-chest`, x:cx, y:cy, count:contents.length, gold, opened:false, released:false, tierRulesVersion:2, performanceRank, currentTierChance:endgameCompletionChestCurrentTierChance(performanceRank), items:contents };
+    run.completionChest = { id:`${run.id}:completion-chest`, x:cx, y:cy, count:contents.length, gold, opened:false, released:false, tierRulesVersion:3, performanceRank, currentTierChance:endgameCompletionChestCurrentTierChance(bonusChestItems, currentTier), items:contents };
     ensureEndgameCompletionChest(world);
   } else {
     // Preserve the original direct-drop reward when this clear earned no chest.
@@ -836,59 +836,71 @@ export function endgameCompletionChestMaxEquipmentTier(completedDepth, character
 }
 export const endgameCompletionChestMaxRarity = endgameCompletionChestMaxEquipmentTier; // compatibility alias
 
-export function endgameCompletionChestCurrentTierChance(performanceRank) {
-  const rank = Math.max(0, Math.min(10, Math.floor(Number(performanceRank) || 0)));
-  return rank ? rank / 10 : 0;
-}
-
-const COMPLETION_CHEST_LOWER_PROBABILITIES = [null,
-  [55,30,15],[60,28,12],[65,25,10],[70,22,8],[75,20,5],
-  [80,16,4],[82,14,4],[85,12,3],[88,10,2],[90,9,1],
-];
-
-/** Lower-tier equipment categories are weighted per item; older tiers share
- * their category weight evenly, preserving the previous relative weighting. */
-export function endgameCompletionChestLowerTierWeights(bonusChestItems, maxTier) {
-  const count = Math.max(1, Math.min(10, Math.floor(Number(bonusChestItems) || 1)));
+/** Each successive equipment tier is less likely than the one above it. */
+export function endgameCompletionChestTierWeight(maxTier, tier) {
   const highest = Math.max(0, Math.min(EQUIPMENT_TIERS.length - 1, Math.floor(Number(maxTier) || 0)));
-  const [oneBelowWeight, twoBelowWeight, olderWeight] = COMPLETION_CHEST_LOWER_PROBABILITIES[count];
-  const categories = [];
-  if (highest >= 1) categories.push({ category:'one-below', tiers:[highest - 1], weight:oneBelowWeight });
-  if (highest >= 2) categories.push({ category:'two-below', tiers:[highest - 2], weight:twoBelowWeight });
-  if (highest >= 3) categories.push({ category:'older', tiers:Array.from({ length:highest - 2 }, (_, index) => index), weight:olderWeight });
-  const total = categories.reduce((sum, entry) => sum + entry.weight, 0);
-  return total ? categories.map((entry) => ({ ...entry, probability:entry.weight / total })) : [];
+  const selected = Math.max(0, Math.min(highest, Math.floor(Number(tier) || 0)));
+  return Math.pow(0.9, highest - selected);
 }
 
-export function chooseEndgameCompletionChestLowerTier(bonusChestItems, maxTier, random = Math.random) {
-  const categories = endgameCompletionChestLowerTierWeights(bonusChestItems, maxTier);
-  if (!categories.length) return null;
-  let roll = Math.max(0, Math.min(0.9999999999999999, Number(random()) || 0));
-  let category = categories.at(-1);
-  for (const entry of categories) { roll -= entry.probability; if (roll < 0) { category = entry; break; } }
-  const tiers = category.tiers;
-  return tiers[Math.min(tiers.length - 1, Math.floor(Math.max(0, Math.min(0.9999999999999999, Number(random()) || 0)) * tiers.length))];
+function completionChestEquipmentCount(count, tierCount) {
+  if (!count || !tierCount) return 0;
+  // Leave at least one eligible tier out. This keeps current-tier equipment
+  // possible, never required, even when the rank rewards more items than there
+  // are distinct equipment tiers available.
+  return tierCount === 1 ? Math.min(1, count) : Math.min(count, tierCount - 1);
 }
 
-/** Make one chest-wide current-tier decision, then independently select each
- * lower-tier reward. A null tier denotes the valid non-gear fallback used only
- * when no lower equipment tier exists. */
+/** Exact current-tier inclusion probability for weighted sampling without
+ * replacement. A single eligible tier uses a 50/50 gear-or-gem decision. */
+export function endgameCompletionChestCurrentTierChance(bonusChestItems, maxTier = 19) {
+  const count = Math.max(0, Math.min(10, Math.floor(Number(bonusChestItems) || 0)));
+  if (!count) return 0;
+  const highest = Math.max(0, Math.min(EQUIPMENT_TIERS.length - 1, Math.floor(Number(maxTier) || 0)));
+  const tierCount = highest + 1;
+  const draws = completionChestEquipmentCount(count, tierCount);
+  if (!draws) return 0;
+  if (tierCount === 1) return 0.5;
+  const currentWeight = endgameCompletionChestTierWeight(highest, highest);
+  const lower = Array.from({ length:highest }, (_, tier) => endgameCompletionChestTierWeight(highest, tier));
+  const memo = new Map();
+  const noCurrentAfter = (mask, remaining) => {
+    if (!remaining) return 1;
+    const key = `${mask}:${remaining}`;
+    if (memo.has(key)) return memo.get(key);
+    let availableWeight = currentWeight;
+    for (let tier = 0; tier < lower.length; tier++) if (!(mask & (1 << tier))) availableWeight += lower[tier];
+    let probability = 0;
+    for (let tier = 0; tier < lower.length; tier++) {
+      if (mask & (1 << tier)) continue;
+      probability += lower[tier] / availableWeight * noCurrentAfter(mask | (1 << tier), remaining - 1);
+    }
+    memo.set(key, probability);
+    return probability;
+  };
+  return Math.max(0, Math.min(1, 1 - noCurrentAfter(0, draws)));
+}
+
+/** Sampling uses an exponential race, which is weighted sampling without
+ * replacement. A null equipmentTier denotes a guaranteed gem item filling a
+ * reward slot when fewer distinct eligible tiers can be drawn. */
 export function endgameCompletionChestPlan(bonusChestItems, maxTier, random = Math.random) {
   const count = Math.max(0, Math.min(10, Math.floor(Number(bonusChestItems) || 0)));
   if (!count) return [];
   const highest = Math.max(0, Math.min(EQUIPMENT_TIERS.length - 1, Math.floor(Number(maxTier) || 0)));
-  const plan = [];
-  if (random() < endgameCompletionChestCurrentTierChance(count)) plan.push({ equipmentTier:highest, currentTier:true });
-  const lowerWeights = endgameCompletionChestLowerTierWeights(count, highest);
-  while (plan.length < count) {
-    if (!lowerWeights.length) { plan.push({ equipmentTier:null, currentTier:false, fallback:'gem' }); continue; }
-    let roll = Math.max(0, Math.min(0.9999999999999999, Number(random()) || 0));
-    let category = lowerWeights.at(-1);
-    for (const entry of lowerWeights) { roll -= entry.probability; if (roll < 0) { category = entry; break; } }
-    const tiers = category.tiers;
-    const equipmentTier = tiers[Math.min(tiers.length - 1, Math.floor(Math.max(0, Math.min(0.9999999999999999, Number(random()) || 0)) * tiers.length))];
-    plan.push({ equipmentTier, currentTier:false, category:category.category });
-  }
+  const tiers = Array.from({ length:highest + 1 }, (_, tier) => tier);
+  const equipmentCount = tiers.length === 1
+    ? (count > 0 && random() < 0.5 ? 1 : 0)
+    : completionChestEquipmentCount(count, tiers.length);
+  const candidates = tiers.map((tier) => {
+    const sample = Math.max(Number.MIN_VALUE, Math.min(1 - Number.EPSILON, Number(random()) || 0));
+    return { tier, score:-Math.log1p(-sample) / endgameCompletionChestTierWeight(highest, tier) };
+  }).sort((a, b) => a.score - b.score).slice(0, equipmentCount);
+  const plan = candidates.map(({ tier }) => ({
+    equipmentTier:tier, currentTier:tier === highest,
+    category:tier === highest ? 'current' : tier === highest - 1 ? 'one-below' : tier === highest - 2 ? 'two-below' : 'older',
+  }));
+  while (plan.length < count) plan.push({ equipmentTier:null, currentTier:false, fallback:'gem' });
   return plan;
 }
 
@@ -907,31 +919,34 @@ function seededChestMigrationRandom(seedText) {
 /** One-time in-place normalization for unopened chests generated by the former
  * per-item weighting system. It preserves item count and their rolled stats. */
 function normalizeLegacyCompletionChest(world, state) {
-  if (Number(state.tierRulesVersion) >= 2) return false;
+  if (Number(state.tierRulesVersion) >= 3 || state.opened || state.released) return false;
   const items = Array.isArray(state.items) ? state.items : [];
   const run = world.endgameRun;
   const depth = Math.max(101, Math.floor(Number(run.depth || world.depth || G.char?.depth) || 101));
   const maxTier = endgameCompletionChestMaxEquipmentTier(depth, G.char?.level);
   const count = Math.max(1, Math.floor(Number(state.count) || items.length || 1));
-  let keptCurrentTier = false;
+  const usedTiers = new Set();
   for (let index = 0; index < items.length; index++) {
     const item = items[index];
     if (item?.type !== 'gear') continue;
     // Older chest records used `tier` for equipment quality before material
     // tier and equipment tier were separated. Read that legacy value only
     // during this versioned migration; live gear uses equipmentTier.
-    const itemTier = Math.max(0, Math.floor(Number(item.equipmentTier ?? item.rarity ?? item.tier) || 0));
+    let itemTier = Math.max(0, Math.floor(Number(item.equipmentTier ?? item.rarity ?? item.tier) || 0));
+    if (itemTier > maxTier || usedTiers.has(itemTier)) {
+      const available = Array.from({ length:maxTier + 1 }, (_, tier) => tier).filter((tier) => !usedTiers.has(tier));
+      if (!available.length) { items[index] = rollGroundGem(depthLevel(depth) + 2, world); continue; }
+      const random = seededChestMigrationRandom(`${run.id || state.id || 'run'}:${item.uid || index}:${index}`);
+      const weighted = available.map((tier) => ({ tier, score:-Math.log1p(-Math.min(1 - Number.EPSILON, random())) / endgameCompletionChestTierWeight(maxTier, tier) }))
+        .sort((a, b) => a.score - b.score);
+      itemTier = weighted[0].tier;
+    }
     item.equipmentTier = itemTier;
     item.rarity = itemTier; // serialized compatibility mirror for older clients
-    if (itemTier === maxTier && !keptCurrentTier) { keptCurrentTier = true; continue; }
-    if (itemTier >= maxTier) {
-      const tier = chooseEndgameCompletionChestLowerTier(count, maxTier,
-        seededChestMigrationRandom(`${run.id || state.id || 'run'}:${item.uid || index}:${index}`));
-      if (tier == null) items[index] = rollGroundGem(depthLevel(depth) + 2, world);
-      else { item.equipmentTier = tier; item.rarity = tier; }
-    }
+    usedTiers.add(itemTier);
   }
-  state.tierRulesVersion = 2;
+  state.tierRulesVersion = 3;
+  state.currentTierChance = endgameCompletionChestCurrentTierChance(count, maxTier);
   return true;
 }
 

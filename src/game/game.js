@@ -175,7 +175,7 @@ import { makeRaidBoss, RAID_BOSSES } from './raid.js';
 import { ART_BY_ID } from '../data/bestiary.js';
 import { applyBossMechanics } from './phobosbosses.js';
 import { recordDeveloperDiagnosticEvent } from '../core/developer-diagnostics.js';
-import { dropChest, GroundItem, dropEndgameCompletionRewards, ensureEndgameCompletionChest, endgameCompletionChestCurrentTierChance } from './loot.js';
+import { dropChest, GroundItem, dropEndgameCompletionRewards, ensureEndgameCompletionChest, endgameCompletionChestCurrentTierChance, endgameCompletionChestMaxEquipmentTier } from './loot.js';
 import { initializeCharacterLootFilters } from './lootfilter.js';
 import { renderWorld, drawMinimap, preloadTownSheets, releaseTownSheets, propReach } from './render.js';
 import { controls } from './controls.js';
@@ -644,7 +644,9 @@ export const game = {
       bossDefeated: run.bossDefeated, bossTotal: run.bossTotal, deaths: run.stats?.deaths||0,
       awards: result?.awards || [], rewardBonus,
       performanceRewardRank:run.timed ? Number((world?.endgameRewardPayout || run.rewardPayout)?.performanceRewardRank ?? rewardBonus.performanceRewardRank) || 0 : 0,
-      currentTierChance:run.timed ? endgameCompletionChestCurrentTierChance((world?.endgameRewardPayout || run.rewardPayout)?.performanceRewardRank ?? rewardBonus.performanceRewardRank) : 0,
+      currentTierChance:run.timed ? endgameCompletionChestCurrentTierChance(
+        (world?.endgameRewardPayout || run.rewardPayout)?.bonusChestItems ?? run.completionChest?.count ?? rewardBonus.bonusChestItems,
+        endgameCompletionChestMaxEquipmentTier(run.depth, G.char?.level)) : 0,
       bonusChestItems:run.timed ? Math.max(0, Number((world?.endgameRewardPayout || run.rewardPayout)?.bonusChestItems ?? run.completionChest?.count) || 0) : 0,
       completionChestGold:run.timed ? Math.max(0, Math.floor(Number(run.completionChest?.gold) || 0)) : 0,
       keys: run.timed ? 1 : 0, nextDepth: world.endgameNextDepthUnlocked || null,

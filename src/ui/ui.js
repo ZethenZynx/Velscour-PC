@@ -611,7 +611,7 @@ export const UI = {
       ? `+${data.keys || 0} completion key \u00b7 Depth ${data.nextDepth || data.depth + 1} unlocked \u00b7 +${completionChestGold ? completionChestGold : data.goldReward || 0} gold${completionChestGold ? ' in Completion Chest' : ''} \u00b7 +${data.xpReward || 0} XP \u00b7 Performance Rank ${performanceRewardRank}/10 \u00b7 ${bonusChestItems} Bonus Chest Item${bonusChestItems===1?'':'s'}`
       : `Time expired: no completion key, next-depth unlock, or timed performance rewards \u00b7 0 Bonus Chest Items.`;
     if (bonusChestItems > 0) {
-      rewardLine.title = `Performance Rank ${performanceRewardRank}/10 earns ${bonusChestItems} guaranteed chest items. The chest has a ${Math.round(currentTierChance*100)}% chest-wide chance to include exactly one current-tier equipment item; it can never contain more than one. Remaining equipment favors tiers near the current tier. The chest also holds ${completionChestGold} gold.`;
+      rewardLine.title = `Performance Rank ${performanceRewardRank}/10 earns ${bonusChestItems} guaranteed chest items. Equipment tiers are drawn without replacement, favoring higher eligible tiers; a current-tier item is possible but not guaranteed, and no tier appears twice. Any remaining item slots are guaranteed gems. The chest also holds ${completionChestGold} gold. Current-tier equipment chance: ${Math.round(currentTierChance*100)}%.`;
       rewardLine.setAttribute('aria-label', `${rewardLine.textContent}. ${rewardLine.title}`);
     }
     card.querySelector('.endgame-completion-next-step').textContent = bonusChestItems > 0

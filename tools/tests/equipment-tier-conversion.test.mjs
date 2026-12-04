@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EQUIPMENT_TIERS, equipmentTierAtDepth, equipmentTierDropWeights, rollEquipmentTier, rollItem } from '../../src/data/items.js';
-import { endgameCurrentTierChance, endgameCompletionChestPlan, rollGroundItem } from '../../src/game/loot.js';
+import { endgameCurrentTierChance, endgameCompletionChestCurrentTierChance, endgameCompletionChestPlan, rollGroundItem } from '../../src/game/loot.js';
 import { G } from '../../src/state.js';
 import { depthLevel } from '../../src/data/depth.js';
 
@@ -97,18 +97,27 @@ function awaitRollGroundItem(depth, world) {
   return rollGroundItem(depthLevel(depth) + 2, { world });
 }
 
-test('Completion Chest yields exactly its item count, a 10-100% chest-wide current-tier chance, and no over-cap tier', () => {
-  for (let rank=1;rank<=10;rank++) {
-    const count = 10_000;
-    let current = 0;
-    for (let i=0;i<count;i++) {
-      const plan = endgameCompletionChestPlan(rank, 19, () => Math.random());
-      assert.equal(plan.length, rank);
-      assert.ok(plan.filter((entry) => entry.currentTier).length <= 1);
-      assert.ok(plan.every((entry) => entry.equipmentTier === null || entry.equipmentTier <= 19));
-      if (plan.some((entry) => entry.currentTier)) current++;
-    }
-    const observed = current / count;
-    assert.ok(Math.abs(observed - rank / 10) < 0.015, `rank ${rank} chest-wide current-tier rate ${observed}`);
+test('Completion Chest preserves every rank quantity while selecting unique eligible equipment tiers', () => {
+  for (let rank=1;rank<=10;rank++) for (const cap of [0,4,9,19]) {
+    const plan=endgameCompletionChestPlan(rank,cap,()=>0.417);
+    assert.equal(plan.length,rank,`rank ${rank} preserves the exact earned item count at cap ${cap}`);
+    const gear=plan.filter((entry)=>entry.equipmentTier!=null);
+    assert.equal(new Set(gear.map((entry)=>entry.equipmentTier)).size,gear.length,'no duplicate equipment tiers occur in a chest');
+    assert.ok(gear.every((entry)=>entry.equipmentTier>=0&&entry.equipmentTier<=cap),'all gear is at or below the eligible tier');
+    assert.ok(gear.length<=cap+1,'a tier can contribute at most one equipment reward');
+    if(cap>0) assert.ok(gear.length<=cap,'at least one tier is omitted so current-tier gear is never guaranteed');
+    assert.equal(plan.filter((entry)=>entry.fallback==='gem').length,rank-gear.length,'remaining rank slots are preserved as gems');
+  }
+});
+
+test('Completion Chest current-tier chance is possible, non-guaranteed, and matches weighted sampling', () => {
+  let state=0x72019;
+  const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/0x100000000;};
+  for(const [rank,cap] of [[1,19],[4,19],[10,19],[8,9],[10,4],[6,0]]) {
+    const expected=endgameCompletionChestCurrentTierChance(rank,cap);
+    assert.ok(expected>0&&expected<1,`rank ${rank}, cap ${cap}: current tier is never guaranteed`);
+    const n=30_000;let observed=0;
+    for(let i=0;i<n;i++) if(endgameCompletionChestPlan(rank,cap,random).some((item)=>item.currentTier)) observed++;
+    assert.ok(Math.abs(observed/n-expected)<0.015,`observed chance ${observed/n} agrees with weighted probability ${expected}`);
   }
 });
