@@ -1,9 +1,35 @@
 # Browser regression testing
 
-- For browser-facing gameplay or UI changes, run relevant existing Node tests and Playwright regressions before committing.
-- When fixing a reproducible browser bug, add or update a Playwright test that reproduces the failure and verifies the correction.
-- Keep test characters and saves isolated in fresh Playwright browser contexts. Never read, write, or delete a developer's real browser save.
-- Run `npm ci`, `npx playwright install chromium`, then `npm run test:browser` for source testing. Release checks should exercise the stamped artifact with `VELSCOUR_TEST_ARTIFACT=<artifact> npm run test:browser:production`.
-- Playwright and browser binaries are development/CI dependencies only. Keep test files and dependencies out of the published Pages artifact.
-- Browser tests should be deterministic, focused, and reasonably quick. Preserve failure screenshots, traces, and reports in CI.
-- Review page errors and same-origin failed requests; document deliberately excluded third-party requests or coverage gaps.
+## Scope tests to risk
+
+- Before committing a browser-facing change, run the relevant Node regression tests and Playwright tests. Do not run the complete browser suite for every small change.
+- Minor text, documentation, or static cosmetic asset changes need only the applicable artifact-integrity checks. Every deployment still runs the stamped production release smoke test before publishing and the lightweight live smoke test afterward.
+- UI changes run the related Node tests and Playwright tests tagged `@ui` (plus `@inventory` or another affected area when applicable).
+- Gameplay, combat, equipment, inventory, and progression fixes run their mapped Node tests and relevant tagged Playwright regressions.
+- Performance fixes run dedicated `@performance` coverage separately and serially so other browser work does not distort measurements.
+- Major cross-system changes, shared runtime/lifecycle changes, test-infrastructure changes, and critical game-breaking fixes run the full Node suite and all production Playwright tests. The scheduled weekly workflow also runs the full suite.
+- A commit message containing `[major]` or `[critical]`, or a body trailer `Test-Scope: full`, explicitly requests full validation. Use `Test-Scope: performance` when a change needs performance coverage beyond path-based selection.
+- When automated scope selection misses an affected area, run the additional targeted tests locally and document the selection in the change report; never treat a narrow automatic selection as a reason to omit known relevant coverage.
+
+## Running tests
+
+- Install development dependencies with `npm ci` and install Chromium with `npx playwright install chromium`.
+- `npm run test:node` runs all Node regression tests. For a focused standalone regression, run `node tools/tests/<test-file>.mjs`; Node's built-in test files can also be selected with `node --test <file>`.
+- `npm run test:browser` runs the complete source browser suite. Use `npx playwright test --grep '@ui'` (or the relevant tag) for a focused source run.
+- `npm run test:browser:production:smoke` checks the stamped local Pages artifact. To test selected production cases, set `VELSCOUR_TEST_ARTIFACT=<artifact>` and run `npm run test:browser:production -- --grep '@ui'` (replace the tag with the relevant area).
+- `npm run test:browser:production:regular` runs non-performance production regressions with two workers. `npm run test:browser:production:performance` runs performance tests serially. Use both for full production validation.
+- For release validation, test the exact stamped artifact produced by `tools/pages_build.py`, not only source files. GitHub Actions does this before deployment and performs one lightweight smoke check against the published site after deployment.
+
+## Test isolation and failure review
+
+- Keep browser-test characters and saves isolated in fresh Playwright browser contexts. Never read, write, or delete a developer's real browser save.
+- Keep Playwright and browser binaries development/CI-only. Do not include test files or dependencies in the published Pages artifact.
+- Keep tests deterministic, focused, and reasonably quick. Reuse test helpers/fixtures; avoid duplicating the same setup and assertion across unit, pre-deployment, and post-deployment tests unless each layer verifies a distinct boundary.
+- Preserve failure screenshots, traces, and reports in CI. Review browser page errors and same-origin failed requests; document deliberately excluded third-party requests or coverage gaps.
+- Do not weaken or remove meaningful regression coverage to reduce runtime. Select tests by risk and cache dependencies/browser downloads. Keep Playwright browser tests serial: a measured two-worker run of the UI regressions took 2m18s versus 1m54s serially due to rendering contention. Node test files run through Node's test runner and can execute independently.
+- Every fix for a reproducible browser bug must add or update a focused Playwright regression test that reproduces the failure and verifies the correction.
+
+## Deployment
+
+- Continue using the existing uniquely stamped GitHub Pages build identifier (`pages-<commit-sha>`), and verify the live identifier and update detection after deployment.
+- Changes to deployment/test infrastructure must be exercised through the full regression path before release.

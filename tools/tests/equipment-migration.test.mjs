@@ -16,6 +16,7 @@ globalThis.dispatchEvent = () => true;
 
 const { newCharData, migrate } = await import('../../src/game/save.js');
 const { ARMORS, rollItem, makeGem } = await import('../../src/data/items.js');
+const { equipmentSocketCapacity } = await import('../../src/data/equipment-progression.js');
 const { resetReliquaryCache, reliquary } = await import('../../src/game/reliquary.js');
 
 test('legacy legendary powers become one-time trinkets with verified backup and protected overflow', () => {
@@ -183,17 +184,18 @@ test('profile migration is backup-gated, preserves core properties, caps sockets
   assert.equal(backup.character.equip.body.gems.length, 8, 'verified backup retains every pre-migration gem');
   assert.equal(body.equipmentTier, 7);
   assert.equal(body.affixes.filter((line) => line.core && !line.implicit).length, 2);
-  assert.equal(body.sockets, 4);
-  assert.equal(body.maxSockets, 4);
-  assert.equal(body.gems.length, 4);
-  assert.equal(hero.gemBag.filter(Boolean).reduce((sum, gem) => sum + gem.count, 0), 5, 'over-cap body gems and the socketless cloak gem are recovered without loss');
+  const bodyCapacity = equipmentSocketCapacity('body', body.equipmentTier);
+  assert.equal(body.sockets, bodyCapacity);
+  assert.equal(body.maxSockets, bodyCapacity);
+  assert.equal(body.gems.length, bodyCapacity);
+  assert.equal(hero.gemBag.filter(Boolean).reduce((sum, gem) => sum + gem.count, 0), 8 - bodyCapacity + 1, 'over-cap body gems and the socketless cloak gem are recovered without loss');
   assert.equal(cloak.sockets, 0);
   assert.equal(cloak.maxSockets, 0);
   assert.equal(ring.affixes.filter((line) => line.regular).length, 1);
   assert.equal(ring.aug.length, 1);
   assert.deepEqual({ affixes:special.affixes, sockets:special.sockets, gems:special.gems, relic:special.relic }, JSON.parse(specialBefore), 'special relic properties are untouched');
-  assert.equal(hero.equipmentMigrationSummary.recoveredGems, 5);
-  assert.ok(hero.equipmentMigrationSummary.removedProperties >= 4);
+  assert.equal(hero.equipmentMigrationSummary.recoveredGems, 8 - bodyCapacity + 1);
+  assert.ok(hero.equipmentMigrationSummary.removedProperties >= 1, 'the duplicate ring augment is included in the removal summary');
   const after = JSON.stringify({ equip:hero.equip, bag:hero.bag, stash:hero.stash, gemBag:hero.gemBag, recovery:hero.equipmentRecovery });
   migrate(hero);
   assert.equal(JSON.stringify({ equip:hero.equip, bag:hero.bag, stash:hero.stash, gemBag:hero.gemBag, recovery:hero.equipmentRecovery }), after, 'repeat load does not reroll or duplicate migration results');
@@ -203,7 +205,8 @@ test('account progression migration rolls back a failed save and recovers overfl
   const hero=newCharData('wizard','Full Reliquary Recovery');
   hero.equipmentIdentityMigrationV1=1; hero.equipmentOverhaulV1=1; hero.equipmentOverhaulV2=1;
   const body=rollItem(220,{slot:'body',equipmentTier:7,generic:true});
-  body.sockets=5; body.maxSockets=9; body.gems=Array.from({length:5},()=>makeGem('emerald',3));
+  const bodyCapacity = equipmentSocketCapacity('body', body.equipmentTier);
+  body.sockets=bodyCapacity + 1; body.maxSockets=9; body.gems=Array.from({length:bodyCapacity + 1},()=>makeGem('emerald',3));
   const tabs=Array.from({length:6},()=>Array.from({length:96},()=>({type:'gem',gem:'ruby',tier:1,count:1})));
   tabs[0][0]=body;
   const raw=JSON.stringify({tabs,codex:{},lines:0,gold:0,equipmentArtworkIdentityV1:1,equipmentProfileMigrationV2:1});
@@ -212,12 +215,12 @@ test('account progression migration rolls back a failed save and recovers overfl
   failingWriteKey='velscour_reliquary_v1';
   try { migrate(hero); } finally { failingWriteKey=null; }
   assert.equal(data.get('velscour_reliquary_v1'),raw,'failed write leaves the stored account save byte-for-byte unchanged');
-  assert.equal(reliquary().tabs[0][0].sockets,5,'failed migration restores the in-memory tabs');
+  assert.equal(reliquary().tabs[0][0].sockets,bodyCapacity + 1,'failed migration restores the in-memory tabs');
   assert.equal(hero.equipmentRecovery.length,0,'failed migration does not leave duplicate recovery contents');
 
   migrate(hero);
   const saved=JSON.parse(data.get('velscour_reliquary_v1'));
-  assert.equal(saved.tabs[0][0].sockets,4);
+  assert.equal(saved.tabs[0][0].sockets,bodyCapacity);
   assert.equal(hero.equipmentRecovery.length,1,'a full shared store falls back to protected character recovery');
   assert.equal(hero.equipmentRecovery[0].gem,'emerald');
   assert.equal(hero.equipmentMigrationSummary.recoveredGems,1);

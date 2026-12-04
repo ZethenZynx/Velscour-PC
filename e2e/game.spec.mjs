@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('Forbidden Sanctum returns to its recorded entry and consumes its portal', async ({ page }) => {
+test('Forbidden Sanctum returns to its recorded entry and consumes its portal @gameplay @critical', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   const result = await page.evaluate(async () => {
     const { heresyOriginEntryLocation, heresyOriginReturnPosition, placeHeresyExitAtBoss, consumeHeresySanctumPortal } =
@@ -36,7 +36,7 @@ test('Forbidden Sanctum returns to its recorded entry and consumes its portal', 
   expect(result).toMatchObject({consumed:true,removed:true,hidden:true,active:false,useResult:false});
 });
 
-test('Treasure Imp gem trails use reduced frequencies and per-encounter limits', async ({ page }) => {
+test('Treasure Imp gem trails use reduced frequencies and per-encounter limits @gameplay', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   const policy = await page.evaluate(async () => {
     const data = await import('./src/data/treasureimps.js');
@@ -53,7 +53,7 @@ test('Treasure Imp gem trails use reduced frequencies and per-encounter limits',
   expect(policy).toEqual({ jewelLimit:2, mysticLimit:1, mixedLimit:1, jewelInterval:[1.5,2.25], mysticInterval:[2.5,3.5], mixedGemChance:0.02, treasureLimit:0 });
 });
 
-test('Velscour becomes clickable and eligible for summoned creature attacks when phase one begins', async ({ page }) => {
+test('Velscour becomes clickable and eligible for summoned creature attacks when phase one begins @gameplay @critical', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
@@ -115,7 +115,7 @@ test('Velscour becomes clickable and eligible for summoned creature attacks when
   expect(summonResult).toEqual({ acquired: true, queuedAttack: true, damaged: true, targetable: true, includedInHostiles: true });
 });
 
-test('equipment socket capacities stay authoritative and the Jeweler panel omits the removed capacity paragraph', async ({ page }) => {
+test('equipment socket capacities stay authoritative and the Jeweler panel omits the removed capacity paragraph @equipment @ui', async ({ page }) => {
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
   await awakenTestTitle(page);
@@ -223,7 +223,7 @@ async function createIsolatedHero(page, name = `PW${Date.now().toString().slice(
   return name;
 }
 
-test('source-less environmental damage and hazard ticks resolve without combat exceptions', async ({ page }) => {
+test('source-less environmental damage and hazard ticks resolve without combat exceptions @combat @critical', async ({ page }) => {
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
@@ -284,7 +284,7 @@ test('source-less environmental damage and hazard ticks resolve without combat e
   expect(issues).toEqual([]);
 });
 
-test('rapid Ranger, pet and projectile hits preserve frame delivery @performance', async ({ page }, testInfo) => {
+test('rapid Ranger, pet and projectile hits preserve frame delivery @combat @performance', async ({ page }, testInfo) => {
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
@@ -399,7 +399,7 @@ async function awakenTestTitle(page) {
   if (await gate.isVisible().catch(() => false)) await gate.click();
 }
 
-test('inventory recommendation controls stay on one row in vendor panels and across viewport sizes', async ({ page }) => {
+test('inventory recommendation controls stay on one row in vendor panels and across viewport sizes @inventory @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
@@ -439,7 +439,7 @@ test('inventory recommendation controls stay on one row in vendor panels and acr
   await openVendorAndCheck('weapons');
 });
 
-test('Inventory Sort applies the class-aware hierarchy, protects locks, and persists sorted stacks', async ({ page }) => {
+test('Inventory Sort applies the class-aware hierarchy, protects locks, and persists sorted stacks @inventory @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
@@ -506,7 +506,7 @@ test('Inventory Sort applies the class-aware hierarchy, protects locks, and pers
   expect(reloaded?.find(([uid]) => uid === 'ruby-a')?.[1]).toBe(7);
 });
 
-test('boots, exercises an isolated character, covers Deep Rail Mines and benchmarks Tessariel Keep @performance', async ({ page }, testInfo) => {
+test('boots, exercises an isolated character, covers Deep Rail Mines and benchmarks Tessariel Keep @gameplay @performance', async ({ page }, testInfo) => {
   test.setTimeout(360_000);
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });

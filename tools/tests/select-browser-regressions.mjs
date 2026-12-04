@@ -1,0 +1,136 @@
+import { appendFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+const NODE_TESTS = {
+  combat: [
+    'tools/tests/combat_environment_retaliation.mjs',
+    'tools/tests/dungeon_event_hazards.mjs',
+    'tools/tests/world-hazard-lifecycle.test.mjs',
+    'tools/tests/simulation_hitstop.mjs',
+    'tools/tests/runtime_errors.mjs',
+  ],
+  ui: [
+    'tools/tests/configuration_secondary_windows.test.mjs',
+    'tools/tests/environment_affix_alignment.mjs',
+    'tools/tests/layout_customizer_previews.mjs',
+    'tools/tests/ui_layout_editor_regression.mjs',
+  ],
+  inventory: [
+    'tools/tests/equipment_sort.mjs',
+    'tools/tests/equipment-recommendations.test.mjs',
+    'tools/tests/equipment-socket-capacity.test.mjs',
+  ],
+  gameplay: [
+    'tools/tests/portal_entry_flow.mjs',
+    'tools/tests/dungeon_event_hazards.mjs',
+    'tools/tests/runtime_errors.mjs',
+  ],
+  performance: [
+    'tools/tests/performance-targeted.mjs',
+    'tools/tests/extreme_performance.mjs',
+    'tools/tests/performance_profiler.mjs',
+    'tools/tests/performance-analysis.test.mjs',
+    'tools/tests/keep_progress_performance.mjs',
+    'tools/tests/keep_render_performance.mjs',
+  ],
+  equipment: [
+    'tools/tests/equipment-overhaul.test.mjs',
+    'tools/tests/equipment-migration.test.mjs',
+    'tools/tests/equipment-artwork-progress.test.mjs',
+  ],
+  legacy: ['tools/tests/recent_changes.mjs', 'tools/tests/death_taunts.mjs'],
+};
+
+const sortPaths = (paths) => [...new Set(paths)].sort();
+const isFullTestRequest = (message) =>
+  /(?:^|\n)Test-Scope:\s*(?:full|major|critical)\b/i.test(message) || /\[(?:major|critical)\]/i.test(message);
+
+export function selectRegressionPlan({ changedFiles = [], commitMessage = '', forceFull = false, missingBase = false } = {}) {
+  const paths = sortPaths(changedFiles);
+  const message = String(commitMessage);
+  const groups = new Set();
+  const nodeTests = new Set();
+  const addGroup = (name) => {
+    groups.add(name);
+    for (const file of NODE_TESTS[name] || []) nodeTests.add(file);
+  };
+
+  const testInfrastructureChanged = paths.some((path) =>
+    path.startsWith('.github/workflows/') ||
+    path === 'playwright.config.mjs' || path.startsWith('playwright.') ||
+    path === 'package.json' || path === 'package-lock.json' ||
+    path === 'tools/tests/select-browser-regressions.mjs' || path.startsWith('tools/playwright/') || path.startsWith('e2e/')
+  );
+  const sharedRuntimeChanged = paths.some((path) =>
+    ['src/main.js', 'src/state.js', 'src/game/game.js', 'src/game/world.js', 'src/game/combat.js'].includes(path)
+  );
+  const full = !!forceFull || !!missingBase || isFullTestRequest(message) || testInfrastructureChanged || sharedRuntimeChanged;
+  if (full) {
+    for (const name of Object.keys(NODE_TESTS)) addGroup(name);
+    return { level: 'full', full: true, browserGrep: '', nodeTests: sortPaths(nodeTests), changedFiles: paths };
+  }
+
+  for (const path of paths) {
+    const basename = path.split('/').at(-1) || path;
+    if (/^(?:docs\/|wiki\/)/.test(path) || /\.(?:md|txt)$/i.test(path)) continue;
+    // Static artwork is checked by the production integrity steps and release smoke.
+    if (path.startsWith('assets/') || path.startsWith('vendor/')) continue;
+    if (path === 'src/data/recent-changes.js') { addGroup('legacy'); continue; }
+    if (/src\/(?:styles|css)\//.test(path) || path.startsWith('src/ui/') || /(?:hud|window|inventory|tooltip|menu)/i.test(basename)) {
+      addGroup('ui');
+      if (/inventory|equipment|menu/i.test(basename)) addGroup('inventory');
+      continue;
+    }
+    if (/equipment|loot|inventory|gem|socket|affix/i.test(basename) || path.startsWith('src/data/equipment')) {
+      addGroup('equipment');
+      if (/inventory|equipment|loot/i.test(basename)) addGroup('inventory');
+      continue;
+    }
+    if (/combat|hazard|projectile|summon|skill|damage|monster|enemy/i.test(basename)) {
+      addGroup('combat');
+      if (/performance|render|vfx|damage/i.test(basename) || /Test-Scope:\s*performance\b/i.test(message)) addGroup('performance');
+      continue;
+    }
+    if (/perf|render|vfx|audio/i.test(basename) || /Test-Scope:\s*performance\b/i.test(message)) { addGroup('performance'); continue; }
+    if (/portal|dungeon|biome|town|act|campaign|endgame|sanctum|boss/i.test(basename) || path.startsWith('src/world/')) { addGroup('gameplay'); continue; }
+    if (path.startsWith('src/')) { addGroup('gameplay'); continue; }
+    const standaloneTest = path.match(/^(tools\/tests\/[^/]+\.mjs)$/)?.[1];
+    if (standaloneTest) nodeTests.add(standaloneTest);
+  }
+
+  if (/Test-Scope:\s*performance\b/i.test(message)) addGroup('performance');
+
+  const browserGrep = [...groups].map((name) => `@${name}`).join('|');
+  const level = groups.has('performance') ? 'performance' : groups.has('ui') || groups.has('inventory') ? 'ui' : groups.size ? 'gameplay' : 'minor';
+  return { level, full: false, browserGrep, nodeTests: sortPaths(nodeTests), changedFiles: paths };
+}
+
+function readChangedFiles(base, head) {
+  if (base && /^0+$/.test(base)) return { changedFiles: [], missingBase: true };
+  try {
+    const actualBase = base && !/^0+$/.test(base)
+      ? base
+      : execFileSync('git', ['rev-parse', `${head}^`], { encoding: 'utf8' }).trim();
+    try { execFileSync('git', ['cat-file', '-e', `${actualBase}^{commit}`], { stdio: 'ignore' }); }
+    catch { execFileSync('git', ['fetch', '--no-tags', '--depth=1', 'origin', actualBase], { stdio: 'ignore' }); }
+    return { changedFiles: execFileSync('git', ['diff', '--name-only', actualBase, head], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean), missingBase: false };
+  } catch {
+    // A shallow or force-pushed checkout cannot be classified safely; run the full suite.
+    return { changedFiles: [], missingBase: true };
+  }
+}
+
+function main() {
+  const [base = '', head = 'HEAD'] = process.argv.slice(2);
+  const forceFull = /^(?:1|true|yes)$/i.test(process.env.FULL_REGRESSION || '');
+  const { changedFiles, missingBase } = readChangedFiles(base, head);
+  const commitMessage = execFileSync('git', ['log', '-1', '--format=%B', head], { encoding: 'utf8' });
+  const plan = selectRegressionPlan({ changedFiles, commitMessage, forceFull, missingBase });
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `level=${plan.level}\nfull=${plan.full}\nbrowser_grep=${plan.browserGrep}\nnode_tests=${plan.nodeTests.join(' ')}\n`);
+  }
+  console.log(JSON.stringify(plan));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

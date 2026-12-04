@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { selectRegressionPlan } from './select-browser-regressions.mjs';
+
+test('copy and documentation changes use the lightweight release validation scope', () => {
+  const plan = selectRegressionPlan({ changedFiles: ['docs/release-notes.md', 'README.md'] });
+  assert.equal(plan.level, 'minor');
+  assert.equal(plan.full, false);
+  assert.equal(plan.browserGrep, '');
+  assert.deepEqual(plan.nodeTests, []);
+});
+
+test('UI, gameplay, combat, equipment, and performance changes select focused regressions', () => {
+  assert.match(selectRegressionPlan({ changedFiles: ['src/ui/inventory.js'] }).browserGrep, /@ui/);
+  assert.match(selectRegressionPlan({ changedFiles: ['src/game/dungeon-portal.js'] }).browserGrep, /@gameplay/);
+  assert.match(selectRegressionPlan({ changedFiles: ['src/game/hazards.js'] }).browserGrep, /@combat/);
+  assert.match(selectRegressionPlan({ changedFiles: ['src/data/equipment.mjs'] }).browserGrep, /@equipment/);
+  const performance = selectRegressionPlan({ changedFiles: ['src/game/performance-profiler.js'] });
+  assert.equal(performance.level, 'performance');
+  assert.match(performance.browserGrep, /@performance/);
+  const declaredPerformance = selectRegressionPlan({ changedFiles: ['src/game/town.js'], commitMessage: 'Tune Keep\n\nTest-Scope: performance' });
+  assert.match(declaredPerformance.browserGrep, /@performance/);
+});
+
+test('critical shared runtime and explicit scope requests run the complete suite', () => {
+  assert.equal(selectRegressionPlan({ changedFiles: ['src/game/game.js'] }).full, true);
+  assert.equal(selectRegressionPlan({ changedFiles: ['src/ui/inventory.js'], commitMessage: 'Fix UI\n\nTest-Scope: full' }).full, true);
+  assert.equal(selectRegressionPlan({ changedFiles: ['README.md'], forceFull: true }).full, true);
+  assert.equal(selectRegressionPlan({ changedFiles: ['README.md'], missingBase: true }).full, true);
+});
+
+test('every selected named Node regression exists in the repository', () => {
+  const plan = selectRegressionPlan({ changedFiles: ['src/game/hazards.js'] });
+  assert.ok(plan.nodeTests.length > 0);
+  for (const file of plan.nodeTests) assert.equal(existsSync(file), true, `${file} must exist`);
+});
