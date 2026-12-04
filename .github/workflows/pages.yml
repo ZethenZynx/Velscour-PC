@@ -117,11 +117,13 @@ jobs:
         run: npm run test:browser:production:smoke
 
       - name: Execute stamped runtime-module graph
+        if: steps.scope.outputs.runtime_graph == 'true'
         env:
           VELSCOUR_TEST_ARTIFACT: /tmp/velscour-pages
         run: node --experimental-loader ./tools/tests/three-module-loader.mjs ./tools/tests/runtime_module_execution.mjs /tmp/velscour-pages
 
       - name: Validate stamped equipment artwork registry and assets
+        if: steps.scope.outputs.equipment_artwork == 'true'
         env:
           VELSCOUR_PAGES_ARTIFACT: /tmp/velscour-pages
         run: node ./tools/tests/equipment_artwork_stamped_manifest.mjs

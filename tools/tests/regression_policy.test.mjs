@@ -9,6 +9,8 @@ test('copy and documentation changes use the lightweight release validation scop
   assert.equal(plan.full, false);
   assert.equal(plan.browserGrep, '');
   assert.deepEqual(plan.nodeTests, []);
+  assert.equal(plan.runtimeGraph, false);
+  assert.equal(plan.equipmentArtwork, false);
 });
 
 test('UI, gameplay, combat, equipment, and performance changes select focused regressions', () => {
@@ -28,6 +30,18 @@ test('critical shared runtime and explicit scope requests run the complete suite
   assert.equal(selectRegressionPlan({ changedFiles: ['src/ui/inventory.js'], commitMessage: 'Fix UI\n\nTest-Scope: full' }).full, true);
   assert.equal(selectRegressionPlan({ changedFiles: ['README.md'], forceFull: true }).full, true);
   assert.equal(selectRegressionPlan({ changedFiles: ['README.md'], missingBase: true }).full, true);
+});
+
+test('specialized production integrity scans run only for affected asset families or full validation', () => {
+  const equipmentAsset = selectRegressionPlan({ changedFiles: ['assets/equipment/generated/item.png'] });
+  assert.equal(equipmentAsset.equipmentArtwork, true);
+  assert.equal(equipmentAsset.runtimeGraph, false);
+  const runtimeModule = selectRegressionPlan({ changedFiles: ['src/gfx/seabattle3d.js'] });
+  assert.equal(runtimeModule.runtimeGraph, true);
+  assert.equal(runtimeModule.equipmentArtwork, false);
+  const full = selectRegressionPlan({ changedFiles: ['README.md'], forceFull: true });
+  assert.equal(full.runtimeGraph, true);
+  assert.equal(full.equipmentArtwork, true);
 });
 
 test('every selected named Node regression exists in the repository', () => {

@@ -66,9 +66,15 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
     ['src/main.js', 'src/state.js', 'src/game/game.js', 'src/game/world.js', 'src/game/combat.js'].includes(path)
   );
   const full = !!forceFull || !!missingBase || isFullTestRequest(message) || testInfrastructureChanged || sharedRuntimeChanged;
+  const runtimeGraph = full || paths.some((path) =>
+    path.startsWith('src/gfx/') || path.startsWith('tools/seaship') || path.startsWith('tools/airship')
+  );
+  const equipmentArtwork = full || paths.some((path) =>
+    path.startsWith('assets/equipment/') || /equipment[-_]artwork/i.test(path)
+  );
   if (full) {
     for (const name of Object.keys(NODE_TESTS)) addGroup(name);
-    return { level: 'full', full: true, browserGrep: '', nodeTests: sortPaths(nodeTests), changedFiles: paths };
+    return { level: 'full', full: true, browserGrep: '', nodeTests: sortPaths(nodeTests), runtimeGraph, equipmentArtwork, changedFiles: paths };
   }
 
   for (const path of paths) {
@@ -103,7 +109,7 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
 
   const browserGrep = [...groups].map((name) => `@${name}`).join('|');
   const level = groups.has('performance') ? 'performance' : groups.has('ui') || groups.has('inventory') ? 'ui' : groups.size ? 'gameplay' : 'minor';
-  return { level, full: false, browserGrep, nodeTests: sortPaths(nodeTests), changedFiles: paths };
+  return { level, full: false, browserGrep, nodeTests: sortPaths(nodeTests), runtimeGraph, equipmentArtwork, changedFiles: paths };
 }
 
 function readChangedFiles(base, head) {
@@ -128,7 +134,7 @@ function main() {
   const commitMessage = execFileSync('git', ['log', '-1', '--format=%B', head], { encoding: 'utf8' });
   const plan = selectRegressionPlan({ changedFiles, commitMessage, forceFull, missingBase });
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `level=${plan.level}\nfull=${plan.full}\nbrowser_grep=${plan.browserGrep}\nnode_tests=${plan.nodeTests.join(' ')}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `level=${plan.level}\nfull=${plan.full}\nbrowser_grep=${plan.browserGrep}\nnode_tests=${plan.nodeTests.join(' ')}\nruntime_graph=${plan.runtimeGraph}\nequipment_artwork=${plan.equipmentArtwork}\n`);
   }
   console.log(JSON.stringify(plan));
 }
