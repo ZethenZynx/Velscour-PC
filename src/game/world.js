@@ -163,6 +163,9 @@ export class World {
       h.dead = true; h.world = null; h.endgameCompletionSuppressed = true;
       return h;
     }
+    if (this.player?.minecartTransportToken &&
+        (h.team === 'enemy' || h.src?.team === 'enemy' || h.o?.team === 'enemy' || h.affixCatalog === true))
+      h._minecartTransportToken = this.player.minecartTransportToken;
     h.world = this; this.hazards.push(h); if (developerRecordingActive()) this.lifecycle.hazardsCreated++; return h;
   }
   removeHazard(h) {
@@ -367,7 +370,7 @@ export class World {
   }
   hostiles(team, x, y, r, out = []) {
     out.length = 0;
-    return this.query(x, y, r, (c) => c.team !== team && c.targetable !== false, out);
+    return this.query(x, y, r, (c) => c.team !== team && c.targetable !== false && !c.minecartTransportToken, out);
   }
   /** Hostile bodies whose collision circles overlap a world-space rectangle. */
   hostilesInBounds(team, minX, minY, maxX, maxY, out = []) {
@@ -379,7 +382,7 @@ export class World {
       const cell = this.grid.get((cx << 16) | (cy & 0xffff));
       if (!cell) continue;
       for (const c of cell) {
-        if (c.dead || c.team === team || c.targetable === false) continue;
+        if (c.dead || c.team === team || c.targetable === false || c.minecartTransportToken) continue;
         const r = c.r || 0;
         if (c.x + r < minX || c.x - r > maxX || c.y + r < minY || c.y - r > maxY) continue;
         out.push(c);
@@ -410,7 +413,7 @@ export class World {
     const y0 = Math.floor((y - r) / CELL), y1 = Math.floor((y + r) / CELL);
     const visit = (cell, cx, cy) => {
       for (const c of cell) {
-        if (c.dead || c.team === team || c.targetable === false || (!allowClutter && c.clutter)) continue;
+        if (c.dead || c.team === team || c.targetable === false || c.minecartTransportToken || (!allowClutter && c.clutter)) continue;
         const d = dist2(x, y, c.x, c.y), rr = r + c.r;
         // Preserve query's row/column tie order even when scanning occupied cells.
         if (d > rr * rr || d > bd || (d === bd && (cy > bestY || (cy === bestY && cx >= bestX)))) continue;
@@ -428,7 +431,7 @@ export class World {
         for (const c of a) {
           const cx = c._gx, cy = c._gy;
           if (cx < x0 || cx > x1 || cy < y0 || cy > y1) continue;
-          if (c.dead || c.targetable === false || (!allowClutter && c.clutter)) continue;
+          if (c.dead || c.targetable === false || c.minecartTransportToken || (!allowClutter && c.clutter)) continue;
           const d = dist2(x, y, c.x, c.y), rr = r + c.r;
           if (d > rr * rr || d > bd || (d === bd && (cy > bestY || (cy === bestY && cx >= bestX)))) continue;
           if (needLos && !this.map.los(x, y, c.x, c.y)) continue;

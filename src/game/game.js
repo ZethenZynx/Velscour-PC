@@ -653,6 +653,7 @@ export const game = {
   },
 
   quitToTitle() {
+    G.world?.overworldScenario?.abortTransport?.('quit-to-title');
     this.restoreContactTravelState(G.world);
     if (!this.autosave()) return false;
     closeHearthPortals();
@@ -678,6 +679,8 @@ export const game = {
   setWorld(world, start, oldWorld) {
     const transitionStarted = developerRecordingActive() ? profileStart() : 0;
     const p = G.player;
+    if (oldWorld && oldWorld !== world && oldWorld.overworldScenario?.type === 'mines')
+      oldWorld.overworldScenario.abortTransport?.('zone-transition');
     const resumedHearthInstance = world?._hearthResumePending === true;
     if (resumedHearthInstance) delete world._hearthResumePending;
     if (G.contactTravel && G.contactTravelSnapshot && !world.contactTravel) {
@@ -3782,10 +3785,10 @@ export const game = {
 
     if (active.has('temporal_distortion') && (w.affixTimers.temporal_distortion ?? 0) <= 0) {
       w.affixTimers.temporal_distortion = rand(11, 18);
-      p.status.slow = { t: 1.8, amt: 0.25 };
+      if (!p.minecartTransportToken) p.status.slow = { t: 1.8, amt: 0.25 };
       for (const m of w.creatures) if (m.team === 'enemy' && !m.dead) m.affixTemporalT = 2;
     }
-    if (active.has('unstable_reality') && chance(dt * 0.015)) p.status.slow = { t: 1.2, amt: 0.2 };
+    if (active.has('unstable_reality') && !p.minecartTransportToken && chance(dt * 0.015)) p.status.slow = { t: 1.2, amt: 0.2 };
     if (active.has('doom_clock')) w.affixDoomMul = Math.min(1.5, 1 + w.affixElapsed * 0.0002);
     if (active.has('coordinated_assault')) {
       w.affixCoordinatedT = (w.affixCoordinatedT || 0) - dt;

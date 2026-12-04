@@ -226,7 +226,7 @@ export class Monster extends Creature {
   // ---------------------------------------------------------------- targeting
   pickTarget() {
     const w = this.world;
-    const validTarget = (c) => !!(c && c !== this && c.world === w && !c.dead && c.targetable !== false && !c.clutter);
+    const validTarget = (c) => !!(c && c !== this && c.world === w && !c.dead && c.targetable !== false && !c.minecartTransportToken && !c.clutter);
     if (this.endgameBossActive && this.team === 'enemy' && validTarget(w.player)) return w.player;
     if (this.curses.confuse && this.curses.confuse.t > 0) {
       const others = w.query(this.x, this.y, 8, (c) => c !== this && c.world === w && !c.dead && c.team === this.team && !c.isPlayer && c.targetable !== false && !c.clutter);
@@ -250,6 +250,16 @@ export class Monster extends Creature {
   // ---------------------------------------------------------------- main update
   update(dt) {
     const w = this.world;
+    // A Deep Rail Mines cart ride suspends hostile AI for its bounded duration.
+    // Clear queued attacks as well as target references so arrival cannot
+    // inherit a windup or a cast aimed at the rider.
+    if (this.team === 'enemy' && w?.player?.minecartTransportToken) {
+      this.moving = false; this.moveVec = [0, 0]; this.moveTarget = null; this.path = null;
+      this.aggro = null; this.target = null; this.foe = null; this.castTarget = null;
+      if (this.action) { this.action = null; this.state = 'idle'; }
+      this.kbx = 0; this.kby = 0;
+      return;
+    }
     if (this.endgameBossDormant) {
       this.awake = false; this.moving = false; this.action = null; this.state = 'idle';
       this.kbx = 0; this.kby = 0; this.aggro = null; this.target = null;
@@ -372,7 +382,7 @@ export class Monster extends Creature {
     }
     if (this.affixes && this.affixes.includes('frozen') && w.player) {
       const p = w.player;
-      if (dist(this.x, this.y, p.x, p.y) < 3) p.status.chill = { t: 0.5, amt: 0.3 };
+      if (!p.minecartTransportToken && dist(this.x, this.y, p.x, p.y) < 3) p.status.chill = { t: 0.5, amt: 0.3 };
       if (chance(dt * 6)) spawn({ type: 'dot', x: this.x + rand(-1.5, 1.5), y: this.y + rand(-1.5, 1.5), z: rand(5, 40), vz: -8, life: 1, size: 1.5, color: '#c8f0ff' });
     }
     if (this.aura) addLight(this.x, this.y, 2.5, 0.5);

@@ -68,6 +68,9 @@ function bloodOf(c) {
 export function hit(src, tgt, amount, el = 'phys', o = {}) {
   // Reject NaN as well as non-positive hits. NaN HP never reaches the death check.
   if (!tgt || tgt.dead || tgt.invuln > 0 || !(amount > 0)) return 0;
+  // Minecart transport is a finite, world-scoped protected state. Check before
+  // force hits, damage modifiers, status effects, procs, or feedback can run.
+  if (tgt.isPlayer && tgt.minecartTransportToken) return 0;
   // A delayed projectile can retain a reference after a transition or despawn.
   // Such impacts must not mutate an entity in a detached/previous world.
   const sourceWorld = src?.owner?.world || src?.world || null;

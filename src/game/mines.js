@@ -81,7 +81,7 @@ export function createMinesRun(world, gen, biome, depth, win) {
   const run = {
     id: 'deep_mines', type: 'mines', mine: M, completed: false, failed: false, active: true, markers: [], route: [], stage: 0,
     shrine: { x: gen.start[0], y: gen.start[1], reach: 2, label: 'The Lift Head', use() {} },
-    at: shafts[0], ride: null, rides: 0, ridesUp: 0, seen: new Set([shafts[0]]), path: [shafts[0].name], carts,
+    at: shafts[0], ride: null, transportToken: 0, rides: 0, ridesUp: 0, seen: new Set([shafts[0]]), path: [shafts[0].name], carts,
     get bottom() { return run.at === bottom; },
     get title() { return run.completed ? 'The Mines Are Quiet' : run.bottom ? 'Kill What Waits Below' : 'Ride the Carts Down'; },
     get description() {
@@ -99,7 +99,11 @@ export function createMinesRun(world, gen, biome, depth, win) {
     /** Which shaft (if any) the tile at (x, y) belongs to. */
     shaftAt, flip: (s) => flip(s), rideUp: (c) => rideUp(c), parkedAt, ridesLeft: () => run.at.k < M.L,
     update(dt) {
-      if (run.ride) tickRide(dt);
+      if (run.ride && (G.world !== world || !p0() || p0().dead)) run.abortTransport('world-ended');
+      if (run.ride) {
+        try { tickRide(dt); }
+        catch (error) { run.abortTransport('ride-error'); throw error; }
+      }
       else {   // the hero was carried somewhere else (a town portal back, a test): that's the shaft he's in now
         const p = p0(), s = p && shaftAt(p.x, p.y);
         if (s && s !== run.at) { run.at = s; if (s.cart && s.cart.at) home(s.cart); }
@@ -111,6 +115,33 @@ export function createMinesRun(world, gen, biome, depth, win) {
         UI.refresh();
         if (G.game?.autosave) G.game.autosave();
       }
+    },
+    /** Release the finite ride protection if a transition or error interrupts the ride. */
+    abortTransport(reason = 'interrupted') {
+      const R = run.ride, p = p0();
+      if (!R) return false;
+      run.ride = null;
+      if (p?.minecartTransportToken === R.token) {
+        delete p.minecartTransportToken;
+        p.z = 0;
+        p.kbx = p.kby = 0;
+        p.moveVec = [0, 0];
+        p.channel = null; p.leaping = false; p.queued = null; p.castLock = 0;
+        const destination = R.s < R.e.len / 2 ? R.e.from : R.e.to;
+        const atFrom = destination === R.e.from;
+        const safe = atFrom ? destination.offOut : destination.offIn;
+        const point = safe || map.randomNear((atFrom ? destination.outAt : destination.inAt)[0], (atFrom ? destination.outAt : destination.inAt)[1], 2);
+        p.x = point[0]; p.y = point[1];
+        run.at = destination;
+        if (atFrom) home(R.cart); else park(R.cart, R.e);
+      }
+      for (const h of [...world.hazards]) if (h._minecartTransportToken === R.token) {
+        h.dead = true;
+        world.removeHazard(h);
+      }
+      if (G.world === world && G.cine) Cine.abort();
+      run.transportAbortReason = reason;
+      return true;
     },
   };
 
@@ -127,12 +158,35 @@ export function createMinesRun(world, gen, biome, depth, win) {
     const p = p0();
     if (!c || run.ride || !p || p.dead || G.cine) return false;
     if (Math.hypot(p.x - c.x, p.y - c.y) > 3) return false;
-    run.ride = { e, s: 0, v: 0, cart: c, up };
+    const token = ++run.transportToken;
+    run.ride = { e, s: 0, v: 0, cart: c, up, token };
+    p.minecartTransportToken = token;
+    for (const key of ['stun', 'freeze', 'slow', 'chill', 'root', 'immobilize']) {
+      if (p.status?.[key]) delete p.status[key];
+    }
+    // An attack already winding up must not fire into the moving cart. Enemy
+    // updates are suspended below while this token is active, then they reacquire
+    // targets normally after the rider has stepped off.
+    for (const m of world.creatures) if (m.team === 'enemy' && !m.dead) {
+      if (m.aggro === p) m.aggro = null;
+      if (m.foe === p) m.foe = null;
+      if (m.target === p) m.target = null;
+      if (m.action?.target === p) { m.action = null; m.state = 'idle'; m.cd = Math.max(m.cd || 0, 0.2); }
+      if (m.castTarget === p) m.castTarget = null;
+    }
+    // Projectiles and delayed strikes already in flight, including effects
+    // created by those strikes during the ride, cannot be queued for landing.
+    for (const h of world.hazards) if (isHostileHazard(h)) h._minecartTransportToken = token;
     p.path = null; p.moveTarget = null; p.attackTarget = null; p.interact = null; p.lootTarget = null;
+    p.kbx = p.kby = 0; p.moveVec = [0, 0]; p.queued = null; p.castLock = 0;
+    if (p.channel?.finish) p.channel.finish('minecart-transport', false);
+    p.channel = null; p.leaping = false;
     sfx('door', 0.8, 0.8);
     const lead = () => { const q = p0(); return [isoX(q.x, q.y), isoY(q.x, q.y) - 30]; };
-    Cine.play([{ cam: { on: lead, zoom: 0.86, dur: 0.7 } }, { until: () => !run.ride, max: 40 }]);
-    tickRide(0);
+    try {
+      Cine.play([{ cam: { on: lead, zoom: 0.86, dur: 0.7 } }, { until: () => !run.ride, max: 40 }]);
+      tickRide(0);
+    } catch (error) { run.abortTransport('cinematic-start-failed'); throw error; }
     return true;
   }
   function ride(s) { const c = s.cart; if (c && !c.at) start(c, s.out[s.pick], false); }
@@ -167,20 +221,34 @@ export function createMinesRun(world, gen, biome, depth, win) {
       park(R.cart, R.e);
       if (t.cart && t.cart.at) home(t.cart);
     }
-    run.ride = null; run.at = t; run.rides++; if (up) run.ridesUp++; run.seen.add(t); run.path.push((up ? '^' : '') + t.name);
+    run.at = t; run.rides++; if (up) run.ridesUp++; run.seen.add(t); run.path.push((up ? '^' : '') + t.name);
     const stop = up ? t.outAt : t.inAt;
     if (p) {
       p.z = 0;
+      p.kbx = p.kby = 0; p.moveVec = [0, 0]; p.channel = null; p.leaping = false; p.queued = null; p.castLock = 0;
       const [x, y] = (up ? t.offOut : t.offIn) || map.randomNear(stop[0], stop[1], 2);
       p.x = x; p.y = y;
       for (const c of world.creatures) if (c !== p && c.team === 'player' && !c.dead) { [c.x, c.y] = map.randomNear(x, y, 1.6); c.aggro = null; c.foe = null; c.nav = null; c.fol = null; }
       map.flowFrom = [-9, -9];
       map.reveal(x, y, 10);
+      // The character is now on walkable ground and movement/combat controls
+      // are ready to resume. Remove attacks suppressed during this journey so
+      // none can land as an unavoidable arrival hit.
+    }
+    for (const h of [...world.hazards]) if (h._minecartTransportToken === R.token) {
+      h.dead = true;
+      world.removeHazard(h);
     }
     sfx('thud', 0.9, 0.7); camera.shakeAmt = Math.max(camera.shakeAmt || 0, 4);
     addEffect(new Ring(stop[0], stop[1], 0.2, 2, 0.6, '#ffc070', 3));
     if (t === bottom) UI.centerMsg('THE BOTTOM', run.completed ? 'The exit is open' : 'Something stirs below', 3);
     else UI.centerMsg(t.name.toUpperCase(), `Shaft ${t.k + 1} of ${M.L + 1}${up ? ' · back up' : ''}${t.out.length > 1 ? ' · a junction' : ''}`, 2.4);
+    if (p?.minecartTransportToken === R.token) delete p.minecartTransportToken;
+    run.ride = null;
+  }
+
+  function isHostileHazard(h) {
+    return !!h && (h.team === 'enemy' || h.src?.team === 'enemy' || h.o?.team === 'enemy' || h.affixCatalog === true);
   }
 
   // the drawing: rails on the floor, buffer stops at both ends, carts and switches in the depth-sorted pass

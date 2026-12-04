@@ -10,6 +10,10 @@ export function updateWorldHazards(world, dt, { isRecording = () => false, onAug
   for (let i = frame.length - 1; i >= 0; i--) {
     const hazard = frame[i];
     if (!hazard || hazard.world !== world) continue;
+    // Hostile hazards are suspended for the finite minecart ride and removed
+    // on arrival. This prevents delayed area effects from applying direct
+    // status changes while damage itself is rejected by combat.hit().
+    if (world.player?.minecartTransportToken && hazard._minecartTransportToken === world.player.minecartTransportToken) continue;
     // Also tolerate legacy callbacks that replace/filter the public collection
     // directly without calling removeHazard first.
     if (!world.hazards.includes(hazard)) { hazard.world = null; continue; }
