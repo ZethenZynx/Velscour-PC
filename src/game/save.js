@@ -5,7 +5,7 @@ import { MAX_LEVEL, MAX_DEPTH, FINAL_DEPTH, weaponRef } from '../data/depth.js';
 import { rollItem, makeGem, WEAPONS, OFFHANDS, ARMORS, MATERIALS, EQUIPMENT_TIERS, SLOTS, EQUIPMENT_TIER_5, TRINKET_ART_THEME, equipmentTierOf, AFFIX_BY_STAT, affixValue, powerLevel, tierOf, itemReqStat, charEffectiveStat, armsReason, augTarget, affixScale, flatDmgValue, FLAT_DMG_K, LINE_MULT, PERK_MULT, rollLegendaryPower, LEGENDARY, GEMS } from '../data/items.js';
 import { SCOPE_MUL, augPower, augmentable, AUGMENTS, rollAugments } from '../data/rings.js';
 import { EQUIPMENT_PROGRESSION_VERSION, PREVIOUS_POWER_BONUS, equipmentProfile, equipmentSocketCapacity } from '../data/equipment-progression.js';
-import { glyphOf } from '../data/relics.js';
+import { glyphOf, COVENANT_BY_ID } from '../data/relics.js';
 import { SKILLS, CLASS_SKILLS, MAX_SKILL_LEVEL } from '../data/skills.js';
 import { TALENTS, isTalentLockedByChoice, isTalentPrereqMet } from '../data/talents.js';
 import { drawBiome } from '../data/biomes.js';
@@ -38,9 +38,11 @@ const EQUIPMENT_IDENTITY_BACKUP_PREFIX = KEY + '_equipment_identity_backup_v1_';
 const EQUIPMENT_PROFILE_BACKUP_PREFIX = KEY + '_equipment_profile_backup_v2_';
 const EQUIPMENT_PROGRESSION_BACKUP_PREFIX = KEY + '_equipment_progression_backup_v3_';
 const EQUIPMENT_SOCKET_CAPACITY_BACKUP_PREFIX = KEY + '_equipment_socket_capacity_backup_v1_';
+const COVENANT_STANDARDIZATION_BACKUP_PREFIX = KEY + '_covenant_standardization_backup_v1_';
 const RELIQUARY_EQUIPMENT_BACKUP_KEY = 'velscour_reliquary_equipment_identity_backup_v1';
 const RELIQUARY_EQUIPMENT_PROGRESSION_BACKUP_KEY = 'velscour_reliquary_equipment_progression_backup_v3';
 const RELIQUARY_EQUIPMENT_SOCKET_CAPACITY_BACKUP_KEY = 'velscour_reliquary_equipment_socket_capacity_backup_v1';
+const RELIQUARY_COVENANT_STANDARDIZATION_BACKUP_KEY = 'velscour_reliquary_covenant_standardization_backup_v1';
 const SANCTUM_RECOVERY_BACKUP_PREFIX = KEY + '_sanctum_recovery_backup_v1_';
 const RANGER_ACT2_REPAIR_BACKUP_PREFIX = KEY + '_sanctum_ranger_act2_backup_v1_';
 const RANGER_ACT2_REPAIR_DONE = 'sanctumRangerAct2RestoreV1';
@@ -410,7 +412,7 @@ export function newCharData(classId, name) {
     attrs: { ...C.base }, statPoints: 0, skillPoints: 1, talentPoints: 0,
     skills: {}, talents: {}, granted: {}, skillTutorialSeen: false, skillRespecV1: true, skillRespecV2: true, [SKILL_POINT_LEVEL_RESET]: true, bar: Array(BAR_SIZE).fill(null),
     equip: Object.fromEntries(SLOTS.map((slot) => [slot, null])),
-    equipmentRecovery: [], equipmentOverhaulV1: true, equipmentOverhaulV2: true, equipmentIdentityMigrationV1: true, equipmentProgressionV3: EQUIPMENT_PROGRESSION_VERSION, equipmentSocketCapacityV1:1,
+    equipmentRecovery: [], equipmentOverhaulV1: true, equipmentOverhaulV2: true, equipmentIdentityMigrationV1: true, equipmentProgressionV3: EQUIPMENT_PROGRESSION_VERSION, equipmentSocketCapacityV1:1, covenantStandardStatsV1:1,
     vanity: { head: null, body: null, weapon: null, offhand: null }, hideHelm: false,
     macros: newMacros(), // game/macros.js
     mastery: {}, rage: 0, hearth: 1, townSeed: (Math.random() * 1e9) | 0,
@@ -810,7 +812,83 @@ function normalizeOrdinaryEquipment(item, character, summary, { rescaleFromPrevi
 }
 
 function equipmentMigrationSummary() {
-  return { version: EQUIPMENT_PROGRESSION_VERSION, acknowledged: false, appearanceIdentifiers: 0, modifiedItems: 0, socketCapacityChanges:0, removedProperties: 0, rescaledProperties: 0, recoveredGems: 0, recoveredSigils: 0, convertedTrinkets: 0, recoveryItems: 0, accountStoredArtworks: 0 };
+  return { version: EQUIPMENT_PROGRESSION_VERSION, acknowledged: false, appearanceIdentifiers: 0, modifiedItems: 0, socketCapacityChanges:0, removedProperties: 0, rescaledProperties: 0, recoveredGems: 0, recoveredSigils: 0, convertedTrinkets: 0, recoveryItems: 0, accountStoredArtworks: 0, covenantItemsStandardized:0 };
+}
+
+function backupCovenantStandardization(character) {
+  if (!character?.id) return false;
+  const key = COVENANT_STANDARDIZATION_BACKUP_PREFIX + encodeURIComponent(character.id);
+  try {
+    let backup = JSON.parse(localStorage.getItem(key) || 'null');
+    if (!backup || backup.version !== 1 || backup.characterId !== character.id || backup.character?.id !== character.id) {
+      backup = { version:1, characterId:character.id, characterName:character.name || '', savedAt:Date.now(), character:JSON.parse(JSON.stringify(character)) };
+      localStorage.setItem(key, JSON.stringify(backup));
+      backup = JSON.parse(localStorage.getItem(key) || 'null');
+    }
+    return backup?.version === 1 && backup.characterId === character.id && backup.character?.id === character.id;
+  } catch (error) {
+    console.warn('Set-item standardization was skipped because its original character save could not be backed up and verified.', error);
+    return false;
+  }
+}
+
+/** Replace old reduced Covenant-only stat lines with the ordinary slot/tier affix profile. */
+function standardizeCovenantItem(item, summary) {
+  if (item?.type !== 'gear' || item.relic !== 'cov' || !COVENANT_BY_ID[item.cset]
+    || !Array.isArray(item.affixes) || !item.affixes.some((line) => line?.relic)) return false;
+  const tier = equipmentTierOf(item);
+  const profile = equipmentProfile(item.slot, tier);
+  const set = COVENANT_BY_ID[item.cset];
+  const rolled = deterministicEquipmentRoll(item, () => rollItem(item.ilvl, {
+    slot:item.slot, equipmentTier:tier, maxEquipmentTier:tier, minEquipmentTier:tier,
+    base:item.base, classId:set.classId || item.artCls || 'universal', generic:true,
+  }));
+  if (!rolled) return false;
+
+  const original = item.affixes;
+  const implicit = original.filter((line) => line?.implicit && !line.relic);
+  const existing = original.filter((line) => line && !line.implicit && !line.relic);
+  const isCore = (line) => !!line.core || (!line.regular && !line.perk);
+  const isRegular = (line) => !!line.regular || !!line.perk;
+  const keptCore = existing.filter(isCore).slice(0, profile.coreStats);
+  const keptRegular = existing.filter(isRegular).slice(0, profile.regularAffixes);
+  const known = new Set([...implicit, ...keptCore, ...keptRegular].map((line) => line.s));
+  const generated = rolled.affixes.filter((line) => line && !line.implicit);
+  const fill = (kind, count, kept) => {
+    const result = [...kept];
+    for (const line of generated) {
+      if (result.length >= count) break;
+      if (known.has(line.s) || (kind === 'core' ? !isCore(line) : !isRegular(line))) continue;
+      result.push(line); known.add(line.s);
+    }
+    return result;
+  };
+  const ordinaryCore = fill('core', profile.coreStats, keptCore);
+  const ordinaryRegular = fill('regular', profile.regularAffixes, keptRegular);
+  const repaired = [...implicit, ...ordinaryCore, ...ordinaryRegular];
+  if (JSON.stringify(original) === JSON.stringify(repaired)) return false;
+  item.affixes = repaired;
+  summary.modifiedItems++;
+  summary.covenantItemsStandardized++;
+  summary.removedProperties += original.filter((line) => line?.relic).length;
+  return true;
+}
+
+function migrateCharacterCovenantStats(character) {
+  if (!character || Number(character.covenantStandardStatsV1) >= 1 || !backupCovenantStandardization(character)) return null;
+  let before;
+  try { before = JSON.parse(JSON.stringify(character)); } catch { return null; }
+  const summary = equipmentMigrationSummary();
+  try {
+    eachGear(character, (item) => standardizeCovenantItem(item, summary));
+    character.covenantStandardStatsV1 = 1;
+    return summary.covenantItemsStandardized ? summary : null;
+  } catch (error) {
+    for (const key of Object.keys(character)) delete character[key];
+    Object.assign(character, before);
+    console.warn('Set-item standardization was rolled back after an unexpected error.', error);
+    return null;
+  }
 }
 
 function backupEquipmentSocketCapacityMigration(character) {
@@ -886,6 +964,39 @@ function migrateReliquarySocketCapacity(character) {
     if (originalRecovery !== null) character.equipmentRecovery = JSON.parse(originalRecovery); else delete character.equipmentRecovery;
     delete vault.equipmentSocketCapacityV1;
     console.warn('Reliquary socket migration was rolled back because its verified save could not be completed.', error);
+    return equipmentMigrationSummary();
+  }
+}
+
+/** Account-wide set equipment uses the same exact-backup and atomic-save rule as other Reliquary migrations. */
+function migrateReliquaryCovenantStats(character) {
+  const vault = reliquary();
+  if (Number(vault.covenantStandardStatsV1) >= 1) return equipmentMigrationSummary();
+  const originalTabs = vault.tabs;
+  const originalMarker = vault.covenantStandardStatsV1;
+  try {
+    const raw = localStorage.getItem('velscour_reliquary_v1');
+    let backup = JSON.parse(localStorage.getItem(RELIQUARY_COVENANT_STANDARDIZATION_BACKUP_KEY) || 'null');
+    if (!backup || backup.version !== 1 || backup.raw !== raw) {
+      backup = { version:1, savedAt:Date.now(), raw, tabs:JSON.parse(JSON.stringify(originalTabs || [])) };
+      localStorage.setItem(RELIQUARY_COVENANT_STANDARDIZATION_BACKUP_KEY, JSON.stringify(backup));
+      backup = JSON.parse(localStorage.getItem(RELIQUARY_COVENANT_STANDARDIZATION_BACKUP_KEY) || 'null');
+    }
+    if (backup?.version !== 1 || backup.raw !== raw || !Array.isArray(backup.tabs)) return equipmentMigrationSummary();
+    if (!Array.isArray(character?.equipmentRecovery)) character.equipmentRecovery = [];
+    const summary = equipmentMigrationSummary();
+    vault.tabs = JSON.parse(JSON.stringify(originalTabs || []));
+    eachGear(vault.tabs, (item) => standardizeCovenantItem(item, summary));
+    vault.covenantStandardStatsV1 = 1;
+    if (!saveReliquary()) throw new Error('Reliquary save did not complete');
+    const written = JSON.parse(localStorage.getItem('velscour_reliquary_v1') || 'null');
+    if (Number(written?.covenantStandardStatsV1) !== 1) throw new Error('Reliquary set-item migration marker did not persist');
+    return summary;
+  } catch (error) {
+    vault.tabs = originalTabs;
+    if (originalMarker === undefined) delete vault.covenantStandardStatsV1;
+    else vault.covenantStandardStatsV1 = originalMarker;
+    console.warn('Reliquary set-item standardization was rolled back because its verified save could not be completed.', error);
     return equipmentMigrationSummary();
   }
 }
@@ -1096,6 +1207,7 @@ export function migrate(c) {
   const accountEquipmentMigration = migrateReliquaryEquipmentArtwork(c);
   const accountProgressionMigration = migrateReliquaryEquipmentProgression(c);
   const accountSocketMigration = migrateReliquarySocketCapacity(c);
+  const accountCovenantMigration = migrateReliquaryCovenantStats(c);
   // Legacy sealed gear is already fully rolled equipment; removing the flag
   // restores ordinary use without changing its stats, identity, or location.
   eachGear(c, (item) => { delete item.sealed; });
@@ -1122,18 +1234,19 @@ export function migrate(c) {
       convertedTrinkets: 0, recoveryItems: 0, accountStoredArtworks: accountEquipmentMigration.appearanceIdentifiers,
     };
   }
-  if (accountEquipmentMigration.appearanceIdentifiers || accountEquipmentMigration.modifiedItems || accountEquipmentMigration.convertedTrinkets || accountEquipmentMigration.recoveredGems || accountEquipmentMigration.rescaledProperties || accountProgressionMigration.modifiedItems || accountProgressionMigration.recoveredGems || accountProgressionMigration.rescaledProperties || accountSocketMigration.socketCapacityChanges || accountSocketMigration.recoveredGems) {
+  if (accountEquipmentMigration.appearanceIdentifiers || accountEquipmentMigration.modifiedItems || accountEquipmentMigration.convertedTrinkets || accountEquipmentMigration.recoveredGems || accountEquipmentMigration.rescaledProperties || accountProgressionMigration.modifiedItems || accountProgressionMigration.recoveredGems || accountProgressionMigration.rescaledProperties || accountSocketMigration.socketCapacityChanges || accountSocketMigration.recoveredGems || accountCovenantMigration.covenantItemsStandardized) {
     const prior = c.equipmentMigrationSummary || equipmentMigrationSummary();
     c.equipmentMigrationSummary = {
       ...prior,
       appearanceIdentifiers: (Number(prior.appearanceIdentifiers) || 0) + accountEquipmentMigration.appearanceIdentifiers,
-      modifiedItems: (Number(prior.modifiedItems) || 0) + accountEquipmentMigration.modifiedItems + accountProgressionMigration.modifiedItems,
+      modifiedItems: (Number(prior.modifiedItems) || 0) + accountEquipmentMigration.modifiedItems + accountProgressionMigration.modifiedItems + accountCovenantMigration.modifiedItems,
       socketCapacityChanges:(Number(prior.socketCapacityChanges) || 0) + accountEquipmentMigration.socketCapacityChanges + accountProgressionMigration.socketCapacityChanges + accountSocketMigration.socketCapacityChanges,
       removedProperties: (Number(prior.removedProperties) || 0) + accountEquipmentMigration.removedProperties + accountProgressionMigration.removedProperties,
       rescaledProperties: (Number(prior.rescaledProperties) || 0) + accountEquipmentMigration.rescaledProperties + accountProgressionMigration.rescaledProperties,
       recoveredGems: (Number(prior.recoveredGems) || 0) + accountEquipmentMigration.recoveredGems + accountProgressionMigration.recoveredGems + accountSocketMigration.recoveredGems,
       recoveredSigils: (Number(prior.recoveredSigils) || 0) + accountEquipmentMigration.recoveredSigils + accountProgressionMigration.recoveredSigils + accountSocketMigration.recoveredSigils,
       convertedTrinkets: (Number(prior.convertedTrinkets) || 0) + accountEquipmentMigration.convertedTrinkets,
+      covenantItemsStandardized:(Number(prior.covenantItemsStandardized) || 0) + accountCovenantMigration.covenantItemsStandardized,
       accountStoredArtworks: (Number(prior.accountStoredArtworks) || 0) + accountEquipmentMigration.accountStoredArtworks + accountProgressionMigration.accountStoredArtworks,
       recoveryItems: c.equipmentRecovery.length,
       acknowledged: false,
@@ -1192,6 +1305,18 @@ export function migrate(c) {
       rescaledProperties:(Number(prior.rescaledProperties) || 0) + progressionSummary.rescaledProperties,
       recoveredGems:(Number(prior.recoveredGems) || 0) + progressionSummary.recoveredGems,
       recoveredSigils:(Number(prior.recoveredSigils) || 0) + progressionSummary.recoveredSigils,
+      recoveryItems:c.equipmentRecovery.length,
+      acknowledged:false,
+    };
+  }
+  const covenantSummary = migrateCharacterCovenantStats(c);
+  if (covenantSummary) {
+    const prior = c.equipmentMigrationSummary || equipmentMigrationSummary();
+    c.equipmentMigrationSummary = {
+      ...prior,
+      modifiedItems:(Number(prior.modifiedItems) || 0) + covenantSummary.modifiedItems,
+      removedProperties:(Number(prior.removedProperties) || 0) + covenantSummary.removedProperties,
+      covenantItemsStandardized:(Number(prior.covenantItemsStandardized) || 0) + covenantSummary.covenantItemsStandardized,
       recoveryItems:c.equipmentRecovery.length,
       acknowledged:false,
     };

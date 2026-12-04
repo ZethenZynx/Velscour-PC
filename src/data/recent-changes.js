@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-04",
+    "title": "Standardize set item stats and modifiers",
+    "summary": "Covenant set pieces now use the regular equipment roll for their slot, tier, item level, and class. A one-time backed-up save migration replaces legacy set-only stat lines while preserving item identity, set membership, sockets, gems, and upgrades; set bonuses remain separate."
+  },
+  {
+    "date": "2026-12-04",
     "title": "Fix right-click ring equipping and full-loadout comparisons",
     "summary": "Right-click equips a ring into an eligible empty slot or replaces the unlocked ring with the best whole-loadout gain. Comparisons account for class-relevant stats, socketed gems, free socket capacity and set-bonus stat changes; locked rings and non-upgrades are protected."
   },

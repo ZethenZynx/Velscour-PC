@@ -151,7 +151,7 @@ export const HEIRLOOMS = [
 export const HEIRLOOM_BY_ID = Object.fromEntries(HEIRLOOMS.map((h) => [h.id, h]));
 
 // ---------------------------------------------------------------- Covenants
-// Each piece: three lines at 0.85; bonus lines at 1.0 each for 2, 3 and 4 pieces worn, the power at 5.
+// Each piece uses the ordinary rollItem profile; bonus lines unlock at 2, 3 and 4 pieces, the set power at 5.
 export const COVENANTS = [
   { id: 'templar', name: 'Vows of the Ashen Templar', classId: 'paladin', power: 'pyre', bonus: [['holyPct', 1], ['reduce', 1], ['lifeSteal', 1]], pieces: [
     { id: 'templar_head', name: "Ashen Templar's Visage", slot: 'head', lines: [['life', 0.85], ['resAll', 0.85], ['str', 0.85]] },
@@ -265,12 +265,10 @@ export function glyphOf(it) {
 
 // ---------------------------------------------------------------- making them
 const nameFor = (base) => base;
-function shapeRelic(it, kind, id, name, lines) {
-  if (kind === 'cov') {
-    it.affixes = (it.affixes || []).filter((a) => a && a.implicit);
-    const tier = equipmentTierOf(it);
-    for (const [s, k] of lines) it.affixes.push({ s, v: lineValue(s, it.ilvl, k * TUNE[kind], tier), relic: true });
-  }
+function shapeRelic(it, kind, id, name) {
+  // Covenant equipment already came from rollItem, so its complete ordinary
+  // affix profile, socket roll, base stats and class-eligible modifiers are
+  // authoritative. Set membership adds only the threshold set bonuses below.
   delete it.legendary; delete it.title; delete it.pre; delete it.suf; delete it.rname; delete it.art; delete it.artCls;
   it.relic = kind; it.rid = id; it.uname = nameFor(name);
   it.maxSockets = socketCapacityOf(it);
@@ -289,7 +287,7 @@ export function makeHeirloom(ilvl, opts = {}) {
   it.tier = 0;
   it.rarity = it.equipmentTier = EQUIPMENT_TIER_1;
   it.icon = icon;
-  return shapeRelic(it, 'heir', H.id, H.name, []);
+  return shapeRelic(it, 'heir', H.id, H.name);
 }
 /** Stats-free Codex thumbnail data: rendering a locked/unlocked entry must not roll a physical item. */
 export function heirloomPreview(id) {
@@ -309,13 +307,9 @@ export function makeCovenant(ilvl, opts = {}) {
   const maxEquipmentTier = Number.isFinite(opts.maxEquipmentTier ?? opts.maxRarity) ? Math.min(progressionCap, opts.maxEquipmentTier ?? opts.maxRarity) : progressionCap;
   const minEquipmentTier = 0;
   const equipmentTier = Number.isFinite(opts.equipmentTier ?? opts.rarity) && (opts.equipmentTier ?? opts.rarity) >= minEquipmentTier && (opts.equipmentTier ?? opts.rarity) <= maxEquipmentTier ? (opts.equipmentTier ?? opts.rarity) : undefined;
-  const it = rollItem(ilvl, { slot: P.slot, ...(equipmentTier === undefined ? {} : { equipmentTier }), maxEquipmentTier, minEquipmentTier, base: P.base, generic: true });
+  const it = rollItem(ilvl, { slot: P.slot, ...(equipmentTier === undefined ? {} : { equipmentTier }), maxEquipmentTier, minEquipmentTier, base: P.base, classId:opts.classId || COVENANT_BY_ID[P.set]?.classId || null, learnedSkills:opts.learnedSkills, generic: true });
   it.cset = P.set;
-  return shapeRelic(it, 'cov', P.id, P.name, P.lines);
-}
-/** Compatibility no-op: existing saved Covenant gear is preserved exactly as stored. */
-export function migrateCovenantItem(item) {
-  return false;
+  return shapeRelic(it, 'cov', P.id, P.name);
 }
 /**
  * Maybe turn a fresh equipment drop into an account-first Heirloom or a repeatable Covenant piece. Heirlooms

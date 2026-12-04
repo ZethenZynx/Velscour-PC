@@ -10,6 +10,7 @@ import { rollAugments } from '../../src/data/rings.js';
 import { CLASSES } from '../../src/data/classes.js';
 import { CLASS_SKILLS } from '../../src/data/skills.js';
 import { bestItem } from '../../src/game/deathgift.js';
+import { COVENANTS, makeCovenant } from '../../src/data/relics.js';
 
 function inspectRgbaPng(file) {
   const bytes=fs.readFileSync(file);
@@ -132,6 +133,35 @@ test('all category rolls obey profile boundaries and retain a stable artwork ide
       assert.equal(trinket.artId.startsWith('equipment:trinket:'), true);
     }
   }
+});
+
+test('Covenant set pieces retain the complete ordinary item roll at matching slot, class, level and tier', () => {
+  const previousRandom = Math.random;
+  try {
+    // Constant randomness makes the set-piece wrapper and its equivalent ordinary
+    // roll directly comparable without depending on a particular random seed.
+    Math.random = () => 0.371;
+    for (const set of COVENANTS) for (const piece of set.pieces) for (const equipmentTier of [0, 4, 9, 14, 19]) {
+      const ilvl = EQUIPMENT_PROGRESSION[equipmentTier].minIlvl;
+      const options = {
+        slot:piece.slot, equipmentTier, maxEquipmentTier:equipmentTier, minEquipmentTier:0,
+        base:piece.base, classId:set.classId || null, generic:true,
+      };
+      const ordinary = rollItem(ilvl, options);
+      const actual = makeCovenant(ilvl, { pieceId:piece.id, equipmentTier, maxEquipmentTier:equipmentTier, depth:100000 });
+      assert.ok(actual, `${set.id}/${piece.id} tier ${equipmentTier + 1} generates`);
+      assert.equal(actual.cset, set.id);
+      assert.deepEqual(
+        [actual.dmg,actual.armor,actual.block,actual.affixes,actual.aug,actual.sockets,actual.maxSockets],
+        [ordinary.dmg,ordinary.armor,ordinary.block,ordinary.affixes,ordinary.aug,ordinary.sockets,ordinary.maxSockets],
+        `${set.id}/${piece.id} tier ${equipmentTier + 1} matches its ordinary slot/class roll`,
+      );
+      assert.ok(actual.affixes.every((line) => !line.relic), `${piece.id} has no set-exclusive item stat lines`);
+      const profile = equipmentProfile(piece.slot, equipmentTier);
+      assert.equal(actual.affixes.filter((line) => line.core && !line.implicit).length, profile.coreStats);
+      assert.equal(actual.affixes.filter((line) => line.regular && line.perk).length, profile.regularAffixes);
+    }
+  } finally { Math.random = previousRandom; }
 });
 
 test('new universal category artwork is registered, lazy, transparent, padded and production-sized', () => {

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { G } from '../../src/state.js';
-import { itemSellValue, itemValue, equipmentTierAtDepth, rollItem, EQUIPMENT_TIER_1, tierOf } from '../../src/data/items.js';
-import { COVENANTS, HEIRLOOMS, heirloomPreview, makeCovenant, makeHeirloom, migrateCovenantItem, relicBonuses, relicItemStats } from '../../src/data/relics.js';
+import { itemSellValue, itemValue, equipmentTierAtDepth, rollItem, EQUIPMENT_TIER_1, equipmentTierOf, tierOf } from '../../src/data/items.js';
+import { COVENANTS, HEIRLOOMS, heirloomPreview, makeCovenant, makeHeirloom, relicBonuses, relicItemStats } from '../../src/data/relics.js';
+import { equipmentProfile } from '../../src/data/equipment-progression.js';
 import { riftLootDepth } from '../../src/data/rifts.js';
 
 class MemoryStorage {
@@ -54,17 +55,29 @@ assert.equal(earlyHeirloom.relic, 'heir', 'early Tier 1 drops can discover an el
 assert.equal(earlyHeirloom.ilvl, 1, 'low-depth Heirloom drop still has Tier 1 stats');
 assert.ok(Reliquary.reliquary().codex['h:' + earlyHeirloom.rid], 'generated drop reserves its account discovery immediately');
 Math.random = savedRandom;
-const duplicateObject = JSON.stringify(oldCov);
-assert.equal(migrateCovenantItem(oldCov), false, 'legacy Covenant migration is a no-op');
-assert.equal(JSON.stringify(oldCov), duplicateObject, 'existing Covenant equipment is preserved unchanged');
 const { newCharData, migrate } = await import('../../src/game/save.js');
 const savedCharacter = newCharData('paladin', 'Legacy gear test');
 const savedCovenant = makeCovenant(72, { pieceId: 'templar_head', equipmentTier: 3, maxEquipmentTier: 3 });
 savedCovenant.uid = 'preserved-covenant'; savedCovenant.upg = 2; savedCovenant.gems = [{ gem: 'ruby', tier: 1 }]; savedCovenant.sockets = 1;
-const savedCovenantBefore = JSON.stringify(savedCovenant);
+savedCovenant.affixes = [...savedCovenant.affixes.filter((affix) => affix.implicit),
+  { s:'life', v:1, relic:true }, { s:'resAll', v:1, relic:true }, { s:'str', v:1, relic:true }];
 savedCharacter.bag[0] = savedCovenant;
+delete savedCharacter.covenantStandardStatsV1;
 migrate(savedCharacter);
-assert.equal(JSON.stringify(savedCharacter.bag[0]), savedCovenantBefore, 'character save migration preserves existing Covenant item fields and stats');
+const migratedSet = savedCharacter.bag[0], setProfile = equipmentProfile(migratedSet.slot, equipmentTierOf(migratedSet));
+assert.ok(migratedSet.affixes.every((affix) => !affix.relic), 'old tuned set-piece lines are replaced by ordinary affixes');
+assert.equal(migratedSet.affixes.filter((affix) => affix.core).length, setProfile.coreStats, 'migrated set piece receives the normal core-stat count');
+assert.equal(migratedSet.affixes.filter((affix) => affix.regular).length, setProfile.regularAffixes, 'migrated set piece receives the normal tier affix count');
+assert.equal(migratedSet.cset, savedCovenant.cset, 'set identity is preserved');
+assert.equal(migratedSet.rid, savedCovenant.rid, 'set piece identity is preserved');
+assert.equal(migratedSet.uid, 'preserved-covenant', 'saved item identity is preserved');
+assert.equal(migratedSet.upg, 2, 'upgrade ranks are preserved');
+assert.equal(migratedSet.sockets, 1, 'socket count is preserved');
+assert.equal(migratedSet.maxSockets, savedCovenant.maxSockets, 'socket capacity is preserved');
+assert.deepEqual(migratedSet.gems, [{ gem:'ruby', tier:1 }], 'socketed gems are preserved');
+const stableMigration = JSON.stringify(migratedSet);
+migrate(savedCharacter);
+assert.equal(JSON.stringify(savedCharacter.bag[0]), stableMigration, 'the one-time set migration is stable across reloads');
 
 for (const ilvl of [1, 15, 30, 72, 100, 250]) {
   const cov = makeCovenant(ilvl, { pieceId: 'templar_head', equipmentTier: EQUIPMENT_TIER_1, maxEquipmentTier: EQUIPMENT_TIER_1 });

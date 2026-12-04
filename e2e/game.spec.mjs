@@ -179,6 +179,71 @@ test('equipment socket capacities stay authoritative and the Jeweler panel omits
   expect(issues).toEqual([]);
 });
 
+test('Covenant set drops use ordinary equipment profiles while set bonuses remain separate @equipment @gameplay', async ({ page }) => {
+  const issues = watchBrowser(page);
+  await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout:90_000 });
+  await createIsolatedHero(page, `SetPW${Date.now().toString().slice(-6)}`);
+  const result = await page.evaluate(async () => {
+    const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const appImport = (path) => import(buildId.startsWith('pages-') ? `${path}?v=${buildId}` : path);
+    const [{ COVENANTS, makeCovenant, relicBonuses }, I, P, Save, Reliquary] = await Promise.all([
+      appImport('./src/data/relics.js'), appImport('./src/data/items.js'), appImport('./src/data/equipment-progression.js'),
+      appImport('./src/game/save.js'), appImport('./src/game/reliquary.js'),
+    ]);
+    const invalid = [];
+    for (const set of COVENANTS) for (const piece of set.pieces) for (const tier of [0, 4, 9, 14, 19]) {
+      const item = makeCovenant(I.EQUIPMENT_TIERS[tier].minIlvl, {
+        pieceId:piece.id, equipmentTier:tier, maxEquipmentTier:tier, depth:100000,
+      });
+      const profile = P.equipmentProfile(piece.slot, tier);
+      if (!item || item.cset !== set.id || item.affixes.some((line) => line.relic)
+        || item.affixes.filter((line) => line.core && !line.implicit).length !== profile.coreStats
+        || item.affixes.filter((line) => line.regular && line.perk).length !== profile.regularAffixes
+        || item.maxSockets !== P.equipmentSocketCapacity(piece.slot, tier)
+        || item.sockets > item.maxSockets) invalid.push(`${set.id}/${piece.id}/T${tier + 1}`);
+    }
+    const sample = COVENANTS[0], equipped = Object.fromEntries(sample.pieces.slice(0, 2).map((piece) => [piece.slot,
+      makeCovenant(100, { pieceId:piece.id, equipmentTier:5, maxEquipmentTier:5, depth:100000 })]));
+    const bonuses = relicBonuses(equipped);
+    const legacyItem = makeCovenant(100, { pieceId:'templar_head', equipmentTier:5, maxEquipmentTier:5, depth:100000 });
+    legacyItem.uid = 'isolated-legacy-set-item';
+    legacyItem.sockets = Math.min(1, legacyItem.maxSockets);
+    legacyItem.gems = [{ gem:'ruby', tier:1 }];
+    legacyItem.affixes = [...legacyItem.affixes.filter((line) => line.implicit),
+      { s:'life', v:1, relic:true }, { s:'resAll', v:1, relic:true }, { s:'str', v:1, relic:true }];
+    const original = { cset:legacyItem.cset, rid:legacyItem.rid, ilvl:legacyItem.ilvl, equipmentTier:legacyItem.equipmentTier,
+      uid:legacyItem.uid, sockets:legacyItem.sockets, maxSockets:legacyItem.maxSockets, gems:JSON.stringify(legacyItem.gems) };
+    const { G } = window.VELSCOUR;
+    G.char.bag[0] = legacyItem;
+    delete G.char.covenantStandardStatsV1;
+    Save.migrate(G.char);
+    const repairedCharacterItem = G.char.bag[0];
+    const characterMigration = repairedCharacterItem.affixes.every((line) => !line.relic)
+      && repairedCharacterItem.affixes.filter((line) => line.core && !line.implicit).length === P.equipmentProfile('head',5).coreStats
+      && repairedCharacterItem.affixes.filter((line) => line.regular && line.perk).length === P.equipmentProfile('head',5).regularAffixes
+      && Object.entries(original).every(([key,value]) => key === 'gems' ? JSON.stringify(repairedCharacterItem.gems) === value : repairedCharacterItem[key] === value);
+    const oldVaultItem = { ...legacyItem, affixes:legacyItem.affixes.map((line) => ({ ...line })) };
+    const vault = Reliquary.reliquary();
+    if (!Array.isArray(vault.tabs) || !Array.isArray(vault.tabs[0])) vault.tabs = [Array(96).fill(null)];
+    vault.tabs[0][0] = oldVaultItem;
+    delete vault.covenantStandardStatsV1;
+    Reliquary.saveReliquary();
+    Save.migrate(G.char);
+    const vaultItem = Reliquary.reliquary().tabs[0][0];
+    const vaultMigration = vaultItem.uid === original.uid && vaultItem.affixes.every((line) => !line.relic)
+      && vaultItem.cset === original.cset && vaultItem.gems?.[0]?.gem === 'ruby';
+    return { invalid, sampleBonusCount:bonuses.stats.length, hasSetBonus:bonuses.sets.length > 0, characterMigration, vaultMigration };
+  });
+  expect(result.invalid).toEqual([]);
+  expect(result.sampleBonusCount).toBeGreaterThan(0);
+  expect(result.hasSetBonus).toBe(true);
+  expect(result.characterMigration).toBe(true);
+  expect(result.vaultMigration).toBe(true);
+  expect(issues).toEqual([]);
+});
+
 test('right-click ring equip fills an empty slot, chooses the best full-loadout replacement, and rejects a downgrade @inventory @gameplay', async ({ page }) => {
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
