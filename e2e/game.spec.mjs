@@ -145,6 +145,46 @@ async function awakenTestTitle(page) {
   if (await gate.isVisible().catch(() => false)) await gate.click();
 }
 
+test('inventory recommendation controls stay on one row in vendor panels and across viewport sizes', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWINV${Date.now().toString().slice(-6)}`);
+  const checkInventoryLegend = async () => {
+    const inventory = page.locator('.panel[data-panel="inventory"]');
+    await expect(inventory).toBeVisible();
+    const legend = inventory.locator('.equipment-recommendation-legend');
+    await expect(legend.locator('.equipment-rec-key')).toHaveCount(6);
+    const measurements = await legend.locator('.equipment-rec-key').evaluateAll((nodes) => ({
+      rows: nodes.map((node) => { const r = node.getBoundingClientRect(); return { y: r.y, right: r.right }; }),
+      width: nodes[0].closest('.equipment-recommendation-legend').getBoundingClientRect().width,
+      bodyWidth: nodes[0].closest('.panel-body').clientWidth,
+      bodyScrollWidth: nodes[0].closest('.panel-body').scrollWidth,
+    }));
+    expect(Math.max(...measurements.rows.map((r) => r.y)) - Math.min(...measurements.rows.map((r) => r.y)), `checkboxes wrapped at ${await page.evaluate(() => innerWidth)}px`).toBeLessThan(2);
+    expect(measurements.bodyScrollWidth).toBeLessThanOrEqual(measurements.bodyWidth + 1);
+    return inventory;
+  };
+  const openVendorAndCheck = async (vendorId) => {
+    await page.evaluate((id) => window.VELSCOUR.G.ui.vendor.open(id), vendorId);
+    return checkInventoryLegend();
+  };
+  await page.locator('#hud-buttons [data-act="inventory"]').click({ force: true });
+  await checkInventoryLegend();
+  await openVendorAndCheck('weapons');
+  await page.locator('.panel[data-panel="inventory"] .equipment-rec-key.green input').uncheck();
+  await expect(page.locator('.panel[data-panel="inventory"] .equipment-rec-key.green input')).not.toBeChecked();
+  await openVendorAndCheck('armor');
+  await expect(page.locator('.panel[data-panel="inventory"] .equipment-rec-key.green input')).not.toBeChecked();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openVendorAndCheck('weapons');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openVendorAndCheck('armor');
+  await page.locator('.panel[data-panel="vendor"] .panel-close').click();
+  await expect(page.locator('.panel[data-panel="inventory"]')).toBeHidden();
+  await openVendorAndCheck('weapons');
+});
+
 test('boots, exercises an isolated character, covers Deep Rail Mines and benchmarks Tessariel Keep @performance', async ({ page }, testInfo) => {
   test.setTimeout(360_000);
   const issues = watchBrowser(page);

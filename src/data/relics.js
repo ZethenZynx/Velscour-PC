@@ -153,28 +153,28 @@ export const HEIRLOOM_BY_ID = Object.fromEntries(HEIRLOOMS.map((h) => [h.id, h])
 // ---------------------------------------------------------------- Covenants
 // Each piece: three lines at 0.85; bonus lines at 1.0 each for 2, 3 and 4 pieces worn, the power at 5.
 export const COVENANTS = [
-  { id: 'templar', name: 'Vows of the Ashen Templar', power: 'pyre', bonus: [['holyPct', 1], ['reduce', 1], ['lifeSteal', 1]], pieces: [
+  { id: 'templar', name: 'Vows of the Ashen Templar', classId: 'paladin', power: 'pyre', bonus: [['holyPct', 1], ['reduce', 1], ['lifeSteal', 1]], pieces: [
     { id: 'templar_head', name: "Ashen Templar's Visage", slot: 'head', lines: [['life', 0.85], ['resAll', 0.85], ['str', 0.85]] },
     { id: 'templar_body', name: "Ashen Templar's Hauberk", slot: 'body', lines: [['life', 0.85], ['resAll', 0.85], ['armorPct', 0.85]] },
     { id: 'templar_hands', name: "Ashen Templar's Grips", slot: 'hands', lines: [['atkSpeed', 0.85], ['str', 0.85], ['critChance', 0.85]] },
     { id: 'templar_off', name: "Ashen Templar's Bulwark", slot: 'offhand', base: 'shield', lines: [['armorPct', 0.85], ['block', 0.85], ['life', 0.85]] },
     { id: 'templar_wpn', name: "Ashen Templar's Censer", slot: 'weapon', base: 'mace', lines: [['holyPct', 0.85], ['dmgPct', 0.85], ['critDmg', 0.85]] },
   ] },
-  { id: 'ninthstar', name: 'Raiment of the Ninth Star', power: 'ninthstar', bonus: [['castSpeed', 1], ['arcanePct', 1], ['cdr', 1]], pieces: [
+  { id: 'ninthstar', name: 'Raiment of the Ninth Star', classId: 'wizard', power: 'ninthstar', bonus: [['castSpeed', 1], ['arcanePct', 1], ['cdr', 1]], pieces: [
     { id: 'star_head', name: 'Ninth Star Circlet', slot: 'head', lines: [['int', 0.85], ['mana', 0.85], ['cdr', 0.85]] },
     { id: 'star_body', name: 'Ninth Star Robe', slot: 'body', lines: [['life', 0.85], ['int', 0.85], ['resAll', 0.85]] },
     { id: 'star_hands', name: 'Ninth Star Gloves', slot: 'hands', lines: [['castSpeed', 0.85], ['critChance', 0.85], ['mana', 0.85]] },
     { id: 'star_feet', name: 'Ninth Star Slippers', slot: 'feet', lines: [['moveSpeed', 0.85], ['int', 0.85], ['resAll', 0.85]] },
     { id: 'star_off', name: 'Ninth Star Orb', slot: 'offhand', base: 'orb', lines: [['dmgPct', 0.85], ['castSpeed', 0.85], ['arcanePct', 0.85]] },
   ] },
-  { id: 'gravewright', name: "The Gravewright's Regalia", power: 'gravetithe', bonus: [['shadowPct', 1], ['life', 1], ['int', 1]], pieces: [
+  { id: 'gravewright', name: "The Gravewright's Regalia", classId: 'necromancer', power: 'gravetithe', bonus: [['shadowPct', 1], ['life', 1], ['int', 1]], pieces: [
     { id: 'grave_head', name: "Gravewright's Crown", slot: 'head', lines: [['int', 0.85], ['life', 0.85], ['cdr', 0.85]] },
     { id: 'grave_body', name: "Gravewright's Shroud", slot: 'body', lines: [['life', 0.85], ['resAll', 0.85], ['vit', 0.85]] },
     { id: 'grave_legs', name: "Gravewright's Wraps", slot: 'legs', lines: [['life', 0.85], ['armor', 0.85], ['int', 0.85]] },
     { id: 'grave_hands', name: "Gravewright's Clutch", slot: 'hands', lines: [['castSpeed', 0.85], ['shadowPct', 0.85], ['mana', 0.85]] },
     { id: 'grave_wpn', name: "Gravewright's Bone Wand", slot: 'weapon', base: 'wand', lines: [['shadowPct', 0.85], ['castSpeed', 0.85], ['int', 0.85]] },
   ] },
-  { id: 'galewalker', name: "Galewalker's Kit", power: 'gale', bonus: [['atkSpeed', 1], ['dex', 1], ['critDmg', 1]], pieces: [
+  { id: 'galewalker', name: "Galewalker's Kit", classId: 'ranger', power: 'gale', bonus: [['atkSpeed', 1], ['dex', 1], ['critDmg', 1]], pieces: [
     { id: 'gale_head', name: "Galewalker's Hood", slot: 'head', lines: [['dex', 0.85], ['critChance', 0.85], ['life', 0.85]] },
     { id: 'gale_body', name: "Galewalker's Jerkin", slot: 'body', lines: [['dex', 0.85], ['life', 0.85], ['resAll', 0.85]] },
     { id: 'gale_feet', name: "Galewalker's Boots", slot: 'feet', lines: [['moveSpeed', 0.85], ['dex', 0.85], ['resAll', 0.85]] },
@@ -188,7 +188,7 @@ export const COVENANTS = [
     { id: 'herr_off', name: "Old Herrington's Wall", slot: 'offhand', base: 'shield', lines: [['block', 0.85], ['armorPct', 0.85], ['life', 0.85]] },
     { id: 'herr_feet', name: "Old Herrington's Sabatons", slot: 'feet', lines: [['armor', 0.85], ['life', 0.85], ['resAll', 0.85]] },
   ] },
-  { id: 'cutpurse', name: 'Cutpurse Fortune', power: 'midas', bonus: [['goldFind', 1], ['magicFind', 1], ['moveSpeed', 1]], pieces: [
+  { id: 'cutpurse', name: 'Cutpurse Fortune', classId: 'rogue', power: 'midas', bonus: [['goldFind', 1], ['magicFind', 1], ['moveSpeed', 1]], pieces: [
     { id: 'purse_head', name: "Cutpurse's Cap", slot: 'head', lines: [['magicFind', 0.85], ['dex', 0.85], ['life', 0.85]] },
     { id: 'purse_hands', name: "Cutpurse's Quick Hands", slot: 'hands', lines: [['atkSpeed', 0.85], ['goldFind', 0.85], ['dex', 0.85]] },
     { id: 'purse_feet', name: "Cutpurse's Soft Boots", slot: 'feet', lines: [['moveSpeed', 0.85], ['magicFind', 0.85], ['resAll', 0.85]] },

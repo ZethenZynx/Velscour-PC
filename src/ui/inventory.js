@@ -1233,6 +1233,8 @@ export function renderInventory(body, panel) {
       const checkbox = el('input');
       checkbox.type = 'checkbox'; checkbox.checked = preferences[color] !== false;
       checkbox.setAttribute('aria-label', `Show ${labels[color]} recommendation glow`);
+      checkbox.title = `Show ${labels[color]} recommendation glow`;
+      label.title = labels[color];
       label.append(checkbox, el('span', '', labels[color]));
       checkbox.addEventListener('change', () => {
         const current = G.settings.inventoryEquipmentRecommendationCategories || DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES;

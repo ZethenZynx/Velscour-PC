@@ -202,9 +202,14 @@ function bestOpportunity(character, item, slots) {
 function classSetFor(character, item) {
   const setId = item?.cset;
   const set = setId ? COVENANT_BY_ID[setId] : null;
-  if (!set || PIECE_BY_ID[item.rid]?.set !== setId) return null;
-  const classes = Array.isArray(set.classes) ? set.classes : set.classId ? [set.classId] : [];
-  if (!classes.includes(character.classId)) return null;
+  const piece = item?.rid ? PIECE_BY_ID[item.rid] : null;
+  if (!set || piece?.set !== setId) return null;
+  const restrictions = [set.classes, set.classId, piece.classes, piece.classId]
+    .flatMap((value) => Array.isArray(value) ? value : value ? [value] : []);
+  // A set is purple only when its authoritative set/piece definition names
+  // the intended class. Untagged, shared sets remain eligible for normal
+  // direct/stat/progression recommendations.
+  if (!restrictions.length || !restrictions.includes(character.classId)) return null;
   const worn = Object.values(character.equip || {}).filter((equipped) => equipped?.cset === setId).length;
   const nextBonus = [2, 3, 4, 5].find((threshold) => threshold > worn);
   return { set, worn, nextBonus, score: worn * 10 + (nextBonus ? 1 : 0) };
@@ -214,7 +219,36 @@ function skillSynergy(character, item) {
   const learned = character.skills || {};
   const assigned = new Set((character.bar || []).filter(Boolean));
   const targets = new Set();
+  const learnedForClass = Object.entries(SKILLS).filter(([id, skill]) => skill.classId === character.classId && Number(learned[id]) > 0);
+  let modifierStrength = 0;
+  // Item stats can directly augment one learned skill, a learned skill tree,
+  // or all of this character's learned skills. Unrelated class/skill modifiers
+  // do not make an item eligible for Skill Synergy.
+  let stats = [];
+  try { stats = itemStats(item, character.classId); } catch { /* tolerate legacy partial inventory records */ }
+  for (const [stat, rawValue] of stats) {
+    const value = Number(rawValue) || 0;
+    const skillId = String(stat).startsWith('skillDamage:') ? String(stat).slice('skillDamage:'.length) : null;
+    if (skillId && learnedForClass.some(([id]) => id === skillId)) {
+      targets.add(skillId);
+      modifierStrength += Math.max(0, value);
+    } else if (stat === 'skillsAll' && learnedForClass.length) {
+      for (const [id] of learnedForClass) targets.add(id);
+      modifierStrength += Math.max(0, value) * learnedForClass.length;
+    } else {
+      const match = /^skillTree([0-3])$/.exec(String(stat));
+      if (match) {
+        const tree = Number(match[1]);
+        const inTree = learnedForClass.filter(([, skill]) => skill.tree === tree);
+        if (inTree.length) {
+          for (const [id] of inTree) targets.add(id);
+          modifierStrength += Math.max(0, value) * inTree.length;
+        }
+      }
+    }
+  }
   for (const augment of item.aug || []) {
+    if (!AUGMENTS[augment?.id]) continue;
     const id = augment?.sk || augment?.skillId;
     if (id && SKILLS[id]?.classId === character.classId && Number(learned[id]) > 0) targets.add(id);
     // Kind-scoped ring augments directly change the behavior of learned skills
@@ -228,7 +262,7 @@ function skillSynergy(character, item) {
   }
   if (!targets.size) return null;
   const activeCount = [...targets].filter((id) => assigned.has(id)).length;
-  return { targets: [...targets], activeCount, score: activeCount * 100 + targets.size };
+  return { targets: [...targets], activeCount, modifierStrength, score: activeCount * 100 + targets.size + Math.min(50, modifierStrength) };
 }
 
 function formatNumber(value) {
@@ -309,6 +343,12 @@ function compareCandidates(a, b) {
   return b.score - a.score || a.index - b.index || String(a.slot || '').localeCompare(String(b.slot || ''));
 }
 
+function compareSkillSynergyCandidates(a, b) {
+  // A genuinely eligible skill synergy should favor higher progression gear;
+  // the learned-skill match and modifier strength break ties after tier/level.
+  return b.tier - a.tier || b.ilvl - a.ilvl || b.score - a.score || a.index - b.index || String(a.slot || '').localeCompare(String(b.slot || ''));
+}
+
 function calculate(character, categories = DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES) {
   const byColor = Object.fromEntries(PRIORITY.map((type) => [type, []]));
   const bag = Array.isArray(character?.bag) ? character.bag : [];
@@ -323,7 +363,7 @@ function calculate(character, categories = DEFAULT_EQUIPMENT_RECOMMENDATION_CATE
     const synergy = skillSynergy(character, item);
     const progression = progressionContext(character, item, opportunity, slots);
     if (setMatch && categories.purple) byColor.purple.push({ type: 'purple', index, group, slot: opportunity?.slot || slots[0], score: setMatch.score, reason: `Class Set - ${COVENANT_BY_ID[item.cset].name} is designed for ${CLASSES[character.classId]?.name || character.classId}${setMatch.nextBonus ? `; advances toward its ${setMatch.nextBonus}-piece bonus` : ''}. ${progression}` });
-    if (synergy && categories.blue) byColor.blue.push({ type: 'blue', index, group, slot: opportunity?.slot || slots[0], score: synergy.score, reason: `${skillReason(synergy)} ${progression}` });
+    if (synergy && categories.blue) byColor.blue.push({ type: 'blue', index, group, slot: opportunity?.slot || slots[0], tier: equipmentTier(item), ilvl: Number(item.ilvl) || 0, score: synergy.score, reason: `${skillReason(synergy)} ${progression}` });
     if (opportunity && categories[opportunity.type]) {
       byColor[opportunity.type].push({ ...opportunity, index, group, reason: upgradeReason(opportunity.type, opportunity, character) });
     }
@@ -332,7 +372,7 @@ function calculate(character, categories = DEFAULT_EQUIPMENT_RECOMMENDATION_CATE
   }
   const selected = new Map();
   for (const type of PRIORITY) {
-    byColor[type].sort(compareCandidates);
+    byColor[type].sort(type === 'blue' ? compareSkillSynergyCandidates : compareCandidates);
     const usedGroups = new Set();
     for (const candidate of byColor[type]) {
       if (selected.has(candidate.index) || usedGroups.has(candidate.group)) continue;

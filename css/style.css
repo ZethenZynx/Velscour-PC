@@ -599,15 +599,26 @@ body.at-sea #levelup { top: 31%; } /* the Pirate Seas: the top band is the scena
 .bslot.equipment-recommendation-blue, .equipment-recommendation-fade.equipment-recommendation-blue { --equipment-rec: #65b8f3; }
 .bslot.equipment-recommendation-purple, .equipment-recommendation-fade.equipment-recommendation-purple { --equipment-rec: #bd82f1; }
 .bslot.equipment-recommendation-red, .equipment-recommendation-fade.equipment-recommendation-red { --equipment-rec: #eb6262; }
-.equipment-recommendation-legend { display: flex; flex-wrap: wrap; gap: 3px 7px; padding: 2px 1px 5px; color: #c8b797; font: 10px/1.2 var(--font-body); }
+.equipment-recommendation-legend { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 2px; padding: 2px 1px 5px; color: #c8b797; font: 8px/1.2 var(--font-body); }
 .equipment-rec-key { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; user-select: none; white-space: nowrap; }
-.equipment-rec-key input { width: 10px; height: 10px; margin: 0; accent-color: currentColor; cursor: pointer; }
+.equipment-rec-key input { flex: 0 0 9px; width: 9px; height: 9px; margin: 0; accent-color: currentColor; cursor: pointer; }
 .equipment-rec-key.green { color: #62dc74; }
 .equipment-rec-key.yellow { color: #f0d15d; }
 .equipment-rec-key.orange { color: #ef9344; }
 .equipment-rec-key.blue { color: #65b8f3; }
 .equipment-rec-key.purple { color: #bd82f1; }
 .equipment-rec-key.red { color: #eb6262; }
+@media (max-width: 560px) {
+  .equipment-rec-key { gap: 2px; }
+  .equipment-rec-key span { font-size: 0; }
+  .equipment-rec-key span::after { font-size: 8px; }
+  .equipment-rec-key.green span::after { content: 'Direct'; }
+  .equipment-rec-key.yellow span::after { content: 'Stat'; }
+  .equipment-rec-key.orange span::after { content: 'Progress'; }
+  .equipment-rec-key.blue span::after { content: 'Skills'; }
+  .equipment-rec-key.purple span::after { content: 'Set'; }
+  .equipment-rec-key.red span::after { content: 'Worst'; }
+}
 .equipment-recommendation-tooltip { font-weight: 700; }
 .equipment-recommendation-tooltip-green { color: #8aed97; }
 .equipment-recommendation-tooltip-yellow { color: #f4df86; }

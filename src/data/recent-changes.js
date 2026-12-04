@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-03",
+    "title": "Prioritize inventory equipment recommendations",
+    "summary": "Skill Synergy recommendations now favor eligible higher-tier gear, class-specific sets receive purple priority only for their intended class, and inventory glow controls remain on one row during vendor interactions."
+  },
+  {
+    "date": "2026-12-03",
     "title": "Restore Velscour boss targeting",
     "summary": "Make Velscour targetable when his vulnerable phase begins, restore click and summon attack eligibility, and place his phase-one landing point in a clear area of the arena."
   },

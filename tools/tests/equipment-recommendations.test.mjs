@@ -62,8 +62,58 @@ test('selects at most one item per category, prevents multi-color items, and obs
 test('does not produce a purple glow for sets without explicit class associations', () => {
   const c = character();
   c.bag = [gear('head', 30, 250, { cset: 'templar', rid: 'templar_head' })];
-  assert.equal(COVENANT_BY_ID.templar.classId, undefined);
+  const set = COVENANT_BY_ID.templar;
+  const previousClassId = set.classId, previousClasses = set.classes;
+  delete set.classId; delete set.classes;
+  invalidateEquipmentRecommendations();
+  try {
+    assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'green');
+  } finally {
+    if (previousClassId === undefined) delete set.classId; else set.classId = previousClassId;
+    if (previousClasses === undefined) delete set.classes; else set.classes = previousClasses;
+    invalidateEquipmentRecommendations();
+  }
+});
+
+test('a class-specific set for another class stays on normal upgrade evaluation', () => {
+  const c = character();
+  c.classId = 'wizard';
+  c.bag = [gear('head', 30, 250, { cset: 'templar', rid: 'templar_head' })];
   assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'green');
+});
+
+test('skill synergy recognizes learned-skill modifiers and rejects unrelated skill modifiers', () => {
+  const c = character();
+  c.bag = [gear('ring', 30, 0, { affixes: [{ s: 'skillDamage:paladin.0.0', v: 12 }] })];
+  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'blue');
+  c.bag[0] = gear('ring', 30, 0, { affixes: [{ s: 'skillDamage:wizard.0.0', v: 12 }] });
+  assert.equal(inventoryEquipmentRecommendations(c).size, 0);
+});
+
+test('skill synergy refreshes immediately when the character learns its affected ability', () => {
+  const c = character();
+  c.skills = {};
+  c.bar = [];
+  c.bag = [gear('ring', 30, 0, { affixes: [{ s: 'skillDamage:paladin.0.0', v: 12 }] })];
+  assert.equal(inventoryEquipmentRecommendations(c).size, 0);
+  c.skills['paladin.0.0'] = 1;
+  c.bar = ['paladin.0.0'];
+  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'blue');
+});
+
+test('higher-tier eligible skill synergy takes priority over lower-tier synergy in the same equipment group', () => {
+  const c = character();
+  c.skills = { 'paladin.0.0': 1, 'paladin.0.1': 1 };
+  c.bar = ['paladin.0.0', 'paladin.0.1'];
+  c.bag = [
+    gear('ring', 100, 0, { equipmentTier: 3, aug: [{ id: 'ignite', sk: 'paladin.0.0', pow: 1 }, { id: 'ignite', sk: 'paladin.0.1', pow: 1 }] }),
+    gear('ring', 20, 0, { equipmentTier: 6, affixes: [{ s: 'skillDamage:paladin.0.0', v: 1 }] }),
+    gear('ring', 200, 0),
+  ];
+  const result = inventoryEquipmentRecommendations(c);
+  assert.equal(result.get(1)?.type, 'blue', 'the higher equipment tier wins even with a lower synergy score and item level');
+  assert.notEqual(result.get(0)?.type, 'blue');
+  assert.notEqual(result.get(2)?.type, 'blue', 'unrelated gear remains ineligible');
 });
 
 test('skill synergy requires a learned skill belonging to the current class', () => {
