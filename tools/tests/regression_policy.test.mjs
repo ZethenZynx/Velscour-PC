@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { selectRegressionPlan } from './select-browser-regressions.mjs';
+import { extractChangedE2eGroups, selectRegressionPlan } from './select-browser-regressions.mjs';
 
 test('copy and documentation changes use the lightweight release validation scope', () => {
   const plan = selectRegressionPlan({ changedFiles: ['docs/release-notes.md', 'README.md'] });
@@ -54,6 +54,17 @@ test('changed Playwright scenarios select their tagged areas without treating te
   assert.match(focused.browserGrep, /@gameplay/);
   assert.ok(focused.nodeTests.includes('tools/tests/equipment-recommendations.test.mjs'));
   assert.equal(selectRegressionPlan({ changedFiles: ['e2e/game.spec.mjs'] }).full, true, 'unclassified browser test edits fail conservatively');
+});
+
+test('removed end-of-file browser tests do not inherit the preceding test tag', () => {
+  const diff = [
+    'diff --git a/e2e/game.spec.mjs b/e2e/game.spec.mjs',
+    '--- a/e2e/game.spec.mjs',
+    '+++ b/e2e/game.spec.mjs',
+    '@@ -10 +10,0 @@',
+    "-test('ranked potion artwork loads with alpha and rank-specific icons @potions @ui', async ({ page }) => {",
+  ].join('\n');
+  assert.deepEqual(extractChangedE2eGroups(diff), ['ui']);
 });
 
 test('specialized production integrity scans run only for affected asset families or full validation', () => {

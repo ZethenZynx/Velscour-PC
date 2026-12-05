@@ -141,29 +141,42 @@ function readChangedFiles(base, head) {
   }
 }
 
+export function extractChangedE2eGroups(diff) {
+  const hunks = [];
+  let file = '';
+  const changedTitleFiles = new Set();
+  const changedTitleGroups = new Set();
+  for (const line of String(diff).split(/\r?\n/)) {
+    const fileMatch = line.match(/^\+\+\+ b\/(.+)$/);
+    if (fileMatch) { file = fileMatch[1]; continue; }
+    if (/^[+-]\s*test(?:\.(?:only|skip|fixme))?\s*\(/.test(line)) {
+      changedTitleFiles.add(file);
+      for (const [, tag] of line.matchAll(/@([a-z][a-z0-9-]*)/gi)) if (NODE_TESTS[tag]) changedTitleGroups.add(tag);
+    }
+    const hunkMatch = line.match(/^@@ .* \+(\d+)(?:,(\d+))? @@/);
+    if (hunkMatch && file) hunks.push({ file, line: Number(hunkMatch[1]) });
+  }
+  const groups = new Set(changedTitleGroups);
+  for (const hunk of hunks) {
+    // A changed or removed test declaration identifies its own scope. Do not
+    // attribute an end-of-file deletion to the preceding test in the file.
+    if (changedTitleFiles.has(hunk.file)) continue;
+    const lines = readFileSync(hunk.file, 'utf8').split(/\r?\n/);
+    let start = Math.min(lines.length - 1, Math.max(0, hunk.line - 1));
+    while (start >= 0 && !/^\s*test(?:\.(?:only|skip|fixme))?\s*\(/.test(lines[start])) start--;
+    if (start < 0) continue;
+    const title = lines.slice(start, Math.min(lines.length, start + 8)).join(' ');
+    for (const [, tag] of title.matchAll(/@([a-z][a-z0-9-]*)/gi)) if (NODE_TESTS[tag]) groups.add(tag);
+  }
+  return [...groups];
+}
+
 function readChangedE2eGroups(base, head, paths) {
   const specs = paths.filter((path) => path.startsWith('e2e/') && /\.spec\.[cm]?js$/i.test(path));
   if (!specs.length || !base || !head) return [];
   try {
     const diff = execFileSync('git', ['diff', '--unified=0', base, head, '--', ...specs], { encoding: 'utf8' });
-    const hunks = [];
-    let file = '';
-    for (const line of diff.split(/\r?\n/)) {
-      const fileMatch = line.match(/^\+\+\+ b\/(.+)$/);
-      if (fileMatch) { file = fileMatch[1]; continue; }
-      const hunkMatch = line.match(/^@@ .* \+(\d+)(?:,(\d+))? @@/);
-      if (hunkMatch && file) hunks.push({ file, line: Number(hunkMatch[1]) });
-    }
-    const groups = new Set();
-    for (const hunk of hunks) {
-      const lines = readFileSync(hunk.file, 'utf8').split(/\r?\n/);
-      let start = Math.min(lines.length - 1, Math.max(0, hunk.line - 1));
-      while (start >= 0 && !/^\s*test(?:\.(?:only|skip|fixme))?\s*\(/.test(lines[start])) start--;
-      if (start < 0) continue;
-      const title = lines.slice(start, Math.min(lines.length, start + 8)).join(' ');
-      for (const [, tag] of title.matchAll(/@([a-z][a-z0-9-]*)/gi)) if (NODE_TESTS[tag]) groups.add(tag);
-    }
-    return [...groups];
+    return extractChangedE2eGroups(diff);
   } catch { return []; }
 }
 
