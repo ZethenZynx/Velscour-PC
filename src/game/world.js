@@ -474,7 +474,6 @@ export class World {
   }
 
   update(dt) {
-    this.reconcileChestAccessibility();
     if (audioDiagnosticsEnabled()) {
       const combat = audioCombatStatus(this), inCombat = combat.active;
       if (this._audioDiagnosticCombat !== inCombat) {
@@ -484,8 +483,11 @@ export class World {
       }
     } else this._audioDiagnosticCombat = null;
     const profiling = this._perfProfiling = developerRecordingActive();
-    if (profiling) { this._perfSpatialCandidates = 0; this._perfCollisionPairs = 0; this._perfPathSearches = 0; }
     const worldStart = profiling ? profileStart() : 0;
+    const chestAccessibilityStart = profiling ? profileStart() : 0;
+    this.reconcileChestAccessibility();
+    if (profiling) profileRecord('chestAccessibility', profileEnd(chestAccessibilityStart));
+    if (profiling) { this._perfSpatialCandidates = 0; this._perfCollisionPairs = 0; this._perfPathSearches = 0; }
     this.time += dt;
     lights.length = 0; // refilled by this update's addLight calls, drawn by the next render (paused frames keep the last set)
     let envStart = profiling ? profileStart() : 0;

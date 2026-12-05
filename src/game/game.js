@@ -66,7 +66,7 @@ import { breachDepth, breachLevel, BREACH_ART, BREACH_ARCHS, MAX_BREACH_FLOOR, r
 import { useAlpine } from './alpine.js';
 import { alpineScene, buildAlpine3D, loadAlpine3D } from '../gfx/alpine3d.js';
 import { castle3dTick } from './castle3d.js';
-import { useTerrain, terrainOf } from '../gfx/terrain.js';
+import { useTerrain, terrainOf, prepareCastleTerrain } from '../gfx/terrain.js';
 import { generateTower } from '../world/tower.js';
 import { createTowerRun, useTower } from './tower.js';
 import { buildTower3D, loadTower3D, tower3dReady, towerScene } from '../gfx/tower3d.js';
@@ -178,7 +178,7 @@ import { applyBossMechanics } from './phobosbosses.js';
 import { recordDeveloperDiagnosticEvent } from '../core/developer-diagnostics.js';
 import { dropChest, GroundItem, dropEndgameCompletionRewards, ensureEndgameCompletionChest, endgameCompletionChestCurrentTierChance, endgameCompletionChestMaxEquipmentTier } from './loot.js';
 import { initializeCharacterLootFilters } from './lootfilter.js';
-import { renderWorld, drawMinimap, preloadTownSheets, releaseTownSheets, propReach } from './render.js';
+import { renderWorld, drawMinimap, preloadTownSheets, releaseTownSheets, propReach, warmCastleFloorChunks } from './render.js';
 import { controls } from './controls.js';
 import { writeSave, newCharData, migrate } from './save.js';
 import { selectDeathTaunt } from './deathtaunts.js';
@@ -307,21 +307,39 @@ function waitBounded(promise, ms) {
 // Yields every ~40 ms so the loading screen keeps painting (not while hidden: a hidden page's chained timers can wait a minute).
 async function warmEnemyArt(w) {
   const seen = new Set();
+  const castleWarmup = !!w.map?.castleVariant;
+  const warmupStarted = castleWarmup ? performance.now() : 0;
   let t = performance.now();
+  const warmupDiagnostic = castleWarmup ? { sprites:0, totalMs:0, maxSpriteMs:0, slowest:[] } : null;
+  const warmSprite = (id, swap) => {
+    const started = castleWarmup ? performance.now() : 0;
+    const image = enemyImage(id, swap);
+    if (image) { enemyImage(id, swap, 'flash'); enemyImage(id, swap, 'dark'); }
+    if (!castleWarmup) return;
+    const durationMs = performance.now() - started;
+    warmupDiagnostic.sprites++;
+    warmupDiagnostic.totalMs += durationMs;
+    warmupDiagnostic.maxSpriteMs = Math.max(warmupDiagnostic.maxSpriteMs, durationMs);
+    if (durationMs >= 25) {
+      warmupDiagnostic.slowest.push({ art:id, durationMs:+durationMs.toFixed(2) });
+      warmupDiagnostic.slowest.sort((a,b)=>b.durationMs-a.durationMs);
+      warmupDiagnostic.slowest.length = Math.min(5, warmupDiagnostic.slowest.length);
+    }
+  };
   markArtCaches();
   if (w.chests?.some((chest) => chest.chestType === 'mimic')) {
     await loadEnemySheets(['special/mimic']);
     if (G.world !== w) return;
     const key = 'chest_mimic|' + swapKey(null);
     seen.add(key);
-    if (enemyImage('chest_mimic')) { enemyImage('chest_mimic', null, 'flash'); enemyImage('chest_mimic', null, 'dark'); }
+    warmSprite('chest_mimic', null);
   }
   for (const c of w.creatures) {
     if (!c.art || G.world !== w) continue;
     const k = c.art + '|' + swapKey(c.swap);
     if (seen.has(k)) continue;
     seen.add(k);
-    if (enemyImage(c.art, c.swap)) { enemyImage(c.art, c.swap, 'flash'); enemyImage(c.art, c.swap, 'dark'); }
+    warmSprite(c.art, c.swap);
     if (performance.now() - t > 40 && !document.hidden) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); }
   }
   // and the looks the level has chosen for what arrives later (waves, ambushes, summons), so their first frame
@@ -331,18 +349,36 @@ async function warmEnemyArt(w) {
     const k = l.art + '|' + swapKey(l.swap);
     if (seen.has(k)) continue;
     seen.add(k);
-    if (enemyImage(l.art, l.swap)) { enemyImage(l.art, l.swap, 'flash'); enemyImage(l.art, l.swap, 'dark'); }
+    warmSprite(l.art, l.swap);
     if (performance.now() - t > 40 && !document.hidden) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); }
   }
   // what earlier levels built and this one never asked for goes (a long run carried every level's sprites)
+  if (warmupDiagnostic) {
+    warmupDiagnostic.totalMs = +(performance.now() - warmupStarted).toFixed(2);
+    warmupDiagnostic.maxSpriteMs = +warmupDiagnostic.maxSpriteMs.toFixed(2);
+    w._castleEnemyArtWarmupDiagnostic = warmupDiagnostic;
+  }
   if (G.world === w) { trimArtCaches(); clearRims(); }
 }
 
 async function warmLevelArt(w) {
-  if (w.map.hgt) terrainOf(w.map); // a height map's draw order and occluders (the Castle's 100k columns): behind the loading screen, not the first frame
+  if (w.map.hgt) {
+    const terrainStarted = profileStart();
+    if (w.map.castleVariant) await prepareCastleTerrain(w.map);
+    else terrainOf(w.map);
+    if (terrainStarted) profileExternalTiming('castle.heightMapPreparation', terrainStarted, { biome: w.biome?.id, variant: w.map.castleVariant, mapTiles: w.map.w * w.map.h, columns: w.map._terr?.order?.length || 0 });
+  }
   warmSky(w); // the Sky Battle's clouds
   if (w.seaState && w.seaState.warm) w.seaState.warm(); // the Pirate Seas' Lampwardens (recoloured townsfolk sheets)
-  if (w.map.c3struct || w.sky) warmBaked(G.ctx); // the baked 3D pages (the Castle's masonry, the airships)
+  if (w.map.c3struct || w.sky) {
+    const bakedWarmup = await warmBaked(G.ctx); // the baked 3D pages (the Castle's masonry, the airships)
+    if (w.map.castleVariant) w._castleBakedWarmupDiagnostic = bakedWarmup;
+  }
+  if (w.map.castleVariant) {
+    const floorStarted = profileStart();
+    const chunks = await warmCastleFloorChunks(w);
+    if (floorStarted) profileExternalTiming('castle.visibleFloorChunkWarmup', floorStarted, { variant:w.map.castleVariant, chunks, ...(w._castleFloorWarmupDiagnostic || {}) });
+  }
   await warmEnemyArt(w);
 }
 
@@ -1734,6 +1770,9 @@ export const game = {
   async teleportToBiome(biome, { ignoreLevelGate = false, depthOverride = null, practiceFinalBoss = false, contactTravel = false, contactTravelSnapshot = null } = {}) {
     const c = G.char;
     if (!c || !biome) return;
+    const castleEntry = biome.id === 'castle';
+    const markCastleEntryStage = (stage) => { if (castleEntry) G._castleEntryStage = stage; };
+    markCastleEntryStage('entry-setup');
     if (contactTravel) {
       G.contactTravel = true;
       G.contactTravelSnapshot ||= contactTravelSnapshot || this.captureContactTravelState(c);
@@ -1763,16 +1802,21 @@ export const game = {
       progress: 15,
     });
     try {
+      markCastleEntryStage('required-art-load');
       const mix = mixPartner(biome);
       LoadingScreen.setProgress(30, `Summoning ${biome.name}…`);
       await this.loadLevelArt(biome, mix, { campaignAct: contactTravel ? null : campaignActForBiome(depth, biome.id) });
       LoadingScreen.setProgress(55, 'Forging realm…');
+      markCastleEntryStage('dungeon-build');
       this.buildDungeon(depth, biome, mix, false, { practiceFinalBoss, contactTravel, contactTravelSnapshot });
       const w = G.world;
       LoadingScreen.setProgress(75, 'Awakening inhabitants…');
+      markCastleEntryStage('creature-art-load');
       await loadArtFor([...w.creatures.map((m) => m.art), ...(w.looks ? w.looks.ids() : [])], true).catch((e) => console.warn(e));
       LoadingScreen.setProgress(90, 'Warming the flame…');
+      markCastleEntryStage('level-art-warmup');
       await warmLevelArt(w);
+      markCastleEntryStage('previous-art-release');
       releaseLevelArt(biome, w);
       LoadingScreen.setProgress(100, 'Arriving…');
     } catch (e) {
@@ -1781,6 +1825,7 @@ export const game = {
       if (contactTravel) this.restoreContactTravelState({ contactTravel: true, contactTravelSnapshot });
     } finally {
       await LoadingScreen.hide();
+      markCastleEntryStage(null);
       if (!contactTravel) this.autosave();
     }
   },
@@ -1839,22 +1884,22 @@ export const game = {
       // Restore those assets for the exact cached world; do not rebuild its
       // layout or replace its NPC, decoration, or progression state.
       await loadKeepArt();
-      warmBaked(G.ctx);
+      await warmBaked(G.ctx);
       warmKeepHeroes(world);
     } else if (world.map?.castleVariant) {
       const variant = CASTLE_VARIANTS.findIndex((entry) => entry.id === world.map.castleVariant);
       if (variant < 0) throw new Error(`Unknown Castle renderer variant: ${world.map.castleVariant}`);
       await loadCastle3D(variant);
       if (!castle3dState(variant)) throw new Error('The Castle renderer was not restored for this dungeon instance.');
-      warmBaked(G.ctx);
+      await warmBaked(G.ctx);
     } else if (world.map?.sky) {
       await loadBaked('assets/tiles/skyship/');
       if (!castle3dState()) throw new Error('The Sky Lanes renderer was not restored for this dungeon instance.');
-      warmBaked(G.ctx);
+      await warmBaked(G.ctx);
     } else if (world.map?.c3struct) {
       await loadCastle3D(0);
       if (!castle3dState(0)) throw new Error('The baked architecture renderer was not restored for this dungeon instance.');
-      warmBaked(G.ctx);
+      await warmBaked(G.ctx);
     }
     if (world.cave?.cv) {
       const variant = Math.max(0, CAVE_VARIANTS.indexOf(world.cave.cv.v));

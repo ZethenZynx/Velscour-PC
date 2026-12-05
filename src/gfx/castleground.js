@@ -3,7 +3,7 @@
 // leaves, reeds) at the seams, and flowing water drawn live over the baked floor.
 // Everything here reads map.castleMat (src/world/castleworld.js); floors are baked into chunks by render.js, so the
 // edge overlays and particles cost nothing once a chunk is built.
-import { makeCanvas, recolor } from '../core/util.js';
+import { makeCanvas, clamp, rgbToHsl, hslToRgb } from '../core/util.js';
 import { HW, HH, TW, TH } from '../core/view.js';
 import { hiddenBehind, HS } from './terrain.js';
 // Material classes of map.castleMat, written by the generator (src/world/castleworld.js).
@@ -119,7 +119,8 @@ export function castleTileDressing(ctx, world, tx, ty, px, py, floorEntry) {
     if (nv === v || nr < r || (nr === r && nv < v) || !nr) continue;
     if (map.hgt && map.hgt[j] !== map.hgt[i]) continue;   // no blending up or down a wall
     const f = floorEntry(world, nv);
-    ctx.drawImage(maskedTile(f, nv, d, hash(tx, ty, d) % VARIANTS), px - HW, py, TW, TH);
+    const overlay = maskedTile(f, nv, d, hash(tx, ty, d) % VARIANTS);
+    ctx.drawImage(overlay, px - HW, py, TW, TH);
   }
 }
 
@@ -132,13 +133,31 @@ const tinted = new Map();
 function particleSprites(palette = null) {
   if (!palette) return baseSprites();
   const key = JSON.stringify(palette);
-  if (!tinted.has(key)) tinted.set(key, Object.fromEntries(Object.entries(baseSprites()).map(([k, list]) => [k, list.map((c) => recolor(c, palette))])));
+  if (!tinted.has(key)) tinted.set(key, makeParticleSprites(palette));
   return tinted.get(key);
 }
 function baseSprites() {
   if (sprites) return sprites;
-  sprites = { tuft: [], pebble: [], leaf: [], reed: [], speck: [], flower: [] };
-  const px = (g, x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
+  return (sprites = makeParticleSprites(null));
+}
+function makeParticleSprites(palette) {
+  const out = { tuft: [], pebble: [], leaf: [], reed: [], speck: [], flower: [] }, colors = new Map();
+  const color = (hex) => {
+    if (!palette) return hex;
+    if (colors.has(hex)) return colors.get(hex);
+    let rgb = [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
+    let [h, s, l] = rgbToHsl(...rgb);
+    if (palette.colorize) { h = palette.colorize[0] / 360; s = palette.colorize[1] * (0.4 + s * 0.6); }
+    h = (h + (palette.hue || 0) / 360 + 1) % 1;
+    s = clamp(s * (palette.sat ?? 1), 0, 1);
+    l = clamp((l - 0.5) * (palette.contrast ?? 1) + 0.5 + (palette.light || 0), 0, 1);
+    rgb = hslToRgb(h, s, l);
+    if (palette.tint) { const t = palette.tint[3] * l * 1.4; rgb = rgb.map((channel, index) => channel + (palette.tint[index] - channel) * t); }
+    const result = `rgb(${rgb.map((channel) => clamp(Math.round(channel), 0, 255)).join(',')})`;
+    colors.set(hex, result);
+    return result;
+  };
+  const px = (g, x, y, c) => { g.fillStyle = color(c); g.fillRect(x, y, 1, 1); };
   for (let k = 0; k < 8; k++) {
     // grass tuft: 3-6 blades fanning from a dark root
     let c = makeCanvas(9, 8), g = c.getContext('2d');
@@ -147,7 +166,7 @@ function baseSprites() {
       const x0 = 3 + ((b * 5 + k) % 4) - 1, lean = ((b + k) % 3) - 1, h = 4 + ((b * 3 + k) % 4);
       for (let y = 0; y < h; y++) px(g, x0 + Math.round(lean * y / h * 2), 7 - y, greens[y < 2 ? 0 : y < h - 1 ? 1 : 2]);
     }
-    sprites.tuft.push(c);
+    out.tuft.push(c);
     // pebbles: 1-3 stones with a lit top
     c = makeCanvas(7, 5); g = c.getContext('2d');
     for (let s = 0; s < 1 + (k % 3); s++) {
@@ -156,13 +175,13 @@ function baseSprites() {
       g.fillStyle = '#a7a08b'; g.fillRect(x, y, w - 1, 1);
       g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x, y + 3, w, 1);
     }
-    sprites.pebble.push(c);
+    out.pebble.push(c);
     // fallen leaf / twig
     c = makeCanvas(5, 4); g = c.getContext('2d');
     const lc = ['#7a4a1e', '#94612a', '#5d3a1a', '#8a7a2a'][k % 4];
     if (k % 3 === 2) { for (let x = 0; x < 5; x++) px(g, x, 1 + (x > 2 ? 1 : 0), '#4a3520'); }
     else { g.fillStyle = lc; g.fillRect(1, 1, 3, 2); px(g, 0, 2, lc); px(g, 4, 1, lc); px(g, 2, 0, '#b0803a'); }
-    sprites.leaf.push(c);
+    out.leaf.push(c);
     // reeds: tall thin stalks with a seed head
     c = makeCanvas(7, 12); g = c.getContext('2d');
     for (let b = 0; b < 3; b++) {
@@ -170,32 +189,54 @@ function baseSprites() {
       for (let y = 0; y < h; y++) px(g, x0 + (y > h - 3 && (b + k) % 2 ? 1 : 0), 11 - y, y < 3 ? '#3e4a22' : '#6a7a34');
       if ((b + k) % 2) { px(g, x0, 11 - h, '#7a5a2a'); px(g, x0, 12 - h, '#7a5a2a'); }
     }
-    sprites.reed.push(c);
+    out.reed.push(c);
     // dirt speck
     c = makeCanvas(3, 2); g = c.getContext('2d');
     g.fillStyle = ['#6b5235', '#7d6544', '#55402a'][k % 3]; g.fillRect(0, 0, 2 + (k % 2), 2);
-    sprites.speck.push(c);
+    out.speck.push(c);
     // wildflower
     c = makeCanvas(3, 4); g = c.getContext('2d');
     px(g, 1, 2, '#4f6b2a'); px(g, 1, 3, '#4f6b2a');
     g.fillStyle = ['#d8d0a0', '#c86a8a', '#e0c04a', '#9a8ad8'][k % 4]; g.fillRect(0, 0, 3, 2);
-    sprites.flower.push(c);
+    out.flower.push(c);
   }
-  return sprites;
+  return out;
 }
 const GRASSY = new Set([MAT.meadow, MAT.bright, MAT.mid, MAT.lush, MAT.forest, MAT.grave]);
 const STONY = new Set([MAT.pave, MAT.cobble, MAT.dark, MAT.moss]);
 const EARTHY = new Set([MAT.dirt, MAT.road, MAT.mud, MAT.field, MAT.sand]);
 export const PARTICLE_CHUNK = 384;
-function buildParticles(world) {
+function buildParticles(world, targetKeys) {
   const map = world.map, mat = map.castleMat, W = map.w, H = map.h, buckets = new Map();
+  const coords=[...targetKeys].map((key)=>key.split(',').map(Number));
+  const minCx=Math.min(...coords.map(([x])=>x)), maxCx=Math.max(...coords.map(([x])=>x));
+  const minCy=Math.min(...coords.map(([,y])=>y)), maxCy=Math.max(...coords.map(([,y])=>y));
+  const wx0=minCx*PARTICLE_CHUNK-16, wx1=(maxCx+1)*PARTICLE_CHUNK+16;
+  const wy0=minCy*PARTICLE_CHUNK-16, wy1=(maxCy+1)*PARTICLE_CHUNK+16;
+  let maxHeight=world._castleParticleMaxHeight;
+  if (maxHeight === undefined) {
+    maxHeight=0;
+    if (map.hgt) for (let i=0;i<map.hgt.length;i++) if (map.hgt[i]>maxHeight) maxHeight=map.hgt[i];
+    world._castleParticleMaxHeight=maxHeight;
+  }
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  for (const lift of [0,maxHeight*HS]) for(const [px,py] of [[wx0,wy0+lift],[wx0,wy1+lift],[wx1,wy0+lift],[wx1,wy1+lift]]) {
+    const x=(px/HW+py/HH)/2, y=(py/HH-px/HW)/2;
+    x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+  }
+  const margin=5+Math.ceil(maxHeight*HS/(2*HH));
+  x0=Math.max(1,Math.floor(x0)-margin);x1=Math.min(W-2,Math.ceil(x1)+margin);
+  y0=Math.max(1,Math.floor(y0)-margin);y1=Math.min(H-2,Math.ceil(y1)+margin);
   const put = (kind, x, y, h) => {
     if (map.hgt && hiddenBehind(map, x, y)) return;   // behind a wall
     const wx = (x - y) * HW, wy = (x + y) * HH - (map.hgt ? map.hgt[map.tileIdx(x, y)] * HS : 0), key = Math.floor(wx / PARTICLE_CHUNK) + ',' + Math.floor(wy / PARTICLE_CHUNK);
+    if (!targetKeys.has(key)) return;
     let b = buckets.get(key); if (!b) buckets.set(key, b = []);
     b.push({ kind, v: ((h % 8) + 8) % 8, x: wx, y: wy });
   };
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+  let scanned=0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    scanned++;
     const i = y * W + x, m = mat[i];
     if (m === MAT.hall || m === MAT.wall || m === MAT.rampart || map.castleRoomWalls?.[i]) continue;
     const h = hash(x, y, 0x5c);
@@ -222,8 +263,15 @@ function buildParticles(world) {
 }
 /** Draw the baked particles of one floor chunk (world px origin wx, wy). */
 export function drawCastleParticles(g, world, wx, wy) {
-  const buckets = world.castleParticles || (world.castleParticles = buildParticles(world));
-  const spr = particleSprites(world.map.castleGround), key0x = Math.floor(wx / PARTICLE_CHUNK), key0y = Math.floor(wy / PARTICLE_CHUNK);
+  const buckets = world.castleParticles || (world.castleParticles = new Map());
+  const prepared=world._castleParticleChunks || (world._castleParticleChunks=new Set());
+  const key0x = Math.floor(wx / PARTICLE_CHUNK), key0y = Math.floor(wy / PARTICLE_CHUNK), needed=[];
+  for (let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++) { const key=`${key0x+dx},${key0y+dy}`; if(!prepared.has(key)) needed.push(key); }
+  if (needed.length) {
+    const generated=buildParticles(world,new Set(needed));
+    for (const key of needed) { buckets.set(key,generated.get(key)||[]); prepared.add(key); }
+  }
+  const spr = particleSprites(world.map.castleGround);
   // a chunk draws its own bucket and the neighbours' particles that overhang its edge
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const b = buckets.get((key0x + dx) + ',' + (key0y + dy));

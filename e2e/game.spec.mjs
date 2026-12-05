@@ -1,5 +1,106 @@
 import { test, expect } from '@playwright/test';
 
+test('Castle callback-gap benchmark captures visible multi-second freezes @performance', async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWCAST${Date.now().toString().slice(-6)}`);
+  const reports = [];
+  const variants = ['ironcrown', 'blackfen', 'hexenmere', 'thornwick'];
+  for (const variant of variants) {
+    const entry = await page.evaluate(async (variantId) => {
+      const { G, game } = window.VELSCOUR;
+      const [{ BIOME_BY_ID }, { World }] = await Promise.all([import('./src/data/biomes.js'), import('./src/game/world.js')]);
+      const longTasks = [], gaps = [];
+      const chestReconciliation = [];
+      const reconcile = World.prototype.reconcileChestAccessibility;
+      World.prototype.reconcileChestAccessibility = function (...args) {
+        const map = this.map, findPath = map.findPath;
+        const path = { calls:0, totalMs:0, maxMs:0 };
+        map.findPath = function (...pathArgs) {
+          const started = performance.now();
+          try { path.calls++; return findPath.apply(this,pathArgs); }
+          finally { const elapsed=performance.now()-started; path.totalMs+=elapsed; path.maxMs=Math.max(path.maxMs,elapsed); }
+        };
+        const started = performance.now();
+        try { return reconcile.apply(this,args); }
+        finally {
+          chestReconciliation.push({ durationMs:+(performance.now()-started).toFixed(2), chestCount:this.chests?.length||0, ...path });
+          map.findPath = findPath;
+        }
+      };
+      const observer = typeof PerformanceObserver === 'undefined' ? null : new PerformanceObserver((list) => longTasks.push(...list.getEntries().map((item) => ({ durationMs:+item.duration.toFixed(2), startTimeMs:+item.startTime.toFixed(2) }))));
+      try { observer?.observe({ type: 'longtask' }); } catch {}
+      const previousBuild = game.buildDungeon;
+      let buildMs = 0;
+      game.buildDungeon = function (...args) { const start=performance.now(); try { return previousBuild.apply(this,args); } finally { buildMs=performance.now()-start; } };
+      let stopped=false, previous=0, previousStage=G._castleEntryStage||null;
+      const sample=now=>{const resumedStage=G._castleEntryStage||null;if(previous){const gapMs=now-previous;gaps.push(gapMs);if(gapMs>=100)longTasks.push({durationMs:+gapMs.toFixed(2),startTimeMs:+performance.now().toFixed(2),stage:previousStage,resumedStage,kind:'raf-gap'});}previous=now;previousStage=resumedStage;if(!stopped)requestAnimationFrame(sample);};
+      requestAnimationFrame(sample);
+      const started=performance.now();
+      G.castleVariant = variantId;
+      await game.teleportToBiome(BIOME_BY_ID.castle, { ignoreLevelGate: true, depthOverride: 100 });
+      const elapsedMs=performance.now()-started;
+      await new Promise((resolve)=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const ended=performance.now(); stopped=true; observer?.disconnect(); longTasks.push(...(observer?.takeRecords()||[]).map((item)=>({durationMs:+item.duration.toFixed(2),startTimeMs:+item.startTime.toFixed(2)})));
+      game.buildDungeon=previousBuild;
+      if (G.world?.map?.castleVariant !== variantId) throw new Error(`Castle variant did not load: ${variantId}`);
+      gaps.sort((a,b)=>a-b);
+      World.prototype.reconcileChestAccessibility = reconcile;
+      const source=await (await fetch('./src/gfx/castleground.js',{cache:'no-store'})).text();
+      const rafGapEvents=longTasks.filter((item)=>item.kind==='raf-gap');
+      return { variant:variantId, directPaletteGeneration:source.includes('makeParticleSprites(palette)')&&!source.includes('recolor(c, palette)'), entryMs:+elapsedMs.toFixed(1), buildDungeonMs:+buildMs.toFixed(1), maxEntryGapMs:+Math.max(0,...rafGapEvents.map((item)=>item.durationMs)).toFixed(1), preparedColumnBuckets:G.world.map._terr?.chunks?.size||0, warmedFloorChunks:G.world.floorChunks?.map?.size||0, floorWarmup:G.world._castleFloorWarmupDiagnostic||null, bakedWarmup:G.world._castleBakedWarmupDiagnostic||null, enemyArtWarmup:G.world._castleEnemyArtWarmupDiagnostic||null, heapBytes:performance.memory?.usedJSHeapSize||null, chestReconciliation, longTasks:longTasks.filter((item)=>item.durationMs>=50&&item.startTimeMs>=started&&item.startTimeMs<=ended) };
+    }, variant);
+    const report = await page.evaluate(async (variantId) => {
+      const gaps = [], tasks = [];
+      const observer = typeof PerformanceObserver === 'undefined' ? null : new PerformanceObserver((list) => tasks.push(...list.getEntries().map((entry) => ({ durationMs: +entry.duration.toFixed(2), startTimeMs: +entry.startTime.toFixed(2) }))));
+      try { observer?.observe({ type: 'longtask', buffered: true }); } catch {}
+      const started = performance.now();
+      await new Promise((resolve) => {
+        let previous = 0;
+        const tick = (now) => { if (previous) gaps.push(now - previous); previous = now; if (now - started < 2500) requestAnimationFrame(tick); else resolve(); };
+        requestAnimationFrame(tick);
+      });
+      observer?.disconnect();
+      gaps.sort((a,b)=>a-b); tasks.sort((a,b)=>a.durationMs-b.durationMs);
+      const q=(p)=>+(gaps[Math.min(gaps.length-1,Math.floor((gaps.length-1)*p))]||0).toFixed(2);
+      const ended=performance.now();
+      return { variant:variantId, frames:gaps.length, p50Ms:q(.5), p95Ms:q(.95), p99Ms:q(.99), maxGapMs:q(1), longTasks:tasks.filter((task)=>task.durationMs>=50&&task.startTimeMs>=started&&task.startTimeMs<=ended) };
+    }, variant);
+    reports.push({ ...entry, inWorld: report });
+  }
+  await testInfo.attach('castle-frame-gap-benchmark.json', { body: JSON.stringify(reports, null, 2), contentType: 'application/json' });
+  console.log(`Castle callback gaps by variant: ${JSON.stringify(reports.map(({variant,entryMs,buildDungeonMs,maxEntryGapMs,floorWarmup,bakedWarmup,enemyArtWarmup,chestReconciliation,longTasks,inWorld})=>({variant,entryMs,buildDungeonMs,maxEntryGapMs,floorWarmupMs:floorWarmup?.totalMs,maxFloorSyncSliceMs:floorWarmup?.maxSyncSliceMs,bakedWarmup,enemyArtWarmup,chestReconciliation,longTaskMaxMs:Math.max(0,...longTasks.map(x=>x.durationMs)),longTaskStages:longTasks.filter(x=>x.kind==='raf-gap'),inWorld})))}`);
+  expect(reports.every((report) => report.inWorld.frames > 0)).toBeTruthy();
+  for (const report of reports) {
+    expect(report.directPaletteGeneration, `${report.variant}: palette sprites use the pixel-readback-free generation path`).toBeTruthy();
+    expect(report.preparedColumnBuckets, `${report.variant}: terrain column index is prepared`).toBeGreaterThan(0);
+    expect(report.warmedFloorChunks, `${report.variant}: visible Castle floor chunks are prepared before control`).toBeGreaterThan(0);
+    // Castle's deterministic 336x304 layout is still built synchronously in
+    // buildDungeon; allow only that measured work plus a small callback margin.
+    expect(report.maxEntryGapMs, `${report.variant}: entry gaps must not exceed measured Castle generation work`).toBeLessThan(report.buildDungeonMs + 500);
+    expect(report.enemyArtWarmup?.maxSpriteMs, `${report.variant}: a first-use enemy sprite must not monopolize the main thread`).toBeLessThan(500);
+    expect(report.floorWarmup.maxSyncSliceMs, `${report.variant}: a Castle floor chunk must not rasterize in one long synchronous slice`).toBeLessThan(250);
+    expect(report.chestReconciliation.reduce((sum, item) => sum + item.calls, 0), `${report.variant}: chest recovery must not repeat whole-map path searches for each fallback candidate`).toBeLessThan(40);
+    expect(report.inWorld.maxGapMs, `${report.variant}: floor rendering remains responsive after control returns`).toBeLessThan(100);
+    expect(Math.max(0,...report.inWorld.longTasks.map((task)=>task.durationMs)), `${report.variant}: active Castle play has no long tasks above 500 ms`).toBeLessThan(500);
+  }
+  const persisted = await page.evaluate(async () => {
+    const { recordCastleFrameEnd, recordCastleFrameStart } = await import('./src/core/perfdiagnostics.js');
+    const token = recordCastleFrameStart(performance.now()), started = performance.now();
+    while (performance.now() - started < 300) { /* emulate an uninstrumented long callback to verify wall-clock detection */ }
+    recordCastleFrameEnd(token, 'automated-regression-probe');
+    await new Promise((resolve) => { let n=0; const tick=()=>++n<30?requestAnimationFrame(tick):resolve(); requestAnimationFrame(tick); });
+    const events = JSON.parse(localStorage.getItem('velscour.castle-frame-stalls.v1') || '[]');
+    return events.slice().reverse().find((event) => event.stage === 'automated-regression-probe');
+  });
+  expect(persisted).toMatchObject({ stage: 'automated-regression-probe', pageVisibility: 'visible' });
+  expect(persisted.callbackMs).toBeGreaterThanOrEqual(250);
+  expect(persisted.precedingFrames.length).toBeGreaterThan(0);
+  expect(persisted.postEventFrames.length).toBeGreaterThan(0);
+});
+
 test('Altar modifier revisions preserve rank cap and apply Graven Burden correctly @gameplay', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });

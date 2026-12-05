@@ -1,9 +1,10 @@
 // Ground grit: pebbles, dirt specks, dust and grass tufts scattered over the floor tiles. The colours are sampled from
 // each floor tile's own (palette-swapped) art, so they always fit the biome; town transition tiles get the most, mixing
 // both materials they blend. Baked once per world into a few overlay sprites per floor variant, one drawImage a tile.
-import { makeCanvas } from '../core/util.js';
+import { makeCanvas, clamp, rgbToHsl, hslToRgb } from '../core/util.js';
 import { G } from '../state.js';
 import { TW, TH, HW, HH } from '../core/view.js';
+import { terrainColor, terrainKindFromName } from './mapcolors.js';
 
 const VARIANTS = 4, U = 2; // U: world px per grit pixel (the camera shows tiles small)
 let gritFrame = -1, gritMade = 0;
@@ -28,6 +29,21 @@ function sample(f) {
     if (d[k + 3] > 200) out.push([d[k], d[k + 1], d[k + 2]]);
   }
   return out.length ? out : null;
+}
+
+/** Castle floor names carry stable material metadata. Use it instead of a synchronous canvas pixel readback: on some
+ * browsers getImageData after drawing a freshly recoloured Castle atlas can block the main thread for many seconds. */
+export function castleGritPalette(f, biomeId = 'castle', palette = null) {
+  const kind = terrainKindFromName(`${f?.name || ''} ${f?.material || ''}`);
+  const hex = terrainColor(kind, biomeId), source = [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
+  let [h, s, l] = rgbToHsl(...source);
+  const hue=(palette?.hue||0)/360, sat=palette?.sat??1, light=palette?.light||0, contrast=palette?.contrast??1;
+  if (palette?.colorize) { h=palette.colorize[0]/360; s=palette.colorize[1]*(0.4+s*0.6); }
+  h=(h+hue+1)%1; s=clamp(s*sat,0,1); l=clamp((l-0.5)*contrast+0.5+light,0,1);
+  let rgb=hslToRgb(h,s,l);
+  if (palette?.tint) { const t=palette.tint[3]*l*1.4; rgb=rgb.map((channel,index)=>channel+(palette.tint[index]-channel)*t); }
+  const shades = [0.72, 0.84, 0.94, 1, 1.07, 1.14];
+  return shades.map((scale) => rgb.map((channel) => Math.max(0, Math.min(255, Math.round(channel * scale)))));
 }
 
 function bake(cols, seed, n) {
@@ -84,7 +100,11 @@ export function gritAt(world, f, v, tx, ty, force = false) {
       gritMade++;
     }
     let cols = g.cols.get(v);
-    if (cols === undefined) g.cols.set(v, cols = sample(f));
+    if (cols === undefined) {
+      if (world.map.castleMat) cols = castleGritPalette(f, world.biome?.id, world.map.castleGround);
+      else cols = sample(f);
+      g.cols.set(v, cols);
+    }
     s = cols ? bake(cols, key * 9973 + 17, trans ? 22 : town ? 12 : 8) : null;
     g.spr.set(key, s);
   }

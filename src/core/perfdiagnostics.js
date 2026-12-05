@@ -13,7 +13,7 @@ const MAX_EXPORTED_FRAMES = 9000;
 const MAX_LONG_TASKS = 128;
 const PLAYER_TIMING_KEYS = ['playerUpdateWallMs', 'playerUpdateUnattributedMs', 'playerRecoveryMs', 'playerTimersGearAffixesMs', 'playerClassPassivesMs', 'playerStatusMs', 'playerResourcesBuffsMs', 'playerAutoSummonMs', 'playerCooldownsLegendaryMs', 'playerActionMovementMs', 'playerSkillAttemptMs', 'playerWalkToMs', 'playerPathMs', 'playerMoveCollisionMs'];
 const DEPTH_DRAW_KIND_KEYS = Array.from({ length: 16 }, (_, kind) => `depthDrawKind${kind}Ms`);
-const KEYS = ['frameMs', 'gapMs', 'updateMs', 'renderMs', 'renderSetupMs', 'floorDrawMs', 'groundDrawMs', 'renderSortMs', 'depthQueueBuildMs', 'depthQueueSortMs', 'depthDrawMs', 'depthDrawChunkTotalMs', 'depthDrawChunkMaxMs', ...DEPTH_DRAW_KIND_KEYS, 'keepDecorFxMs', 'keepLightShaftDrawMs', 'effectDrawMs', 'ambientTopDrawMs', 'ambientDebugDrawMs', 'ambientWorldFxDrawMs', 'particleDrawMs', 'topHazardDrawMs', 'topEffectDrawMs', 'lightingMs', 'screenOverlayMs', 'skyFrontMs', 'seeThroughMs', 'screenFeedbackMs', 'hudLabelsMs', 'combatTextMs', 'cinematicOverlayMs', 'automapMs', 'worldMs', 'aiMs', 'playerUpdateMs', ...PLAYER_TIMING_KEYS, 'creatureUpdateMs', 'creatureUpdateCallbacksMs', 'creatureUpdateOverheadMs', 'townLifeUpdateMs', 'keepDirectorUpdateMs', 'keepCompanionUpdateMs', 'keepFolkUpdateMs', 'keepLightingUpdateMs', 'townAgentUpdateMs', 'otherNpcUpdateMs', 'doorUpdateMs', 'aiSlowestCallbackMs', 'pathMs', 'collisionMs', 'hazardMs', 'lootMs', 'vfxMs', 'uiMs', 'enemyHistoryMs', 'minimapMs', 'eventsMs', 'environmentMs', 'saveMs'];
+const KEYS = ['frameMs', 'gapMs', 'updateMs', 'renderMs', 'renderSetupMs', 'floorDrawMs', 'groundDrawMs', 'renderSortMs', 'depthQueueBuildMs', 'depthQueueSortMs', 'depthDrawMs', 'depthDrawChunkTotalMs', 'depthDrawChunkMaxMs', ...DEPTH_DRAW_KIND_KEYS, 'keepDecorFxMs', 'keepLightShaftDrawMs', 'effectDrawMs', 'ambientTopDrawMs', 'ambientDebugDrawMs', 'ambientWorldFxDrawMs', 'particleDrawMs', 'topHazardDrawMs', 'topEffectDrawMs', 'lightingMs', 'screenOverlayMs', 'skyFrontMs', 'seeThroughMs', 'screenFeedbackMs', 'hudLabelsMs', 'combatTextMs', 'cinematicOverlayMs', 'automapMs', 'worldMs', 'chestAccessibilityMs', 'aiMs', 'playerUpdateMs', ...PLAYER_TIMING_KEYS, 'creatureUpdateMs', 'creatureUpdateCallbacksMs', 'creatureUpdateOverheadMs', 'townLifeUpdateMs', 'keepDirectorUpdateMs', 'keepCompanionUpdateMs', 'keepFolkUpdateMs', 'keepLightingUpdateMs', 'townAgentUpdateMs', 'otherNpcUpdateMs', 'doorUpdateMs', 'aiSlowestCallbackMs', 'pathMs', 'collisionMs', 'hazardMs', 'lootMs', 'vfxMs', 'uiMs', 'enemyHistoryMs', 'minimapMs', 'eventsMs', 'environmentMs', 'saveMs'];
 const DISTRIBUTION_KEYS = ['frameMs', 'gapMs', 'updateMs', 'renderMs'];
 const HISTOGRAM_WIDTH_MS = 0.5, HISTOGRAM_MAX_BUCKET = 2048;
 const MAX_ENVIRONMENT_HISTOGRAMS = 128;
@@ -30,6 +30,11 @@ let longTaskObserver = null, longTasks = [], longTaskCount = 0, gcObserver = nul
 let frameTotals = null;
 let incidents = [], incidentSerial = 0, sessionStartPerfMs = 0;
 let accumulationAlerts = new Set();
+const CASTLE_STALL_KEY = 'velscour.castle-frame-stalls.v1', CASTLE_STALL_LIMIT = 8, CASTLE_FRAME_RING = 180, CASTLE_STALL_THRESHOLD_MS = 250;
+let castleFrameStartMs = 0, castleFrameCursor = 0, castleFrameCount = 0, castleFrameLastEntryStage = null;
+const castleFrameGap = new Float32Array(CASTLE_FRAME_RING), castleFrameWork = new Float32Array(CASTLE_FRAME_RING),
+  castleFrameUpdate = new Float32Array(CASTLE_FRAME_RING), castleFrameRender = new Float32Array(CASTLE_FRAME_RING);
+let pendingCastlePost = null;
 
 export const performanceProfilerEnabled = developerRecordingActive;
 
@@ -210,7 +215,7 @@ function compactFrame(at) {
     timestampUtc: new Date((performance.timeOrigin || Date.now() - performance.now()) + history.timestamps[at]).toISOString(),
     environment: history.environments[at] || null, worldId: history.worldIds[at] || null, depth: history.depths[at] || null,
     frameMs: Number(history.frameMs[at].toFixed(2)), gapMs: Number(history.gapMs[at].toFixed(2)), updateMs: Number(history.updateMs[at].toFixed(2)), renderMs: Number(history.renderMs[at].toFixed(2)),
-    timingsMs: Object.fromEntries(['worldMs', 'aiMs', 'playerUpdateMs', 'creatureUpdateMs', 'creatureUpdateCallbacksMs', 'creatureUpdateOverheadMs', ...PLAYER_TIMING_KEYS, 'pathMs', 'collisionMs', 'renderSortMs', 'depthQueueBuildMs', 'depthQueueSortMs', 'depthDrawMs', 'depthDrawChunkTotalMs', 'depthDrawChunkMaxMs', ...DEPTH_DRAW_KIND_KEYS, 'ambientTopDrawMs', 'ambientDebugDrawMs', 'ambientWorldFxDrawMs', 'floorDrawMs'].map((key) => [key, Number(history[key][at].toFixed(2))])),
+    timingsMs: Object.fromEntries(['worldMs', 'chestAccessibilityMs', 'aiMs', 'playerUpdateMs', 'creatureUpdateMs', 'creatureUpdateCallbacksMs', 'creatureUpdateOverheadMs', ...PLAYER_TIMING_KEYS, 'pathMs', 'collisionMs', 'renderSortMs', 'depthQueueBuildMs', 'depthQueueSortMs', 'depthDrawMs', 'depthDrawChunkTotalMs', 'depthDrawChunkMaxMs', ...DEPTH_DRAW_KIND_KEYS, 'ambientTopDrawMs', 'ambientDebugDrawMs', 'ambientWorldFxDrawMs', 'floorDrawMs'].map((key) => [key, Number(history[key][at].toFixed(2))])),
     player: player ? { x: Number.isFinite(history.playerX[at]) ? Number(history.playerX[at].toFixed(3)) : null, y: Number.isFinite(history.playerY[at]) ? Number(history.playerY[at].toFixed(3)) : null, z: Number.isFinite(history.playerZ[at]) ? Number(history.playerZ[at].toFixed(3)) : null,
       moveVector: [Number(history.playerMoveX[at].toFixed(3)), Number(history.playerMoveY[at].toFixed(3))],
       target: playerFlags & 512 ? [Number(history.playerTargetX[at].toFixed(3)), Number(history.playerTargetY[at].toFixed(3))] : null,
@@ -246,6 +251,92 @@ function captureContext(trigger, details = {}, atPerfMs = performance.now()) {
 export function capturePerformanceIncident(trigger, details = {}) {
   if (!performanceProfilerEnabled()) return false;
   return captureContext(trigger, details);
+}
+
+function castleFrameTracking() {
+  return !!G._castleEntryStage || G.world?.biome?.id === 'castle' || !!G.world?.map?.castleVariant;
+}
+
+function savedCastleStalls() {
+  try { const rows = JSON.parse(localStorage.getItem(CASTLE_STALL_KEY) || '[]'); return Array.isArray(rows) ? rows.slice(-CASTLE_STALL_LIMIT) : []; }
+  catch { return []; }
+}
+
+function storeCastleStall(stall) {
+  try {
+    const rows = [...savedCastleStalls(), stall].slice(-CASTLE_STALL_LIMIT);
+    localStorage.setItem(CASTLE_STALL_KEY, JSON.stringify(rows));
+  } catch { /* diagnostic persistence must never interrupt the game */ }
+  if (performanceProfilerEnabled()) captureContext('castle-wall-clock-stall', stall);
+}
+
+function updateCastleStall(stall) {
+  try {
+    const rows = savedCastleStalls(), index = rows.findIndex((row) => row.id === stall.id);
+    if (index >= 0) { rows[index] = stall; localStorage.setItem(CASTLE_STALL_KEY, JSON.stringify(rows)); }
+  } catch { /* diagnostic persistence must never interrupt the game */ }
+}
+
+/** Low-overhead Castle-only frame boundary sampling, active even when a diagnostic recording was not started. */
+export function recordCastleFrameStart(rafNow) {
+  if (!castleFrameTracking()) {
+    if (castleFrameStartMs) { castleFrameCursor = 0; castleFrameCount = 0; }
+    castleFrameStartMs = 0; castleFrameLastEntryStage = null; return null;
+  }
+  if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+    castleFrameStartMs = 0; castleFrameLastEntryStage = G._castleEntryStage || null;
+    return null;
+  }
+  const startMs = Number(rafNow) || performance.now(), gapMs = castleFrameStartMs ? Math.max(0, startMs - castleFrameStartMs) : 0;
+  const token = { startMs, gapMs, updateMs: 0, renderMs: 0, frame: G.frame || 0,
+    entryStageBeforeGap:castleFrameLastEntryStage, entryStageAtResume:G._castleEntryStage || null };
+  castleFrameStartMs = startMs;
+  return token;
+}
+
+export function recordCastleFramePhase(token, name, startedAt, endedAt = performance.now()) {
+  if (!token || !Number.isFinite(startedAt)) return;
+  token[name === 'update' ? 'updateMs' : 'renderMs'] = Math.max(0, endedAt - startedAt);
+}
+
+export function recordCastleFrameEnd(token, stage = 'game') {
+  if (!token) return;
+  const workMs = Math.max(0, performance.now() - token.startMs), at = castleFrameCursor;
+  castleFrameLastEntryStage = G._castleEntryStage || null;
+  castleFrameGap[at] = token.gapMs; castleFrameWork[at] = workMs;
+  castleFrameUpdate[at] = token.updateMs; castleFrameRender[at] = token.renderMs;
+  const frameSample = { frameGapMs:+token.gapMs.toFixed(2), callbackMs:+workMs.toFixed(2), updateMs:+token.updateMs.toFixed(2), renderMs:+token.renderMs.toFixed(2) };
+  if (pendingCastlePost) {
+    pendingCastlePost.postEventFrames.push(frameSample);
+    updateCastleStall(pendingCastlePost);
+    if (pendingCastlePost.postEventFrames.length >= 30) pendingCastlePost = null;
+  }
+  const gapStalled = token.gapMs >= CASTLE_STALL_THRESHOLD_MS, callbackStalled = workMs >= CASTLE_STALL_THRESHOLD_MS;
+  if (gapStalled || callbackStalled) {
+    const before = [];
+    for (let n = castleFrameCount - 1; n >= 0; n--) {
+      const i = (castleFrameCursor - 1 - n + CASTLE_FRAME_RING) % CASTLE_FRAME_RING;
+      before.push({ frameGapMs:+castleFrameGap[i].toFixed(2), callbackMs:+castleFrameWork[i].toFixed(2), updateMs:+castleFrameUpdate[i].toFixed(2), renderMs:+castleFrameRender[i].toFixed(2) });
+    }
+    const stall = {
+      id:`${GAME_BUILD_ID}:${Date.now()}:${token.frame}`,
+      kind: gapStalled && callbackStalled ? 'callback-and-frame-gap' : gapStalled ? 'frame-gap' : 'long-callback',
+      buildId: GAME_BUILD_ID, capturedUtc: new Date().toISOString(), frame: token.frame,
+      frameGapMs:+token.gapMs.toFixed(2), callbackMs:+workMs.toFixed(2), updateMs:+token.updateMs.toFixed(2), renderMs:+token.renderMs.toFixed(2),
+      stage, castleEntryStage:token.entryStageBeforeGap || token.entryStageAtResume, castleEntryStageAtResume:token.entryStageAtResume,
+      environment:G.world?.biome?.name || G.world?.biome?.id || 'castle', depth:G.world?.depth ?? null,
+      pageVisibility:typeof document !== 'undefined' ? document.visibilityState : null,
+      pageFocused:typeof document !== 'undefined' ? document.hasFocus?.() ?? null : null,
+      precedingFrames:before,
+      postEventFrames:[],
+      note:'Measures JavaScript callback gaps and synchronous callback work. Browser APIs do not expose actual GPU/compositor presentation timestamps.'
+    };
+    storeCastleStall(stall);
+    pendingCastlePost = stall;
+    recordDeveloperEvent('castle-frame-stall', { ...stall, precedingFrames:undefined }, 'performance');
+  }
+  castleFrameCursor = (castleFrameCursor + 1) % CASTLE_FRAME_RING;
+  castleFrameCount = Math.min(CASTLE_FRAME_RING, castleFrameCount + 1);
 }
 
 setDeveloperEventObserver((event) => {
@@ -304,7 +395,7 @@ export function profileBeginFrame(rafNow, simulation = {}) {
     simulatedMs: Number(simulation.simulationDeltaMs) || 0, discardedMs: Number(simulation.discardedMs) || 0 });
   frameStarted = performance.now();
   updateMs = renderMs = 0;
-  phases = { worldMs: 0, aiMs: 0, playerUpdateMs: 0, ...Object.fromEntries(PLAYER_TIMING_KEYS.map((key) => [key, 0])), ...Object.fromEntries(DEPTH_DRAW_KIND_KEYS.map((key) => [key, 0])), keepDecorFxMs: 0, keepLightShaftDrawMs: 0, creatureUpdateMs: 0, creatureUpdateCallbacksMs: 0, creatureUpdateOverheadMs: 0, townLifeUpdateMs: 0, keepDirectorUpdateMs: 0, keepCompanionUpdateMs: 0, keepFolkUpdateMs: 0, keepLightingUpdateMs: 0, townAgentUpdateMs: 0, otherNpcUpdateMs: 0, doorUpdateMs: 0, aiSlowestCallbackMs: 0, aiSlowestCallback: '', pathMs: 0, collisionMs: 0, hazardMs: 0, lootMs: 0, vfxMs: 0, uiMs: 0, enemyHistoryMs: 0, minimapMs: 0, eventsMs: 0, environmentMs: 0, saveMs: 0, renderSetupMs: 0, floorDrawMs: 0, groundDrawMs: 0, renderSortMs: 0, depthQueueBuildMs: 0, depthQueueSortMs: 0, depthDrawMs: 0, depthDrawChunkTotalMs: 0, depthDrawChunkMaxMs: 0, effectDrawMs: 0, ambientTopDrawMs: 0, ambientDebugDrawMs: 0, ambientWorldFxDrawMs: 0, particleDrawMs: 0, topHazardDrawMs: 0, topEffectDrawMs: 0, lightingMs: 0, screenOverlayMs: 0, skyFrontMs: 0, seeThroughMs: 0, screenFeedbackMs: 0, hudLabelsMs: 0, combatTextMs: 0, cinematicOverlayMs: 0, automapMs: 0 };
+  phases = { worldMs: 0, chestAccessibilityMs: 0, aiMs: 0, playerUpdateMs: 0, ...Object.fromEntries(PLAYER_TIMING_KEYS.map((key) => [key, 0])), ...Object.fromEntries(DEPTH_DRAW_KIND_KEYS.map((key) => [key, 0])), keepDecorFxMs: 0, keepLightShaftDrawMs: 0, creatureUpdateMs: 0, creatureUpdateCallbacksMs: 0, creatureUpdateOverheadMs: 0, townLifeUpdateMs: 0, keepDirectorUpdateMs: 0, keepCompanionUpdateMs: 0, keepFolkUpdateMs: 0, keepLightingUpdateMs: 0, townAgentUpdateMs: 0, otherNpcUpdateMs: 0, doorUpdateMs: 0, aiSlowestCallbackMs: 0, aiSlowestCallback: '', pathMs: 0, collisionMs: 0, hazardMs: 0, lootMs: 0, vfxMs: 0, uiMs: 0, enemyHistoryMs: 0, minimapMs: 0, eventsMs: 0, environmentMs: 0, saveMs: 0, renderSetupMs: 0, floorDrawMs: 0, groundDrawMs: 0, renderSortMs: 0, depthQueueBuildMs: 0, depthQueueSortMs: 0, depthDrawMs: 0, depthDrawChunkTotalMs: 0, depthDrawChunkMaxMs: 0, effectDrawMs: 0, ambientTopDrawMs: 0, ambientDebugDrawMs: 0, ambientWorldFxDrawMs: 0, particleDrawMs: 0, topHazardDrawMs: 0, topEffectDrawMs: 0, lightingMs: 0, screenOverlayMs: 0, skyFrontMs: 0, seeThroughMs: 0, screenFeedbackMs: 0, hudLabelsMs: 0, combatTextMs: 0, cinematicOverlayMs: 0, automapMs: 0 };
   return true;
 }
 
@@ -595,7 +686,7 @@ function paintPanel(lastFrameMs) {
     ['Keep companion director', phases?.keepDirectorUpdateMs], ['Keep companions', phases?.keepCompanionUpdateMs],
     ['Keep townsfolk', phases?.keepFolkUpdateMs], ['Keep lighting updater', phases?.keepLightingUpdateMs],
     ['Town agents', phases?.townAgentUpdateMs], ['Other NPCs', phases?.otherNpcUpdateMs],
-    ['Town life director', phases?.townLifeUpdateMs], ['Doors', phases?.doorUpdateMs], ['Slowest AI callback', phases?.aiSlowestCallbackMs],
+    ['Town life director', phases?.townLifeUpdateMs], ['Doors', phases?.doorUpdateMs], ['Chest accessibility', phases?.chestAccessibilityMs], ['Slowest AI callback', phases?.aiSlowestCallbackMs],
     ['Pathfinding', phases?.pathMs], ['Collision', phases?.collisionMs],
     ['Hazards', phases?.hazardMs], ['Loot', phases?.lootMs], ['VFX', phases?.vfxMs], ['HUD', phases?.uiMs],
     ['Enemy history (HUD subphase)', phases?.enemyHistoryMs], ['Minimap (HUD subphase)', phases?.minimapMs],
@@ -809,6 +900,8 @@ export function performanceReport() {
     externalTimings: externalTimings.map((timing) => ({ ...timing,
       timestampUtc: new Date((performance.timeOrigin || Date.now() - performance.now()) + timing.timestampMs).toISOString() })),
     pageState: { visibility: typeof document !== 'undefined' ? document.visibilityState : null, focused: typeof document !== 'undefined' ? document.hasFocus?.() ?? null : null },
+    castleFrameStalls: { thresholdMs: CASTLE_STALL_THRESHOLD_MS, retained: savedCastleStalls(), retainedLimit: CASTLE_STALL_LIMIT,
+      captureScope: 'Visible Castle and Castle Keep frames; records persist until browser storage is cleared.' },
     lifecycle: { latest: lastSample?.telemetry || null, ratesPerSecondBetweenLastSamples: objectRatesPerSecond,
       visualEffectSources: vfxDiagnosticReport(), tessarielsKeepArtCache: keepCacheDiagnosticReport() },
     memory: {

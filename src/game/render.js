@@ -40,13 +40,14 @@ import { drawCine } from './cinema.js';
 import { endgameUnlocked } from './endgame.js';
 import { heresyRankOf } from './heresies.js';
 import { addLight } from '../gfx/vfx.js';
-import { drawTerrain, drawColumn, occludersFor, occludersOfRect, occluderObj, clipAdd, hiddenBehind, standKey, hopZ, drawSky, HS } from '../gfx/terrain.js';
+import { drawTerrain, drawTerrainColumnRange, terrainColumnsInRect, drawColumn, occludersFor, occludersOfRect, occluderObj, clipAdd, hiddenBehind, standKey, hopZ, drawSky, HS } from '../gfx/terrain.js';
 import { hopArc } from './alpine.js';
 import { townStorageChestArtFor } from '../data/town-storage-chests.js';
 import { CURSED_CHEST_VARIANT, selectDungeonChestVariant } from '../data/chestappearances.js';
 import { MAP_TERRAIN_COLORS, eternalBreachMapColor, herringtonTownMapColor, phobosPathMapColor, seaOfSandMapColor, terrainColor, terrainKindFromName } from '../gfx/mapcolors.js';
 import { phobosReducedWallGeometry } from '../gfx/phoboswall.js';
 import { profileRecord } from '../core/perfdiagnostics.js';
+import { castle3dState } from '../gfx/castle3dart.js';
 import { healthBarClass, healthBarSettings } from '../ui/healthbars.mjs';
 
 let lightCanvas = null, glowCanvas = null, vignette = null, vigKey = '';
@@ -1110,7 +1111,7 @@ function decalStamped(fc, d, px, py) {
   }
   return true;
 }
-function drawFloors(ctx, world, vr, hq) {
+function drawFloors(ctx, world, vr, hq, chunkBudgetOverride = null, bakeOnly = false) {
   // The chunks are baked at the camera's zoom and full resolution (adaptive resolution, main.js adaptRes, draws them
   // scaled: re-baking the whole floor in the middle of a fight that was already slow was a stutter of its own). While a cut scene glides it (game/cinema.js sets G.zoomFlux) they're
   // a second set, baked at the nearest of steps 12% apart (else every frame of a zoom bakes them all again) and at most
@@ -1122,7 +1123,8 @@ function drawFloors(ctx, world, vr, hq) {
   world.floorNow = fc;
   if (!flux && world.floorChunksFlux) world.floorChunksFlux = null;   // the scene is over: let its chunks go
   const tf = ctx.getTransform(), ox = tf.e, oy = tf.f;
-  if (chunkBudgetFrame !== G.frame) { chunkBudgetFrame = G.frame; chunkBudget = G.touch ? 1 : 2; }
+  if (chunkBudgetOverride != null) { chunkBudgetFrame = G.frame; chunkBudget = Math.max(0, chunkBudgetOverride | 0); }
+  else if (chunkBudgetFrame !== G.frame) { chunkBudgetFrame = G.frame; chunkBudget = G.touch ? 1 : 2; }
   const parts = buildTransitionParticles(world);
   const cx0 = Math.floor((vr.x0 - 8) / CW), cx1 = Math.floor((vr.x1 + 8) / CW);
   const cy0 = Math.floor((vr.y0 - 8) / CW), cy1 = Math.floor((vr.y1 + 8) / CW);
@@ -1162,17 +1164,87 @@ function drawFloors(ctx, world, vr, hq) {
       g.setTransform(n / CW, 0, 0, n / CW, -wx * n / CW, -wy * n / CW);
       c.dseq = stampDecals(g, c.dseq, wx, wy, wx + CW, wy + CW);
     }
-    if (c) {
+    if (c && !bakeOnly) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(c, dx0, dy0, dx1 - dx0, dy1 - dy0);
       ctx.setTransform(tf);
-    } else {
+    } else if (!c && !bakeOnly) {
       ctx.save();
       ctx.beginPath(); ctx.rect(wx, wy, CW, CW); ctx.clip();
       drawFloorTiles(ctx, world, Math.max(wx, vr.x0), Math.max(wy, vr.y0), Math.min(wx + CW, vr.x1), Math.min(wy + CW, vr.y1), false);
       ctx.restore();
     }
   }
+}
+
+/** Bake the Castle's current visible floor chunks a chunk at a time while the
+ * transition veil is up. Without this, the first active frame synchronously
+ * rasterized multiple detailed height-map chunks and could block for seconds. */
+export async function warmCastleFloorChunks(world) {
+  if (!G.loading || !world?.map?.castleVariant) return 0;
+  const warmupStarted = performance.now();
+  const diag = { variant:world.map.castleVariant, chunks:0, columns:0, maxColumnsPerChunk:0, maxLookupMs:0, maxDrawBatchMs:0, maxChunkFinishMs:0, maxSyncSliceMs:0, worstSlice:'', slicesOver50ms:0, slowColumns:[] };
+  const noteSlice = (name, started) => {
+    const ms = performance.now() - started;
+    if (ms > diag.maxSyncSliceMs) { diag.maxSyncSliceMs = ms; diag.worstSlice = name; }
+    if (ms >= 50) diag.slicesOver50ms++;
+    return ms;
+  };
+  const flux = !!G.zoomFlux, z = flux ? Math.min(2.4, 2 ** (Math.round(Math.log2(camera.zoom * G.dpr) * 6) / 6)) : camera.zoom * (G.dprFull || G.dpr);
+  const slot = flux ? 'floorChunksFlux' : 'floorChunks';
+  const fc = world[slot] && world[slot].z === z ? world[slot] : (world[slot] = { z, map: new Map() });
+  const vr = camera.viewRect(40), cx0 = Math.floor((vr.x0 - 8) / CW), cx1 = Math.floor((vr.x1 + 8) / CW);
+  const cy0 = Math.floor((vr.y0 - 8) / CW), cy1 = Math.floor((vr.y1 + 8) / CW);
+  const cap = Math.max(10, 2 * (cx1 - cx0 + 1) * (cy1 - cy0 + 1));
+  fc.cx0 = cx0; fc.cx1 = cx1; fc.cy0 = cy0; fc.cy1 = cy1;
+  const parts = buildTransitionParticles(world);
+  const castleBake = castle3dState(world.map.castleVariant);
+  let baked = 0;
+  for (let cy = cy0; cy <= cy1 && G.loading && G.world === world; cy++) for (let cx = cx0; cx <= cx1 && G.loading && G.world === world; cx++) {
+    const key = chunkKey(cx, cy);
+    if (fc.map.has(key)) continue;
+    const wx = cx * CW, wy = cy * CW, n = Math.ceil(CW * z), canvas = makeCanvas(n, n), ctx = canvas.getContext('2d');
+    if (!ctx) return baked;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
+    ctx.setTransform(n / CW, 0, 0, n / CW, -wx * n / CW, -wy * n / CW);
+    let sliceStarted = performance.now();
+    const columns = terrainColumnsInRect(world.map, wx, wy, wx + CW, wy + CW);
+    diag.maxLookupMs = Math.max(diag.maxLookupMs, noteSlice('column-index-lookup', sliceStarted));
+    diag.columns += columns.length; diag.maxColumnsPerChunk = Math.max(diag.maxColumnsPerChunk, columns.length);
+    sliceStarted = performance.now();
+    for (let from = 0; from < columns.length; from++) {
+      const tile = columns[from], basePiece = castleBake?.base.get(tile), overPiece = castleBake?.over.get(tile);
+      const terrainMeta = world.map._terr;
+      diag.lastColumn = { tile, x:tile % world.map.w, y:(tile / world.map.w) | 0, c3struct:!!world.map.c3struct?.[tile], c3cover:!!world.map.c3cover?.[tile], c3kind:world.map.c3kind?.[tile] ?? null, castleMat:world.map.castleMat?.[tile] ?? null, floorId:world.map.v?.[tile] ?? null, height:world.map.hgt?.[tile] ?? null, faceArt:world.map.faceArt?.[tile] ?? null, rounded:!!world.map.rounded?.[tile], sw:terrainMeta?.sw?.[tile] ?? null, se:terrainMeta?.se?.[tile] ?? null, basePiece, basePage:basePiece === undefined ? null : castleBake.pieces[basePiece]?.[0], overPiece, overPage:overPiece === undefined ? null : castleBake.pieces[overPiece]?.[0] };
+      const columnStarted = performance.now();
+      drawTerrainColumnRange(ctx, world, columns, from, from + 1, floorEntry, world.map.castleMat ? castleDressBake : null);
+      const columnMs = performance.now() - columnStarted;
+      if (columnMs >= 50 && diag.slowColumns.length < 12) diag.slowColumns.push({ ...diag.lastColumn, durationMs:Number(columnMs.toFixed(2)) });
+      const sliceMs = performance.now() - sliceStarted;
+      if (sliceMs >= 8 || from + 1 === columns.length) {
+        diag.maxDrawBatchMs = Math.max(diag.maxDrawBatchMs, noteSlice('terrain-column-draw', sliceStarted));
+        if (from + 1 < columns.length) await new Promise((resolve) => setTimeout(resolve, 0));
+        if (!G.loading || G.world !== world) { canvas.width = canvas.height = 0; return baked; }
+        sliceStarted = performance.now();
+      }
+    }
+    ctx.imageSmoothingEnabled = false;
+    sliceStarted = performance.now();
+    for (const pt of parts) {
+      if (pt.x < wx - 4 || pt.x > wx + CW + 4 || pt.y < wy - 4 || pt.y > wy + CW + 4) continue;
+      ctx.drawImage(transitionSprite(pt.color, pt.size), pt.x - pt.size / 2, pt.y - pt.size / 2);
+    }
+    if (world.map.castleMat) drawCastleParticles(ctx, world, wx, wy);
+    canvas.dseq = 0;
+    canvas.addEventListener('contextlost', () => { if (fc.map.get(key) === canvas) fc.map.delete(key); });
+    fc.map.set(key, canvas); baked++;
+    while (fc.map.size > cap) fc.map.delete(fc.map.keys().next().value);
+    diag.maxChunkFinishMs = Math.max(diag.maxChunkFinishMs, noteSlice('chunk-effects-and-cache', sliceStarted));
+    diag.chunks++;
+  }
+  diag.totalMs = Number((performance.now() - warmupStarted).toFixed(2));
+  world._castleFloorWarmupDiagnostic = diag;
+  return baked;
 }
 
 // The Castle's walls stand far taller than a tile: a static thing behind one (a prop, a tree, a building, a chest)

@@ -240,7 +240,9 @@ export function approvedHeavenlyMonsterCanvas(family) {
   if(monsterFrames.has(family)) return monsterFrames.get(family);
   const canvas=document.createElement('canvas');
   canvas.width=160;canvas.height=186;
-  const g=canvas.getContext('2d');
+  // These cutouts are palette-swapped through getImageData; keep the source
+  // CPU-backed so recoloring cannot block on a GPU readback.
+  const g=canvas.getContext('2d',{willReadFrequently:true});
   g.imageSmoothingEnabled=false;
   g.drawImage(image,(index%4)*MONSTER.w,Math.floor(index/4)*MONSTER.h,
     MONSTER.w,MONSTER.h,8,3,144,180);

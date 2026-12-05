@@ -36,11 +36,22 @@ export const loadCastle3D = (v) => loadBaked(castleDir(v));
 export const castle3dState = (v) => (state && (v == null || state.dir === castleDir(v)) ? state : null);
 /** Draw a pixel of every page onto ctx (the screen, behind the loading screen): the GPU takes the pages in then, not
  *  on the level's first frame (~120-200 ms on the Sky Battle). The next frame paints over it. */
-export function warmBaked(ctx) {
-  if (!state || !ctx) return;
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-  for (const img of state.imgs) ctx.drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1);
-  ctx.restore();
+export async function warmBaked(ctx) {
+  if (!state || !ctx) return { pages:0, totalMs:0, maxDrawMs:0 };
+  const started = performance.now();
+  let maxDrawMs = 0, pages = 0;
+  for (const img of state.imgs) {
+    const drawStarted = performance.now();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1);
+    ctx.restore();
+    maxDrawMs = Math.max(maxDrawMs, performance.now() - drawStarted);
+    pages++;
+    // First-use uploads can synchronize the browser's renderer. Yield between
+    // pages so a cold Castle entrance never monopolizes the visible main loop.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return { pages, totalMs:+(performance.now() - started).toFixed(2), maxDrawMs:+maxDrawMs.toFixed(2), variant:state?.dir || null };
 }
 /** Release the decoded pages when the level is left. */
 export function releaseCastle3D() { state = null; loading = null; loadingDir = null; loadingVersion = null; }

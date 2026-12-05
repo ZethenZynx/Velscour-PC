@@ -77,65 +77,92 @@ function bankOf(f, dark) {
 
 // ------------------------------------------------------------------ per-map cache
 /** Draw order, face depths, screen boxes and occluders of a height map (built once). */
-export function terrainOf(map) {
-  if (map._terr) return map._terr;
+function terrainBuilder(map) {
   const { w, h, hgt, t } = map, N = w * h, base = map.baseLevel ?? 0, under = map.under;
   const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h || t[y * w + x] !== 1 ? null : hgt[y * w + x]);
   const sw = new Int16Array(N), se = new Int16Array(N), box = new Float32Array(N * 4), order = [], occ = [], covers = [];
-  const c3 = map.c3struct && castle3dState(map.castleVariant);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x;
-    if (t[i] !== 1) continue;
-    const v = hgt[i], s = at(x, y + 1), e = at(x + 1, y);
-    // over the void a face runs down to the column's own underside (the Breach's islands) or the map's base
-    const foot = under ? under[i] : base;
-    sw[i] = Math.max(0, s === null ? v - foot : v - s);
-    se[i] = Math.max(0, e === null ? v - foot : v - e);
-    const px = (x - y) * HW, py = (x + y) * HH - v * HS;
-    box[i * 4] = px - HW; box[i * 4 + 1] = py; box[i * 4 + 2] = px + HW; box[i * 4 + 3] = py + TH + Math.max(sw[i], se[i]) * HS + (map.voidFace && (s === null || e === null) ? UNDERSIDE_HANG : 0);
-    if (map.rounded && map.rounded[i]) { // its fills reach half a tile into the void beside it, with their faces
-      box[i * 4] -= HW; box[i * 4 + 2] += HW; box[i * 4 + 1] -= HH; box[i * 4 + 3] = Math.max(box[i * 4 + 3], py + TH + HH + (v - (under ? under[i] : base)) * HS + UNDERSIDE_HANG);
-    }
-    order.push(i);
-    if (c3) {   // the Castle's baked masonry (docs/CASTLE_3D.md): the box is its pieces' own
-      const gx = (x - y) * HW, gy = (x + y) * HH;
-      for (const id of [c3.base.get(i), c3.over.get(i)]) {
-        if (id === undefined) continue;
-        const [rx, ry, rw, rh] = pieceRect(id, gx, gy);
-        box[i * 4] = Math.min(box[i * 4], rx); box[i * 4 + 1] = Math.min(box[i * 4 + 1], ry);
-        box[i * 4 + 2] = Math.max(box[i * 4 + 2], rx + rw); box[i * 4 + 3] = Math.max(box[i * 4 + 3], ry + rh);
+  const c3 = map.c3struct && castle3dState(map.castleVariant), C = 256, cells = new Map();
+  function process(from, to) {
+    for (let i = from; i < to; i++) {
+      if (t[i] !== 1) continue;
+      const x = i % w, y = (i / w) | 0, v = hgt[i], s = at(x, y + 1), e = at(x + 1, y), foot = under ? under[i] : base;
+      sw[i] = Math.max(0, s === null ? v - foot : v - s);
+      se[i] = Math.max(0, e === null ? v - foot : v - e);
+      const px = (x - y) * HW, py = (x + y) * HH - v * HS, k = i * 4;
+      box[k] = px - HW; box[k + 1] = py; box[k + 2] = px + HW;
+      box[k + 3] = py + TH + Math.max(sw[i], se[i]) * HS + (map.voidFace && (s === null || e === null) ? UNDERSIDE_HANG : 0);
+      if (map.rounded && map.rounded[i]) {
+        box[k] -= HW; box[k + 2] += HW; box[k + 1] -= HH;
+        box[k + 3] = Math.max(box[k + 3], py + TH + HH + (v - (under ? under[i] : base)) * HS + UNDERSIDE_HANG);
       }
-      if (c3.over.has(i)) covers.push(i);
-    }
-    // rises toward the camera over a tile behind it: may hide someone standing there. Walls (the Castle) rise far over
-    // the ground behind them, so the window looks back as many rows as the column's height covers.
-    let hides = false;
-    if (!map.tallOcclusion) {
-      const b1 = at(x - 1, y), b2 = at(x, y - 1), b3 = at(x - 1, y - 1);
-      hides = (b1 !== null && b1 < v) || (b2 !== null && b2 < v) || (b3 !== null && b3 < v);
-    } else if (v > 0) {
-      const R = Math.min(14, Math.ceil((v * HS + 40) / HH));
-      for (let b = 0; b <= R && !hides; b++) for (let a = 0; a + b <= R && !hides; a++) {
-        const u = (a || b) ? at(x - a, y - b) : null;
-        if (u !== null && u < v - 2 && (v - u) * HS > (a + b - 1) * HH) hides = true;
+      order.push(i);
+      if (c3) {
+        const gx = (x - y) * HW, gy = (x + y) * HH;
+        for (const id of [c3.base.get(i), c3.over.get(i)]) {
+          if (id === undefined) continue;
+          const [rx, ry, rw, rh] = pieceRect(id, gx, gy);
+          box[k] = Math.min(box[k], rx); box[k + 1] = Math.min(box[k + 1], ry);
+          box[k + 2] = Math.max(box[k + 2], rx + rw); box[k + 3] = Math.max(box[k + 3], ry + rh);
+        }
+        if (c3.over.has(i)) covers.push(i);
       }
-    }
-    if (map.occStruct && map.c3struct?.[i]) hides = true;   // the Sky Battle's ship: every bulwark, fitting and the bridge
-    if (hides && !(map.rounded && map.rounded[i])) occ.push(i); // a walkway's steps (a level or two) hide no one worth a redraw
-  }
-  order.sort((a, b) => ((a % w) + ((a / w) | 0)) - ((b % w) + ((b / w) | 0)) || a - b);
-  // occluders bucketed by 256 world px screen cells, for the props' lookups (occludersOfRect)
-  const cells = new Map(), C = 256;
-  for (const i of occ) {
-    const k = i * 4;
-    for (let cy = Math.floor(box[k + 1] / C); cy <= Math.floor(box[k + 3] / C); cy++) for (let cx = Math.floor(box[k] / C); cx <= Math.floor(box[k + 2] / C); cx++) {
-      const key = cx * 65536 + cy;
-      let l = cells.get(key);
-      if (!l) cells.set(key, (l = []));
-      l.push(i);
+      let hides = false;
+      if (!map.tallOcclusion) {
+        const b1 = at(x - 1, y), b2 = at(x, y - 1), b3 = at(x - 1, y - 1);
+        hides = (b1 !== null && b1 < v) || (b2 !== null && b2 < v) || (b3 !== null && b3 < v);
+      } else if (v > 0) {
+        const R = Math.min(14, Math.ceil((v * HS + 40) / HH));
+        for (let b = 0; b <= R && !hides; b++) for (let a = 0; a + b <= R && !hides; a++) {
+          const nx = x - a, ny = y - b;
+          if ((a === 0 && b === 0) || nx < 0 || ny < 0) continue;
+          const j = ny * w + nx, u = t[j] === 1 ? hgt[j] : null;
+          if (u !== null && u < v - 2 && (v - u) * HS > (a + b - 1) * HH) hides = true;
+        }
+      }
+      if (map.occStruct && map.c3struct?.[i]) hides = true;
+      if (hides && !(map.rounded && map.rounded[i])) occ.push(i);
     }
   }
-  return (map._terr = { sw, se, box, order, occ, covers, objs: new Map(), cobjs: new Map(), cells, C, chunks: null, w });
+  function sortOrder() { order.sort((a, b) => ((a % w) + ((a / w) | 0)) - ((b % w) + ((b / w) | 0)) || a - b); }
+  function bucket(from, to) {
+    for (let p = from; p < to; p++) {
+      const i = occ[p], k = i * 4;
+      for (let cy = Math.floor(box[k + 1] / C); cy <= Math.floor(box[k + 3] / C); cy++) for (let cx = Math.floor(box[k] / C); cx <= Math.floor(box[k + 2] / C); cx++) {
+        const key = cx * 65536 + cy;
+        let list = cells.get(key);
+        if (!list) cells.set(key, (list = []));
+        list.push(i);
+      }
+    }
+  }
+  function complete() { return (map._terr = { sw, se, box, order, occ, covers, objs: new Map(), cobjs: new Map(), cells, C, chunks: null, w }); }
+  return { N, occ, process, sortOrder, bucket, complete };
+}
+
+/** Draw order, face depths, screen boxes and occluders of a height map (built once). */
+export function terrainOf(map) {
+  if (map._terr) return map._terr;
+  const builder = terrainBuilder(map);
+  builder.process(0, builder.N); builder.sortOrder(); builder.bucket(0, builder.occ.length);
+  return builder.complete();
+}
+
+/** Prepare Castle terrain behind its loading veil in bounded tasks, retaining identical render caches. */
+export async function prepareCastleTerrain(map, chunkSize = 256) {
+  if (!map?.castleVariant || !map.hgt || map._terr) return map?._terr || null;
+  const builder = terrainBuilder(map);
+  for (let from = 0; from < builder.N; from += chunkSize) {
+    builder.process(from, Math.min(builder.N, from + chunkSize));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  builder.sortOrder();
+  for (let from = 0; from < builder.occ.length; from += chunkSize) {
+    builder.bucket(from, Math.min(builder.occ.length, from + chunkSize));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  const terrain = builder.complete();
+  await prepareCastleChunkIndex(terrain, chunkSize);
+  return terrain;
 }
 
 /**
@@ -439,6 +466,21 @@ function drawRounded(ctx, map, T, R, f, i, x, y, v, px, py) {
 }
 
 /** Every column overlapping the world px rect, back to front (the floor chunk bake and its fallback). */
+export function terrainColumnsInRect(map, x0, y0, x1, y1) {
+  const T = terrainOf(map), b = T.box;
+  return columnsIn(T, x0, y0, x1, y1).filter((i) => {
+    const k = i * 4;
+    return !(b[k] > x1 || b[k + 2] < x0 || b[k + 1] > y1 || b[k + 3] < y0);
+  });
+}
+
+export function drawTerrainColumnRange(ctx, world, columns, from, to, floorEntry, dress = null) {
+  for (let p = from; p < Math.min(to, columns.length); p++) {
+    const i = columns[p];
+    drawColumn(ctx, world, i, floorEntry, dress);
+  }
+}
+
 export function drawTerrain(ctx, world, x0, y0, x1, y1, floorEntry, dress = null) {
   const T = terrainOf(world.map), b = T.box;
   for (const i of columnsIn(T, x0, y0, x1, y1)) {
@@ -450,18 +492,30 @@ export function drawTerrain(ctx, world, x0, y0, x1, y1, floorEntry, dress = null
 // Columns bucketed (in draw order) by the 384 px floor chunks their boxes touch: a chunk's bake reads one bucket
 // instead of scanning the whole map.
 const CHUNK = 384;
+function addColumnsToChunks(T, map, from, to) {
+  const b = T.box;
+  for (let p = from; p < to; p++) {
+    const i = T.order[p], k = i * 4;
+    for (let cy = Math.floor(b[k + 1] / CHUNK); cy <= Math.floor(b[k + 3] / CHUNK); cy++) for (let cx = Math.floor(b[k] / CHUNK); cx <= Math.floor(b[k + 2] / CHUNK); cx++) {
+      const key = cx * 65536 + cy;
+      let list = map.get(key);
+      if (!list) map.set(key, (list = []));
+      list.push(i);
+    }
+  }
+}
+async function prepareCastleChunkIndex(T, chunkSize) {
+  if (T.chunks) return;
+  const map = (T.chunks = new Map());
+  for (let from = 0; from < T.order.length; from += chunkSize) {
+    addColumnsToChunks(T, map, from, Math.min(T.order.length, from + chunkSize));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
 function columnsIn(T, x0, y0, x1, y1) {
   if (!T.chunks) {
-    const m = (T.chunks = new Map()), b = T.box;
-    for (const i of T.order) {
-      const k = i * 4;
-      for (let cy = Math.floor(b[k + 1] / CHUNK); cy <= Math.floor(b[k + 3] / CHUNK); cy++) for (let cx = Math.floor(b[k] / CHUNK); cx <= Math.floor(b[k + 2] / CHUNK); cx++) {
-        const key = cx * 65536 + cy;
-        let l = m.get(key);
-        if (!l) m.set(key, (l = []));
-        l.push(i);
-      }
-    }
+    const m = (T.chunks = new Map());
+    addColumnsToChunks(T, m, 0, T.order.length);
   }
   const cx0 = Math.floor(x0 / CHUNK), cx1 = Math.floor((x1 - 0.001) / CHUNK), cy0 = Math.floor(y0 / CHUNK), cy1 = Math.floor((y1 - 0.001) / CHUNK);
   if (cx0 === cx1 && cy0 === cy1) return T.chunks.get(cx0 * 65536 + cy0) || [];

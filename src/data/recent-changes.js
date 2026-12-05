@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-04",
+    "title": "Fix multi-second freezes in Castle levels",
+    "summary": "Castle palette swaps no longer force GPU-backed canvas readbacks: Heavenly enemy sprites use readback-friendly canvases, and Castle grit and ground palettes avoid per-tile pixel sampling. Floor warm-up is incremental, and wall-clock diagnostics persist long frame gaps with Castle loading-stage context."
+  },
+  {
+    "date": "2026-12-04",
     "title": "Rebalance Altar of Heresy modifiers",
     "summary": "Ambush Weather is replaced by Graven Burden, Unholy Resilience now restores 2% of enemy maximum life per second outside damage suppression, Hostile Terrain costs one dot, and Affix Cascade gains that dot. The total Heresy rank remains 75."
   },

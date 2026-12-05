@@ -26,7 +26,7 @@ import { dropBakes } from './game/render.js';
 import { controls } from './game/controls.js';
 import { initSpectate } from './game/spectate.js';
 import { applyVolumes, preloadSong, TITLE_SONG, recordAudioDiagnosticMarker, recordAudioDiagnosticFrame } from './core/audio.js';
-import { performanceProfilerEnabled, profileBeginFrame, profileEnd, profileFinishFrame, profileSetRender, profileSetUpdate, recordSimulationTiming, setPerformanceProfilerEnabled } from './core/perfdiagnostics.js';
+import { performanceProfilerEnabled, profileBeginFrame, profileEnd, profileFinishFrame, profileSetRender, profileSetUpdate, recordSimulationTiming, recordCastleFrameEnd, recordCastleFramePhase, recordCastleFrameStart, setPerformanceProfilerEnabled } from './core/perfdiagnostics.js';
 import { observeAdaptivePerformance, performanceTier } from './core/performancequality.mjs';
 import { applyPerformanceQuality } from './gfx/vfx.js';
 import { ensureJewelBoxMigration } from './game/jewelboxstorage.mjs';
@@ -212,6 +212,7 @@ window.addEventListener('velscour-graphics-quality-change', applyGraphicsQuality
 let last = performance.now(), lastFrame = 0;   // last: how far the game clock has run; lastFrame: the last animation frame
 function loop(now) {
   requestAnimationFrame(loop);
+  const castleFrame = recordCastleFrameStart(now);
   lastFrame = now;   // frames the cap skips count too, or tick() would keep moving `last` and the cap would skip them all
   // The loading screen owns the frame while assets and the new world are prepared. In particular, don't let the old
   // or newly built world fight, advance ambushes, render expensive maps, or consume input behind the overlay.
@@ -219,12 +220,13 @@ function loop(now) {
     last = now;
     input.reset();
     input.endFrame();
+    recordCastleFrameEnd(castleFrame, 'loading');
     return;
   }
   // Settings › frame rate cap: a phone drawing 30 frames a second instead of 60 does half the work and heats up less
   // (a hot phone slows itself down after a long session); 2 ms slack so a 60 Hz display shows every other frame
   const cap = G.mode === 'game' ? G.settings.fpsCap || 0 : 0;
-  if (cap && now - last < 1000 / cap - 2) return;
+  if (cap && now - last < 1000 / cap - 2) { recordCastleFrameEnd(castleFrame, 'frame-cap'); return; }
   const raw = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, raw);
   const profiling = profileBeginFrame(now, { rawDeltaMs: raw * 1000, simulationDeltaMs: dt * 1000, discardedMs: Math.max(0, raw - dt) * 1000 });
   last = now;
@@ -236,10 +238,13 @@ function loop(now) {
   // every draw too, and the screen went black
   if (G.mode === 'game' && G.world) {
     const started = profiling ? performance.now() : 0;
+    const castleStarted = castleFrame ? performance.now() : 0;
     try { game.update(dt); } catch (err) { reportError(err); }
     if (profiling) profileSetUpdate(profileEnd(started));
+    if (castleFrame) recordCastleFramePhase(castleFrame, 'update', castleStarted);
   }
   const renderStarted = profiling ? performance.now() : 0;
+  const castleRenderStarted = castleFrame ? performance.now() : 0;
   try {
     if (G.mode === 'game' && G.world) game.render();
     else renderTitle(dt);
@@ -250,9 +255,11 @@ function loop(now) {
     if (G.ctx) for (let i = 0; i < 64; i++) G.ctx.restore();
   }
   if (profiling) profileSetRender(profileEnd(renderStarted));
+  if (castleFrame) recordCastleFramePhase(castleFrame, 'render', castleRenderStarted);
   input.endFrame();
   recordAudioDiagnosticFrame();
   if (profiling) profileFinishFrame(G.world);
+  recordCastleFrameEnd(castleFrame, 'game');
 }
 
 // A hidden page (minimised, covered by other windows, a locked PC) gets no animation frames, and its timers are

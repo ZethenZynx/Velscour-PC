@@ -41,5 +41,6 @@ export function heavenlyEnemyImage(id,swap=null,mode=''){
    while(CACHE.size>MAX)CACHE.delete(CACHE.keys().next().value);
  }
  // flash/corpse silhouettes hang off the base sprite (util.silhouette), so they never evict a look
- return mode?silhouette(image,mode==='flash'?'#ffffff':'rgba(23,9,15,.67)'):image;
+ if(!mode)return image;
+ return silhouette(image,mode==='flash'?'#ffffff':'rgba(23,9,15,.67)');
 }

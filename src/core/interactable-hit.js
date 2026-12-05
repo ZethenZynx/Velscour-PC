@@ -62,18 +62,36 @@ export function findAccessibleChestPosition(world, chest, {
   const scenery = [...(world.buildings || []).map((building) => ({ ...building, x:building.x ?? building.cx, y:building.y ?? building.cy, _building:true })),
     ...(world.props || []).filter((prop) => prop?.solid || prop?.destructible || prop?.tree)]
     .filter((o) => Number.isFinite(o?.x) && Number.isFinite(o?.y));
+  const clearOfInteractables = (px, py) =>
+    !portals.some((portal) => Math.hypot(px - portal.x, py - portal.y) < portalClearance || !chestPortalHitboxesSeparate({ x: px, y: py }, portal)) &&
+    !otherChests.some((other) => Math.hypot(px - other.x, py - other.y) < chestClearance || !chestPortalHitboxesSeparate({ x: px, y: py }, other)) &&
+    !interactables.some((o) => Math.hypot(px - o.x, py - o.y) < Math.max(1.15, Number(o.reach) || 1.4) + 0.35) &&
+    !scenery.some((o) => Math.hypot(px - o.x, py - o.y) < (o._building ? 1.2 : Math.max(0.82, Number(o.r) || 0) + 0.35));
+  const physicallyValid = (px, py) => map.walkable(px, py) && map.circleFree(px, py, bodyRadius) &&
+    (!region || region(px, py)) && clearOfInteractables(px, py);
+
+  // Most generated chests already have a clear, reachable placement. Validate
+  // that anchor once and return immediately. Previously the fallback search
+  // was entered even for chests behind closed progression gates; every nearby
+  // candidate then repeated two bounded A* searches before the caller deferred
+  // the unchanged chest. Large Castle maps made that wasted work take seconds.
+  if (physicallyValid(x, y)) return map.findPath(start[0], start[1], x, y, 9000, Math.max(0.28, bodyRadius)) ? [x, y] : null;
+
   const localAnchor = nearbyWalkableAnchor(map, x, y);
+  if (!localAnchor) return null;
+  const localReachable = typeof map.movementReachable === 'function'
+    ? map.movementReachable(localAnchor, Math.max(0.28, bodyRadius)) : null;
   const valid = (px, py) => {
-    if (!map.walkable(px, py) || !map.circleFree(px, py, bodyRadius) || (region && !region(px, py))) return false;
-    if (portals.some((portal) => Math.hypot(px - portal.x, py - portal.y) < portalClearance || !chestPortalHitboxesSeparate({ x: px, y: py }, portal))) return false;
-    if (otherChests.some((other) => Math.hypot(px - other.x, py - other.y) < chestClearance ||
-        !chestPortalHitboxesSeparate({ x: px, y: py }, other))) return false;
-    if (interactables.some((o) => Math.hypot(px - o.x, py - o.y) < Math.max(1.15, Number(o.reach) || 1.4) + 0.35)) return false;
-    if (scenery.some((o) => Math.hypot(px - o.x, py - o.y) < (o._building ? 1.2 : Math.max(0.82, Number(o.r) || 0) + 0.35))) return false;
-    if (!map.findPath(start[0], start[1], px, py, 9000, Math.max(0.28, bodyRadius))) return false;
+    if (!physicallyValid(px, py)) return false;
+    if (localReachable) {
+      if (typeof map.movementCanReach === 'function') return map.movementCanReach(localAnchor, [px, py], Math.max(0.28, bodyRadius), localReachable);
+      const tx = Math.floor(px), ty = Math.floor(py);
+      return !!localReachable[ty * map.w + tx];
+    }
+    if (!map.findPath(localAnchor[0], localAnchor[1], px, py, 4500, Math.max(0.28, bodyRadius))) return false;
     // Keep recovery inside the chest's local navigable area. This prevents a
     // blocked chest behind a locked gate from being moved to the player side.
-    return !!localAnchor && !!map.findPath(localAnchor[0], localAnchor[1], px, py, 4500, Math.max(0.28, bodyRadius));
+    return true;
   };
   if (valid(x, y)) return [x, y];
   const increment = Math.max(0.2, Number(step) || 0.5), limit = Math.max(increment, Number(maxRadius) || 8);
