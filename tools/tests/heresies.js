@@ -7,10 +7,10 @@
 // 2. effects, one level built per Heresy: twins (seeded depth, exactly twice the pack monsters), crowned (+2 / +1 affixes
 //    and their effects), thirst (usePotion refuses), fifth (5 phases, 4 marks, one more modifier at depth 605, every
 //    phase stepped; sig bosses get 'Beyond the End'), legion (hellgates in a plain depth and the Eternal Breach, never in a
-//    rift; level, cap of 8, the clock pauses while a boss is awake), iron/cruel (once, never compounding), ambush (a third
-//    of the wait), omens (every omenable depth, the portal cards, the Nemesis returns), glass (the sheet, only where in
+//    rift; level, cap of 8, the clock pauses while a boss is awake), iron/cruel (once, never compounding), Graven Burden
+//    (10% slower movement, not in town or Unbound), omens (every omenable depth, the portal cards, the Nemesis returns), glass (the sheet, only where in
 //    force), hunger (no orbs over 200 kills, no regeneration), gaze (2x aggro range, an awake monster never loses the
-//    hero); none in rifts or Velscour Unbound; the HUD subtitle, the Quest Log; heresyWorld's dials at rank 26; the
+//    hero); none in rifts or Velscour Unbound; the HUD subtitle, the Quest Log; heresyWorld's dials at rank 27; the
 //    rank-20 Mark; Abyssal Key odds at rank 10 vs 9.
 // 3. auto: auto-play under Dry Throat never calls usePotion while its life is low (and does without the Heresy).
 // 4. balance: depth 520, every Heresy vs none: monsters per level, champion affixes, dials, time to clear the start (god
@@ -137,9 +137,9 @@ async function gear521(page) {
     for (const id of ['twins', 'iron', 'glass', 'twins', 'twins', 'omens']) await page.click(`.hx-row[data-id="${id}"]`);
     const on = await page.evaluate(async () => { const H = await import('/src/game/heresies.js'), c = window.VELSCOUR.G.char; return { on: c.heresy.on, rank: H.heresyRankOf(c), shown: document.querySelector('.hx-rank b').textContent, checked: [...document.querySelectorAll('.hx-row.on')].map((r) => r.dataset.id), chips: document.querySelector('.hx-chips').textContent }; });
     console.log(JSON.stringify(on));
-    check(on.on.slice().sort().join() === 'glass,iron,omens,twins' && on.rank === 8 && on.shown === '8', `clicks toggle: ${on.on.join(',')} = rank ${on.rank}`);
+    check(on.on.slice().sort().join() === 'glass,iron,omens,twins' && on.rank === 9 && on.shown === '9', `clicks toggle: ${on.on.join(',')} = rank ${on.rank}`);
     check(on.checked.slice().sort().join() === 'glass,iron,omens,twins', 'the rows show what is on');
-    check(/x1\.16/.test(on.chips) && /\+32%/.test(on.chips), `the rewards follow the rank (${on.chips})`);
+    check(/x1\.18/.test(on.chips) && /\+36%/.test(on.chips), `the rewards follow the revised rank (${on.chips})`);
     await shot('heresies_panel_desktop');
     const scrolled = await page.evaluate(() => { const b = document.querySelector('.heresy-panel .panel-body'); b.scrollTop = 1e4; return { h: b.scrollHeight, c: b.clientHeight }; });
     await shot('heresies_panel_desktop_doors');
@@ -350,24 +350,19 @@ async function gear521(page) {
     check(/Heresy 3/.test(lg3.breachSub), `the Breach's subtitle shows the rank ("${lg3.breachSub}")`);
     check(!lg3.rift.heresy && lg3.rift.legionT === undefined && lg3.riftPit === 0, 'never in an Abyssal Rift (world.heresy null, no clock, no demons)');
     check(lg3.unbound.unbound && !lg3.unbound.heresy, 'never in Velscour Unbound');
-    // --- ambush weather
-    const am = await page.evaluate(async () => {
-      const X = window.HX, { ambushTick } = await import('/src/game/mayhem.js'), out = {};
-      for (const [k, ids] of [['none', []], ['on', ['ambush']]]) {
-        const w = X.build(31, ids); for (const m of X.foes(w)) m.dead = true;
-        ambushTick(w, 0.01); const first = w.ambushT;
-        w.ambushT = 0.001; ambushTick(w, 0.01); // force the first ambush, then inspect its repeat schedule
-        for (const m of X.foes(w)) m.dead = true;
-        const repeat = w.ambushT;
-        ambushTick(w, 89.9); const beforeAfk = w.ambushCount;
-        ambushTick(w, 0.2); const afterAfk = w.ambushCount;
-        out[k] = { mul: w.heresyAmbush || 1, first: +first.toFixed(1), repeat: +repeat.toFixed(1), count: w.ambushCount, beforeAfk, afterAfk };
-      }
-      return out;
+    // --- Graven Burden and saved modifier identity
+    const burden = await page.evaluate(async () => {
+      const X = window.HX, { G } = window.VELSCOUR;
+      const w = X.build(31, ['ambush']);
+      const slowed = G.player.speedMul();
+      const hasSavedId = G.char.heresy.on.includes('ambush');
+      X.build(31, []);
+      const normal = G.player.speedMul();
+      return { slowed, normal, hasSavedId, worldFlag: w.heresyAmbush };
     });
-    console.log('ambush', JSON.stringify(am));
-    check(am.none.count === 1 && am.none.beforeAfk === 1 && am.none.afterAfk === 1, `repeat ambushes wait for 90 seconds of inactivity (count ${am.none.count}, before/after AFK gate ${am.none.beforeAfk}/${am.none.afterAfk})`);
-    check(am.none.repeat >= 180 * 0.876 && am.none.repeat <= 240 * 0.876 && am.on.mul === 3 && am.on.first <= 40 / 3 + 0.01 && am.on.repeat >= 180 * 0.876 / 3 && am.on.repeat <= 240 * 0.876 / 3 && am.on.repeat < am.none.repeat / 2, `repeat ambushes wait several minutes and Ambush Weather still speeds both waits (first ${am.on.first} s; repeat ${am.on.repeat} vs ${am.none.repeat})`);
+    console.log('graven burden', JSON.stringify(burden));
+    check(Math.abs(burden.slowed / burden.normal - 0.9) < 0.001, `Graven Burden slows movement by 10% (${burden.slowed.toFixed(2)} vs ${burden.normal.toFixed(2)})`);
+    check(burden.hasSavedId && burden.worldFlag === undefined, 'legacy selection id is retained and no longer accelerates ambushes');
     // --- Black Omens: every omenable depth, the portal cards, the Nemesis
     const om = await page.evaluate(async () => {
       const { G, game } = window.VELSCOUR, X = window.HX, out = { on: [], none: [] };
@@ -468,17 +463,17 @@ async function gear521(page) {
     const mk = await page.evaluate(async () => {
       const { G, game } = window.VELSCOUR, X = window.HX, M = await import('/src/game/marks.js');
       const out = {};
-      X.build(522, ['twins', 'crowned', 'thirst', 'legion', 'iron', 'cruel', 'fifth', 'ambush', 'omens']); out.r20 = G.world.heresy.rank;
+      X.build(522, ['twins', 'crowned', 'thirst', 'legion', 'iron', 'cruel', 'fifth', 'omens']); out.r20 = G.world.heresy.rank;
       const a = M.marksTotal(); game.brokeThrough(522); game.brokeThrough(522); out.r20marks = M.marksTotal() - a;
       X.build(522, ['twins', 'crowned', 'thirst', 'legion', 'iron', 'cruel', 'ambush', 'glass']); out.r19 = G.world.heresy.rank;
       const b = M.marksTotal(); game.brokeThrough(522); out.r19marks = M.marksTotal() - b;
       return out;
     });
     console.log('rank', JSON.stringify({ ...rk, ...mk }));
-    check(rk.rank === 26 && /Heresy 26/.test(rk.sub), `all twelve: rank 26, the HUD subtitle says so ("${rk.sub}")`);
-    check(rk.dials.loot === 1.52 && rk.dials.gold === 2.04 && rk.dials.mf === 104 && rk.dials.sigil === 2.3 && rk.dials.relic === 2.04, `heresyWorld at 26: ${JSON.stringify(rk.dials)}`);
-    check(rk.xp === 1.52, `XP per monster x${rk.xp}`);
-    check(/Heresy rank 26/.test(rk.quest), `the Quest Log shows them ("${rk.quest.slice(0, 80)}...")`);
+    check(rk.rank === 27 && /Heresy 27/.test(rk.sub), `all twelve: rank 27, the HUD subtitle says so ("${rk.sub}")`);
+    check(rk.dials.loot === 1.54 && rk.dials.gold === 2.08 && rk.dials.mf === 108 && rk.dials.sigil === 2.35 && rk.dials.relic === 2.08, `heresyWorld at 27: ${JSON.stringify(rk.dials)}`);
+    check(rk.xp === 1.54, `XP per monster x${rk.xp}`);
+    check(/Heresy rank 27/.test(rk.quest), `the Quest Log shows them ("${rk.quest.slice(0, 80)}...")`);
     check(mk.r20 === 20 && mk.r20marks === 1, `rank 20: +1 Infernal Mark for the depth cleared (once: ${mk.r20marks})`);
     check(mk.r19 === 19 && mk.r19marks === 0, 'rank 19: none');
     report(errors);
@@ -548,7 +543,7 @@ async function gear521(page) {
     for (const [k, v] of Object.entries(bal)) console.log(k.padEnd(6), JSON.stringify(v));
     check(bal.twins.monsters.every((n, i) => n > bal.none.monsters[i] * 1.7), `Twinned Packs: ${bal.none.monsters.join('/')} -> ${bal.twins.monsters.join('/')} monsters at depths 520/521`);
     check(bal.all.champAff >= bal.none.champAff + 2 - 1e-9, `champions: ${bal.none.champAff} -> ${bal.all.champAff} affixes; uniques ${bal.none.uniqAff} -> ${bal.all.uniqAff}`);
-    check(bal.all.dials.loot === 1.52 && bal.all.dials.mf === 104, `dials at rank 26: ${JSON.stringify(bal.all.dials)}`);
+    check(bal.all.dials.loot === 1.54 && bal.all.dials.mf === 108, `dials at rank 27: ${JSON.stringify(bal.all.dials)}`);
     check(bal.none.t25avg < 90 && bal.all.t25avg < 90, `auto-play (god mode) from the start, 25 kills in ${bal.none.t25avg} s without (${bal.none.t25.join('/')}), ${bal.twins.t25avg} s with Twinned Packs (${bal.twins.t25.join('/')}), ${bal.all.t25avg} s under all twelve (${bal.all.t25.join('/')}); kills in 90 s ${bal.none.kills90.join('/')} | ${bal.twins.kills90.join('/')} | ${bal.all.kills90.join('/')}`);
     console.log(`update() per frame under auto-play: none ${bal.none.autoUpdMs} ms (max ${bal.none.autoUpdMax}), twins ${bal.twins.autoUpdMs} (max ${bal.twins.autoUpdMax}), all ${bal.all.autoUpdMs} (max ${bal.all.autoUpdMax}); awake after 90 s ${bal.none.awake90.join('/')} | ${bal.twins.awake90.join('/')} | ${bal.all.awake90.join('/')}`);
     for (const k of ['none', 'twins', 'all']) console.log(`no god mode, 90 s at depth 521 (${k}): ${bal[k].live.died !== null ? `DIED at ${bal[k].live.died} s` : 'lived'}, lowest life ${Math.round(bal[k].live.minHp * 100)}%, ${bal[k].live.kills} kills, ${bal[k].live.pots} life potions`);

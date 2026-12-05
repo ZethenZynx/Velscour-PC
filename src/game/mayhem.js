@@ -152,13 +152,13 @@ export function ambushTick(w, dt) {
   // Keep the floor's first ambush on its existing timer. Further ambushes are an AFK deterrent only:
   // the player must stay still for a while, and later waves wait several minutes between attempts.
   if (repeat && w.ambushIdleT < AMBUSH_AFK_DELAY) return;
-  if (w.ambushT === undefined) w.ambushT = rand(25, 40) / (w.heresyAmbush || 1);
+  if (w.ambushT === undefined) w.ambushT = rand(25, 40);
   if ((w.ambushT -= dt) > 0) return;
-  w.ambushT = rand(...AMBUSH_REPEAT_WAIT) * Math.max(0.6, 1 - w.depth * 0.004) / (w.heresyAmbush || 1); // Ambush Weather speeds the repeat wait
+  w.ambushT = rand(...AMBUSH_REPEAT_WAIT) * Math.max(0.6, 1 - w.depth * 0.004);
   // Never pile a repeat wave onto a room's remaining enemies. The first ambush keeps the old crowd guard.
   if (w.hostiles('player', p.x, p.y, 9).length > (repeat ? 0 : 8)) {
     if (repeat) {
-      w.ambushT = rand(...AMBUSH_REPEAT_WAIT) * Math.max(0.6, 1 - w.depth * 0.004) / (w.heresyAmbush || 1);
+      w.ambushT = rand(...AMBUSH_REPEAT_WAIT) * Math.max(0.6, 1 - w.depth * 0.004);
       w.ambushIdleT = 0;
     } else w.ambushT = 8;
     return;

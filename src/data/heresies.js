@@ -9,14 +9,15 @@ export const HERESIES = [
   { id: 'legion', name: 'The Legion Follows', rank: 3, color: '#ff4010', desc: "Velscour's Legion of the Pit tears open a hellgate near you every so often, wherever you are." },
   { id: 'iron', name: 'Iron Hide', rank: 2, color: '#a0a0b0', desc: 'Monsters have 50% more life.' },
   { id: 'cruel', name: 'Cruel Hand', rank: 3, color: '#ff3050', desc: 'Monsters hit 20% harder.' },
-  { id: 'ambush', name: 'Ambush Weather', rank: 1, color: '#c0a060', desc: 'Ambushes come three times as often.' },
-  { id: 'omens', name: 'Affix Cascade', rank: 1, color: '#a060ff', desc: 'Every depth carries at least one random affix, and a Nemesis may return at any depth.' },
+  // Keep the legacy id so existing character and account selections retain this slot.
+  { id: 'ambush', name: 'Graven Burden', rank: 1, color: '#9b8770', desc: 'Your movement speed is reduced by 10%.' },
+  { id: 'omens', name: 'Affix Cascade', rank: 2, color: '#a060ff', desc: 'Every depth carries at least one random affix, and a Nemesis may return at any depth.' },
   { id: 'glass', name: 'Glass Cannon', rank: 2, color: '#ffd060', desc: 'You have 15% less life and deal 15% more damage.' },
   { id: 'hunger', name: 'Hunger of the Abyss', rank: 2, color: '#60c0a0', desc: 'No orbs of any kind drop, and your life does not regenerate.' },
   { id: 'gaze', name: "Velscour's Gaze", rank: 2, color: '#ff2000', desc: 'Monsters notice you from far away and never lose you.' },
   // The listed row ranks total 73. These two high-impact defenses gain one
   // rank each so the rank-75 cap and final milestone are actually reachable.
-  { id: 'unholy_resilience', name: 'Unholy Resilience', rank: 4, color: '#8c70b0', desc: 'Monsters regenerate 1% of maximum life per second while not suppressed by damage.' },
+  { id: 'unholy_resilience', name: 'Unholy Resilience', rank: 4, color: '#8c70b0', desc: 'Monsters regenerate 2% of maximum life per second while not suppressed by damage.' },
   { id: 'relentless_assault', name: 'Relentless Assault', rank: 3, color: '#d85040', desc: 'Monsters attack 25% faster.' },
   { id: 'swift_pursuit', name: 'Swift Pursuit', rank: 2, color: '#e0a050', desc: 'Monsters move 30% faster.' },
   { id: 'arcane_tax', name: 'Arcane Tax', rank: 2, color: '#9c64d8', desc: 'Abilities cost 25% more mana and class resources.' },
@@ -30,7 +31,7 @@ export const HERESIES = [
   { id: 'rare_convergence', name: 'Rare Convergence', rank: 3, color: '#c070d0', desc: 'Unique monster packs appear more often.' },
   { id: 'blood_frenzy', name: 'Blood Frenzy', rank: 2, color: '#c83040', desc: 'Wounded monsters deal 15% more damage below half life.' },
   { id: 'arcane_suppression', name: 'Arcane Suppression', rank: 2, color: '#7060b8', desc: 'Ability cooldowns are 20% longer.' },
-  { id: 'hostile_terrain', name: 'Hostile Terrain', rank: 2, color: '#9c6848', desc: 'Environmental traps cycle 25% faster.' },
+  { id: 'hostile_terrain', name: 'Hostile Terrain', rank: 1, color: '#9c6848', desc: 'Environmental traps cycle with intervals 25% shorter.' },
   { id: 'hollow_sanctuary', name: 'Hollow Sanctuary', rank: 2, color: '#8a8060', desc: 'Shrine blessing durations are reduced by 50%.' },
   { id: 'final_defiance', name: 'Final Defiance', rank: 3, color: '#e07040', desc: 'Bosses deal 25% more damage below 25% life.' },
   { id: 'infernal_fortification', name: 'Infernal Fortification', rank: 4, color: '#804050', desc: 'Monsters take 20% less damage.' },

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { getEndgameDungeonAffixes, setGreed } from '../../src/game/greed.js';
 import { G } from '../../src/state.js';
 import { accountHeresySelection, campaignVictoryRecorded, resetEndgameCache, saveAccountHeresySelection, unlockEndgame } from '../../src/game/endgame.js';
-import { heresyBegin, heresyWorld, setHeresy } from '../../src/game/heresies.js';
+import { heresyBegin, heresyMovementMul, heresyWorld, setHeresy } from '../../src/game/heresies.js';
 import { HERESIES } from '../../src/data/heresies.js';
 import { applyDungeonAffix, DUNGEON_AFFIX_BY_ID, normalizeDungeonAffixIds } from '../../src/data/dungeonaffixes.js';
 
@@ -89,6 +89,7 @@ test('maximum account Heresy applies difficulty and all reward dials once in a B
   const world = { kind: 'dungeon', addLoot() {} };
   heresyBegin(world, hero, { accountWide: true });
   heresyWorld(world, hero);
+  assert.equal(heresyMovementMul(hero, world), 0.9, 'Graven Burden applies in Eternal Breach floors');
   const first = { xp: world.xpBonusPct, mf: world.mfAdd, loot: world.heresyLootPct, gold: world.heresyGoldPct, sigil: world.sigilMul, relic: world.relicMul };
   assert.equal(world.heresy.rank, 75);
   assert.ok(first.xp > 0 && first.mf > 0 && first.loot > 0 && first.gold > 0 && first.sigil > 1 && first.relic > 1);

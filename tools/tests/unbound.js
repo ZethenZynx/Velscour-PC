@@ -93,7 +93,7 @@ const gearN = +((process.argv.find((a) => a.startsWith('gear=')) || 'gear=60').s
       const { G, game } = window.VELSCOUR, c = G.char, p = G.player;
       const { BIOME_BY_ID } = await import('/src/data/biomes.js'), { kill } = await import('/src/game/combat.js'), { worldRank } = await import('/src/game/heresies.js');
       const { endgame } = await import('/src/game/endgame.js'), { GroundItem } = await import('/src/game/loot.js');
-      c.heresy.on = ['iron', 'crowned', 'ambush', 'omens', 'glass', 'gaze']; G.godMode = true;
+      c.heresy.on = ['iron', 'crowned', 'omens', 'glass', 'gaze']; G.godMode = true;
       game.buildDungeon(605, BIOME_BY_ID.catacombs);
       const w = G.world;
       const out = { raid: !!w.raid, rank: worldRank(w), found0: endgame().keysFound };

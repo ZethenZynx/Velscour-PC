@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-04",
+    "title": "Rebalance Altar of Heresy modifiers",
+    "summary": "Ambush Weather is replaced by Graven Burden, Unholy Resilience now restores 2% of enemy maximum life per second outside damage suppression, Hostile Terrain costs one dot, and Affix Cascade gains that dot. The total Heresy rank remains 75."
+  },
+  {
+    "date": "2026-12-04",
     "title": "Price equipment by its actual properties",
     "summary": "Equipment vendor values now reflect rolled stats, base damage or armor, sockets, socketed gems, Glyphwords, Covenants and unique powers. Sale quotes stay below discounted purchase prices, and Buyback retains the exact original proceeds."
   },

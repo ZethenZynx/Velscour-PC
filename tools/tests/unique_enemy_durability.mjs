@@ -65,7 +65,7 @@ for (let seed = 1; seed <= 500; seed++) {
   assert.ok(unique.affixes.filter((id) => UNIQUE_DEFENSIVE_AFFIXES.includes(id)).length <= 1, 'Crowned does not add a second defensive unique affix');
   assert.equal(unique.maxHp >= 900, true, 'Heresy Iron Hide remains active');
   assert.equal(unique.heresyDamageReduction, 0.2, 'Heresy damage reduction remains active');
-  assert.equal(unique.heresyRegen, 0.01, 'Heresy regeneration mechanics remain active');
+  assert.equal(unique.heresyRegen, 0.02, 'Unholy Resilience raises the enemy regeneration rate to 2%');
 }
 
 assert.equal(applyDungeonAffix({ team: 'enemy', rank: 'unique', maxHp: 100, hp: 100, dmg: 10, res: {}, affixes: [] }, 'fortified'), true);

@@ -107,7 +107,7 @@ export function heresyBegin(world, c = G.char, { accountWide = false } = {}) {
   world.heresy = { ids, rank: heresyRank(ids), encounters: null };
   return ids;
 }
-/** The level's dials once built (after the omen and Greed): rewards by rank, the Legion's clock, ambush pace. */
+/** The level's dials once built (after the omen and Greed): rewards by rank, the Legion's clock and trap cadence. */
 export function heresyWorld(world, c = G.char) {
   if (world?.heresyApplied) return;
   if (!world || !world.heresy) heresyBegin(world, c);
@@ -131,7 +131,6 @@ export function heresyWorld(world, c = G.char) {
     const random = () => { state = (state + 0x6d2b79f5) >>> 0; let t = state; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     world.heresy.encounters = rollHeresyEncounters(rank, random);
   }
-  if (ids.includes('ambush')) world.heresyAmbush = 3;
   if (ids.includes('hostile_terrain')) world.heresyTrapIntervalMul = 0.75;
   if (ids.includes('legion')) world.legionT = rand(25, 40);
   if (ids.includes('hunger')) { // no orbs from any source (kills, chests, the Feeding Frenzy affix, ...)
@@ -229,7 +228,7 @@ export function heresyMonster(m, ids) {
   if (!ids || !ids.length) return;
   if (ids.includes('iron')) { m.maxHp *= 1.5; m.hp *= 1.5; }
   if (ids.includes('cruel')) m.dmg *= 1.2;
-  if (ids.includes('unholy_resilience')) m.heresyRegen = 0.01;
+  if (ids.includes('unholy_resilience')) m.heresyRegen = 0.02;
   if (ids.includes('relentless_assault')) m.heresyAttackRate = 1.25;
   if (ids.includes('swift_pursuit')) m.speed *= 1.3;
   if (ids.includes('infernal_fortification')) m.heresyDamageReduction = 0.20;
@@ -365,6 +364,10 @@ export function heresyAbilityCostMul(c = G.char, w = G.world) {
 }
 export function heresyCooldownMul(c = G.char, w = G.world) {
   return heresyActive('arcane_suppression', c, w) ? 1.2 : 1;
+}
+/** Graven Burden (legacy save id `ambush`) slows the hero only inside eligible Heresy dungeons. */
+export function heresyMovementMul(c = G.char, w = G.world) {
+  return w?.kind === 'dungeon' && !w.unbound && !w.unboundExploration && heresyActive('ambush', c, w) ? 0.9 : 1;
 }
 export function heresyShrineDurationMul(c = G.char, w = G.world) {
   return heresyActive('hollow_sanctuary', c, w) ? 0.5 : 1;

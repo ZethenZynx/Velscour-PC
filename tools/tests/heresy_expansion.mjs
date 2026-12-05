@@ -5,10 +5,12 @@ import { G } from '../../src/state.js';
 import { BIOME_BY_ID } from '../../src/data/biomes.js';
 import { generateDungeon } from '../../src/world/dungeon.js';
 import { World } from '../../src/game/world.js';
+import { Player } from '../../src/game/player.js';
+import { uniqueRegenPerSecond } from '../../src/game/uniqueBalance.js';
 import { HERESIES, HERESY_BY_ID, HERESY_MAX_RANK, HERESY_MILESTONES, heresyMods, heresyRank } from '../../src/data/heresies.js';
 import {
   heresyAbilityCostMul, heresyCooldownMul, heresyHero, heresyMonster,
-  heresyShrineDurationMul, heresySpawns, heresyWorld, rollHeresyEncounters, spawnHeresyEncounters,
+  heresyMovementMul, heresyShrineDurationMul, heresySpawns, heresyWorld, rollHeresyEncounters, spawnHeresyEncounters,
 } from '../../src/game/heresies.js';
 
 const original = ['twins','crowned','thirst','fifth','legion','iron','cruel','ambush','omens','glass','hunger','gaze'];
@@ -17,6 +19,13 @@ assert.equal(HERESY_MAX_RANK, 75);
 assert.equal(heresyRank(HERESIES.map((h) => h.id)), 75);
 assert.deepEqual(HERESIES.slice(0, 12).map((h) => h.id), original);
 assert.deepEqual(HERESY_MILESTONES.map((m) => m.rank), [10, 20, 30, 40, 50, 60, 75]);
+assert.equal(HERESY_BY_ID.ambush.name, 'Graven Burden', 'legacy ambush selection id is safely reused without changing saved selections');
+assert.equal(HERESY_BY_ID.ambush.rank, 1);
+assert.equal(HERESY_BY_ID.hostile_terrain.rank, 1, 'Hostile Terrain is reduced to one dot');
+assert.match(HERESY_BY_ID.hostile_terrain.desc, /intervals 25% shorter/);
+assert.equal(HERESY_BY_ID.omens.rank, 2, 'the removed dot is assigned to under-rated Affix Cascade');
+assert.equal(HERESY_BY_ID.unholy_resilience.rank, 4);
+assert.match(HERESY_BY_ID.unholy_resilience.desc, /2%/);
 for (const h of HERESIES) {
   assert.ok(h.name && h.desc && h.color && h.rank > 0, `complete modifier definition for ${h.id}`);
   assert.equal(HERESY_BY_ID[h.id], h, `id index for ${h.id}`);
@@ -94,19 +103,33 @@ assert.equal(heresyCooldownMul(character, G.world), 1.2);
 assert.equal(heresyShrineDurationMul(character, G.world), 0.5);
 const monster = { team: 'enemy', rank: 'normal', maxHp: 100, hp: 100, dmg: 10, speed: 2, atkCd: 1.2, affixes: [] };
 heresyMonster(monster, allIds);
-assert.equal(monster.heresyRegen, 0.01);
+assert.equal(monster.heresyRegen, 0.02);
+assert.equal(uniqueRegenPerSecond('unique', monster.heresyRegen), 0.005, 'the existing unique regeneration cap prevents the stronger modifier from creating excessive unique durability');
 assert.equal(monster.dmg, 12, 'Cruel Hand applies the revised 20% damage modifier once');
 assert.equal(monster.heresyAttackRate, 1.25);
 assert.equal(monster.speed, 2.6);
 assert.equal(monster.heresyDamageReduction, 0.2);
 assert.equal(monster.heresyIds, allIds);
 const once = { kind: 'dungeon', depth: 120, environmentTrapSeed: 7123, xpBonusPct: 10, mfAdd: 3, sigilMul: 1.1, relicMul: 1.2,
-  heresy: { ids: ['legion', 'hostile_terrain'], rank: 5 }, addLoot() {} };
+  heresy: { ids: ['legion', 'hostile_terrain'], rank: 4 }, addLoot() {} };
 heresyWorld(once, character);
 const afterFirst = { xp: once.xpBonusPct, mf: once.mfAdd, sigil: once.sigilMul, relic: once.relicMul };
 heresyWorld(once, character);
 assert.deepEqual({ xp: once.xpBonusPct, mf: once.mfAdd, sigil: once.sigilMul, relic: once.relicMul }, afterFirst, 'reapplying world setup cannot compound reward dials');
 assert.equal(once.heresyTrapIntervalMul, 0.75);
+assert.equal(once.heresyAmbush, undefined, 'the obsolete ambush frequency modifier is no longer applied');
+
+// Graven Burden composes with normal status/buff movement and is restricted to
+// eligible dungeon instances, including the Eternal Breach dungeon world.
+const movementHero = Object.create(Player.prototype);
+Object.assign(movementHero, { isPlayer: true, char: { heresy: { on: ['ambush'] } }, status: {}, curses: {}, dungeonSpeedMul: 1.5, world: {
+  kind: 'dungeon', heresy: { ids: ['ambush'], rank: 1 },
+} });
+assert.equal(heresyMovementMul(movementHero.char, movementHero.world), 0.9);
+assert.ok(Math.abs(movementHero.speedMul() - 1.35) < 1e-9, 'the challenge slowdown multiplies existing movement buffs');
+assert.equal(heresyMovementMul(movementHero.char, { kind: 'town' }), 1, 'town movement is unchanged');
+assert.equal(heresyMovementMul(movementHero.char, { kind: 'dungeon', unbound: true, heresy: null }), 1, 'Unbound movement is unchanged');
+assert.equal(heresyMovementMul(movementHero.char, { kind: 'dungeon', unboundExploration: true, heresy: null }), 1, 'Unbound Exploration movement is unchanged');
 
 // A generated Hunt and Retribution must not depend on a module-global `UI`.
 // The game UI is attached to G by UI.init(), and may be absent in headless tests.

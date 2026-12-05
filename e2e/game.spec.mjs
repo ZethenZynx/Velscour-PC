@@ -1,5 +1,49 @@
 import { test, expect } from '@playwright/test';
 
+test('Altar modifier revisions preserve rank cap and apply Graven Burden correctly @gameplay', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  const result = await page.evaluate(async () => {
+    const [{ G }, { Player }, catalog, heresies] = await Promise.all([
+      import('./src/state.js'), import('./src/game/player.js'), import('./src/data/heresies.js'), import('./src/game/heresies.js'),
+    ]);
+    const ids = catalog.HERESIES.map((entry) => entry.id);
+    const character = { heresy: { on: ['ambush'] } };
+    const world = { kind: 'dungeon', heresy: { ids: ['ambush'], rank: 1 } };
+    const hero = Object.create(Player.prototype);
+    Object.assign(hero, { isPlayer: true, char: character, status: {}, curses: {}, world, dungeonSpeedMul: 1.3 });
+    const burdenSpeed = hero.speedMul();
+    world.heresy.ids = [];
+    const normalSpeed = hero.speedMul();
+    const dungeonFactor = heresies.heresyMovementMul(character, { kind: 'dungeon', heresy: { ids: ['ambush'], rank: 1 } });
+    const townFactor = heresies.heresyMovementMul(character, { kind: 'town' });
+    const unboundFactor = heresies.heresyMovementMul(character, { kind: 'dungeon', unbound: true, heresy: null });
+    const allRank = catalog.heresyRank(ids);
+    const monster = { team: 'enemy', rank: 'normal', maxHp: 100, hp: 100, dmg: 10, affixes: [] };
+    heresies.heresyMonster(monster, ['unholy_resilience']);
+    return {
+      allRank, maxRank: catalog.HERESY_MAX_RANK,
+      burdenName: catalog.HERESY_BY_ID.ambush.name,
+      burdenDescription: catalog.HERESY_BY_ID.ambush.desc,
+      hostileDots: catalog.HERESY_BY_ID.hostile_terrain.rank,
+      omensDots: catalog.HERESY_BY_ID.omens.rank,
+      resilienceDots: catalog.HERESY_BY_ID.unholy_resilience.rank,
+      resilienceRate: monster.heresyRegen,
+      burdenRatio: burdenSpeed / normalSpeed,
+      dungeonFactor, townFactor, unboundFactor,
+      savedSelection: heresies.heresiesOf(character),
+    };
+  });
+  expect(result).toMatchObject({
+    allRank: 75, maxRank: 75, burdenName: 'Graven Burden',
+    burdenDescription: 'Your movement speed is reduced by 10%.',
+    hostileDots: 1, omensDots: 2, resilienceDots: 4, resilienceRate: 0.02,
+    dungeonFactor: 0.9, townFactor: 1, unboundFactor: 1,
+    savedSelection: ['ambush'],
+  });
+  expect(result.burdenRatio).toBeCloseTo(0.9, 10);
+});
+
 test('Forbidden Sanctum returns to its recorded entry and consumes its portal @gameplay @critical', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   const result = await page.evaluate(async () => {

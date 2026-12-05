@@ -48,7 +48,7 @@ import { relicProc } from './relicprocs.js';
 import { noteFind, codexMf } from './reliquary.js';
 import { markBonuses, gainMarkXp } from './marks.js';
 import { endgame, saveEndgame } from './endgame.js';
-import { heresyHero, heresyAllows, heresyAbilityCostMul, heresyCooldownMul, heresyShrineDurationMul } from './heresies.js';
+import { heresyHero, heresyAllows, heresyAbilityCostMul, heresyCooldownMul, heresyMovementMul, heresyShrineDurationMul } from './heresies.js';
 
 import { keepBonuses, keepGold, keepItem, keepPotion, keepLevel } from './keep.js';
 
@@ -115,6 +115,8 @@ export class Player extends Creature {
     this.hp = this.maxHp;
     this.mana = this.maxMana;
   }
+
+  speedMul() { return super.speedMul() * heresyMovementMul(this.char, this.world); }
 
   // ------------------------------------------------------------------ stats
   recompute() {
