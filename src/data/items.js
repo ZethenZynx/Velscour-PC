@@ -6,7 +6,7 @@ import { CLASSES } from './classes.js';
 import { SHEET_PRICE } from './tabs.js';
 import { CLASS_FOCUS } from './held.js';
 import { MAX_LEVEL, weaponRef } from './depth.js';
-import { potionName, potionDescription, potionEffects, potionRankAtDepth, potionRankForCharacter, potionRankPrice, POTION_RANK_MAX } from './potions.mjs';
+import { potionName, potionDescription, potionEffects, potionRankAtDepth, potionRankForCharacter, potionRankForDrop, potionRankDropDistribution, potionRankPrice, POTION_RANK_MAX } from './potions.mjs';
 import { EQUIPMENT_PROGRESSION, ENCHANTER_ELIGIBLE_SLOTS, equipmentProfile, equipmentStatWeight } from './equipment-progression.js';
 import { equipmentArtworkRecord, resolveEquipmentArtworkId } from './equipment-artwork.mjs';
 
@@ -1228,8 +1228,8 @@ export function statLabel(s, v, classTrees) {
 
 export function potionItem(kind, rank = 1) {
   const P = {
-    hp: { name: 'Healing Potion', color: 'red' }, mp: { name: 'Mana Potion', color: 'blue' },
-    rejuv: { name: 'Rejuvenation Potion', color: 'purple' }, fury: { name: 'Elixir of Fury', color: 'orange' },
+    hp: { color: 'red' }, mp: { color: 'blue' },
+    rejuv: { color: 'purple' }, fury: { color: 'orange' },
   }[kind];
   const r = Math.max(1, Math.min(POTION_RANK_MAX, Math.floor(Number(rank) || 1)));
   return { uid: newUid(), type: 'potion', kind, rank: r, name: potionName(kind, r), color: P.color };
@@ -1244,13 +1244,7 @@ export function sheetName(item) {
   return item.text.trim() ? `Music Sheet: ${item.title || 'Draft'}` : 'Blank Music Sheet';
 }
 export const POTION_PRICE = { hp: 25, mp: 25, rejuv: 120, fury: 200 };
-export const POTION_INFO = {
-  hp: 'Restores 45% Life over 2 seconds.',
-  mp: 'Restores 50% Mana over 2 seconds.',
-  rejuv: 'Instantly restores 35% Life and Mana.',
-  fury: '+30% Attack and Cast Speed, +18% Movement Speed, +15% Cooldown Reduction, and +10 percentage points of critical-hit chance for 15 seconds. Critical-hit chance is capped at 75%; excess converts to critical damage.',
-};
-export { potionName, potionDescription, potionEffects, potionRankAtDepth, potionRankForCharacter, potionRankPrice, POTION_RANK_MAX };
+export { potionName, potionDescription, potionEffects, potionRankAtDepth, potionRankForCharacter, potionRankForDrop, potionRankDropDistribution, potionRankPrice, POTION_RANK_MAX };
 
 export const BANNER_KIT_PRICE = 75;
 /**

@@ -44,24 +44,47 @@ export function ensurePotionStocks(character) {
       const count = Math.max(0, Math.floor(Number(character.potions[kind]) || 0));
       character.potionStocks[kind] = count ? { 1: count } : {};
     }
-    return character.potionStocks;
-  }
-  let migrated = false;
-  for (const kind of POTION_KINDS) {
-    const prior = character.potionStocks[kind] && typeof character.potionStocks[kind] === 'object' ? character.potionStocks[kind] : {};
-    const stock = Object.create(null);
-    for (const [rankText, countValue] of Object.entries(prior)) {
-      const rank = Math.max(1, Math.min(POTION_RANK_MAX, Math.floor(Number(rankText) || 1)));
-      const count = Math.max(0, Math.floor(Number(countValue) || 0));
-      if (count) stock[rank] = (Number(stock[rank]) || 0) + count;
+  } else {
+    let migrated = false;
+    for (const kind of POTION_KINDS) {
+      const prior = character.potionStocks[kind] && typeof character.potionStocks[kind] === 'object' ? character.potionStocks[kind] : {};
+      const stock = Object.create(null);
+      for (const [rankText, countValue] of Object.entries(prior)) {
+        const rank = Math.max(1, Math.min(POTION_RANK_MAX, Math.floor(Number(rankText) || 1)));
+        const count = Math.max(0, Math.floor(Number(countValue) || 0));
+        if (count) stock[rank] = (Number(stock[rank]) || 0) + count;
+      }
+      character.potionStocks[kind] = stock;
+      const total = Object.values(stock).reduce((sum, count) => sum + Math.max(0, Math.floor(Number(count) || 0)), 0);
+      const legacyTotal = Math.max(0, Math.floor(Number(character.potions[kind]) || 0));
+      if (!total && legacyTotal) { stock[1] = legacyTotal; migrated = true; }
+      else if (total !== legacyTotal) character.potions[kind] = total;
     }
-    character.potionStocks[kind] = stock;
-    const total = Object.values(stock).reduce((sum, count) => sum + Math.max(0, Math.floor(Number(count) || 0)), 0);
-    const legacyTotal = Math.max(0, Math.floor(Number(character.potions[kind]) || 0));
-    if (!total && legacyTotal) { stock[1] = legacyTotal; migrated = true; }
-    else if (total !== legacyTotal) character.potions[kind] = total;
+    if (migrated) for (const kind of POTION_KINDS) character.potions[kind] = Object.values(character.potionStocks[kind]).reduce((sum, n) => sum + (Number(n) || 0), 0);
   }
-  if (migrated) for (const kind of POTION_KINDS) character.potions[kind] = Object.values(character.potionStocks[kind]).reduce((sum, n) => sum + (Number(n) || 0), 0);
+
+  character.potionAcquisitionOrder ||= Object.create(null);
+  character.potionDiscoveredRanks ||= Object.create(null);
+  for (const kind of POTION_KINDS) {
+    const stock = character.potionStocks[kind] || {};
+    const counts = Object.fromEntries(Object.entries(stock).map(([rank, count]) => [Number(rank), Math.max(0, Math.floor(Number(count) || 0))]).filter(([rank, count]) => rank >= 1 && rank <= POTION_RANK_MAX && count));
+    const order = Array.isArray(character.potionAcquisitionOrder[kind]) ? character.potionAcquisitionOrder[kind].map((rank) => Math.floor(Number(rank))).filter((rank) => rank >= 1 && rank <= POTION_RANK_MAX) : [];
+    const orderedCounts = Object.create(null);
+    for (const rank of order) orderedCounts[rank] = (orderedCounts[rank] || 0) + 1;
+    const adjusted = order.slice();
+    for (const rank of Object.keys(counts).map(Number).sort((a, b) => a - b)) {
+      const missing = counts[rank] - (orderedCounts[rank] || 0);
+      if (missing > 0) for (let i = 0; i < missing; i++) adjusted.push(rank);
+      else if (missing < 0) {
+        let remove = -missing;
+        for (let i = adjusted.length - 1; i >= 0 && remove > 0; i--) if (adjusted[i] === rank) { adjusted.splice(i, 1); remove--; }
+      }
+    }
+    character.potionAcquisitionOrder[kind] = adjusted;
+    const hadDiscoveryRecord = Array.isArray(character.potionDiscoveredRanks[kind]);
+    const discovered = new Set((hadDiscoveryRecord ? character.potionDiscoveredRanks[kind] : Object.keys(counts)).map((rank) => Math.floor(Number(rank))).filter((rank) => rank >= 1 && rank <= POTION_RANK_MAX));
+    character.potionDiscoveredRanks[kind] = [...discovered].sort((a, b) => a - b);
+  }
   return character.potionStocks;
 }
 
@@ -76,6 +99,17 @@ export function highestPotionRank(character, kind) {
   return ranks.length ? Math.max(...ranks) : 1;
 }
 
+export function latestPotionRank(character, kind) {
+  ensurePotionStocks(character);
+  const order = character?.potionAcquisitionOrder?.[kind];
+  return order?.length ? order[order.length - 1] : 1;
+}
+
+export function highestDiscoveredPotionRank(character, kind) {
+  ensurePotionStocks(character);
+  return Math.max(1, ...(character?.potionDiscoveredRanks?.[kind] || []));
+}
+
 export function potionStockSummary(character, kind) {
   const stocks = ensurePotionStocks(character);
   return Object.entries(stocks?.[kind] || {}).map(([rank, count]) => [Number(rank), Math.max(0, Math.floor(Number(count) || 0))])
@@ -83,7 +117,7 @@ export function potionStockSummary(character, kind) {
     .sort((a, b) => b[0] - a[0]).map(([rank, count]) => `Rank ${rank}: ${count}`).join(', ') || 'No potions';
 }
 
-export function changePotionCount(character, kind, amount, rank = null) {
+export function changePotionCount(character, kind, amount, rank = null, source = 'loot') {
   if (!POTION_KINDS.includes(kind) || !Number.isFinite(Number(amount))) return false;
   const stocks = ensurePotionStocks(character);
   if (!stocks) return false;
@@ -92,12 +126,24 @@ export function changePotionCount(character, kind, amount, rank = null) {
   if (Number(amount) > 0) {
     const targetRank = Math.max(1, Math.min(POTION_RANK_MAX, Math.floor(Number(rank) || potionRankForCharacter(character))));
     stocks[kind][targetRank] = (Number(stocks[kind][targetRank]) || 0) + remaining;
+    const order = character.potionAcquisitionOrder[kind];
+    for (let i = 0; i < remaining; i++) order.push(targetRank);
+    if (source !== 'purchase') {
+      const discovered = new Set(character.potionDiscoveredRanks[kind]); discovered.add(targetRank);
+      character.potionDiscoveredRanks[kind] = [...discovered].sort((a, b) => a - b);
+    }
   } else {
-    for (const r of Object.keys(stocks[kind]).map(Number).sort((a, b) => b - a)) {
-      const take = Math.min(remaining, Number(stocks[kind][r]) || 0);
-      stocks[kind][r] -= take; remaining -= take;
-      if (stocks[kind][r] <= 0) delete stocks[kind][r];
-      if (!remaining) break;
+    const order = character.potionAcquisitionOrder[kind];
+    const available = rank == null
+      ? order.length
+      : order.reduce((count, heldRank) => count + (heldRank === Math.floor(Number(rank)) ? 1 : 0), 0);
+    if (remaining > available) return false;
+    for (let i = order.length - 1; i >= 0 && remaining > 0; i--) {
+      if (rank != null && order[i] !== Math.floor(Number(rank))) continue;
+      const removedRank = order.splice(i, 1)[0];
+      stocks[kind][removedRank] = Math.max(0, (Number(stocks[kind][removedRank]) || 0) - 1);
+      if (!stocks[kind][removedRank]) delete stocks[kind][removedRank];
+      remaining--;
     }
   }
   character.potions[kind] = Object.values(stocks[kind]).reduce((sum, count) => sum + (Number(count) || 0), 0);
@@ -107,8 +153,10 @@ export function changePotionCount(character, kind, amount, rank = null) {
 }
 
 export function consumePotion(character, kind) {
-  const rank = highestPotionRank(character, kind);
-  if (!character?.potions?.[kind] || !potionRankCount(character, kind, rank)) return 0;
+  const stocks = ensurePotionStocks(character);
+  const order = character?.potionAcquisitionOrder?.[kind];
+  const rank = order?.[order.length - 1];
+  if (!rank || !character?.potions?.[kind] || !potionRankCount(character, kind, rank)) return 0;
   return changePotionCount(character, kind, -1, rank) ? rank : 0;
 }
 

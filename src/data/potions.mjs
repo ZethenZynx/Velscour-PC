@@ -8,6 +8,25 @@ export function potionRankAtDepth(depth) {
   return Math.min(POTION_RANK_MAX, Math.floor((d - 1) / 25) + 1);
 }
 
+/** Ordinary potion drops favor the newest rank while retaining a small, nonzero chance for every earlier rank. */
+export function potionRankDropDistribution(depthOrRank, { isRank = false, recede = 0.55 } = {}) {
+  const maxRank = Math.max(1, Math.min(POTION_RANK_MAX, Math.floor(isRank ? Number(depthOrRank) || 1 : potionRankAtDepth(depthOrRank))));
+  const decay = Math.max(0.01, Math.min(0.99, Number(recede) || 0.55));
+  const weights = Array.from({ length: maxRank }, (_, index) => Math.pow(decay, maxRank - index - 1));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  return weights.map((weight, index) => Object.freeze({ rank: index + 1, weight, probability: weight / total }));
+}
+
+export function potionRankForDrop(depth, random = Math.random) {
+  const distribution = potionRankDropDistribution(depth);
+  let roll = Math.max(0, Math.min(0.999999999999, Number(random()) || 0));
+  for (const entry of distribution) {
+    roll -= entry.probability;
+    if (roll < 0) return entry.rank;
+  }
+  return distribution[distribution.length - 1].rank;
+}
+
 /** Best rank legitimately reached by this character; current/next depth and separate mode progress are considered. */
 export function potionRankForCharacter(character) {
   if (!character) return 1;

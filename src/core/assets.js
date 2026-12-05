@@ -26,7 +26,7 @@ export const CLASS_IDS = [
 export const A = {
   classes: {}, // id -> HTMLImageElement
   classScaled: {}, // `${id}|${h}|${palette}` -> canvas
-  hud: null, hudGeo: null, logo: null, potions: {},
+  hud: null, hudGeo: null, logo: null,
   packs: {}, // biome pack id -> { floors, walls, scatter, meta } (assets/tiles/<id>/), a Promise while loading
   town: null, // the town pack (assets/tiles/town/, tools/townpack.py): { ground, objects, meta }
   chestImg: null, chestMeta: null, // assets/props/chests.*
@@ -69,7 +69,6 @@ export async function loadAssets(progress) {
   jobs.push(track(loadImage('assets/ui/hud.webp').then((i) => { A.hud = i; })));
   jobs.push(track(loadJSON('assets/ui/hud.json').then((j) => { A.hudGeo = j; })));
   jobs.push(track(loadImage('assets/ui/logo.webp').then((i) => { A.logo = i; })));
-  for (const c of ['red', 'blue', 'purple', 'orange']) jobs.push(track(loadImage(`assets/ui/potion_${c}.png`).then((i) => { A.potions[c] = i; })));
   jobs.push(track(loadPack(DEFAULT_PACK)));
   jobs.push(track(Promise.all([loadImage('assets/tiles/town/ground.webp'), loadImage('assets/tiles/town/objects.webp'), loadJSON('assets/tiles/town/town.json')])
     .then(([ground, objects, meta]) => { A.town = { ground, objects, meta }; })));
@@ -311,7 +310,7 @@ export function potionIcon(color, size = 48, potionRank = 1) {
   const canvasKey = `${potionKind}|${rank}|${size}`;
   const cachedCanvas = potionCanvasCache.get(canvasKey);
   if (cachedCanvas) return cachedCanvas;
-  const img = potionArtwork(potionKind, rank) || (key && A.potions[key]);
+  const img = potionArtwork(potionKind, rank);
   const c = makeCanvas(size, size);
   const x = c.getContext('2d');
   if (!img || !img.width || !img.height) {

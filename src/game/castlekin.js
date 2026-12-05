@@ -1142,8 +1142,8 @@ kit('pantry', {
   death(m, src, s) {
     const c = G.char, back = (s.took || []).slice(0, s.pots || 0);
     if (!c || !back.length) return;
-    for (const stolen of back) if (stolen && typeof stolen === 'object' && (c.potions[stolen.kind] || 0) < 30) changePotionCount(c, stolen.kind, 1, stolen.rank);
-    else if (typeof stolen === 'string' && (c.potions[stolen] || 0) < 30) changePotionCount(c, stolen, 1, 1); // legacy in-memory steals from a pre-rank encounter
+    for (const stolen of back) if (stolen && typeof stolen === 'object' && (c.potions[stolen.kind] || 0) < 30) changePotionCount(c, stolen.kind, 1, stolen.rank, 'restore');
+    else if (typeof stolen === 'string' && (c.potions[stolen] || 0) < 30) changePotionCount(c, stolen, 1, 1, 'restore'); // legacy in-memory steals from a pre-rank encounter
     floatText(m.x, m.y, 60, `+${back.length} POTION${back.length > 1 ? 'S' : ''} RECOVERED`, '#ff8080', 13);
   },
 });

@@ -21,6 +21,13 @@ test('all orb types share the potion 20-rank depth brackets', () => {
   assert.equal(assignOrbRank(found, 1), false, 'restored orb rank is retained');
   assert.equal(found.rank, 20);
   assert.equal(assignOrbRank({ kind: 'gold' }, 476), false);
+  for (const kind of Object.values(ORB_KIND_BY_TYPE)) {
+    for (let depth = 1; depth <= 500; depth++) {
+      const freshDrop = { kind };
+      assert.equal(assignOrbRank(freshDrop, depth), true);
+      assert.equal(freshDrop.rank, orbRankAtDepth(depth), `${kind} at depth ${depth} must use only the highest eligible rank`);
+    }
+  }
 });
 
 test('rank restoration and Fury duration stay bounded and use established potion progression', () => {
@@ -68,7 +75,7 @@ test('split-color cores accept reusable palettes and are cached independently fr
 
 test('rank expansion preserves the existing source-specific drop odds', () => {
   assert.deepEqual(ORB_DROP_PROFILE.clutter, { health: 0.08, mana: 0.08, rejuvenation: 0.05, fury: 0.02 });
-  assert.deepEqual(ORB_DROP_PROFILE.ordinaryMonster, { health: 0.30, lowHealthBonus: 0.20, mana: 0.12, rejuvenation: 0.05, fury: 0.02, rankMultiplier: 'sqrt' });
+  assert.deepEqual(ORB_DROP_PROFILE.ordinaryMonster, { health: 0.30, lowHealthBonus: 0.20, mana: 0.12, rejuvenation: 0.05, fury: 0.02, probabilityMultiplier: 'sqrt' });
   assert.equal(ORB_DROP_PROFILE.champion.extraHealth, 0.50);
   assert.equal(ORB_DROP_PROFILE.unique.extraHealth, 0.75);
 });

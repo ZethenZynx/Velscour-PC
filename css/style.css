@@ -1996,10 +1996,11 @@ body:not(.touch) .alchemist-vendor-panel { width: min(560px, calc(100vw - 24px))
 body:not(.touch) #panels:has(.alchemist-vendor-panel) .alchemist-vendor-panel { width: min(520px, 38vw); }
 .alchemist-potion-row {
   display: grid;
-  grid-template-columns: 40px minmax(100px, 1fr) minmax(240px, 1.35fr);
+  grid-template-columns: 40px minmax(72px, 88px) minmax(100px, 1fr) minmax(220px, 1.35fr);
   gap: 8px;
   align-items: center;
 }
+.alchemist-rank-select { min-width: 0; width: 100%; }
 .alchemist-potion-description { min-width: 0; overflow-wrap: anywhere; }
 .alchemist-buy-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .alchemist-potion-row .alchemist-buy-button {
@@ -2010,7 +2011,7 @@ body:not(.touch) #panels:has(.alchemist-vendor-panel) .alchemist-vendor-panel { 
 .alchemist-buy-price { font-size: 11px; color: #f4d28b; white-space: nowrap; }
 @media (max-width: 700px) {
   .alchemist-potion-row { grid-template-columns: 40px minmax(0, 1fr); }
-  .alchemist-buy-actions { grid-column: 1 / -1; }
+  .alchemist-potion-description, .alchemist-buy-actions { grid-column: 1 / -1; }
 }
 body.touch .alchemist-vendor-panel { max-width: min(62vw, calc(100vw - 16px)); }
 

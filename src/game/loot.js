@@ -6,7 +6,7 @@ import { sfx } from '../core/audio.js';
 import { spawn, glowSprite, floatText, addLight, elem } from '../gfx/vfx.js';
 import { replacementIcon } from '../core/replacementart.js';
 import { pixelSprite, gemIcon, goldIcon, ringIcon, hasPixelSprite } from '../gfx/pixelart.js';
-import { rollItem, rollGem, itemName, itemColor, goldPile, goldScale, MATERIALS, GEMS, potionItem, potionRankAtDepth, EQUIPMENT_TIERS, EQUIPMENT_TIER_COLORS, equipmentTierOf, equipmentTierAtDepth, equipmentTierAtIlvl, equipmentTierUnlock, tierOf } from '../data/items.js';
+import { rollItem, rollGem, itemName, itemColor, goldPile, goldScale, MATERIALS, GEMS, potionItem, potionRankForDrop, EQUIPMENT_TIERS, EQUIPMENT_TIER_COLORS, equipmentTierOf, equipmentTierAtDepth, equipmentTierAtIlvl, equipmentTierUnlock, tierOf } from '../data/items.js';
 import { potionIcon, orbIcon } from '../core/assets.js';
 import { ORB_COLORS, ORB_DROP_PROFILE, orbDescription, orbName } from '../data/orbs.mjs';
 import { artIcon } from '../core/classart.js';
@@ -564,12 +564,12 @@ export function dropLoot(world, m) {
       if (chance(ORB_DROP_PROFILE.ordinaryMonster.mana)) add('orb_mp', {});
     }
     const profile = ORB_DROP_PROFILE[rank] || ORB_DROP_PROFILE.ordinaryMonster;
-    const rankScale = profile.rankMultiplier === 'sqrt' ? Math.sqrt(R) : 1;
-    if (chance(profile.rejuvenation * rankScale)) add('orb_rejuv', {});
-    if (chance(profile.fury * rankScale)) add('orb_fury', {});
+    const probabilityScale = profile.probabilityMultiplier === 'sqrt' ? Math.sqrt(R) : 1;
+    if (chance(profile.rejuvenation * probabilityScale)) add('orb_rejuv', {});
+    if (chance(profile.fury * probabilityScale)) add('orb_fury', {});
   }
   // potions
-  if (chance(0.035 * R)) add('potion', { item: potionItem(pick(['hp', 'hp', 'mp', 'mp', 'rejuv', 'fury']), potionRankAtDepth(world.depth)) });
+  if (chance(0.035 * R)) add('potion', { item: potionItem(pick(['hp', 'hp', 'mp', 'mp', 'rejuv', 'fury']), potionRankForDrop(world.depth)) });
   // gear
   // Loot quantity adds extra generated rewards once; it must not also inflate the
   // underlying chance that a normal monster drops its first item.
@@ -1006,7 +1006,7 @@ export function dropChest(world, chest, depth) {
     if (guaranteedGems === 0 && chance(gemChance)) for (let i = 0, count = greedCount(1); i < count; i++) add('item', { item: rollGroundGem(depthLevel(depth) + 4, world) });
   }
   if (!goldOnly && !gemsOnly) {
-    if (chance(0.5)) add('potion', { item: potionItem(pick(['hp', 'mp', 'rejuv']), potionRankAtDepth(depth)) });
+    if (chance(0.5)) add('potion', { item: potionItem(pick(['hp', 'mp', 'rejuv']), potionRankForDrop(depth)) });
     if (heresyAllows('orb', G.player?.char, world) && chance(ORB_DROP_PROFILE.treasureChest.health)) add('orb_hp', {});
     if (heresyAllows('orb', G.player?.char, world) && chance(ORB_DROP_PROFILE.treasureChest.rejuvenation)) add('orb_rejuv', {});
   }

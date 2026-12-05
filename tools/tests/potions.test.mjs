@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { potionDescription, potionEffects, potionName, potionRankAtDepth, potionRankForCharacter, potionRankPrice, POTION_RANK_MAX } from '../../src/data/potions.mjs';
-import { changePotionCount, consumePotion, ensurePotionStocks, highestPotionRank, potionLabelCanCollect, potionRankCount, potionStockSummary, setPotionCounts, potionPurchaseQuote } from '../../src/game/potionpurchase.js';
+import { potionDescription, potionEffects, potionName, potionRankAtDepth, potionRankForCharacter, potionRankForDrop, potionRankDropDistribution, potionRankPrice, POTION_RANK_MAX } from '../../src/data/potions.mjs';
+import { changePotionCount, consumePotion, ensurePotionStocks, highestDiscoveredPotionRank, highestPotionRank, latestPotionRank, potionLabelCanCollect, potionRankCount, potionStockSummary, setPotionCounts, potionPurchaseQuote } from '../../src/game/potionpurchase.js';
+import { LEGACY_ACHIEVEMENTS } from '../../src/data/legacy-achievements.mjs';
+import { potionItem } from '../../src/data/items.js';
 
 test('potion rank unlock follows every 25-depth tier boundary through rank 20', () => {
   assert.equal(potionRankAtDepth(0), 1);
@@ -23,27 +25,67 @@ test('availability uses character progression and independent endgame/exploratio
   assert.equal(potionRankForCharacter({ depth: 1, deepest: 0, unboundExploration: { depth: 76, deepest: 75 } }), 4);
 });
 
+test('weighted potion drops favor the highest eligible rank and never exceed its depth bracket', () => {
+  for (let depth = 1; depth <= 500; depth++) {
+    const max = potionRankAtDepth(depth), distribution = potionRankDropDistribution(depth);
+    assert.equal(distribution.length, max);
+    assert.equal(distribution.at(-1).rank, max);
+    assert.ok(distribution.every((entry, index) => entry.probability > 0 && (!index || entry.probability > distribution[index - 1].probability)));
+    assert.ok(Math.abs(distribution.reduce((sum, entry) => sum + entry.probability, 0) - 1) < 1e-12);
+    assert.ok(potionRankForDrop(depth, () => 0.999999) <= max);
+  }
+  assert.equal(potionRankForDrop(1, () => 0.5), 1);
+  assert.equal(potionRankForDrop(476, () => 0.999999), 20);
+  assert.ok(potionRankDropDistribution(476).at(-1).probability > potionRankDropDistribution(476)[0].probability);
+});
+
 test('legacy numeric potion saves migrate once to Rank I with totals preserved', () => {
   const character = { potions: { hp: 6, mp: 4, rejuv: 1, fury: 1 } };
   ensurePotionStocks(character);
   assert.deepEqual(character.potionStocks.hp, { 1: 6 });
   assert.deepEqual(character.potionStocks.mp, { 1: 4 });
   assert.deepEqual(character.potions, { hp: 6, mp: 4, rejuv: 1, fury: 1 });
+  assert.deepEqual(character.potionAcquisitionOrder.hp, [1, 1, 1, 1, 1, 1]);
   ensurePotionStocks(character);
   assert.equal(potionRankCount(character, 'hp', 1), 6);
 });
 
-test('ranked stock preserves belt totals and consumes the strongest held rank first', () => {
+test('new potion items are always created from the ranked definition, including Rank I', () => {
+  for (const kind of ['hp', 'mp', 'rejuv', 'fury']) {
+    const rankOne = potionItem(kind);
+    assert.equal(rankOne.type, 'potion');
+    assert.equal(rankOne.kind, kind);
+    assert.equal(rankOne.rank, 1);
+    assert.equal(potionItem(kind, 20).rank, 20);
+  }
+  assert.doesNotMatch(readFileSync(resolve(import.meta.dirname, '../../src/data/items.js'), 'utf8'), /POTION_INFO/,
+    'the retired unranked static description table is not kept alongside the 20-rank source');
+});
+
+test('ranked stock consumes each category in last-acquired-first order', () => {
   const character = { depth: 101, deepest: 100, potions: { hp: 2, mp: 0, rejuv: 0, fury: 0 } };
   ensurePotionStocks(character);
-  changePotionCount(character, 'hp', 2, 4);
-  assert.equal(character.potions.hp, 4);
+  changePotionCount(character, 'hp', 1, 4);
+  changePotionCount(character, 'hp', 1, 2);
+  changePotionCount(character, 'hp', 1, 4);
+  assert.equal(character.potions.hp, 5);
   assert.equal(highestPotionRank(character, 'hp'), 4);
-  assert.equal(consumePotion(character, 'hp'), 4);
-  assert.equal(consumePotion(character, 'hp'), 4);
-  assert.equal(consumePotion(character, 'hp'), 1);
-  assert.equal(character.potions.hp, 1);
-  assert.equal(potionRankCount(character, 'hp', 1), 1);
+  assert.equal(latestPotionRank(character, 'hp'), 4);
+  assert.deepEqual([consumePotion(character, 'hp'), consumePotion(character, 'hp'), consumePotion(character, 'hp'), consumePotion(character, 'hp'), consumePotion(character, 'hp')], [4, 2, 4, 1, 1]);
+  assert.equal(character.potions.hp, 0);
+  assert.equal(character.potionAcquisitionOrder.hp.length, 0);
+  assert.equal(potionRankCount(character, 'hp', 1), 0);
+});
+
+test('discovery is tracked per type from loot, not merchant purchases', () => {
+  const character = { potions: { hp: 0, mp: 0, rejuv: 0, fury: 0 } };
+  ensurePotionStocks(character);
+  changePotionCount(character, 'hp', 1, 7, 'purchase');
+  assert.equal(highestDiscoveredPotionRank(character, 'hp'), 1);
+  changePotionCount(character, 'hp', 1, 7, 'loot');
+  assert.equal(highestDiscoveredPotionRank(character, 'hp'), 7);
+  assert.equal(highestDiscoveredPotionRank(character, 'mp'), 1);
+  assert.equal(character.potions.hp, 2);
 });
 
 test('legacy total setters adjust rank stock without losing higher-rank identity', () => {
@@ -99,4 +141,18 @@ test('artwork manifest covers every potion rank with unique transparent PNG asse
       assert.ok(existsSync(resolve(root, entry.path)), `${entry.path} exists`);
     }
   }
+});
+
+test('retired unranked potion artwork is not shipped or referenced as a fallback', () => {
+  const root = resolve(import.meta.dirname, '../..');
+  for (const color of ['red', 'blue', 'purple', 'orange']) assert.equal(existsSync(resolve(root, `assets/ui/potion_${color}.png`)), false);
+  const source = readFileSync(resolve(root, 'src/core/assets.js'), 'utf8');
+  assert.doesNotMatch(source, /assets\/ui\/potion_(?:red|blue|purple|orange)\.png|A\.potions/);
+  const oldArtReferences = readFileSync(resolve(root, 'src/data/legacy-achievements.mjs'), 'utf8');
+  assert.doesNotMatch(oldArtReferences, /assets\/ui\/potion_(?:red|blue|purple|orange)\.png/);
+  const assetManifest = readFileSync(resolve(root, 'tools/assetmanager/manifest.json'), 'utf8');
+  assert.doesNotMatch(assetManifest, /assets\/ui\/potion_(?:red|blue|purple|orange)\.png/);
+  const potionAchievements = LEGACY_ACHIEVEMENTS.filter((entry) => entry.potionId || entry.potionRank);
+  assert.ok(potionAchievements.length > 0);
+  for (const entry of potionAchievements) assert.match(entry.icon, /^assets\/ui\/potions\/(?:hp|mp|rejuv|fury)\/rank-\d{2}\.png$/);
 });

@@ -11,7 +11,7 @@ import { noteFind } from '../game/reliquary.js';
 import { recordLegacyEvent } from '../game/legacy.mjs';
 import {
   rollItem, rollGem, rollEquipmentTier, makeGem, itemValue, itemVendorSellPrice, itemName, itemColor, upgradeCost, socketCost, enchantCost, unsocketCost, canAddEquipmentSocket, socketCapacityOf,
-  rerollEnchanterStat, addAffix, EQUIPMENT_TIERS, equipmentTierAtIlvl, equipmentTierAtDepth, POTION_PRICE, potionDescription, potionName, potionRankForCharacter, potionRankPrice, GEMS, gemName, SLOT_NAMES, WEAPONS, MAX_GEM_TIER, gemFuseCost, gemRefineCost, slotFor, gemMaxTier, sigilFuseCost, equipmentTierOf,
+  rerollEnchanterStat, addAffix, EQUIPMENT_TIERS, equipmentTierAtIlvl, equipmentTierAtDepth, POTION_PRICE, potionDescription, potionName, potionRankPrice, GEMS, gemName, SLOT_NAMES, WEAPONS, MAX_GEM_TIER, gemFuseCost, gemRefineCost, slotFor, gemMaxTier, sigilFuseCost, equipmentTierOf,
 } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { potionIcon } from '../core/assets.js';
@@ -19,7 +19,7 @@ import { VENDORS } from '../world/town.js';
 import { depthLevel } from '../data/depth.js';
 import { sheetItem, bannerKitItem, BANNER_KIT_PRICE, goldLvl } from '../data/items.js';
 import { SHEET_PRICE } from '../data/tabs.js';
-import { changePotionCount, potionCapacity, potionPurchaseQuote, potionStockSummary } from '../game/potionpurchase.js';
+import { changePotionCount, highestDiscoveredPotionRank, potionCapacity, potionPurchaseQuote, potionStockSummary } from '../game/potionpurchase.js';
 import { keepUpgrade } from '../game/keep.js';
 import { equipmentProfile } from '../data/equipment-progression.js';
 import { buybackQuote, completeBuyback, recordBuybackSale } from '../game/vendor-buyback.mjs';
@@ -37,6 +37,7 @@ export const Vendor = {
   stock: {},
   shopSel: null,
   shopTab: 'shop',
+  potionRankSelection: Object.create(null),
   buybackSel: null,
   buyback: Object.create(null),
   buybackWorld: null,
@@ -388,11 +389,22 @@ export const Vendor = {
 
   potionBox(body) {
     const c = G.char;
-    const rank = potionRankForCharacter(c);
     for (const k of ['hp', 'mp', 'rejuv', 'fury']) {
       const row = el('div', 'service-box alchemist-potion-row');
+      const maxDiscovered = highestDiscoveredPotionRank(c, k);
+      const rank = Math.max(1, Math.min(maxDiscovered, Number(this.potionRankSelection[k]) || maxDiscovered));
+      this.potionRankSelection[k] = rank;
       const ic = potionIcon({ hp: 'red', mp: 'blue', rejuv: 'purple', fury: 'orange' }[k], 40, rank);
       row.appendChild(ic);
+      const rankSelect = el('select', 'alchemist-rank-select');
+      rankSelect.setAttribute('aria-label', `${k} potion purchase rank`);
+      for (let optionRank = 1; optionRank <= maxDiscovered; optionRank++) {
+        const option = document.createElement('option'); option.value = String(optionRank); option.textContent = `Rank ${optionRank}`; option.selected = optionRank === rank;
+        rankSelect.appendChild(option);
+      }
+      rankSelect.title = `Highest discovered rank is ${maxDiscovered}; loot a higher-rank potion to unlock it.`;
+      rankSelect.onchange = () => { this.potionRankSelection[k] = Math.max(1, Math.min(maxDiscovered, Number(rankSelect.value) || 1)); UI.refresh(); };
+      row.appendChild(rankSelect);
       const held = Math.max(0, Number(c.potions[k]) || 0);
       const capacity = potionCapacity(c, k);
       row.appendChild(el('div', 'alchemist-potion-description', `<b>${potionName(k, rank)}</b> <span class="dim" title="${potionStockSummary(c, k)}">(you have ${held})</span><div class="dim" style="font-size:12px">${potionDescription(k, rank)}</div>`));
@@ -418,7 +430,8 @@ export const Vendor = {
   buyPotions(kind, requested) {
     const c = G.char;
     if (!c?.potions || !Object.hasOwn(c.potions, kind)) return false;
-    const rank = potionRankForCharacter(c);
+    const maxDiscovered = highestDiscoveredPotionRank(c, kind);
+    const rank = Math.max(1, Math.min(maxDiscovered, Number(this.potionRankSelection[kind]) || maxDiscovered));
     const held = Math.max(0, Number(c.potions[kind]) || 0);
     const unitPrice = buyPrice(Math.round(potionRankPrice(POTION_PRICE[kind], rank) * (1 + c.level * 0.08)));
     const quote = potionPurchaseQuote(held, c.gold, unitPrice, requested, potionCapacity(c, kind));
@@ -430,7 +443,7 @@ export const Vendor = {
     // Recheck the whole purchase against current state before changing either value;
     // Buy Max is never silently reduced to a quantity the character can afford.
     c.gold -= quote.total;
-    changePotionCount(c, kind, quote.quantity, rank);
+    changePotionCount(c, kind, quote.quantity, rank, 'purchase');
     sfx('potion');
     changed();
     return true;

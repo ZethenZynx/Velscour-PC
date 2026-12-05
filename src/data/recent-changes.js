@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-05",
+    "title": "Retire unranked potions and set orb rank by depth",
+    "summary": "Legacy potion stock migrates to Rank I without changing totals, and all potion-related achievements use rank-specific artwork. Orb drops now always use the single highest rank eligible for their dungeon depth; existing orb drop chances and quantities are unchanged."
+  },
+  {
+    "date": "2026-12-05",
     "title": "Expand collectible orbs to 20 progression ranks",
     "summary": "Health, Mana, Rejuvenation, and Fury Orbs now follow the potion depth brackets through Rank XX. Twenty new reusable transparent frames render lazily with single- or split-color cores; pickup remains immediate and existing drop odds are preserved."
   },

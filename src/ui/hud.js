@@ -10,7 +10,7 @@ import { skillIconURL, buffIconURL, smiteIcon, madnessIcon, ultimateIcon } from 
 import { CLASSES } from '../data/classes.js';
 import { applyManaTexture } from './mana-pool-texture.mjs';
 import { potionDescription, potionName } from '../data/items.js';
-import { highestPotionRank } from '../game/potionpurchase.js';
+import { latestPotionRank } from '../game/potionpurchase.js';
 import { SKILLS, effLevel, manaCost, rageCost, whirlwindRageCost, cooldown, CLASS_SKILLS } from '../data/skills.js';
 import { xpToNext } from '../game/player.js';
 import { drawMinimap } from '../game/render.js';
@@ -614,9 +614,11 @@ export const HUD = {
     if (!c) return;
     for (const s of this.slots) {
       if (typeof s.map === 'string') {
-        const rank = highestPotionRank(c, s.map);
+        const held = Math.max(0, Number(c.potions?.[s.map]) || 0);
+        const rank = latestPotionRank(c, s.map);
         const iconKey = `${s.map}|${rank}|${potionArtworkRevision()}`;
-        if (s.last.icon !== iconKey) { s.icon.src = potionIcon({ hp: 'red', mp: 'blue', rejuv: 'purple', fury: 'orange' }[s.map], 64, rank).toDataURL(); s.icon.style.display = 'block'; s.last.icon = iconKey; }
+        if (held && s.last.icon !== iconKey) { s.icon.src = potionIcon({ hp: 'red', mp: 'blue', rejuv: 'purple', fury: 'orange' }[s.map], 64, rank).toDataURL(); s.last.icon = iconKey; }
+        s.icon.style.display = held ? 'block' : 'none';
         s.icon.style.opacity = $('#hud').classList.contains('compact-mobile') ? '1' : '0';
         continue;
       }
@@ -1285,7 +1287,8 @@ export const HUD = {
 
 function slotTip(map) {
   if (typeof map === 'string') {
-    const rank = highestPotionRank(G.char, map);
+    if (!(G.char?.potions?.[map] > 0)) return `<b>No ${escapeHtml(potionName(map, 1))} carried</b><div class="dim">Key ${{ hp: 'Z', mp: 'X', rejuv: 'R', fury: 'V' }[map]} · Collect a potion to fill this slot.</div>`;
+    const rank = latestPotionRank(G.char, map);
     return `<b>${potionName(map, rank)}</b><div class="dim">Key ${{ hp: 'Z', mp: 'X', rejuv: 'R', fury: 'V' }[map]} · ${potionDescription(map, rank)}</div>`;
   }
   const id = G.char.bar[map];

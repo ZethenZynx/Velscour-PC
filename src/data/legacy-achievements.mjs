@@ -179,10 +179,10 @@ for (const [target,points] of milestones([1000,10000,100000,1000000,10000000,100
 for (const [target,points] of milestones([1,10,100,1000,10000],[5,10,25,50,100])) add(`survival.deaths.${target}`,'survival',`Still Standing: ${target} Death${target===1?'':'s'}`,`Record ${target} character death${target===1?'':'s'}.`,points,'survival.deaths',target,{icon:'assets/ui/menu_velscour.webp'});
 for (const type of POTION_KINDS) {
   const title = POTION_TITLES[type];
-  const iconColor = { hp: 'red', mp: 'blue', rejuv: 'purple', fury: 'orange' }[type];
-  add(`survival.potion.${type}`, 'survival', `The Draught: ${title}`, `Successfully consume ${title} at least once.`, 10, `survival.potion.${type}`, 1, { potionId: type, icon: `assets/ui/potion_${iconColor}.png` });
+  const potionIcon = (rank) => `assets/ui/potions/${type}/rank-${String(rank).padStart(2, '0')}.png`;
+  add(`survival.potion.${type}`, 'survival', `The Draught: ${title}`, `Successfully consume ${title} at least once.`, 10, `survival.potion.${type}`, 1, { potionId: type, icon: potionIcon(1) });
   for (const [rank, points] of [[5, 5], [10, 10], [15, 25], [20, 50]]) {
-    add(`survival.potion.rank.${type}.${rank}`, 'survival', `Master of the ${title}: Rank ${rank}`, `Consume a Rank ${rank} ${title}.`, points, `survival.potion.bestRank.${type}`, rank, { potionId: type, potionRank: rank, icon: `assets/ui/potion_${iconColor}.png` });
+    add(`survival.potion.rank.${type}.${rank}`, 'survival', `Master of the ${title}: Rank ${rank}`, `Consume a Rank ${rank} ${title}.`, points, `survival.potion.bestRank.${type}`, rank, { potionId: type, potionRank: rank, icon: potionIcon(rank) });
   }
 }
 

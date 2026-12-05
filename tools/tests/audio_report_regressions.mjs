@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { audioCombatStatus, hasSoundDefinition, isAudioCombatActive } from '../../src/core/audio.js';
 import { createAudioDiagnosticSession, summarizeAudioDiagnosticEvents } from '../../src/core/audio-diagnostics.mjs';
 import { potionIconColor } from '../../src/core/potion-icon-color.mjs';
@@ -7,27 +7,27 @@ import { A, potionIcon } from '../../src/core/assets.js';
 import { createCombatSoundGate } from '../../src/game/combat-sound-gate.mjs';
 
 for (const [kind, color] of Object.entries({ hp: 'red', mp: 'blue', rejuv: 'purple', fury: 'orange' })) {
-  assert.equal(potionIconColor(kind), color, `${kind} effects resolve to their inventory potion art`);
-  assert.equal(potionIconColor(color), color, `${color} inventory keys remain supported`);
-  await stat(new URL(`../../assets/ui/potion_${color}.png`, import.meta.url));
+  assert.equal(potionIconColor(kind), color, `${kind} retains its established rank-art palette`);
+  assert.equal(potionIconColor(color), color, `${color} palette identifiers remain supported`);
 }
 assert.equal(potionIconColor('missing-kind'), null, 'unknown kinds are handled as an explicit fallback case');
 const priorDocument = globalThis.document;
-const drawnImages = [];
+const priorImage = globalThis.Image;
 globalThis.document = { createElement: () => {
-  const context = new Proxy({}, { get: (_target, key) => (...args) => { if (key === 'drawImage') drawnImages.push(args[0]); } });
+  const context = new Proxy({}, { get: () => (..._args) => {} });
   return { width: 0, height: 0, getContext: () => context };
 } };
 try {
-  A.potions = Object.fromEntries(['red', 'blue', 'purple', 'orange'].map((color) => [color, { width: 32, height: 32, color }]));
+  globalThis.Image = class { set src(_value) {} };
   for (const [kind, color] of Object.entries({ hp: 'red', mp: 'blue', rejuv: 'purple', fury: 'orange' })) {
-    potionIcon(kind, 24);
-    assert.equal(drawnImages.at(-1).color, color, `${kind} icon draws its corresponding loaded image`);
+    const icon = potionIcon(kind, 24, 1);
+    assert.equal(icon.width, 24, `${kind} has a Rank I canvas even while artwork is loading`);
   }
-  delete A.potions.orange;
-  assert.doesNotThrow(() => potionIcon('fury', 24), 'a missing decoded sprite uses the fallback icon and does not read undefined.width');
+  assert.equal('potions' in A, false, 'the runtime asset table no longer retains the obsolete unranked sprite collection');
+  assert.doesNotThrow(() => potionIcon('fury', 24), 'a pending rank sprite uses its neutral code fallback without reading removed artwork');
 } finally {
-  A.potions = {};
+  if (priorImage === undefined) delete globalThis.Image;
+  else globalThis.Image = priorImage;
   if (priorDocument === undefined) delete globalThis.document;
   else globalThis.document = priorDocument;
 }
@@ -177,7 +177,7 @@ assert.match(game, /reason: 'area-transition', transitionTo: to/);
 assert.match(icons, /itemIconURL\(spec\.item\)/);
 assert.match(assets, /potionIconColor\(color\)/);
 assert.match(assets, /if \(!img \|\| !img\.width \|\| !img\.height\)/, 'missing or undecoded potion assets use a drawable fallback instead of throwing');
-assert.match(loot, /potionIcon\(item\.color \|\| item\.kind, size\)/);
+assert.match(loot, /potionIcon\(item\.color \|\| item\.kind, size, item\.rank \|\| 1\)/, 'ground potion artwork resolves from its saved rank');
 assert.match(combat, /Telegraph,/, 'guardian death hazards use an imported Telegraph binding');
 assert.doesNotMatch(heresies, /\bUI\./, 'Heresy runtime messages use the initialized G.ui service, not an unbound module global');
 assert.match(main, /recordAudioDiagnosticMarker\('error'/, 'runtime exceptions are retained in audio diagnostics');

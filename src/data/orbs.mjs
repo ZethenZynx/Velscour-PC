@@ -10,10 +10,10 @@ export const ORB_DROP_PROFILE = Object.freeze({
   // Type odds remain those of the existing game. Rank is awarded by depth;
   // the existing source-specific drop rates are intentionally unchanged.
   clutter: Object.freeze({ health: 0.08, mana: 0.08, rejuvenation: 0.05, fury: 0.02 }),
-  ordinaryMonster: Object.freeze({ health: 0.30, lowHealthBonus: 0.20, mana: 0.12, rejuvenation: 0.05, fury: 0.02, rankMultiplier: 'sqrt' }),
-  champion: Object.freeze({ health: 1, extraHealth: 0.50, mana: 0.40, rejuvenation: 0.05, fury: 0.02, rankMultiplier: 'sqrt' }),
-  unique: Object.freeze({ health: 1, extraHealth: 0.75, mana: 0.60, rejuvenation: 0.05, fury: 0.02, rankMultiplier: 'sqrt' }),
-  boss: Object.freeze({ health: Object.freeze([2, 4]), mana: 1, rejuvenation: 0.05, fury: 0.02, rankMultiplier: 'sqrt' }),
+  ordinaryMonster: Object.freeze({ health: 0.30, lowHealthBonus: 0.20, mana: 0.12, rejuvenation: 0.05, fury: 0.02, probabilityMultiplier: 'sqrt' }),
+  champion: Object.freeze({ health: 1, extraHealth: 0.50, mana: 0.40, rejuvenation: 0.05, fury: 0.02, probabilityMultiplier: 'sqrt' }),
+  unique: Object.freeze({ health: 1, extraHealth: 0.75, mana: 0.60, rejuvenation: 0.05, fury: 0.02, probabilityMultiplier: 'sqrt' }),
+  boss: Object.freeze({ health: Object.freeze([2, 4]), mana: 1, rejuvenation: 0.05, fury: 0.02, probabilityMultiplier: 'sqrt' }),
   treasureChest: Object.freeze({ health: 0.75, rejuvenation: 0.05 }),
 });
 
