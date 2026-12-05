@@ -81,12 +81,16 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
   );
   if (full) {
     for (const name of Object.keys(NODE_TESTS)) addGroup(name);
-    return { level: 'full', full: true, browserGrep: '', nodeTests: sortPaths(nodeTests), runtimeGraph, equipmentArtwork, changedFiles: paths };
+    return { level: 'full', full: true, browserGrep: '', browserGrepInvert: '', nodeTests: sortPaths(nodeTests), runtimeGraph, equipmentArtwork, changedFiles: paths };
   }
 
   for (const path of paths) {
     const basename = path.split('/').at(-1) || path;
     if (/^(?:docs\/|wiki\/)/.test(path) || /\.(?:md|txt)$/i.test(path)) continue;
+    // Node regression files run themselves; their filenames (for example,
+    // audio_report_regressions.mjs) must not broaden the browser test scope.
+    const standaloneTest = path.match(/^(tools\/tests\/[^/]+\.mjs)$/)?.[1];
+    if (standaloneTest) { nodeTests.add(standaloneTest); continue; }
     // Static artwork is checked by the production integrity steps and release smoke.
     if (path.startsWith('assets/') || path.startsWith('vendor/')) continue;
     if (path === 'src/data/recent-changes.js') { addGroup('legacy'); continue; }
@@ -109,8 +113,6 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
     if (/portal|dungeon|biome|town|act|campaign|endgame|sanctum|boss/i.test(basename) || path.startsWith('src/world/')) { addGroup('gameplay'); continue; }
     if (path.startsWith('src/')) { addGroup('gameplay'); continue; }
     if (changedE2eSpecs.includes(path)) continue;
-    const standaloneTest = path.match(/^(tools\/tests\/[^/]+\.mjs)$/)?.[1];
-    if (standaloneTest) nodeTests.add(standaloneTest);
   }
 
   // The Pages orchestration and scope selector are validated by this focused
@@ -123,7 +125,8 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
 
   const browserGrep = [...groups].map((name) => `@${name}`).join('|');
   const level = groups.has('performance') ? 'performance' : groups.has('ui') || groups.has('inventory') ? 'ui' : groups.size ? 'gameplay' : 'minor';
-  return { level, full: false, browserGrep, nodeTests: sortPaths(nodeTests), runtimeGraph, equipmentArtwork, changedFiles: paths };
+  const browserGrepInvert = browserGrep && !groups.has('performance') ? '@performance' : '';
+  return { level, full: false, browserGrep, browserGrepInvert, nodeTests: sortPaths(nodeTests), runtimeGraph, equipmentArtwork, changedFiles: paths };
 }
 
 function readChangedFiles(base, head) {
@@ -188,7 +191,7 @@ function main() {
   const e2eGroups = readChangedE2eGroups(base, head, changedFiles);
   const plan = selectRegressionPlan({ changedFiles, commitMessage, forceFull, missingBase, e2eGroups });
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `level=${plan.level}\nfull=${plan.full}\nbrowser_grep=${plan.browserGrep}\nnode_tests=${plan.nodeTests.join(' ')}\nruntime_graph=${plan.runtimeGraph}\nequipment_artwork=${plan.equipmentArtwork}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `level=${plan.level}\nfull=${plan.full}\nbrowser_grep=${plan.browserGrep}\nbrowser_grep_invert=${plan.browserGrepInvert}\nnode_tests=${plan.nodeTests.join(' ')}\nruntime_graph=${plan.runtimeGraph}\nequipment_artwork=${plan.equipmentArtwork}\n`);
   }
   console.log(JSON.stringify(plan));
 }

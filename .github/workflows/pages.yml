@@ -107,7 +107,13 @@ jobs:
           CI: true
           VELSCOUR_TEST_ARTIFACT: /tmp/velscour-pages
           BROWSER_GREP: ${{ steps.scope.outputs.browser_grep }}
-        run: npm run test:browser:production -- --grep "$BROWSER_GREP"
+          BROWSER_GREP_INVERT: ${{ steps.scope.outputs.browser_grep_invert }}
+        run: |
+          if [[ -n "$BROWSER_GREP_INVERT" ]]; then
+            npm run test:browser:production -- --grep "$BROWSER_GREP" --grep-invert "$BROWSER_GREP_INVERT"
+          else
+            npm run test:browser:production -- --grep "$BROWSER_GREP"
+          fi
 
       - name: Execute stamped runtime-module graph
         if: steps.scope.outputs.runtime_graph == 'true'

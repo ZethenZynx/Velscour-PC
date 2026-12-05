@@ -32,6 +32,21 @@ test('critical shared runtime and explicit scope requests run the complete suite
   assert.equal(selectRegressionPlan({ changedFiles: ['README.md'], missingBase: true }).full, true);
 });
 
+test('standalone Node test edits stay Node-only and non-performance browser scopes exclude performance cases', () => {
+  const nodeOnly = selectRegressionPlan({ changedFiles: ['tools/tests/audio_report_regressions.mjs'] });
+  assert.equal(nodeOnly.level, 'minor');
+  assert.equal(nodeOnly.browserGrep, '');
+  assert.deepEqual(nodeOnly.nodeTests, ['tools/tests/audio_report_regressions.mjs']);
+
+  const gameplay = selectRegressionPlan({ changedFiles: ['src/game/happenings.js'] });
+  assert.match(gameplay.browserGrep, /@gameplay/);
+  assert.equal(gameplay.browserGrepInvert, '@performance');
+
+  const performance = selectRegressionPlan({ changedFiles: ['src/game/performance-profiler.js'] });
+  assert.match(performance.browserGrep, /@performance/);
+  assert.equal(performance.browserGrepInvert, '');
+});
+
 test('Pages workflow and covered scope-policy edits use focused checks instead of the full game suite', () => {
   const workflow = selectRegressionPlan({ changedFiles: ['.github/workflows/pages.yml'] });
   assert.equal(workflow.full, false);
