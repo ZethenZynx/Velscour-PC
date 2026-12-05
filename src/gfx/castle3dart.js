@@ -47,9 +47,14 @@ export async function warmBaked(ctx) {
     ctx.restore();
     maxDrawMs = Math.max(maxDrawMs, performance.now() - drawStarted);
     pages++;
-    // First-use uploads can synchronize the browser's renderer. Yield between
-    // pages so a cold Castle entrance never monopolizes the visible main loop.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    // First-use uploads can synchronize the browser's renderer. Yield through
+    // a presented frame between pages so the compositor can retire each upload
+    // before the next one is submitted; a timer yield can queue them all ahead
+    // of the compositor and recreate a multi-second Castle entry hitch.
+    await new Promise((resolve) => {
+      if (typeof requestAnimationFrame === 'function' && !globalThis.document?.hidden) requestAnimationFrame(() => resolve());
+      else setTimeout(resolve, 0);
+    });
   }
   return { pages, totalMs:+(performance.now() - started).toFixed(2), maxDrawMs:+maxDrawMs.toFixed(2), variant:state?.dir || null };
 }
