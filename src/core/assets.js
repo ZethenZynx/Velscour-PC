@@ -12,6 +12,7 @@ import { loadEnemyArt } from './enemyart.js';
 import { preloadSong } from './audio.js';
 import { walkOverProp } from '../data/walkover.js';
 import { potionIconColor } from './potion-icon-color.mjs';
+import { ORB_KIND_BY_TYPE, ORB_TYPE_BY_KIND, orbCoreCacheKey, orbCoreColors } from '../data/orbs.mjs';
 import { preloadSheer } from '../gfx/sheer.js';
 import { GAME_BUILD_ID } from '../data/build-version.js';
 
@@ -329,6 +330,72 @@ export function potionIcon(color, size = 48, potionRank = 1) {
   x.drawImage(img, (size - img.width * s) / 2, (size - img.height * s) / 2, img.width * s, img.height * s);
   potionCanvasCache.set(canvasKey, c);
   return c;
+}
+
+const orbFrameImages = new Map();
+const orbCanvasCache = new Map();
+const ORB_CANVAS_CACHE_LIMIT = 128;
+const orbAssetRevisionListeners = new Set();
+
+/** Lazy, cached orb layers. One frame asset serves every orb type and any single/split core palette. */
+export function orbIcon(kind, rank = 1, size = 48, colors = null) {
+  const type = ORB_TYPE_BY_KIND[kind] || kind;
+  const canonicalKind = ORB_KIND_BY_TYPE[type];
+  if (!canonicalKind) return null;
+  const r = Math.max(1, Math.min(20, Math.floor(Number(rank) || 1)));
+  const s = Math.max(1, Math.floor(Number(size) || 48));
+  const [primary, secondary] = orbCoreColors(canonicalKind, colors);
+  const key = orbCoreCacheKey(canonicalKind, r, s, [primary, secondary]);
+  const cached = orbCanvasCache.get(key);
+  if (cached) { orbCanvasCache.delete(key); orbCanvasCache.set(key, cached); return cached; }
+  const frame = orbFrame(r);
+  const canvas = makeCanvas(s, s), ctx = canvas.getContext('2d');
+  drawOrbCore(ctx, s, primary, secondary);
+  if (frame?.complete && frame.naturalWidth) ctx.drawImage(frame, 0, 0, s, s);
+  else drawOrbFallbackFrame(ctx, s);
+  orbCanvasCache.set(key, canvas);
+  if (orbCanvasCache.size > ORB_CANVAS_CACHE_LIMIT) orbCanvasCache.delete(orbCanvasCache.keys().next().value);
+  return canvas;
+}
+
+function orbFrame(rank) {
+  let record = orbFrameImages.get(rank);
+  if (record) return record.image;
+  const image = new Image();
+  record = { image, failed: false };
+  image.onload = () => {
+    orbCanvasCache.clear();
+    for (const listener of orbAssetRevisionListeners) { try { listener(rank); } catch (error) { console.warn('Orb artwork refresh failed.', error); } }
+    G.ui?.hud?.refreshStatic?.();
+    G.ui?.refresh?.();
+  };
+  image.onerror = () => { record.failed = true; };
+  image.src = `assets/ui/orbs/frames/rank-${String(rank).padStart(2, '0')}.png?v=${encodeURIComponent(GAME_BUILD_ID)}`;
+  orbFrameImages.set(rank, record);
+  return image;
+}
+
+export function onOrbArtworkLoad(callback) { if (typeof callback === 'function') orbAssetRevisionListeners.add(callback); }
+export function orbArtworkStatus() { return Object.fromEntries([...orbFrameImages].map(([rank, record]) => [rank, record.failed ? 'failed' : record.image.complete && record.image.naturalWidth ? 'ready' : 'loading'])); }
+
+function drawOrbCore(ctx, size, primary, secondary) {
+  const center = size * 0.5, radius = size * 0.235;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(center, center, radius, 0, Math.PI * 2); ctx.clip();
+  const base = ctx.createLinearGradient(center - radius, center, center + radius, center);
+  base.addColorStop(0, primary); base.addColorStop(0.49, primary); base.addColorStop(0.51, secondary); base.addColorStop(1, secondary);
+  ctx.fillStyle = base; ctx.fillRect(center - radius, center - radius, radius * 2, radius * 2);
+  const shade = ctx.createRadialGradient(center - radius * 0.28, center - radius * 0.35, radius * 0.08, center, center, radius * 1.12);
+  shade.addColorStop(0, 'rgba(255,255,255,0.68)'); shade.addColorStop(0.32, 'rgba(255,255,255,0.10)'); shade.addColorStop(0.78, 'rgba(15,10,20,0.10)'); shade.addColorStop(1, 'rgba(8,5,12,0.64)');
+  ctx.fillStyle = shade; ctx.fillRect(center - radius, center - radius, radius * 2, radius * 2);
+  ctx.restore();
+}
+
+function drawOrbFallbackFrame(ctx, size) {
+  const center = size / 2, radius = size * 0.235;
+  ctx.save(); ctx.lineWidth = Math.max(1, size * 0.075); ctx.strokeStyle = '#92764a'; ctx.shadowColor = '#e2bd67'; ctx.shadowBlur = size * 0.08;
+  ctx.beginPath(); ctx.arc(center, center, radius * 1.15, 0, Math.PI * 2); ctx.stroke();
+  ctx.shadowBlur = 0; ctx.strokeStyle = '#261d18'; ctx.lineWidth = Math.max(1, size * 0.035); ctx.beginPath(); ctx.arc(center, center, radius * 1.25, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
 }
 
 const potionRankImages = new Map();

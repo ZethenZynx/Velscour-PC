@@ -40,6 +40,7 @@ import { CRIT_OVER } from '../data/statformulas.mjs';
 import { clearInterruptedMovement } from './movement-recovery.mjs';
 import { performanceProfilerEnabled, profileEnd, profileRecord, profileStart } from '../core/perfdiagnostics.js';
 import { recordLegacyEvent, recordLegacyEquipmentState } from './legacy.mjs';
+import { orbDescription, orbEffects, orbName } from '../data/orbs.mjs';
 
 const FREE_CAST = new Set(['buff', 'summon']);
 import { relicBonuses } from '../data/relics.js';
@@ -590,10 +591,11 @@ export class Player extends Creature {
   }
 
   /** Shared potion/orb effect: a 15-second haste and critical-hit blessing. */
-  applyFury(rank = 1) {
+  applyFury(rank = 1, source = 'potion') {
     // Crit is stored in quarter-percent units; 40 adds 10 percentage points before the 75% cap.
     const effects = potionEffects('fury', rank);
-    this.addBuff({ id: 'fury', name: 'Elixir of Fury', description: potionDescription('fury', rank), iconItem: { type: 'potion', kind: 'fury', rank }, el: 'fire', stats: { as: 30, speed: 30, cdr: 30, crit: 40 }, t: effects.duration, max: effects.duration });
+    const fromOrb = source === 'orb';
+    this.addBuff({ id: 'fury', name: fromOrb ? orbName('fury', rank) : 'Elixir of Fury', description: fromOrb ? orbDescription('fury', rank) : potionDescription('fury', rank), iconItem: fromOrb ? { type: 'orb', kind: 'orb_fury', rank } : { type: 'potion', kind: 'fury', rank }, el: 'fire', stats: { as: 30, speed: 30, cdr: 30, crit: 40 }, t: effects.duration, max: effects.duration });
     burst(this.x, this.y, 20, 'fire', 20, 3);
   }
 
@@ -606,35 +608,44 @@ export class Player extends Creature {
         floatText(this.x, this.y, 46, `+${fmtInt(g.amount)} gold`, '#ffd34a', 12);
         return true;
       case 'orb_hp': {
-        const healAmt = Math.round(this.maxHp * 0.20 * (1 + (this.st.markOrbHeal || 0) / 100));
+        const rank = g.rank || 1, effect = orbEffects(g.kind, rank);
+        const healAmt = Math.round(this.maxHp * effect.life * (1 + (this.st.markOrbHeal || 0) / 100));
         this.heal(healAmt);
         floatText(this.x, this.y, 46, `+${fmtInt(healAmt)} life`, '#ff6a6a', 12);
         sfx('orb');
+        recordLegacyEvent('orbCollected', { orbType: 'health', rank });
         return true;
       }
       case 'orb_mp': {
-        const manaAmt = Math.round(this.maxMana * 0.15 * (1 + (this.st.markOrbMana || 0) / 100));
+        const rank = g.rank || 1, effect = orbEffects(g.kind, rank);
+        const manaAmt = Math.round(this.maxMana * effect.mana * (1 + (this.st.markOrbMana || 0) / 100));
         this.mana = Math.min(this.maxMana, this.mana + manaAmt);
         sfx('orb');
         floatText(this.x, this.y, 46, `+${fmtInt(manaAmt)} mana`, '#6a8aff', 11);
+        recordLegacyEvent('orbCollected', { orbType: 'mana', rank });
         return true;
       }
       case 'orb_rejuv': {
+        const rank = g.rank || 1, effect = orbEffects(g.kind, rank);
         const hpBefore = this.hp, mpBefore = this.mana;
-        this.heal(this.maxHp * 0.35 * (1 + (this.st.markOrbHeal || 0) / 100));
-        this.mana = Math.min(this.maxMana, this.mana + this.maxMana * 0.35 * (1 + (this.st.markOrbMana || 0) / 100));
+        this.heal(this.maxHp * effect.life * (1 + (this.st.markOrbHeal || 0) / 100));
+        this.mana = Math.min(this.maxMana, this.mana + this.maxMana * effect.mana * (1 + (this.st.markOrbMana || 0) / 100));
         const restored = { hp: Math.round(this.hp - hpBefore), mana: Math.round(this.mana - mpBefore) };
         sfx('orb');
         sparkle(this.x, this.y, 20, '#c040ff', 12, 0.4);
         if (restored.hp || restored.mana) floatText(this.x, this.y, 46, `+${fmtInt(restored.hp)} life · +${fmtInt(restored.mana)} mana`, '#c040ff', 12);
+        recordLegacyEvent('orbCollected', { orbType: 'rejuvenation', rank });
         return true;
       }
-      case 'orb_fury':
-        this.applyFury();
+      case 'orb_fury': {
+        const rank = g.rank || 1;
+        this.applyFury(rank, 'orb');
         sfx('orb');
         sparkle(this.x, this.y, 20, '#ffa020', 12, 0.4);
-        floatText(this.x, this.y, 46, 'Fury', '#ffa020', 13);
+        floatText(this.x, this.y, 46, `Fury · ${orbEffects(g.kind, rank).duration}s`, '#ffa020', 13);
+        recordLegacyEvent('orbCollected', { orbType: 'fury', rank });
         return true;
+      }
       case 'key': { // an Abyssal Key (docs/ENDGAME.md): three open Velscour Unbound
         c.keys = (c.keys | 0) + 1; endgame().keysFound++; saveEndgame();
         sfx('levelup', 0.5); floatText(this.x, this.y, 56, `ABYSSAL KEY ${Math.min(3, c.keys)}/3`, '#20e0ff', 15, { life: 2 });

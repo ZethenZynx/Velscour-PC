@@ -2,6 +2,11 @@
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
   {
+    "date": "2026-12-05",
+    "title": "Expand collectible orbs to 20 progression ranks",
+    "summary": "Health, Mana, Rejuvenation, and Fury Orbs now follow the potion depth brackets through Rank XX. Twenty new reusable transparent frames render lazily with single- or split-color cores; pickup remains immediate and existing drop odds are preserved."
+  },
+  {
     "date": "2026-12-04",
     "title": "Expand potions to 20 progression ranks",
     "summary": "Health, mana, rejuvenation, and fury potions now scale through Rank XX, unlocking every 25 depths. Existing stocks migrate without loss, rank-aware potions flow through drops and merchants, and matching transparent artwork loads on demand."

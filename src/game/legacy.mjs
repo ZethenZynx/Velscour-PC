@@ -427,6 +427,13 @@ export function recordLegacyEvent(type, data = {}) {
     case 'chestOpen': inc('loot.chestsOpened',1); if (data.completionChest) inc('endgame.chestsOpened',1); break;
     case 'completionChest': if (data.itemCount>=10) inc('endgame.tenItemChests',1); if (data.currentTierItem) inc('endgame.currentTierChestGear',1); break;
     case 'potionUse': if (data.potionId) { inc(`survival.potion.${data.potionId}`,1); max(`survival.potion.bestRank.${data.potionId}`, Math.max(1, Math.min(20, Number(data.rank) || 1))); } inc('survival.potionsUsed',1); break;
+    case 'orbCollected': {
+      const orbType=String(data.orbType||'');
+      if(!['health','mana','rejuvenation','fury'].includes(orbType))break;
+      inc(`loot.orbs.${orbType}`,amount);
+      max(`loot.orbs.${orbType}.bestRank`,Math.max(1,Math.min(20,Math.floor(Number(data.rank)||1))));
+      break;
+    }
     case 'criticalHit': inc('combat.criticalHits',1); break;
     case 'damageDealt': {
       const element=String(data.element||'phys');

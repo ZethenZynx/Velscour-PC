@@ -1186,3 +1186,99 @@ test('ranked potion artwork loads with alpha and rank-specific icons @potions @u
   expect(rendered['hp:20'].description).toContain('64%');
   expect(failures).toEqual([]);
 });
+
+test('orb progression uses 20 stamped shared frames with single- and split-color cores @orbs @ui @gameplay', async ({ page }) => {
+  test.setTimeout(60_000);
+  const requested = new Map();
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    const match = /\/assets\/ui\/orbs\/frames\/rank-(\d{2})\.png$/.exec(url.pathname);
+    if (match) requested.set(Number(match[1]), request.url());
+  });
+  const failures = [];
+  page.on('pageerror', (error) => failures.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') failures.push(message.text()); });
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  const gate = page.locator('.title-gate');
+  if (await gate.isVisible().catch(() => false)) await gate.click();
+  try { await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 30_000 }); }
+  catch { throw new Error(`Game startup remained blocked: ${JSON.stringify(failures)}`); }
+
+  const initial = await page.evaluate(async () => {
+    const art = await import('./src/core/assets.js');
+    const data = await import('./src/data/orbs.mjs');
+    const kinds = Object.values(data.ORB_KIND_BY_TYPE);
+    const descriptions = {};
+    for (const kind of kinds) for (let rank = 1; rank <= 20; rank++) {
+      art.orbIcon(kind, rank, 48);
+      descriptions[`${kind}:${rank}`] = data.orbDescription(kind, rank);
+    }
+    const split = art.orbIcon('orb_hp', 1, 96, ['#ef3028', '#2769ea']);
+    const pixels = split.getContext('2d', { willReadFrequently: true });
+    const left = [...pixels.getImageData(36, 48, 1, 1).data];
+    const right = [...pixels.getImageData(60, 48, 1, 1).data];
+    return {
+      names: kinds.map((kind) => data.orbName(kind, 20)), descriptions,
+      splitKey: data.orbCoreCacheKey('orb_hp', 1, 96, ['#ef3028', '#2769ea']),
+      singleKey: data.orbCoreCacheKey('orb_hp', 1, 96), left, right,
+      rankAt25: data.orbRankAtDepth(25), rankAt26: data.orbRankAtDepth(26), rankAt476: data.orbRankAtDepth(476),
+      hp1: data.orbEffects('orb_hp', 1).life, hp20: data.orbEffects('orb_hp', 20).life,
+      mana20: data.orbEffects('orb_mp', 20).mana, rejuv20: data.orbEffects('orb_rejuv', 20).life, fury20: data.orbEffects('orb_fury', 20).duration,
+    };
+  });
+  await expect.poll(() => requested.size, { timeout: 20_000 }).toBe(20);
+  const results = await Promise.all([...requested.entries()].map(async ([rank, url]) => {
+    const response = await page.request.get(url);
+    if (!response.ok()) return { rank, status: response.status(), valid: false };
+    const decoded = await page.evaluate(async (src) => {
+      const image = new Image(); image.src = src; await image.decode();
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 96;
+      const context = canvas.getContext('2d', { willReadFrequently: true }); context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, 96, 96).data;
+      let clear = false, visible = false;
+      for (let i = 3; i < pixels.length; i += 4) { if (pixels[i] === 0) clear = true; if (pixels[i] > 0) visible = true; }
+      return { width: image.naturalWidth, height: image.naturalHeight, alpha: clear, visible };
+    }, url);
+    return { rank, status: response.status(), stamped: !!new URL(url).searchParams.get('v'), ...decoded };
+  }));
+  const afterLoad = await page.evaluate(async () => {
+    const art = await import('./src/core/assets.js');
+    await expectOrbFrames(art);
+    const ranks = Array.from({ length: 20 }, (_, index) => art.orbIcon('orb_hp', index + 1, 48).toDataURL());
+    const typeIcons = ['orb_hp','orb_mp','orb_rejuv','orb_fury'].map((kind) => art.orbIcon(kind, 4, 48).toDataURL());
+    return { ready: Object.values(art.orbArtworkStatus()).every((status) => status === 'ready'), ranks, typeIcons };
+    async function expectOrbFrames(module) {
+      const until = performance.now() + 15_000;
+      while (Object.keys(module.orbArtworkStatus()).length < 20 || Object.values(module.orbArtworkStatus()).some((status) => status === 'loading')) {
+        if (performance.now() > until) throw new Error(`Orb frames did not finish loading: ${JSON.stringify(module.orbArtworkStatus())}`);
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    }
+  });
+  const integration = await page.evaluate(async () => {
+    const [{ GroundItem }, legacy] = await Promise.all([import('./src/game/loot.js'), import('./src/game/legacy.mjs')]);
+    const orb = new GroundItem(0, 0, 'orb_rejuv', { rank: 20 });
+    legacy.recordLegacyEvent('orbCollected', { orbType: 'health', rank: 20 });
+    const snapshot = legacy.legacySnapshot();
+    return {
+      label: orb.label, description: orb.description,
+      count: snapshot.stats['loot.orbs.health'], bestRank: snapshot.stats['loot.orbs.health.bestRank'],
+      rankAchievements: snapshot.earned.filter((id) => /^loot\.orbs\.health\.rank\./.test(id)),
+    };
+  });
+  expect(initial.rankAt25).toBe(1); expect(initial.rankAt26).toBe(2); expect(initial.rankAt476).toBe(20);
+  expect(initial.hp1).toBe(0.2); expect(initial.hp20).toBe(0.39); expect(initial.mana20).toBeCloseTo(0.34);
+  expect(initial.rejuv20).toBeCloseTo(0.4925); expect(initial.fury20).toBe(24.5);
+  expect(initial.splitKey).not.toBe(initial.singleKey);
+  expect(initial.left[0]).toBeGreaterThan(initial.left[2]); expect(initial.right[2]).toBeGreaterThan(initial.right[0]);
+  expect(initial.names).toHaveLength(4); expect(initial.descriptions['orb_fury:20']).toContain('24.5 seconds');
+  expect(results).toHaveLength(20);
+  expect(results.every((entry) => entry.status === 200 && entry.stamped && entry.width === 96 && entry.height === 96 && entry.alpha && entry.visible)).toBeTruthy();
+  expect(afterLoad.ready).toBeTruthy();
+  expect(new Set(afterLoad.ranks).size).toBe(20);
+  expect(new Set(afterLoad.typeIcons).size).toBe(4);
+  expect(integration.label).toContain('Rank XX'); expect(integration.description).toContain('49.25%');
+  expect(integration.count).toBe(1); expect(integration.bestRank).toBe(20);
+  expect(integration.rankAchievements).toEqual(['loot.orbs.health.rank.5','loot.orbs.health.rank.10','loot.orbs.health.rank.15','loot.orbs.health.rank.20']);
+  expect(failures).toEqual([]);
+});

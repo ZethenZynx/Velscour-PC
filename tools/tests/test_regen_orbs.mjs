@@ -5,6 +5,11 @@ import { heresyWorld } from '../../src/game/heresies.js';
 import { G } from '../../src/state.js';
 import { POTION_INFO } from '../../src/data/items.js';
 
+// The standalone Node regression uses isolated in-memory storage; it never reads
+// or writes the developer's browser save or account Legacy data.
+const testStorage = new Map();
+globalThis.localStorage = { getItem: (key) => testStorage.get(key) ?? null, setItem: (key, value) => testStorage.set(key, String(value)) };
+
 console.log('Testing life regen and health orb mechanics...');
 
 // Setup minimal player and world
@@ -68,6 +73,11 @@ p.hp = 100;
 p.char.class = 'warrior';
 p.pickup({ kind: 'orb_hp', data: {} });
 assert.strictEqual(p.hp, 300, `Expected 100 + 0.2*1000 = 300, got ${p.hp}`);
+assert.strictEqual(p.pickup({ kind: 'orb_hp', rank: 20 }), true, 'Health Orbs remain immediately consumed');
+assert.strictEqual(p.hp, 690, 'Rank XX Health Orb restores 39% of maximum Life');
+p.maxMana = 1000; p.mana = 100;
+assert.strictEqual(p.pickup({ kind: 'orb_mp', rank: 20 }), true, 'Mana Orbs remain immediately consumed');
+assert.strictEqual(p.mana, 440, 'Rank XX Mana Orb restores 34% of maximum Mana');
 
 // Test 3: Bonus orb effects and colors match their potion counterparts.
 p.maxHp = 1000; p.hp = 100; p.maxMana = 400; p.mana = 50;
@@ -91,6 +101,9 @@ assert.ok(POTION_INFO.fury.includes('+10 percentage points of critical-hit chanc
 assert.strictEqual(p.st.critChance, Math.min(75, critBeforeFury + 10), 'Fury adds 10 percentage points subject to the existing 75% cap');
 assert.ok(p.st.critChance > critBeforeFury, 'Fury Orb increases the test character critical chance');
 assert.strictEqual(p.st.critDmg, 50, 'Critical chance below cap does not alter critical damage');
+assert.strictEqual(p.pickup(new GroundItem(0, 0, 'orb_fury', { rank: 20 })), true, 'Rank XX Fury Orb remains immediately consumed');
+assert.strictEqual(fury.t, 24.5, 'Rank XX Fury Orb uses the matching high-rank duration');
+assert.strictEqual(fury.iconItem.type, 'orb', 'The active effect indicator uses shared orb artwork');
 
 // Reapplying either source refreshes the same buff instead of stacking it.
 fury.t = 3;

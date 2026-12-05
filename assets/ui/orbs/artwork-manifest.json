@@ -1,0 +1,431 @@
+{
+  "version": 1,
+  "description": "Twenty generated, transparent orb frames with an independently rendered single/split-color core.",
+  "sources": [
+    "orb-frames-ranks-01-09.png",
+    "orb-frames-ranks-10-18.png",
+    "orb-frames-ranks-19-20.png"
+  ],
+  "ranks": [
+    {
+      "rank": 1,
+      "id": "orb-frame:rank-01",
+      "path": "assets/ui/orbs/frames/rank-01.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 2,
+      "id": "orb-frame:rank-02",
+      "path": "assets/ui/orbs/frames/rank-02.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 3,
+      "id": "orb-frame:rank-03",
+      "path": "assets/ui/orbs/frames/rank-03.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 4,
+      "id": "orb-frame:rank-04",
+      "path": "assets/ui/orbs/frames/rank-04.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 5,
+      "id": "orb-frame:rank-05",
+      "path": "assets/ui/orbs/frames/rank-05.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 6,
+      "id": "orb-frame:rank-06",
+      "path": "assets/ui/orbs/frames/rank-06.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 7,
+      "id": "orb-frame:rank-07",
+      "path": "assets/ui/orbs/frames/rank-07.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 8,
+      "id": "orb-frame:rank-08",
+      "path": "assets/ui/orbs/frames/rank-08.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 9,
+      "id": "orb-frame:rank-09",
+      "path": "assets/ui/orbs/frames/rank-09.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 10,
+      "id": "orb-frame:rank-10",
+      "path": "assets/ui/orbs/frames/rank-10.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 11,
+      "id": "orb-frame:rank-11",
+      "path": "assets/ui/orbs/frames/rank-11.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 12,
+      "id": "orb-frame:rank-12",
+      "path": "assets/ui/orbs/frames/rank-12.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 13,
+      "id": "orb-frame:rank-13",
+      "path": "assets/ui/orbs/frames/rank-13.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 14,
+      "id": "orb-frame:rank-14",
+      "path": "assets/ui/orbs/frames/rank-14.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 15,
+      "id": "orb-frame:rank-15",
+      "path": "assets/ui/orbs/frames/rank-15.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 16,
+      "id": "orb-frame:rank-16",
+      "path": "assets/ui/orbs/frames/rank-16.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 17,
+      "id": "orb-frame:rank-17",
+      "path": "assets/ui/orbs/frames/rank-17.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 18,
+      "id": "orb-frame:rank-18",
+      "path": "assets/ui/orbs/frames/rank-18.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 19,
+      "id": "orb-frame:rank-19",
+      "path": "assets/ui/orbs/frames/rank-19.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    },
+    {
+      "rank": 20,
+      "id": "orb-frame:rank-20",
+      "path": "assets/ui/orbs/frames/rank-20.png",
+      "width": 96,
+      "height": 96,
+      "format": "png",
+      "alpha": true,
+      "core": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "radius": 0.235,
+        "modes": [
+          "single-color",
+          "split-color"
+        ],
+        "splitDirection": "left-to-right"
+      }
+    }
+  ]
+}

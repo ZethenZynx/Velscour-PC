@@ -17,6 +17,7 @@ import { developerRecordingActive, recordDeveloperEvent } from '../core/develope
 import { ensureAccessibleChest } from '../core/interactable-hit.js';
 import { isEndgameForce, registerEndgameForceSpawn, finishEndgameLootMagnetAccounting } from './endgame-run.js';
 import { updateWorldHazards } from './world-hazard-lifecycle.mjs';
+import { assignOrbRank } from '../data/orbs.mjs';
 
 const CELL = 2;
 const LOOT_CELL = 8;
@@ -182,6 +183,7 @@ export class World {
     return this.hazards;
   }
   addLoot(l) {
+    assignOrbRank(l, this.depth || 1);
     // A newly generated world can receive transferred rewards before setWorld
     // attaches the hero. Use its intended entry point instead of coordinates
     // left over from the previous map.

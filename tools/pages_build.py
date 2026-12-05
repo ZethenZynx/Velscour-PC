@@ -189,6 +189,9 @@ def deployment_ignore(directory: str, names: list[str]) -> set[str]:
         # Keep high-resolution generation sheets as source material; only compact
         # extracted rank icons are needed by the browser build.
         excluded.add("sheets")
+    elif relative == Path("assets/ui/orbs"):
+        # Preserve source sheets in git without shipping authoring originals.
+        excluded.add("sheets")
 
     # Project notes and local helper scripts are not part of the game UI.
     for name in names:

@@ -7,7 +7,8 @@ import { spawn, glowSprite, floatText, addLight, elem } from '../gfx/vfx.js';
 import { replacementIcon } from '../core/replacementart.js';
 import { pixelSprite, gemIcon, goldIcon, ringIcon, hasPixelSprite } from '../gfx/pixelart.js';
 import { rollItem, rollGem, itemName, itemColor, goldPile, goldScale, MATERIALS, GEMS, potionItem, potionRankAtDepth, EQUIPMENT_TIERS, EQUIPMENT_TIER_COLORS, equipmentTierOf, equipmentTierAtDepth, equipmentTierAtIlvl, equipmentTierUnlock, tierOf } from '../data/items.js';
-import { potionIcon } from '../core/assets.js';
+import { potionIcon, orbIcon } from '../core/assets.js';
+import { ORB_COLORS, ORB_DROP_PROFILE, orbDescription, orbName } from '../data/orbs.mjs';
 import { artIcon } from '../core/classart.js';
 import { gearIcon } from '../core/gearart.js';
 import { heldIcon } from '../gfx/heldart.js';
@@ -46,7 +47,7 @@ export function rollGroundSigil(world = G.world, fallbackDepth = world?.depth ||
   return rollSigil(groundRewardSigilDepth(world, fallbackDepth), bonus);
 }
 
-const ORB_COLOR = { orb_hp: '#ff2a2a', orb_mp: '#3a6aff', orb_rejuv: '#c040ff', orb_fury: '#ffa020' };
+const ORB_COLOR = Object.freeze({ orb_hp: ORB_COLORS.health, orb_mp: ORB_COLORS.mana, orb_rejuv: ORB_COLORS.rejuvenation, orb_fury: ORB_COLORS.fury });
 const EQUIPMENT_FALLBACK_SPRITE = Object.freeze({ weapon: 'sword', offhand: 'shield', head: 'helm', body: 'armor', hands: 'gloves', legs: 'legs', feet: 'boots' });
 function categoryEquipmentIcon(item, size, material) {
   const key = `equipment-category-fallback|${item.slot}|${material}|${size}`;
@@ -84,12 +85,8 @@ function categoryEquipmentIcon(item, size, material) {
   }
   ctx.restore(); iconCache.set(key, canvas); return canvas;
 }
-const ORB_ICON = {
-  orb_hp: ['orb_hp', null], orb_mp: ['orb_mp', null],
-  orb_rejuv: ['orb_hp', { colorize: [282, 0.95] }], orb_fury: ['orb_hp', { colorize: [35, 0.95] }],
-};
 /** Roll an orb reward, with a 5% Rejuvenation and 2% Fury chance by default. */
-export function rollOrbKind(rejuvenationChance = 0.05, furyChance = 0.02, healthChance = 0.5) {
+export function rollOrbKind(rejuvenationChance = ORB_DROP_PROFILE.ordinaryMonster.rejuvenation, furyChance = ORB_DROP_PROFILE.ordinaryMonster.fury, healthChance = 0.5) {
   if (chance(furyChance)) return 'orb_fury';
   if (chance(rejuvenationChance)) return 'orb_rejuv';
   return chance(healthChance) ? 'orb_hp' : 'orb_mp';
@@ -154,10 +151,10 @@ export function rollGroundGem(ilvl, world = G.world) {
 // chance below every other reward; orb chances match the established rare-orb rates.
 export const CLUTTER_DROP_CHANCES = Object.freeze({
   gold: 0.10,
-  orbHp: 0.08,
-  orbMp: 0.08,
-  orbRejuv: 0.05,
-  orbFury: 0.02,
+  orbHp: ORB_DROP_PROFILE.clutter.health,
+  orbMp: ORB_DROP_PROFILE.clutter.mana,
+  orbRejuv: ORB_DROP_PROFILE.clutter.rejuvenation,
+  orbFury: ORB_DROP_PROFILE.clutter.fury,
   gem: 0.01,
 });
 
@@ -246,9 +243,11 @@ export class GroundItem {
     if (this.kind === 'gold') return `${fmtInt(this.amount)} Gold`;
     if (this.kind === 'item') return itemName(this.item);
     if (this.kind === 'potion') return this.item.name;
+    if (ORB_COLOR[this.kind]) return orbName(this.kind, this.rank || 1);
     if (this.kind === 'key') return 'Abyssal Key';
     return null;
   }
+  get description() { return ORB_COLOR[this.kind] ? orbDescription(this.kind, this.rank || 1) : ''; }
   get color() {
     if (this.kind === 'gold') return '#ffd34a';
     if (this.kind === 'key') return KEY_COLOR;
@@ -334,6 +333,7 @@ export class GroundItem {
     if (this.kind === 'item') return itemIcon(this.item);
     if (this.kind === 'key') return keyIcon(48);
     if (this.kind === 'potion') return potionIcon(this.item.color || this.item.kind, 48, this.item.rank || 1);
+    if (ORB_COLOR[this.kind]) return orbIcon(this.kind, this.rank || 1, 48, this.coreColors || null);
     if (this.kind === 'gold') return goldIcon(48, this.amount);
     return null;
   }
@@ -353,9 +353,8 @@ export class GroundItem {
       ctx.globalCompositeOperation = 'lighter';
       ctx.drawImage(glowSprite(c), px - b * 2.2, py - 10 - b * 2.2, b * 4.4, b * 4.4);
       ctx.globalCompositeOperation = 'source-over';
-      const [art, swap] = ORB_ICON[this.kind];
-      const orb = replacementIcon(art, 20, null, 0.88, swap);
-      if (orb) { ctx.drawImage(orb, px - 10, py - 20 - Math.sin(this.t * 4) * 2); ctx.globalAlpha = priorAlpha; return; }
+      const orb = orbIcon(this.kind, this.rank || 1, 24, this.coreColors || null);
+      if (orb) { ctx.drawImage(orb, px - 12, py - 22 - Math.sin(this.t * 4) * 2); ctx.globalAlpha = priorAlpha; return; }
       ctx.fillStyle = c; ctx.beginPath(); ctx.arc(px, py - 10 - Math.sin(this.t * 4) * 2, 4.5, 0, TAU); ctx.fill();
       ctx.fillStyle = '#ffffff'; ctx.fillRect(px - 2, py - 13 - Math.sin(this.t * 4) * 2, 2, 2);
       ctx.globalAlpha = priorAlpha; return;
@@ -470,6 +469,7 @@ export function trinketIcon(item, size = 48) {
 /** Inventory icon canvas for any item. */
 export function itemIcon(item, size = 48) {
   if (!item || typeof item !== 'object') return pixelSprite('sword', {}, 4);
+  if (item.type === 'orb') return orbIcon(item.kind, item.rank || 1, size, item.coreColors || null);
   if (item.type === 'gem' && GEMS[item.gem].sigil) return sigilIcon(item.tier, size);
   if (item.type === 'gem') return gemIcon(item.gem, GEMS[item.gem].color, item.tier, size);
   if (item.type === 'potion') return potionIcon(item.color || item.kind, size, item.rank || 1);
@@ -546,26 +546,27 @@ export function dropLoot(world, m) {
   if (heresyAllows('orb', p.char, world)) {
     // Health orbs: primary recovery in dungeons with natural HP regen removed outside of town.
     if (rank === 'boss') {
-      const nOrbs = randi(2, 4);
+      const nOrbs = randi(...ORB_DROP_PROFILE.boss.health);
       for (let i = 0; i < nOrbs; i++) add('orb_hp', {});
-      add('orb_mp', {});
+      for (let i = 0; i < ORB_DROP_PROFILE.boss.mana; i++) add('orb_mp', {});
     } else if (rank === 'unique') {
       add('orb_hp', {});
-      if (chance(0.75)) add('orb_hp', {});
-      if (chance(0.6)) add('orb_mp', {});
+      if (chance(ORB_DROP_PROFILE.unique.extraHealth)) add('orb_hp', {});
+      if (chance(ORB_DROP_PROFILE.unique.mana)) add('orb_mp', {});
     } else if (rank === 'champion') {
       add('orb_hp', {});
-      if (chance(0.5)) add('orb_hp', {});
-      if (chance(0.4)) add('orb_mp', {});
+      if (chance(ORB_DROP_PROFILE.champion.extraHealth)) add('orb_hp', {});
+      if (chance(ORB_DROP_PROFILE.champion.mana)) add('orb_mp', {});
     } else {
       // Normal monsters: 30% base chance, increased to 50% if hero is wounded (<50% life)
       const lowHpBonus = p.hp < p.maxHp * 0.5 ? 0.20 : 0;
-      if (chance(0.30 + lowHpBonus)) add('orb_hp', {});
-      if (chance(0.12)) add('orb_mp', {});
+      if (chance(ORB_DROP_PROFILE.ordinaryMonster.health + lowHpBonus)) add('orb_hp', {});
+      if (chance(ORB_DROP_PROFILE.ordinaryMonster.mana)) add('orb_mp', {});
     }
-    const rankScale = Math.sqrt(R);
-    if (chance(0.05 * rankScale)) add('orb_rejuv', {});
-    if (chance(0.02 * rankScale)) add('orb_fury', {});
+    const profile = ORB_DROP_PROFILE[rank] || ORB_DROP_PROFILE.ordinaryMonster;
+    const rankScale = profile.rankMultiplier === 'sqrt' ? Math.sqrt(R) : 1;
+    if (chance(profile.rejuvenation * rankScale)) add('orb_rejuv', {});
+    if (chance(profile.fury * rankScale)) add('orb_fury', {});
   }
   // potions
   if (chance(0.035 * R)) add('potion', { item: potionItem(pick(['hp', 'hp', 'mp', 'mp', 'rejuv', 'fury']), potionRankAtDepth(world.depth)) });
@@ -1006,8 +1007,8 @@ export function dropChest(world, chest, depth) {
   }
   if (!goldOnly && !gemsOnly) {
     if (chance(0.5)) add('potion', { item: potionItem(pick(['hp', 'mp', 'rejuv']), potionRankAtDepth(depth)) });
-    if (heresyAllows('orb', G.player?.char, world) && chance(0.75)) add('orb_hp', {});
-    if (heresyAllows('orb', G.player?.char, world) && chance(0.05)) add('orb_rejuv', {});
+    if (heresyAllows('orb', G.player?.char, world) && chance(ORB_DROP_PROFILE.treasureChest.health)) add('orb_hp', {});
+    if (heresyAllows('orb', G.player?.char, world) && chance(ORB_DROP_PROFILE.treasureChest.rejuvenation)) add('orb_rejuv', {});
   }
 }
 
@@ -1033,6 +1034,7 @@ function labelSprite(text, color, font) {
 // under the mouse and take a click on the item, like Settings > Hide dropped item names (Show every item name: no limit).
 const labelRank = (l) => {
   if (l.kind === 'key') return 9;
+  if (ORB_COLOR[l.kind]) return 2 + Math.ceil((Number(l.rank) || 1) / 4);
   if (l.kind !== 'item') return 0; // gold, potions
   const it = l.item;
   if (it.type === 'gem') return labelFilterPasses(it) ? 3 : -1;
@@ -1058,7 +1060,7 @@ export function drawLootLabels(ctx, world, mouse) {
     : world.loot;
   for (const l of candidates) {
     if (l._lootRemoved) continue;
-    if (l.kind !== 'item' && l.kind !== 'potion' && l.kind !== 'key' && !(l.kind === 'gold' && l.amount > 0)) continue;
+    if (l.kind !== 'item' && l.kind !== 'potion' && l.kind !== 'key' && !ORB_COLOR[l.kind] && !(l.kind === 'gold' && l.amount > 0)) continue;
     const dx = p ? p.x - l.x : 0, dy = p ? p.y - l.y : 0, d2 = dx * dx + dy * dy;
     if (d2 > 196) continue;
     if (l.kind === 'potion') {
