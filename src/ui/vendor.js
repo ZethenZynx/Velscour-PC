@@ -11,7 +11,7 @@ import { noteFind } from '../game/reliquary.js';
 import { recordLegacyEvent } from '../game/legacy.mjs';
 import {
   rollItem, rollGem, rollEquipmentTier, makeGem, itemValue, itemVendorSellPrice, itemName, itemColor, upgradeCost, socketCost, enchantCost, unsocketCost, canAddEquipmentSocket, socketCapacityOf,
-  rerollEnchanterStat, addAffix, EQUIPMENT_TIERS, equipmentTierAtIlvl, equipmentTierAtDepth, POTION_PRICE, POTION_INFO, GEMS, gemName, SLOT_NAMES, WEAPONS, MAX_GEM_TIER, gemFuseCost, gemRefineCost, slotFor, gemMaxTier, sigilFuseCost, equipmentTierOf,
+  rerollEnchanterStat, addAffix, EQUIPMENT_TIERS, equipmentTierAtIlvl, equipmentTierAtDepth, POTION_PRICE, potionDescription, potionName, potionRankForCharacter, potionRankPrice, GEMS, gemName, SLOT_NAMES, WEAPONS, MAX_GEM_TIER, gemFuseCost, gemRefineCost, slotFor, gemMaxTier, sigilFuseCost, equipmentTierOf,
 } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { potionIcon } from '../core/assets.js';
@@ -19,7 +19,7 @@ import { VENDORS } from '../world/town.js';
 import { depthLevel } from '../data/depth.js';
 import { sheetItem, bannerKitItem, BANNER_KIT_PRICE, goldLvl } from '../data/items.js';
 import { SHEET_PRICE } from '../data/tabs.js';
-import { potionCapacity, potionPurchaseQuote, setPotionCounts } from '../game/potionpurchase.js';
+import { changePotionCount, potionCapacity, potionPurchaseQuote, potionStockSummary } from '../game/potionpurchase.js';
 import { keepUpgrade } from '../game/keep.js';
 import { equipmentProfile } from '../data/equipment-progression.js';
 import { buybackQuote, completeBuyback, recordBuybackSale } from '../game/vendor-buyback.mjs';
@@ -388,14 +388,15 @@ export const Vendor = {
 
   potionBox(body) {
     const c = G.char;
+    const rank = potionRankForCharacter(c);
     for (const k of ['hp', 'mp', 'rejuv', 'fury']) {
       const row = el('div', 'service-box alchemist-potion-row');
-      const ic = potionIcon({ hp: 'red', mp: 'blue', rejuv: 'purple', fury: 'orange' }[k], 40);
+      const ic = potionIcon({ hp: 'red', mp: 'blue', rejuv: 'purple', fury: 'orange' }[k], 40, rank);
       row.appendChild(ic);
       const held = Math.max(0, Number(c.potions[k]) || 0);
       const capacity = potionCapacity(c, k);
-      row.appendChild(el('div', 'alchemist-potion-description', `<b>${{ hp: 'Healing Potion', mp: 'Mana Potion', rejuv: 'Rejuvenation Potion', fury: 'Elixir of Fury' }[k]}</b> <span class="dim">(you have ${held})</span><div class="dim" style="font-size:12px">${POTION_INFO[k]}</div>`));
-      const price = buyPrice(Math.round(POTION_PRICE[k] * (1 + c.level * 0.08)));
+      row.appendChild(el('div', 'alchemist-potion-description', `<b>${potionName(k, rank)}</b> <span class="dim" title="${potionStockSummary(c, k)}">(you have ${held})</span><div class="dim" style="font-size:12px">${potionDescription(k, rank)}</div>`));
+      const price = buyPrice(Math.round(potionRankPrice(POTION_PRICE[k], rank) * (1 + c.level * 0.08)));
       const actions = el('div', 'alchemist-buy-actions');
       for (const n of [1, 5, 'max']) {
         const quote = potionPurchaseQuote(held, c.gold, price, n, capacity);
@@ -417,8 +418,9 @@ export const Vendor = {
   buyPotions(kind, requested) {
     const c = G.char;
     if (!c?.potions || !Object.hasOwn(c.potions, kind)) return false;
+    const rank = potionRankForCharacter(c);
     const held = Math.max(0, Number(c.potions[kind]) || 0);
-    const unitPrice = buyPrice(Math.round(POTION_PRICE[kind] * (1 + c.level * 0.08)));
+    const unitPrice = buyPrice(Math.round(potionRankPrice(POTION_PRICE[kind], rank) * (1 + c.level * 0.08)));
     const quote = potionPurchaseQuote(held, c.gold, unitPrice, requested, potionCapacity(c, kind));
     if (!quote.canBuy) {
       UI.log(quote.quantity > quote.remaining ? 'Your potion belt cannot hold that many.' : 'Not enough gold or carrying capacity.', '#ff8080');
@@ -428,7 +430,7 @@ export const Vendor = {
     // Recheck the whole purchase against current state before changing either value;
     // Buy Max is never silently reduced to a quantity the character can afford.
     c.gold -= quote.total;
-    setPotionCounts(c, { [kind]: held + quote.quantity });
+    changePotionCount(c, kind, quote.quantity, rank);
     sfx('potion');
     changed();
     return true;

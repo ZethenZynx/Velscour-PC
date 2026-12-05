@@ -9,7 +9,7 @@ import { floatText, addEffect, Column, Ring, Sigil, SigilFlames, SkyBolts, spark
 import { Creature } from './creature.js';
 import { CLASSES, DMG_TUNE, DMG_TUNE_AT } from '../data/classes.js';
 import { SKILLS, CLASS_SKILLS, effLevel, skillBaseDamage, manaCost, rageCost, whirlwindRageCost, cooldown, useTime, weaponCoef, skillRange } from '../data/skills.js';
-import { SLOTS, RING_SLOTS, itemStats, itemDmg, itemArmor, GEMS, shownEquip, DUAL_WIELD, POTION_INFO, equipmentTierOf } from '../data/items.js';
+import { SLOTS, RING_SLOTS, itemStats, itemDmg, itemArmor, GEMS, shownEquip, DUAL_WIELD, potionDescription, potionEffects, equipmentTierOf } from '../data/items.js';
 import { augHits, augmentable } from '../data/rings.js';
 import { allocateMultiplicity, colossusDamagePercent, colossusSizePercent, isEchoCompatible } from '../data/skill-capabilities.mjs';
 import { depthLevel, fortitude, logCurve, MAX_LEVEL } from '../data/depth.js';
@@ -31,7 +31,7 @@ import { MAX_TEMPORARY_BUFF_SECONDS, normalizeTemporaryBuff } from './buffdurati
 import { bardCompose, bardUpdate, harmonyMul } from './bard.js';
 import { ASTRONOMER, astroAfterCast, astroUpdate } from './astronomer.js';
 import { sigCast, sigHit, sigUpdate } from './signature.js';
-import { changePotionCount, invalidatePotionAvailability, potionCapacity } from './potionpurchase.js';
+import { changePotionCount, consumePotion, invalidatePotionAvailability, potionCapacity } from './potionpurchase.js';
 import { bladeOnBack } from './sigs/deathknight.js';
 import { rogueHit, rogueUpdate } from './rogue.js';
 import { ninjaHit, ninjaUpdate } from './ninja.js';
@@ -581,17 +581,19 @@ export class Player extends Creature {
   }
   // ------------------------------------------------------------------ items & potions
   /** Shared potion/orb effect: restores 35% of each maximum resource. */
-  applyRejuvenation() {
+  applyRejuvenation(rank = 1) {
     const hpBefore = this.hp, manaBefore = this.mana;
-    this.heal(this.maxHp * 0.35);
-    this.mana = Math.min(this.maxMana, this.mana + this.maxMana * 0.35);
+    const effects = potionEffects('rejuv', rank);
+    this.heal(this.maxHp * effects.life);
+    this.mana = Math.min(this.maxMana, this.mana + this.maxMana * effects.mana);
     return { hp: Math.round(this.hp - hpBefore), mana: Math.round(this.mana - manaBefore) };
   }
 
   /** Shared potion/orb effect: a 15-second haste and critical-hit blessing. */
-  applyFury() {
+  applyFury(rank = 1) {
     // Crit is stored in quarter-percent units; 40 adds 10 percentage points before the 75% cap.
-    this.addBuff({ id: 'fury', name: 'Elixir of Fury', description: POTION_INFO.fury, iconItem: { type: 'potion', kind: 'fury' }, el: 'fire', stats: { as: 30, speed: 30, cdr: 30, crit: 40 }, t: 15, max: 15 });
+    const effects = potionEffects('fury', rank);
+    this.addBuff({ id: 'fury', name: 'Elixir of Fury', description: potionDescription('fury', rank), iconItem: { type: 'potion', kind: 'fury', rank }, el: 'fire', stats: { as: 30, speed: 30, cdr: 30, crit: 40 }, t: effects.duration, max: effects.duration });
     burst(this.x, this.y, 20, 'fire', 20, 3);
   }
 
@@ -641,7 +643,7 @@ export class Player extends Creature {
       }
       case 'potion':
         if ((c.potions[g.item.kind] || 0) >= potionCapacity(c, g.item.kind)) { if (g.t > 0.6 && !g.warned) { g.warned = true; floatText(this.x, this.y, 50, 'Potion belt full', '#ccc', 11); G.ui?.event?.({ category: 'loot.inventoryFull', text: 'Potion belt full.', color: '#ff7777', meta: { important: true } }); } return false; }
-        changePotionCount(c, g.item.kind, 1); sfx('pickup');
+        changePotionCount(c, g.item.kind, 1, g.item.rank || 1); sfx('pickup');
         G.ui?.event?.({ category: 'loot.consumable', text: `Picked up ${g.item.name || g.item.kind}.` });
         G.ui && G.ui.refresh();
         return true;
@@ -675,16 +677,17 @@ export class Player extends Creature {
     if (this.dead || this.potionCd > 0) return;
     if (!heresyAllows('potion', c)) { floatText(this.x, this.y, 50, 'The Heresy forbids it', '#ff8060', 11); sfx('error'); return; } // Dry Throat
     if (!c.potions[kind]) { floatText(this.x, this.y, 50, 'No potions', '#ccc', 11); sfx('error'); return; }
-    changePotionCount(c, kind, -1);
-    recordLegacyEvent('potionUse',{potionId:kind});
+    const rank = consumePotion(c, kind);
+    if (!rank) return;
+    recordLegacyEvent('potionUse',{potionId:kind, rank});
     keepPotion();
     this.potionCd = 0.9;
     sfx('potion', 1, 1, { category: 'playerBuff', source: 'Player potion use', sourceActive: false });
     switch (kind) {
-      case 'hp': { const t = 2 * (1 + (this.st.markPotionDuration || 0) / 100); this.potionRegen.push({ id: ++this.potionRegenSequence, kind: 'hp', hp: this.maxHp * 0.45 / t, mp: 0, t, max: t }); break; }
-      case 'mp': { const t = 2 * (1 + (this.st.markPotionDuration || 0) / 100); this.potionRegen.push({ id: ++this.potionRegenSequence, kind: 'mp', hp: 0, mp: this.maxMana * 0.5 / t, t, max: t }); break; }
-      case 'rejuv': this.applyRejuvenation(); break;
-      case 'fury': this.applyFury(); break;
+      case 'hp': { const effect = potionEffects('hp', rank); const t = effect.duration * (1 + (this.st.markPotionDuration || 0) / 100); this.potionRegen.push({ id: ++this.potionRegenSequence, kind: 'hp', hp: this.maxHp * effect.life / t, mp: 0, t, max: t }); break; }
+      case 'mp': { const effect = potionEffects('mp', rank); const t = effect.duration * (1 + (this.st.markPotionDuration || 0) / 100); this.potionRegen.push({ id: ++this.potionRegenSequence, kind: 'mp', hp: 0, mp: this.maxMana * effect.mana / t, t, max: t }); break; }
+      case 'rejuv': this.applyRejuvenation(rank); break;
+      case 'fury': this.applyFury(rank); break;
     }
     const col = { hp: '#ff3030', mp: '#4060ff', rejuv: '#c040ff', fury: '#ffa020' }[kind];
     sparkle(this.x, this.y, 20, col, 12, 0.4);

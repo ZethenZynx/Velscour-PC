@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-04",
+    "title": "Expand potions to 20 progression ranks",
+    "summary": "Health, mana, rejuvenation, and fury potions now scale through Rank XX, unlocking every 25 depths. Existing stocks migrate without loss, rank-aware potions flow through drops and merchants, and matching transparent artwork loads on demand."
+  },
+  {
+    "date": "2026-12-04",
     "title": "Fix multi-second freezes in Castle levels",
     "summary": "Castle palette swaps no longer force GPU-backed canvas readbacks: Heavenly enemy sprites use readback-friendly canvases, and Castle grit and ground palettes avoid per-tile pixel sampling. Floor warm-up is incremental, and wall-clock diagnostics persist long frame gaps with Castle loading-stage context."
   },

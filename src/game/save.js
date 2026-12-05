@@ -2,7 +2,7 @@
 import { CLASSES } from '../data/classes.js';
 import { chooseDungeonAffix, normalizeDungeonAffixIds } from '../data/dungeonaffixes.js';
 import { MAX_LEVEL, MAX_DEPTH, FINAL_DEPTH, weaponRef } from '../data/depth.js';
-import { rollItem, makeGem, WEAPONS, OFFHANDS, ARMORS, MATERIALS, EQUIPMENT_TIERS, SLOTS, EQUIPMENT_TIER_5, TRINKET_ART_THEME, equipmentTierOf, AFFIX_BY_STAT, affixValue, powerLevel, baseArmorAt, tierOf, itemReqStat, charEffectiveStat, armsReason, augTarget, affixScale, flatDmgValue, FLAT_DMG_K, LINE_MULT, PERK_MULT, rollLegendaryPower, LEGENDARY, GEMS } from '../data/items.js';
+import { rollItem, makeGem, WEAPONS, OFFHANDS, ARMORS, MATERIALS, EQUIPMENT_TIERS, SLOTS, EQUIPMENT_TIER_5, TRINKET_ART_THEME, equipmentTierOf, AFFIX_BY_STAT, affixValue, powerLevel, baseArmorAt, tierOf, itemReqStat, charEffectiveStat, armsReason, augTarget, affixScale, flatDmgValue, FLAT_DMG_K, LINE_MULT, PERK_MULT, rollLegendaryPower, LEGENDARY, GEMS, potionName } from '../data/items.js';
 import { SCOPE_MUL, augPower, augmentSkillEligible, AUGMENTS, rollAugments } from '../data/rings.js';
 import { EQUIPMENT_PROGRESSION_VERSION, PREVIOUS_POWER_BONUS, equipmentProfile, equipmentSocketCapacity } from '../data/equipment-progression.js';
 import { glyphOf, COVENANT_BY_ID } from '../data/relics.js';
@@ -1789,6 +1789,10 @@ export function migrate(c) {
   fixGemBag(c);
   fixStash(c);
   fixJewelBox(c);
+  for (const item of [...Object.values(c.equip || {}), ...(c.bag || []), ...(c.stash || [])]) if (item?.type === 'potion') {
+    item.rank = Math.max(1, Math.min(20, Math.floor(Number(item.rank) || 1)));
+    item.name = potionName(item.kind, item.rank);
+  }
   const socketMigration = migrateEquipmentSocketCapacity(c);
   if (socketMigration) {
     const prior = c.equipmentMigrationSummary || equipmentMigrationSummary();

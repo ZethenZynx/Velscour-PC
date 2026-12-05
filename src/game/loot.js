@@ -6,7 +6,7 @@ import { sfx } from '../core/audio.js';
 import { spawn, glowSprite, floatText, addLight, elem } from '../gfx/vfx.js';
 import { replacementIcon } from '../core/replacementart.js';
 import { pixelSprite, gemIcon, goldIcon, ringIcon, hasPixelSprite } from '../gfx/pixelart.js';
-import { rollItem, rollGem, itemName, itemColor, goldPile, goldScale, MATERIALS, GEMS, potionItem, EQUIPMENT_TIERS, EQUIPMENT_TIER_COLORS, equipmentTierOf, equipmentTierAtDepth, equipmentTierAtIlvl, equipmentTierUnlock, tierOf } from '../data/items.js';
+import { rollItem, rollGem, itemName, itemColor, goldPile, goldScale, MATERIALS, GEMS, potionItem, potionRankAtDepth, EQUIPMENT_TIERS, EQUIPMENT_TIER_COLORS, equipmentTierOf, equipmentTierAtDepth, equipmentTierAtIlvl, equipmentTierUnlock, tierOf } from '../data/items.js';
 import { potionIcon } from '../core/assets.js';
 import { artIcon } from '../core/classart.js';
 import { gearIcon } from '../core/gearart.js';
@@ -333,7 +333,7 @@ export class GroundItem {
   icon() {
     if (this.kind === 'item') return itemIcon(this.item);
     if (this.kind === 'key') return keyIcon(48);
-    if (this.kind === 'potion') return this._ic || (this._ic = potionIcon(this.item.color, 48)); // (kept per drop: it built a canvas a frame)
+    if (this.kind === 'potion') return potionIcon(this.item.color || this.item.kind, 48, this.item.rank || 1);
     if (this.kind === 'gold') return goldIcon(48, this.amount);
     return null;
   }
@@ -472,7 +472,7 @@ export function itemIcon(item, size = 48) {
   if (!item || typeof item !== 'object') return pixelSprite('sword', {}, 4);
   if (item.type === 'gem' && GEMS[item.gem].sigil) return sigilIcon(item.tier, size);
   if (item.type === 'gem') return gemIcon(item.gem, GEMS[item.gem].color, item.tier, size);
-  if (item.type === 'potion') return potionIcon(item.color || item.kind, size);
+  if (item.type === 'potion') return potionIcon(item.color || item.kind, size, item.rank || 1);
   if (item.type === 'sheet') return sheetIcon(item, size);
   if (item.type === 'banner_kit') return bannerKitIcon(size);
   const equipmentTier = equipmentTierOf(item);
@@ -568,7 +568,7 @@ export function dropLoot(world, m) {
     if (chance(0.02 * rankScale)) add('orb_fury', {});
   }
   // potions
-  if (chance(0.035 * R)) add('potion', { item: potionItem(pick(['hp', 'hp', 'mp', 'mp', 'rejuv', 'fury'])) });
+  if (chance(0.035 * R)) add('potion', { item: potionItem(pick(['hp', 'hp', 'mp', 'mp', 'rejuv', 'fury']), potionRankAtDepth(world.depth)) });
   // gear
   // Loot quantity adds extra generated rewards once; it must not also inflate the
   // underlying chance that a normal monster drops its first item.
@@ -1005,7 +1005,7 @@ export function dropChest(world, chest, depth) {
     if (guaranteedGems === 0 && chance(gemChance)) for (let i = 0, count = greedCount(1); i < count; i++) add('item', { item: rollGroundGem(depthLevel(depth) + 4, world) });
   }
   if (!goldOnly && !gemsOnly) {
-    if (chance(0.5)) add('potion', { item: potionItem(pick(['hp', 'mp', 'rejuv'])) });
+    if (chance(0.5)) add('potion', { item: potionItem(pick(['hp', 'mp', 'rejuv']), potionRankAtDepth(depth)) });
     if (heresyAllows('orb', G.player?.char, world) && chance(0.75)) add('orb_hp', {});
     if (heresyAllows('orb', G.player?.char, world) && chance(0.05)) add('orb_rejuv', {});
   }

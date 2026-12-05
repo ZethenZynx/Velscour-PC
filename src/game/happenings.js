@@ -16,7 +16,7 @@ import { hit, aoe } from './combat.js';
 import { makeMonster, makeElite, monsterBase } from './monster.js';
 import { ambush } from './mayhem.js';
 import { GroundItem, dropChest, groundRewardDepth, rollGroundItem, rollGroundGem, rollGroundSigil, rollOrbKind } from './loot.js';
-import { rollItem, rollGem, potionItem, itemName, itemColor, equipmentTierAtIlvl, equipmentTierAtDepth, goldScale } from '../data/items.js';
+import { rollItem, rollGem, potionItem, potionRankAtDepth, itemName, itemColor, equipmentTierAtIlvl, equipmentTierAtDepth, goldScale } from '../data/items.js';
 import { depthLevel, FINAL_DEPTH } from '../data/depth.js';
 import { addToBag } from './player.js';
 import { UI } from '../ui/ui.js';
@@ -470,7 +470,7 @@ function grantImpReward(world, m, variant, options = {}) {
       impDropGear(world, m, lvl, 4, { mf: 2.2, bonus: 1.1 }, qty); break;
     case 'jewel': impDropGems(world, m, lvl, randi(4, 6), qty, 8); break;
     case 'alchemist':
-      for (let i = 0; i < impQuantity(randi(2, 3), qty); i++) impDrop(world, m, 'potion', { item: potionItem(pick(['hp', 'mp', 'rejuv', 'fury'])) });
+      for (let i = 0; i < impQuantity(randi(2, 3), qty); i++) impDrop(world, m, 'potion', { item: potionItem(pick(['hp', 'mp', 'rejuv', 'fury']), potionRankAtDepth(world.depth)) });
       impBlessing('alchemist', 'Alchemical Renewal', variant.color, { regen: 18 }, 45); break;
     case 'vitality':
       for (let i = 0; i < impQuantity(randi(7, 10), qty); i++) impDrop(world, m, 'orb_hp');
@@ -812,7 +812,7 @@ function challengeTick(world, dt) {
     addEffect(new Column(p.x, p.y, '#ffd040', 0.9, 30, 360));
     for (let i = 0; i < 3; i++) world.addLoot(new GroundItem(p.x, p.y, 'item', { item: rollGroundItem(lvl + 2, { world, mf: p.st.magicFind, bonus: 1 }) }));
     for (let i = 0; i < 6; i++) world.addLoot(new GroundItem(p.x, p.y, 'gold', { amount: Math.round((20 + lvl * 5) * goldScale(lvl) * rand(0.7, 1.3)) }));
-    world.addLoot(new GroundItem(p.x, p.y, 'potion', { item: potionItem(pick(['rejuv', 'fury'])) }));
+    world.addLoot(new GroundItem(p.x, p.y, 'potion', { item: potionItem(pick(['rejuv', 'fury']), potionRankAtDepth(world.depth)) }));
     sfx('gate');
   } else if (C.left <= 0) {
     world.happen.ch = null;
@@ -841,7 +841,7 @@ export function onKill(m) {
     addEffect(new Ring(p.x, p.y, 0.2, 3 + H.streak / 25, 0.5, '#ffb040', 5));
     sfx(H.streak >= 50 ? 'roar' : 'levelup', 0.45);
     p.gainXp(Math.round((m.xp || 0) * s[0] * 0.25));
-    if (H.streak >= 35) w.addLoot(new GroundItem(p.x, p.y, 'potion', { item: potionItem(pick(['hp', 'rejuv'])) }));
+    if (H.streak >= 35) w.addLoot(new GroundItem(p.x, p.y, 'potion', { item: potionItem(pick(['hp', 'rejuv']), potionRankAtDepth(w.depth)) }));
     if (H.streak > (H.best || 0)) H.best = H.streak;
     if (G.char && H.streak > (G.char.bestStreak || 0)) G.char.bestStreak = H.streak;
   }

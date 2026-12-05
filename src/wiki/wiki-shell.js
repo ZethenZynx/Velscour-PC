@@ -65,6 +65,7 @@ export async function ensureOmniIndex() {
       bestiaryMod,
       relicsMod,
       itemsMod,
+      potionsMod,
       biomesMod,
       depthMod,
       heresiesMod,
@@ -82,6 +83,7 @@ export async function ensureOmniIndex() {
       import('../data/bestiary.js'),
       import('../data/relics.js'),
       import('../data/items.js'),
+      import('../data/potions.mjs'),
       import('../data/biomes.js'),
       import('../data/depth.js'),
       import('../data/heresies.js'),
@@ -214,8 +216,11 @@ export async function ensureOmniIndex() {
       const title = affix.pre || affix.t || affix.s;
       entries.push({ cat: 'Equipment', badge: 'Gear Affix', title, sub: affix.t || '', keywords: `${title} ${affix.t || ''} ${affix.s || ''} equipment gear affix`.toLowerCase(), href: `gear.html?tab=affixes&q=${encodeURIComponent(title)}` });
     }
-    for (const [id, description] of Object.entries(itemsMod.POTION_INFO || {})) {
-      entries.push({ cat: 'Equipment', badge: 'Consumable', title: `${id[0].toUpperCase()}${id.slice(1)} Potion`, sub: String(description), keywords: `${id} potion consumable ${description}`.toLowerCase(), href: `gear.html?tab=arsenal&q=${encodeURIComponent(id)}` });
+    for (const kind of potionsMod.POTION_KINDS) for (let rank = 1; rank <= potionsMod.POTION_RANK_MAX; rank++) {
+      const title = potionsMod.potionName(kind, rank), description = potionsMod.potionDescription(kind, rank);
+      const unlockDepth = 1 + (rank - 1) * 25;
+      const sub = `${description} Rank ${rank} unlocks at Depth ${unlockDepth}.`;
+      entries.push({ cat: 'Equipment', badge: 'Consumable', title, sub, keywords: `${kind} potion rank ${rank} consumable ${sub}`.toLowerCase(), href: `gear.html?tab=arsenal&q=${encodeURIComponent(title)}` });
     }
     for (const material of itemsMod.MATERIALS || []) {
       entries.push({ cat: 'Equipment', badge: 'Material', title: material.name, sub: 'Crafting material', keywords: `${material.name} crafting material`.toLowerCase(), href: `gear.html?tab=arsenal&q=${encodeURIComponent(material.name)}` });

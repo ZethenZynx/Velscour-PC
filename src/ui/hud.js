@@ -4,12 +4,13 @@ import { G } from '../state.js';
 import { el, fmt, fmtInt, fmtDmg, escapeHtml, clamp, drawFiltered } from '../core/util.js';
 import { shownDmg, heroDmgLevel } from '../data/depth.js';
 import { sfx } from '../core/audio.js';
-import { A, classSprite, potionIcon } from '../core/assets.js';
+import { A, classSprite, potionIcon, potionArtworkRevision } from '../core/assets.js';
 import { UI, $, droppable } from './ui.js';
 import { skillIconURL, buffIconURL, smiteIcon, madnessIcon, ultimateIcon } from './icons.js';
 import { CLASSES } from '../data/classes.js';
 import { applyManaTexture } from './mana-pool-texture.mjs';
-import { POTION_INFO } from '../data/items.js';
+import { potionDescription, potionName } from '../data/items.js';
+import { highestPotionRank } from '../game/potionpurchase.js';
 import { SKILLS, effLevel, manaCost, rageCost, whirlwindRageCost, cooldown, CLASS_SKILLS } from '../data/skills.js';
 import { xpToNext } from '../game/player.js';
 import { drawMinimap } from '../game/render.js';
@@ -613,7 +614,9 @@ export const HUD = {
     if (!c) return;
     for (const s of this.slots) {
       if (typeof s.map === 'string') {
-        if (s.last.icon !== s.map) { s.icon.src = potionIcon({ hp: 'red', mp: 'blue', rejuv: 'purple', fury: 'orange' }[s.map], 64).toDataURL(); s.icon.style.display = 'block'; s.last.icon = s.map; }
+        const rank = highestPotionRank(c, s.map);
+        const iconKey = `${s.map}|${rank}|${potionArtworkRevision()}`;
+        if (s.last.icon !== iconKey) { s.icon.src = potionIcon({ hp: 'red', mp: 'blue', rejuv: 'purple', fury: 'orange' }[s.map], 64, rank).toDataURL(); s.icon.style.display = 'block'; s.last.icon = iconKey; }
         s.icon.style.opacity = $('#hud').classList.contains('compact-mobile') ? '1' : '0';
         continue;
       }
@@ -1281,7 +1284,10 @@ export const HUD = {
 };
 
 function slotTip(map) {
-  if (typeof map === 'string') return `<b>${{ hp: 'Healing Potion', mp: 'Mana Potion', rejuv: 'Rejuvenation Potion', fury: 'Elixir of Fury' }[map]}</b><div class="dim">Key ${{ hp: 'Z', mp: 'X', rejuv: 'R', fury: 'V' }[map]} · Buy more from the Alchemist</div>${map === 'fury' ? `<div class="dim">${POTION_INFO.fury}</div>` : ''}`;
+  if (typeof map === 'string') {
+    const rank = highestPotionRank(G.char, map);
+    return `<b>${potionName(map, rank)}</b><div class="dim">Key ${{ hp: 'Z', mp: 'X', rejuv: 'R', fury: 'V' }[map]} · ${potionDescription(map, rank)}</div>`;
+  }
   const id = G.char.bar[map];
   if (!id) return `<b>Empty slot [${SLOT_LABELS[map]}]</b><div class="dim">Click to choose a skill, or drag one here from Mastery (K).</div>`;
   const sk = SKILLS[id];

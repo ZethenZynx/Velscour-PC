@@ -33,6 +33,7 @@ import { Reliquary } from './reliquary.js';
 import { keepSocket, keepUpgrade } from '../game/keep.js';
 import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_CATEGORIES, inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement } from '../game/equipment-recommendations.js';
 import { recordLegacyEvent, recordLegacyEquipmentState } from '../game/legacy.mjs';
+import { potionStockSummary } from '../game/potionpurchase.js';
 
 export const DOLL = { shoulders:[1,1], head:[2,1], necklace:[4,1], weapon:[1,2], body:[2,2], offhand:[3,2], ring1:[4,2], bracers:[1,3], belt:[2,3], cloak:[3,3], ring2:[4,3], hands:[1,4], legs:[2,4], trinket1:[3,4], ring3:[4,4], feet:[2,5], trinket2:[3,5], ring4:[4,5] };
 let activeEquipmentRecommendations = new Map();
@@ -1307,7 +1308,7 @@ export function renderInventory(body, panel) {
   if (gemBagBuyBtn) mid.appendChild(gemBagBuyBtn);
 
   const info = el('div', 'row inv-bag-actions');
-  info.innerHTML = `<span class="gold-text">◉ ${fmtInt(c.gold)} gold</span><span class="dim">· Potions: <span style="color:#ff6060">${c.potions.hp}</span> / <span style="color:#6a8aff">${c.potions.mp}</span> / <span style="color:#c060ff">${c.potions.rejuv}</span> / <span style="color:#ffa020">${c.potions.fury}</span></span>`;
+  info.innerHTML = `<span class="gold-text">◉ ${fmtInt(c.gold)} gold</span><span class="dim">· Potions: <span style="color:#ff6060" title="${potionStockSummary(c, 'hp')}">${c.potions.hp}</span> / <span style="color:#6a8aff" title="${potionStockSummary(c, 'mp')}">${c.potions.mp}</span> / <span style="color:#c060ff" title="${potionStockSummary(c, 'rejuv')}">${c.potions.rejuv}</span> / <span style="color:#ffa020" title="${potionStockSummary(c, 'fury')}">${c.potions.fury}</span></span>`;
   mid.appendChild(info);
   wrap.appendChild(mid);
   body.appendChild(wrap);

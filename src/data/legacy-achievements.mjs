@@ -5,7 +5,8 @@ import { ARCH } from './enemies.js';
 import { BIOMES, CASTLE_VELSCOUR_ENDGAME_BIOMES, CASTLE_KEEP_ENDGAME_BIOMES } from './biomes.js';
 import { AWARD_REGISTRY, AWARD_FAMILIES } from './endgame-awards.js';
 import { TREASURE_IMPS } from './treasureimps.js';
-import { EQUIPMENT_TIERS, POTION_INFO } from './items.js';
+import { EQUIPMENT_TIERS } from './items.js';
+import { POTION_KINDS, POTION_TITLES } from './potions.mjs';
 import { DUNGEON_AFFIXES } from './dungeonaffixes.js';
 import { HERESIES } from './heresies.js';
 import { DUNGEON_EVENTS } from './dungeon-events.js';
@@ -172,7 +173,14 @@ for (const [target,points] of milestones([1,10,50,100,500],[10,25,50,100,250])) 
 
 for (const [target,points] of milestones([1000,10000,100000,1000000,10000000,100000000,1000000000],[5,10,25,50,100,100,250])) add(`economy.gold-earned.${target}`,'economy',`A Weight of Coin: ${target.toLocaleString()}`,`Earn ${target.toLocaleString()} gold from legitimate sources over time.`,points,'economy.goldEarned',target,{icon:'assets/ui/endgame-awards/fortune/01.webp'});
 for (const [target,points] of milestones([1,10,100,1000,10000],[5,10,25,50,100])) add(`survival.deaths.${target}`,'survival',`Still Standing: ${target} Death${target===1?'':'s'}`,`Record ${target} character death${target===1?'':'s'}.`,points,'survival.deaths',target,{icon:'assets/ui/menu_velscour.webp'});
-for (const [type,info] of Object.entries(POTION_INFO||{})) if (info?.name) add(`survival.potion.${type}`,'survival',`The Draught: ${info.name}`,`Successfully consume ${info.name} at least once.`,10,`survival.potion.${type}`,1,{potionId:type,icon:'assets/ui/potion_red.png'});
+for (const type of POTION_KINDS) {
+  const title = POTION_TITLES[type];
+  const iconColor = { hp: 'red', mp: 'blue', rejuv: 'purple', fury: 'orange' }[type];
+  add(`survival.potion.${type}`, 'survival', `The Draught: ${title}`, `Successfully consume ${title} at least once.`, 10, `survival.potion.${type}`, 1, { potionId: type, icon: `assets/ui/potion_${iconColor}.png` });
+  for (const [rank, points] of [[5, 5], [10, 10], [15, 25], [20, 50]]) {
+    add(`survival.potion.rank.${type}.${rank}`, 'survival', `Master of the ${title}: Rank ${rank}`, `Consume a Rank ${rank} ${title}.`, points, `survival.potion.bestRank.${type}`, rank, { potionId: type, potionRank: rank, icon: `assets/ui/potion_${iconColor}.png` });
+  }
+}
 
 // Actual reusable world-object effects and active dungeon modifiers.
 for (const [id,name] of [['might','Shrine of Might'],['fortitude','Shrine of Fortitude'],['swiftness','Shrine of Swiftness'],['sorcery','Shrine of Sorcery'],['fortune','Shrine of Fortune'],['precision','Shrine of Precision'],['phoenix','Shrine of the Phoenix'],['echoes','Shrine of Echoes'],['colossus','Shrine of the Colossus'],['elements','Shrine of the Elements']]) add(`shrine.${id}`,'shrines',name,`Activate ${name} through its normal interaction.`,10,`shrines.${id}`,1,{shrineId:id,icon:'assets/ui/endgame-awards/beasts/01.webp'});

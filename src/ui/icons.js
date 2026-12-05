@@ -3,7 +3,7 @@ import { makeCanvas, TAU, shade, rgba } from '../core/util.js';
 import { elem, glowSprite } from '../gfx/vfx.js';
 import { drawShape } from '../gfx/shapes.js';
 import { pixelSprite } from '../gfx/pixelart.js';
-import { classSprite } from '../core/assets.js';
+import { classSprite, onPotionArtworkLoad } from '../core/assets.js';
 import { artIcon } from '../core/classart.js';
 import { itemLook } from '../core/gearart.js';
 import { heldIconKey } from '../gfx/heldart.js';
@@ -415,6 +415,9 @@ export function talentIconURL(node) {
 }
 
 const itemUrlCache = new Map();
+onPotionArtworkLoad((kind) => {
+  for (const key of itemUrlCache.keys()) if (key.startsWith(`p|${kind}|`)) itemUrlCache.delete(key);
+});
 export function itemIconURL(item) {
   const resolvedArtId = item.type === 'gear' ? (resolveEquipmentArtworkId(item) || item.artId) : null;
   const registeredEquipmentArtwork = resolvedArtId ? equipmentArtworkRecord(resolvedArtId) : null;
@@ -422,7 +425,7 @@ export function itemIconURL(item) {
   const art = item.art && artIcon(item, 48); // catalog art (null until the class pack has loaded)
   const look = !art && itemLook(item); // gear art of body armor and helmets
   const held = !art && !look && item.type === 'gear' && heldIconKey(item); // the held weapon designs (once their set has loaded)
-  const key = item.type === 'gem' ? `g|${item.gem}|${item.tier}` : item.type === 'potion' ? `p|${item.kind}` : item.type === 'sheet' ? `s|${item.inked ? 1 : 0}|${item.text && item.text.trim() ? 1 : 0}` : item.type === 'banner_kit' ? 'banner_kit' : art ? `a|${item.artCls}|${item.art}` : look ? `l|${item.slot}|${look[0]}|${look[1]}` : held || `${item.icon}|${item.tier}|${equipmentTierOf(item)}|${item.base}|${item.artId || ''}`;
+  const key = item.type === 'gem' ? `g|${item.gem}|${item.tier}` : item.type === 'potion' ? `p|${item.kind}|${Math.max(1, Number(item.rank) || 1)}` : item.type === 'sheet' ? `s|${item.inked ? 1 : 0}|${item.text && item.text.trim() ? 1 : 0}` : item.type === 'banner_kit' ? 'banner_kit' : art ? `a|${item.artCls}|${item.art}` : look ? `l|${item.slot}|${look[0]}|${look[1]}` : held || `${item.icon}|${item.tier}|${equipmentTierOf(item)}|${item.base}|${item.artId || ''}`;
   let u = itemUrlCache.get(key);
   if (!u) { u = itemIcon(item, 48).toDataURL(); itemUrlCache.set(key, u); }
   return u;

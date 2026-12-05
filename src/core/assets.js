@@ -13,6 +13,7 @@ import { preloadSong } from './audio.js';
 import { walkOverProp } from '../data/walkover.js';
 import { potionIconColor } from './potion-icon-color.mjs';
 import { preloadSheer } from '../gfx/sheer.js';
+import { GAME_BUILD_ID } from '../data/build-version.js';
 
 export const CLASS_IDS = [
   'paladin', 'ranger', 'wizard', 'necromancer',
@@ -302,9 +303,14 @@ export function keepTileSets(tileset) {
 }
 
 /** Make a canvas icon from a potion image (for inventory / shop). */
-export function potionIcon(color, size = 48) {
+export function potionIcon(color, size = 48, potionRank = 1) {
   const key = potionIconColor(color);
-  const img = key && A.potions[key];
+  const potionKind = ({ red: 'hp', blue: 'mp', purple: 'rejuv', orange: 'fury' })[key] || String(color || '').toLowerCase();
+  const rank = Math.max(1, Math.min(20, Math.floor(Number(potionRank) || 1)));
+  const canvasKey = `${potionKind}|${rank}|${size}`;
+  const cachedCanvas = potionCanvasCache.get(canvasKey);
+  if (cachedCanvas) return cachedCanvas;
+  const img = potionArtwork(potionKind, rank) || (key && A.potions[key]);
   const c = makeCanvas(size, size);
   const x = c.getContext('2d');
   if (!img || !img.width || !img.height) {
@@ -316,9 +322,38 @@ export function potionIcon(color, size = 48) {
     x.beginPath(); x.moveTo(-6, -20); x.lineTo(6, -20); x.lineTo(6, -13); x.lineTo(12, -7); x.lineTo(12, 17); x.quadraticCurveTo(0, 22, -12, 17); x.lineTo(-12, -7); x.lineTo(-6, -13); x.closePath(); x.fill(); x.stroke();
     x.fillStyle = tint; x.beginPath(); x.moveTo(-10, 2); x.quadraticCurveTo(0, -1, 10, 2); x.lineTo(10, 15); x.quadraticCurveTo(0, 19, -10, 15); x.closePath(); x.fill();
     x.restore();
+    potionCanvasCache.set(canvasKey, c);
     return c;
   }
   const s = Math.min(size / img.width, size / img.height) * 0.92;
   x.drawImage(img, (size - img.width * s) / 2, (size - img.height * s) / 2, img.width * s, img.height * s);
+  potionCanvasCache.set(canvasKey, c);
   return c;
+}
+
+const potionRankImages = new Map();
+const potionCanvasCache = new Map();
+const POTION_ART_KINDS = new Set(['hp', 'mp', 'rejuv', 'fury']);
+const potionArtListeners = new Set();
+let potionArtRevision = 0;
+export function onPotionArtworkLoad(callback) { if (typeof callback === 'function') potionArtListeners.add(callback); }
+export function potionArtworkRevision() { return potionArtRevision; }
+function potionArtwork(kind, rank) {
+  if (!POTION_ART_KINDS.has(kind) || rank < 1) return null;
+  let record = potionRankImages.get(`${kind}|${rank}`);
+  if (!record) {
+    record = { image: new Image(), ready: false };
+    record.image.onload = () => {
+      record.ready = true;
+      potionArtRevision++;
+      potionCanvasCache.clear();
+      for (const callback of potionArtListeners) { try { callback(kind, rank, potionArtRevision); } catch (error) { console.warn('Potion artwork refresh failed.', error); } }
+      G.ui?.hud?.refreshStatic?.();
+      G.ui?.refresh?.();
+    };
+    record.image.onerror = () => { record.failed = true; };
+    record.image.src = `assets/ui/potions/${kind}/rank-${String(rank).padStart(2, '0')}.png?v=${encodeURIComponent(GAME_BUILD_ID)}`;
+    potionRankImages.set(`${kind}|${rank}`, record);
+  }
+  return record.ready ? record.image : null;
 }

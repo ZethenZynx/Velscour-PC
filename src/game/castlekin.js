@@ -16,6 +16,7 @@ import { Delayed, Area, lineTargets, coneTargets } from './hazards.js';
 import { Monster, makeMonster } from './monster.js';
 import { GroundItem } from './loot.js';
 import { ambush } from './mayhem.js';
+import { changePotionCount, consumePotion } from './potionpurchase.js';
 
 // ------------------------------------------------------------------------------------------------ helpers
 const hero = (m) => { const p = m.world && m.world.player; return p && !p.dead ? p : null; };
@@ -1133,13 +1134,16 @@ kit('pantry', {
     if (!t.isPlayer || !c || !c.potions || (s.next || 0) > m.lifeT) return;
     const kind = ['hp', 'mp', 'rejuv'].find((k) => c.potions[k] > 0);
     if (!kind) return;
-    c.potions[kind]--; s.pots = (s.pots || 0) + 1; (s.took = s.took || []).push(kind); s.next = m.lifeT + 5;
+    const rank = consumePotion(c, kind);
+    if (!rank) return;
+    s.pots = (s.pots || 0) + 1; (s.took = s.took || []).push({ kind, rank }); s.next = m.lifeT + 5;
     floatText(t.x, t.y, 70, 'POTION STOLEN', '#ff6060', 13);
   },
   death(m, src, s) {
     const c = G.char, back = (s.took || []).slice(0, s.pots || 0);
     if (!c || !back.length) return;
-    for (const k of back) c.potions[k] = Math.min(30, (c.potions[k] || 0) + 1);
+    for (const stolen of back) if (stolen && typeof stolen === 'object' && (c.potions[stolen.kind] || 0) < 30) changePotionCount(c, stolen.kind, 1, stolen.rank);
+    else if (typeof stolen === 'string' && (c.potions[stolen] || 0) < 30) changePotionCount(c, stolen, 1, 1); // legacy in-memory steals from a pre-rank encounter
     floatText(m.x, m.y, 60, `+${back.length} POTION${back.length > 1 ? 'S' : ''} RECOVERED`, '#ff8080', 13);
   },
 });
