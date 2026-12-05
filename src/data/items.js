@@ -1050,17 +1050,91 @@ export function itemDmg(item) {
 }
 export function itemArmor(item) { return Math.round((item.armor || 0) * upgMult(item)); }
 
+const EQUIPMENT_VALUE_STAT_WEIGHT = Object.freeze({
+  dmgPct:1.2, flatDmg:1.15, atkSpeed:1.12, castSpeed:1.08, critChance:1.12, critDmg:1.08,
+  lifePct:1.08, reduce:1.12, cdr:1.08, skillsAll:1.25, skillTree0:1.15, skillTree1:1.15, skillTree2:1.15, skillTree3:1.15,
+  xpPct:0.9, goldFind:0.9, magicFind:0.9,
+});
+const EQUIPMENT_VALUE_STAT_REFERENCE = Object.freeze({
+  echoChance:20, splitChance:100, novaOnCast:25, extraProj:1, chainPlus:2, pierce:2, homing:1,
+});
+
+function equipmentValueStatReference(stat, item) {
+  const def = AFFIX_BY_STAT[stat];
+  if (def) return Math.max(1, Math.abs(affixValue({ ...def, perk:false }, item.ilvl, equipmentTierOf(item), 0.5)));
+  if (String(stat).startsWith('skillDamage:')) return 25;
+  return EQUIPMENT_VALUE_STAT_REFERENCE[stat] || 25;
+}
+
+function equipmentStatValueScore(item) {
+  const safe = {
+    ...item,
+    affixes:Array.isArray(item.affixes) ? item.affixes : [],
+    enchant:Array.isArray(item.enchant) ? item.enchant : [],
+    gems:(Array.isArray(item.gems) ? item.gems : []).filter((gem) => gem && GEMS[gem.gem]),
+  };
+  let stats;
+  try { stats = itemStats(safe); } catch { return 0; }
+  return stats.reduce((score, [stat, value]) => {
+    const amount = Number(value);
+    if (!Number.isFinite(amount) || amount <= 0) return score;
+    const normalized = clamp(amount / equipmentValueStatReference(stat, safe), 0, 2.25);
+    const slotWeight = clamp(equipmentStatWeight(safe.slot, stat), 0.6, 1.5);
+    return score + normalized * slotWeight * (EQUIPMENT_VALUE_STAT_WEIGHT[stat] || 1);
+  }, 0);
+}
+
+function equipmentPrimaryRollFactor(item) {
+  const tier = equipmentTierOf(item), level = Math.max(1, Number(item.ilvl) || 1), pl = powerLevel(level, tier);
+  let ratio = 1;
+  if (item.slot === 'weapon' && Array.isArray(item.dmg)) {
+    const expected = (6 + pl * 1.8 + 0.022 * pl * pl) * (WEAPONS[item.base]?.dmg || 1);
+    if (expected > 0) ratio = ((Number(item.dmg[0]) || 0) + (Number(item.dmg[1]) || 0)) / (2 * expected) * upgMult(item);
+  } else if (Number(item.armor) > 0 && ['offhand', ...Object.keys(ARMORS)].includes(item.slot)) {
+    const expected = baseArmorAt(level, tier, item.slot, 1, item.base);
+    if (expected > 0) ratio = itemArmor(item) / expected;
+  }
+  return clamp(1 + (ratio - 1) * 0.25, 0.92, 1.08);
+}
+
+/** Base vendor value before merchant discounts/bonuses, including the item's actual rolled properties. */
 export function itemValue(item) {
   if (item?.type === 'gear' && item.relic === 'heir') return 0;
   if (item.type === 'sheet') return SHEET_PRICE;
   if (item.type === 'banner_kit') return BANNER_KIT_PRICE;
   if (item.type === 'gem') return GEMS[item.gem].sigil ? Math.round(goldPile(depthLevelOf(item.tier * 24 + 12)) * 8) : Math.round((GEMS[item.gem].special ? 400 : 60) * Math.pow(2.6, item.tier));
-  const base = 12 * Math.pow(1.06, goldLvl(item.ilvl)) * EQUIPMENT_TIERS[equipmentTierOf(item)].value * (item.relic ? { heir: 2.5, cov: 2 }[item.relic] : RELIC_HOOK.glyph && RELIC_HOOK.glyph(item) ? 60 : 1);
-  return Math.round(base * (1 + item.affixes.length * 0.15) * (1 + item.sockets * 0.2) * (1 + (item.upg || 0) * 0.3) * Math.max(1, Number(item.vendorValueMult) || 1));
+  if (item?.type !== 'gear') return Math.max(1, Math.round(12 * Math.pow(1.06, goldLvl(item?.ilvl || 1))));
+  const tier = equipmentTierOf(item), level = Math.max(1, Number(item.ilvl) || 1);
+  const base = 12 * Math.pow(1.06, goldLvl(level)) * EQUIPMENT_TIERS[tier].value;
+  const statPremium = Math.min(0.6, equipmentStatValueScore(item) * 0.045);
+  let capacity = 0;
+  try { capacity = socketCapacityOf(item); } catch { capacity = Math.max(0, Number(item.maxSockets) || 0); }
+  const sockets = clamp(Math.floor(Number(item.sockets) || 0), 0, capacity);
+  const socketPremium = Math.min(0.22, sockets * 0.025 + capacity * 0.004);
+  const augmentPower = (Array.isArray(item.aug) ? item.aug : []).reduce((sum, augment) =>
+    sum + 0.035 * clamp(Number(augment?.pow) || 1, 0.5, 2), 0);
+  let specialPremium = Math.min(0.15, augmentPower);
+  if (item.legendary) specialPremium += 0.12;
+  if (item.relic === 'cov') specialPremium += 0.1;
+  if (RELIC_HOOK.glyph?.(item)) specialPremium += 0.15;
+  return Math.round(base * equipmentPrimaryRollFactor(item) * (1 + statPremium + socketPremium + specialPremium) * Math.max(1, Number(item.vendorValueMult) || 1));
 }
 
 /** Vendor payout for selling one item (or one unit of a stack). */
 export const itemSellValue = (item) => item?.type === 'gear' && item.relic === 'heir' ? 0 : Math.max(1, Math.floor(itemValue(item) / 4));
+
+/** Actual vendor sale quote; gear sales cannot exceed the current discounted purchase cost. */
+export function itemVendorSellPrice(item, { sellBonusPct = 0, buyDiscountPct = 0, quantity = 1 } = {}) {
+  if (item?.type === 'gear' && item.relic === 'heir') return 0;
+  const count = Math.max(1, Math.floor(Number(quantity) || 1));
+  const raw = Math.max(1, Math.round(itemSellValue(item) * count * (1 + (Number(sellBonusPct) || 0) / 100)));
+  if (item?.type !== 'gear') return raw;
+  const discountedBuy = Math.max(1, Math.ceil(itemValue(item) * (1 - clamp(Number(buyDiscountPct) || 0, 0, 40) / 100)));
+  let ceiling = Math.max(1, discountedBuy - 1);
+  const buybackCost = Number(item._vendorBuybackCost);
+  if (Number.isFinite(buybackCost) && buybackCost > 0) ceiling = Math.min(ceiling, Math.max(1, Math.floor(buybackCost) - 1));
+  return Math.max(1, Math.min(raw, ceiling));
+}
 
 const EQUIPMENT_SLOT_ORDER = Object.freeze({ weapon: 0, offhand: 1, head: 2, body: 3, hands: 4, legs: 5, feet: 6, ring: 7 });
 function equipmentTierRank(item) {

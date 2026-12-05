@@ -31,6 +31,7 @@ export function completeBuyback(entry, character, requested, { canStore, store }
   if (!canStore(entry.item)) return { ok: false, reason: 'capacity', quote };
   const item = copyBuybackItem(entry.item);
   if (item.type === 'gem') item.count = quote.quantity;
+  if (item.type === 'gear') item._vendorBuybackCost = quote.price;
   if (!store(item)) return { ok: false, reason: 'capacity', quote };
   character.gold -= quote.price;
   entry.remainingCount -= quote.quantity;

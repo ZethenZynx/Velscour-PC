@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-04",
+    "title": "Price equipment by its actual properties",
+    "summary": "Equipment vendor values now reflect rolled stats, base damage or armor, sockets, socketed gems, Glyphwords, Covenants and unique powers. Sale quotes stay below discounted purchase prices, and Buyback retains the exact original proceeds."
+  },
+  {
+    "date": "2026-12-04",
     "title": "Add vendor-specific buyback tabs",
     "summary": "Items sold to a vendor can be repurchased there for the gold received, including partial gem stacks. Buyback records remain available across vendor windows in the same zone and character session, then clear on zone or character changes."
   },

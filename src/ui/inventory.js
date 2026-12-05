@@ -7,7 +7,7 @@ import { UI, draggable, droppable } from './ui.js';
 import { itemCell, itemTooltip, itemGearTip, rarityClass } from './itemui.js';
 import {
   SLOTS, EQUIPMENT_SLOT_GRID, SLOT_NAMES, VANITY_SLOTS, shownEquip, itemName, itemColor, GEMS, gemName,
-  itemValue, fitsSlot, slotFor, unsocketCost, makeGem, canWearVanity, itemBaseDisplayName,
+  itemVendorSellPrice, fitsSlot, slotFor, unsocketCost, makeGem, canWearVanity, itemBaseDisplayName,
   itemReqStat, charEffectiveStat, canEquipItem, armsReason, BASE_REQ_STAT, STAT_NAMES, equipmentTierOf,
   equipmentClassIds, itemArmor, newUid, socketCapacityOf, LEGENDARY, legendaryDesc, augTarget, powerLevel, RING_SLOTS,
 } from '../data/items.js';
@@ -458,7 +458,7 @@ function bagTip(idx) {
                   : '';
   return {
     ...itemGearTip(it, {
-      price: G.ui.vendor && G.ui.vendor.active && it.relic !== 'heir' ? Math.max(1, Math.floor(itemValue(it) / 4)) : 0,
+      price: G.ui.vendor && G.ui.vendor.active && it.relic !== 'heir' ? itemVendorSellPrice(it, { sellBonusPct:G.player?.st?.markSell, buyDiscountPct:G.player?.st?.markDiscount }) : 0,
       priceLabel: 'Sells for',
       hint: [normalHint, recommendationHint].filter(Boolean).join('<br>'),
       actions: acts,
@@ -493,7 +493,7 @@ function gemBagTip(idx) {
   const acts = getGemBagActions(idx);
   return {
     html: itemTooltip(it, {
-      price: G.ui.vendor && G.ui.vendor.active ? Math.max(1, Math.floor(itemValue(it) / 4)) : 0,
+      price: G.ui.vendor && G.ui.vendor.active ? itemVendorSellPrice(it, { sellBonusPct:G.player?.st?.markSell, buyDiscountPct:G.player?.st?.markDiscount }) : 0,
       priceLabel: 'Sells for',
       hint: G.ui.vendor && G.ui.vendor.active ? 'Right-click or double-tap to sell' : G.ui.jewelBox && G.ui.jewelBox.active ? 'Right-click or double-tap to store in Jewel Box' : G.ui.stash && G.ui.stash.active ? 'Right-click or double-tap to store' : 'Drag onto gear to socket',
       actions: acts,
@@ -723,7 +723,7 @@ function getBagActions(idx, where = 'bag') {
     sheetButtons((lbl, fn, cls) => acts.push({ label: lbl, fn, cls }), { where: 'bag', idx }, it);
   }
   if (G.ui.vendor && G.ui.vendor.active && !(it.type === 'gear' && it.relic === 'heir')) {
-    acts.push({ label: `Sell (${fmtInt(Math.max(1, Math.floor(itemValue(it) / 4)))}g)`, fn: () => G.ui.vendor.sell({ where: 'bag', idx }) });
+    acts.push({ label: `Sell (${fmtInt(itemVendorSellPrice(it, { sellBonusPct:G.player?.st?.markSell, buyDiscountPct:G.player?.st?.markDiscount }))}g)`, fn: () => G.ui.vendor.sell({ where: 'bag', idx }) });
   }
   if (G.ui.stash && G.ui.stash.active) {
     acts.push({ label: 'Store', fn: () => G.ui.stash.store(idx) });
@@ -755,7 +755,7 @@ function getGemBagActions(idx) {
   const targets = [...SLOTS.map((s) => ({ where: 'equip', slot: s })), ...c.bag.map((b, i) => ({ where: 'bag', idx: i }))].filter((r) => { const x = getItem(r); return x && x.type === 'gear' && x.sockets <= socketCapacityOf(x) && x.gems.length < x.sockets; });
   if (targets.length) acts.push({ label: `Socket (${targets.length})`, fn: () => pickSocketTarget(idx, targets, 'gemBag') });
   if (G.ui.jewelBox && G.ui.jewelBox.active) acts.push({ label: 'Store in Jewel Box', fn: () => G.ui.jewelBox.store(idx, 'gemBag') });
-  if (G.ui.vendor && G.ui.vendor.active) acts.push({ label: `Sell (${fmtInt(Math.max(1, Math.floor(itemValue(it) / 4)))}g)`, fn: () => G.ui.vendor.sell({ where: 'gemBag', idx }) });
+  if (G.ui.vendor && G.ui.vendor.active) acts.push({ label: `Sell (${fmtInt(itemVendorSellPrice(it, { sellBonusPct:G.player?.st?.markSell, buyDiscountPct:G.player?.st?.markDiscount }))}g)`, fn: () => G.ui.vendor.sell({ where: 'gemBag', idx }) });
   if (G.ui.stash && G.ui.stash.active) acts.push({ label: 'Store', fn: () => G.ui.stash.store(idx, 'gemBag') });
   acts.push({
     label: it.locked ? '🔓 Unlock' : '🔒 Lock',

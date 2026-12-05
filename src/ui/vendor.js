@@ -10,7 +10,7 @@ import { emptyEquipSlot } from '../game/autoequip.js';
 import { noteFind } from '../game/reliquary.js';
 import { recordLegacyEvent } from '../game/legacy.mjs';
 import {
-  rollItem, rollGem, rollEquipmentTier, makeGem, itemValue, itemSellValue, itemName, itemColor, upgradeCost, socketCost, enchantCost, unsocketCost, canAddEquipmentSocket, socketCapacityOf,
+  rollItem, rollGem, rollEquipmentTier, makeGem, itemValue, itemVendorSellPrice, itemName, itemColor, upgradeCost, socketCost, enchantCost, unsocketCost, canAddEquipmentSocket, socketCapacityOf,
   rerollEnchanterStat, addAffix, EQUIPMENT_TIERS, equipmentTierAtIlvl, equipmentTierAtDepth, POTION_PRICE, POTION_INFO, GEMS, gemName, SLOT_NAMES, WEAPONS, MAX_GEM_TIER, gemFuseCost, gemRefineCost, slotFor, gemMaxTier, sigilFuseCost, equipmentTierOf,
 } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
@@ -26,7 +26,11 @@ import { buybackQuote, completeBuyback, recordBuybackSale } from '../game/vendor
 
 const VBY = Object.fromEntries(VENDORS.map((v) => [v.id, v]));
 const buyPrice = (base) => Math.max(1, Math.ceil(base * (1 - Math.min(40, G.player?.st?.markDiscount || 0) / 100)));
-const sellPrice = (base) => Math.max(1, Math.round(base * (1 + (G.player?.st?.markSell || 0) / 100)));
+const sellPrice = (item, quantity = 1) => itemVendorSellPrice(item, {
+  sellBonusPct:G.player?.st?.markSell || 0,
+  buyDiscountPct:G.player?.st?.markDiscount || 0,
+  quantity,
+});
 
 export const Vendor = {
   active: null,
@@ -312,7 +316,7 @@ export const Vendor = {
     if (it.locked) { UI.log('That item is locked. Unlock it first (its panel in the inventory).', '#ffd860'); sfx('error'); return false; }
     if (it.type === 'gear' && it.relic === 'heir') { UI.log('Heirlooms have no vendor value.', '#ffd860'); sfx('error'); return false; }
     const n = it.type === 'gem' ? 1 : 1;
-    const price = sellPrice(itemSellValue(it) * n);
+    const price = sellPrice(it, n);
     const sellIt = () => {
       const sold = it.type === 'gem' ? { ...it, count: 1 } : it;
       if (it.type === 'gem' && (it.count || 1) > 1) {
@@ -341,7 +345,7 @@ export const Vendor = {
     const c = G.char;
     const sold = c.bag.map((it, i) => ({ it, i })).filter(({ it }) => it && it.type === 'gear' && it.relic !== 'heir' && !it.locked);
     if (!sold.length) { UI.log('No gear in your bag to sell.', '#ff8080'); sfx('error'); return false; }
-    const price = (it) => sellPrice(itemSellValue(it));
+    const price = (it) => sellPrice(it);
     const total = sold.reduce((a, { it }) => a + price(it), 0);
     const gems = sold.reduce((a, { it }) => a + it.gems.length, 0);
     const kinds = EQUIPMENT_TIERS.map((r) => ({ r, n: sold.filter(({ it }) => equipmentTierOf(it) === r.id).length })).filter((k) => k.n).reverse()
@@ -366,7 +370,7 @@ export const Vendor = {
     if (!c || !Array.isArray(c.gemBag)) return false;
     const sold = c.gemBag.map((it, i) => ({ it, i })).filter(({ it }) => it && it.type === 'gem' && !it.locked);
     if (!sold.length) { UI.log('No gems in your Gem Bag to sell.', '#ff8080'); sfx('error'); return false; }
-    const price = (it) => sellPrice(itemSellValue(it) * (it.count || 1));
+    const price = (it) => sellPrice(it, it.count || 1);
     const total = sold.reduce((a, { it }) => a + price(it), 0);
     const totalCount = sold.reduce((a, { it }) => a + (it.count || 1), 0);
     UI.confirm('Sell all gems?', `Sell <b>${totalCount}</b> gem${totalCount > 1 ? 's' : ''} (${sold.length} stack${sold.length > 1 ? 's' : ''}) for <span class="gold-text">${fmtInt(total)} gold</span>?<br><span class="dim">Locked gems are not sold.</span>`, () => {
