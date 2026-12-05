@@ -87,7 +87,8 @@ test('Castle callback-gap benchmark captures visible multi-second freezes @perfo
     expect(Math.max(0,...report.inWorld.longTasks.map((task)=>task.durationMs)), `${report.variant}: active Castle play has no long tasks above 500 ms`).toBeLessThan(500);
   }
   const persisted = await page.evaluate(async () => {
-    const { recordCastleFrameEnd, recordCastleFrameStart } = await import('./src/core/perfdiagnostics.js');
+    const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const { recordCastleFrameEnd, recordCastleFrameStart } = await import(`./src/core/perfdiagnostics.js?v=${buildId}`);
     const token = recordCastleFrameStart(performance.now()), started = performance.now();
     while (performance.now() - started < 300) { /* emulate an uninstrumented long callback to verify wall-clock detection */ }
     recordCastleFrameEnd(token, 'automated-regression-probe');
