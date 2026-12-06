@@ -477,6 +477,27 @@ export function recordLegacyEvent(type, data = {}) {
       inc('unbound.clears',1); if (data.environmentId) completeEnvironment(String(data.environmentId));
       break;
     }
+    case 'phobosExpeditionEnter':
+      max('secret.unboundEntered', 1);
+      inc('phobos.expeditions.entered', 1);
+      inc('phobos.keysSpent', Math.max(0, Math.floor(Number(data.keyCount) || 0)));
+      if (Number(data.keyCount) === 5) inc('phobos.fiveKeyRuns', 1);
+      break;
+    case 'phobosExpeditionComplete': {
+      if (data.runId && legacy.processedRuns.includes(`phobos:${data.runId}`)) return false;
+      if (data.runId) { legacy.processedRuns.push(`phobos:${data.runId}`); if (legacy.processedRuns.length > 2048) legacy.processedRuns.splice(0, legacy.processedRuns.length - 2048); }
+      inc('unbound.clears', 1);
+      inc('phobos.expeditions.completed', 1);
+      if (data.environmentId) completeEnvironment(String(data.environmentId));
+      break;
+    }
+    case 'phobosExpeditionProgress': {
+      const key = String(data.stat || '');
+      if (['chests','imps','gilded','enemies','gold','equipment','gems','sigils','tiles'].includes(key))
+        inc(`phobos.${key}`, Math.max(0, Number(data.amount) || 0));
+      break;
+    }
+    case 'phobosExpeditionFullClear': max('phobos.fullClear', 1); break;
     case 'campaignFacts': {
       const acts=Object.keys(legacy.stats).filter((id)=>id.startsWith('campaign.act.')&&legacy.stats[id]>=1).length;
       max('campaign.acts.completed',acts);

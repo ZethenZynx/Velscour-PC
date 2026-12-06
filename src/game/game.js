@@ -20,7 +20,7 @@ import { loadGearArt } from '../core/gearart.js';
 import { loadHeld } from '../gfx/heldart.js';
 import { preloadBarFx } from '../gfx/artfx.js';
 import { SKILLS } from '../data/skills.js';
-import { setClassItems, setRingContext } from '../data/items.js';
+import { setClassItems, setRingContext, equipmentTierAtDepth } from '../data/items.js';
 import { BREACH_BIOME, BREACH_WALLS } from '../data/biomes.js';
 import { BIOMES, BETA_BIOMES, BIOME_BY_ID, TOWN_BIOME, ACT2_TOWN_BIOME, ACT3_TOWN_BIOME, drawBiome, biomeChoices, biomesForDepth, takeBiome, mixPartner, recordBiomeVisit, campaignActForBiome, campaignBiomeForDepth, campaignSpecialForDepth, chooseCampaignVariant, eligibleCampaignVariants } from '../data/biomes.js';
 import { ARCH } from '../data/enemies.js';
@@ -33,6 +33,8 @@ import { addDefiance, clearDefiance, defianceText, tickBlessing } from './defian
 import { snapshotHeresyProgression, restoreHeresyProgression, heresyDeathProgression, heresyDifficultyDepth, heresyChallengeMatches } from './heresyprogression.mjs';
 import { heresyOriginEntryLocation, heresyOriginReturnPosition, placeHeresyExitAtBoss, consumeHeresySanctumPortal } from './heresyportal.mjs';
 import { setupHappenings, announceDungeonAffixes, happeningsTick, eventImpsTick, spawnGuaranteedImp, townHappening, townTick, beginVictoryTownCelebration, recordDepth, markNemesis } from './happenings.js';
+import { createTreasureImp } from './happenings.js';
+import { IMP_BY_ID } from '../data/treasureimps.js';
 import { setupWorldObjects, worldObjectsTick, clearWorldObjectBuffs } from './worldobjects.js';
 import { setupDungeonEvent, dungeonEventTick } from './dungeonevents.js';
 import { GREED_LEVELS, greedOf, greedWorld, greedPacks, setGreed, rollGreedAffixes, getGreedAffixPreview, getEndgameDungeonAffixes } from './greed.js';
@@ -207,6 +209,7 @@ import { LoadingScreen } from '../ui/loading.js';
 import { endgameUnlocked, campaignVictoryRecorded, unlockEndgame, endgame, canEarnInfernalMarks } from './endgame.js';
 import { heresySpawns, heresyWorld, heresyBegin, heresyTick, heresyMonster, heresiesOf, heresyRank, HERESY_MAX_RANK, worldRank, MARKS_RANK, spawnHeresyEncounters } from './heresies.js';
 import { unboundReady, spendKeys, keysOf, canEnterUnbound, spendUnboundKey, unboundWaypoints, MAX_UNBOUND_DEPTH, isUnboundCheckpointFloor, unboundDepth } from './unbound.js';
+import { PHOBOS_EXPEDITION, createPhobosExpeditionState, expeditionDurationMs, expeditionProgressionDepth, tickPhobosExpedition, capturePhobosExpeditionWorld, addPhobosExpeditionStat } from '../data/phobos-expedition.mjs';
 import { grantMarksWithBonus, saveMarkXp, prepareCharacterMarkProgress } from './marks.js';
 import { createEndgameRun, endgameRunResumeCandidate, abandonEndgameRunAfterDeath, tickEndgameRun, endgameRunProgress, serializeEndgameRun, restoreEndgameLootSnapshot, recordEndgameBossDeath, endgameBossRuntimeId, endgameExitPosition, recordEndgameEvent, completeEndgameRun, endgameRewardBonus, evaluateEndgameAwards, isEndgameForce, endgameClockNow, claimEndgameRun, advanceTimedEndgameProgression, finalizeEndgameWorld } from './endgame-run.js';
 import { Heresies } from '../ui/heresies.js';
@@ -551,6 +554,15 @@ export const game = {
     if (!G.char || G.contactTravel || G.world?.contactTravel) return false;
     const saveStart = developerRecordingActive() ? profileStart() : 0;
     this.snapshotEndgameRun(G.char);
+    if (G.world?.phobosExpedition && G.char?.phobosExpedition?.active) {
+      const run = G.char.phobosExpedition.active, previousTiles = Number(run.stats?.tilesExplored) || 0;
+      capturePhobosExpeditionWorld(run, G.world, G.player);
+      const newlyExplored = Math.max(0, run.seenTiles.length - previousTiles);
+      if (newlyExplored) {
+        addPhobosExpeditionStat(run, 'tilesExplored', newlyExplored);
+        recordLegacyEvent('phobosExpeditionProgress', { stat: 'tiles', amount: newlyExplored });
+      }
+    }
     const characterSaved = writeSave(G.char);
     const marksSaved = saveMarkXp();   // shared post-level-cap XP progress (game/marks.js)
     saveT = 0;
@@ -822,7 +834,7 @@ export const game = {
         environmentId:world.biome.id,unbound:!!(world.unbound||world.unboundExploration),
         castleFloor:world.biome.castleFloorSelection ?? world.castleRun?.floor,
       });
-      if(world.kind==='dungeon'&&!world.contactTravel&&!world.practice&&!world.unbound&&!world.unboundExploration&&!world.endgameRun&&Number(world.depth)>0&&Number(world.depth)<=100)recordLegacyEvent('campaignEnter',{classId:G.char?.classId});
+      if(world.kind==='dungeon'&&!world.contactTravel&&!world.practice&&!world.unbound&&!world.unboundExploration&&!world.phobosExpedition&&!world.endgameRun&&Number(world.depth)>0&&Number(world.depth)<=100)recordLegacyEvent('campaignEnter',{classId:G.char?.classId});
     }
     if (typeof document !== 'undefined') document.body?.classList?.toggle('in-keep', !!world.keep);
     if (oldWorld !== world) {
@@ -894,7 +906,27 @@ export const game = {
     return true;
   },
 
-  enterTown(login = false, { preserveHearthPortals = false } = {}) {
+  enterTown(login = false, { preserveHearthPortals = false, phobosConclude = false } = {}) {
+    if (G.world?.phobosExpedition && !G.world.phobosExpedition.concluding && !phobosConclude) {
+      UI.dialog({ title: 'Conclude Phobos Expedition?', html: '<p>Leaving now ends this expedition. Its keys are not refunded and its city cannot be entered again.</p>', buttons: [
+        { label: 'Stay' }, { label: 'Conclude Expedition', cls: 'red', fn: () => this.enterTown(false, { preserveHearthPortals, phobosConclude: true }) },
+      ] });
+      return false;
+    }
+    if (G.world?.phobosExpedition && phobosConclude) {
+      const run = G.char?.phobosExpedition?.active;
+      if (run) {
+        run.status = 'concluded';
+        if (run.completed) recordLegacyEvent('phobosExpeditionComplete', { runId: run.id, environmentId: G.world?.biome?.id, depth: run.depth });
+        const stats = run.stats || {};
+        UI.log(`<b style="color:#d9b7ff">Phobos Expedition ${run.completed ? 'complete' : 'concluded'}.</b> Enemies defeated: ${stats.enemiesDefeated || 0}; chests opened: ${stats.treasureChestsOpened || 0}; gold collected: ${fmtInt(stats.goldCollected || 0)}.`, '#d9b7ff');
+        G.char.phobosExpedition.clears += run.completed ? 1 : 0;
+        G.char.phobosExpedition.totalKills += stats.enemiesDefeated || 0;
+        G.char.phobosExpedition.totalGold += stats.goldCollected || 0;
+        G.char.phobosExpedition.active = null;
+      }
+      G.world.phobosExpedition.concluding = true;
+    }
     this.restoreContactTravelState(G.world);
     // A temporary Heresy arena must never be interpreted as a newly cleared campaign floor.
     if (G.world?.heresyChallenge) this.restoreHeresyChallengeProgress(G.world);
@@ -1302,13 +1334,13 @@ export const game = {
     if (c.depth !== FINAL_DEPTH && (!c.nextBiome || !biomesForDepth(c.depth).includes(c.nextBiome) || (c.depth > FINAL_DEPTH && regionNeeds(BIOME_BY_ID[c.nextBiome], c.level)))) c.nextBiome = drawBiome(c, c.depth);
     const currentBiome = BIOME_BY_ID[current === FINAL_DEPTH ? 'throne' : c.nextBiome] || BIOME_BY_ID.catacombs;
 
-    let mode = initialTab === 'unbound' && endgameUnlocked(c) ? 'unbound' : 'campaign';
+    let mode = initialTab === 'expedition' ? 'expedition' : 'campaign';
     const canUnbound = endgameUnlocked(c);
     const keysCount = keysOf(c);
     const hearthActive = hearthPortalActive();
-    const unboundMax = Math.min(MAX_UNBOUND_DEPTH, Math.max(1, c.unboundExploration?.deepest || 1));
-    const waypoints = unboundWaypoints(c);
-    let unboundValue = Math.min(unboundMax, c.unboundExploration?.currentFloor || unboundMax);
+    const unboundMax = 5;
+    const waypoints = [];
+    let unboundValue = Math.max(1, Math.min(5, c.phobosExpedition?.active?.keyCount || 1));
     const describe = (d) => {
       const act = getActForDepth(d);
       const isSuper = isSuperbossDepth(d);
@@ -1344,7 +1376,7 @@ export const game = {
       const d = unboundDepth(f);
       let note = '';
       if (f === MAX_UNBOUND_DEPTH) {
-        note = '<br><b style="color:#ff2000">CLIMAX: Demon Lord Velscour Unbound & The Court of the Abyss await.</b>';
+        note = '<br><b style="color:#ff2000">CLIMAX: Demon Lord Velscour awaits.</b>';
       } else if (isUnboundCheckpointFloor(f)) {
         note = `<br><b style="color:#20e0ff">CHECKPOINT MILESTONE: Victory unlocks waypoint F${f} and creates a portal back to town.</b>`;
       } else {
@@ -1374,7 +1406,7 @@ export const game = {
         <div class="floor-pick">
           <div class="portal-mode-tabs" style="display:flex;gap:8px;justify-content:center;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:10px;">
             <button type="button" class="btn portal-tab-btn tab-campaign" data-mode="campaign" style="flex:1;padding:6px 12px;font-size:12px;font-weight:bold;">Campaign &amp; Torment (1+)</button>
-            <button type="button" class="btn portal-tab-btn tab-unbound" data-mode="unbound" style="flex:1;padding:6px 12px;font-size:12px;font-weight:bold;${canUnbound ? '' : 'opacity:0.4;'}" ${canUnbound ? '' : 'disabled title="Complete the 100-depth campaign to unlock"'}><span style="color:#20e0ff;">✦</span> Unbound Exploration (1–100)</button>
+            <button type="button" class="btn portal-tab-btn tab-unbound" data-mode="expedition" style="flex:1;padding:6px 12px;font-size:12px;font-weight:bold;${canUnbound ? '' : 'opacity:0.4;'}" ${canUnbound ? '' : 'disabled title="Complete the campaign to unlock"'}>Phobos Expedition</button>
           </div>
 
           <div class="portal-pane portal-campaign-pane">
@@ -1404,24 +1436,21 @@ export const game = {
           </div>
 
           <div class="portal-pane portal-unbound-pane" style="display:none;">
-            <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(32,224,255,0.08);border:1px solid rgba(32,224,255,0.25);border-radius:6px;padding:6px 12px;margin-bottom:10px;font-size:12px;">
-              <span>Keys: <b style="color:#20e0ff;">${keysCount} Abyssal Key${keysCount === 1 ? '' : 's'}</b></span>
-              <span>Cost: <b style="color:#ffd880;">${hearthActive ? 'FREE (Hearthstone)' : '1 Key per Run'}</b></span>
+            <div class="phobos-expedition-summary" style="background:rgba(116,76,145,.12);border:1px solid rgba(200,160,232,.35);padding:10px 12px;margin-bottom:10px;color:#d9c5eb;font-size:12px;line-height:1.55"></div>
+            <div class="phobos-key-options" role="group" aria-label="Abyssal Keys to spend" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0 12px;">
+              ${[1,2,3,4,5].map((count) => `<button type="button" class="btn phobos-key-option" data-key-count="${count}" aria-pressed="${count === unboundValue}" ${count > keysCount ? 'disabled' : ''}>${count} Key${count === 1 ? '' : 's'}</button>`).join('')}
             </div>
-            ${hearthActive ? '<div style="color:#7fd8ff;font-size:11px;margin-bottom:8px;padding:4px 8px;background:rgba(127,216,255,0.12);border:1px solid #7fd8ff;border-radius:4px;text-align:center;">✦ Hearthstone Recall Portal is active in town — return to where you left off for free!</div>' : ''}
-            <div style="color:#8fe0ff;font-size:11px;font-weight:bold;margin-bottom:4px;letter-spacing:0.5px;">CHECKPOINT WAYPOINTS</div>
-            ${wpPillsHtml}
             <div class="floor-pick-head">
-              <span class="floor-pick-label" style="color:#20e0ff;">Floor</span>
+              <span class="floor-pick-label" style="color:#d9b7ff;">Abyssal Keys</span>
               <div class="floor-pick-num">
                 <button type="button" class="btn unbound-floor-step" data-step="-1" title="Previous floor">&#8722;</button>
-                <input type="number" class="unbound-floor-input" min="1" max="${unboundMax}" step="1" value="${unboundValue}" inputmode="numeric" aria-label="Unbound Floor to enter">
-                <button type="button" class="btn unbound-floor-step" data-step="1" title="Next floor">+</button>
+                <input type="number" class="unbound-floor-input" min="1" max="5" step="1" value="${unboundValue}" inputmode="numeric" aria-label="Abyssal Keys to commit">
+                <button type="button" class="btn unbound-floor-step" data-step="1" title="Add one key">+</button>
               </div>
-              <span class="floor-pick-max">of ${unboundMax}</span>
+              <span class="floor-pick-max">of 5</span>
             </div>
-            <input type="range" class="unbound-floor-range" min="1" max="${unboundMax}" step="1" value="${unboundValue}" aria-label="Unbound Floor slider" ${unboundMax <= 1 ? 'disabled' : ''}>
-            <div class="floor-pick-ticks"><span>1</span><span>Deepest reached: Floor ${unboundMax}</span></div>
+            <input type="range" class="unbound-floor-range" min="1" max="5" step="1" value="${unboundValue}" aria-label="Abyssal Key commitment">
+            <div class="floor-pick-ticks"><span>1 key</span><span>5 keys</span></div>
             <div class="unbound-floor-desc"></div>
           </div>
         </div>`,
@@ -1448,7 +1477,7 @@ export const game = {
           };
           try {
             let transition;
-            if (mode === 'unbound') transition = this.enterUnboundExploration(unboundValue);
+      if (mode === 'expedition') transition = this.enterPhobosExpedition(unboundValue);
             else if (greedEligibleAt(value)) {
               const environment = greedEnvironmentFor(value);
               const ids = getGreedAffixPreview(c, value, environment, selectedGreed);
@@ -1557,7 +1586,7 @@ export const game = {
     };
 
     tabCampaign.addEventListener('click', () => { sfx('ui'); setMode('campaign'); });
-    if (canUnbound) tabUnbound.addEventListener('click', () => { sfx('ui'); setMode('unbound'); });
+    if (canUnbound) tabUnbound.addEventListener('click', () => { sfx('ui'); setMode('expedition'); });
 
     const set = (v, fromTyping = false) => {
       const n = parseInt(v, 10);
@@ -1590,16 +1619,29 @@ export const game = {
       unboundRange.value = unboundValue;
       if (!fromTyping || String(unboundValue) !== unboundNum.value) unboundNum.value = unboundValue;
       unboundRange.style.setProperty('--pct', unboundMax > 1 ? `${((unboundValue - 1) / (unboundMax - 1)) * 100}%` : '100%');
-      unboundDesc.innerHTML = describeUnbound(unboundValue);
-      if (mode === 'unbound') {
-        const canEnter = canEnterUnbound(c);
+      const active = c.phobosExpedition?.active;
+      const duration = active ? active.remainingMs : expeditionDurationMs(unboundValue);
+      const mins = Math.round(duration / 60000);
+      unboundDesc.innerHTML = `${mins} minute${mins === 1 ? '' : 's'} allotted; the clock pauses only when the game is paused or closed.`;
+      const summary = box.querySelector('.phobos-expedition-summary');
+      if (summary) summary.innerHTML = active
+        ? `An expedition is in progress. Resume its saved city, remaining time and unclaimed loot without paying again. <b>${Math.max(0, Math.ceil(active.remainingMs / 60000))} minutes remain.</b>`
+        : `Enter the original full-sized City State Phobos. Difficulty and eligible Tier ${equipmentTierAtDepth(expeditionProgressionDepth(c)) + 1} rewards follow saved progression at depth ${expeditionProgressionDepth(c)}. Rewards: 3× treasure chests; 2× equipment, gold, gems and Sigils. ${keysCount} key${keysCount === 1 ? '' : 's'} available; keys are charged only after the city loads.`;
+      box.querySelectorAll('.phobos-key-option').forEach((button) => {
+        const selected = Number(button.dataset.keyCount) === unboundValue;
+        button.setAttribute('aria-pressed', String(selected));
+        button.classList.toggle('sel', selected);
+        button.disabled = Number(button.dataset.keyCount) > keysCount;
+      });
+      if (mode === 'expedition') {
+        const canEnter = !!active || (endgameUnlocked(c) && keysCount >= unboundValue);
         if (goBtn) {
           if (!canEnter) {
             goBtn.disabled = true;
-            goBtn.textContent = '1 Abyssal Key Required';
+            goBtn.textContent = `${unboundValue} Abyssal Key${unboundValue === 1 ? '' : 's'} Required`;
           } else {
             goBtn.disabled = false;
-            goBtn.textContent = `Enter Unbound Floor ${unboundValue} ${hearthActive ? '(Free)' : '(1 Key)'}`;
+            goBtn.textContent = active ? 'Resume Phobos Expedition' : `Enter Phobos Expedition (${unboundValue} Key${unboundValue === 1 ? '' : 's'})`;
           }
         }
       }
@@ -1615,6 +1657,10 @@ export const game = {
       sfx('ui');
       const start = Number(p.dataset.start);
       if (maxFloor >= start) set(Math.min(maxFloor, start));
+    }));
+    box.querySelectorAll('.phobos-key-option').forEach((button) => button.addEventListener('click', () => {
+      if (button.disabled) return;
+      sfx('ui'); setUnbound(Number(button.dataset.keyCount));
     }));
     range.addEventListener('input', () => set(range.value));
     range.addEventListener('change', () => this.autosave());
@@ -1645,22 +1691,62 @@ export const game = {
       const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
       if (step && (e.target === num || e.target === range || e.target === box || e.target === unboundNum || e.target === unboundRange)) {
         e.preventDefault();
-        if (mode === 'unbound') setUnbound(unboundValue + step);
+        if (mode === 'expedition') setUnbound(unboundValue + step);
         else set(value + step);
       }
       else if (e.target === greedRange && e.key === 'Home') { e.preventDefault(); greedRange.value = '0'; selectedGreed = 0; renderGreedPanel(value); }
       else if (e.target === greedRange && e.key === 'End') { e.preventDefault(); greedRange.value = '5'; selectedGreed = 5; renderGreedPanel(value); }
-      else if (e.key === 'Home') { e.preventDefault(); if (mode === 'unbound') setUnbound(1); else set(1); }
-      else if (e.key === 'End') { e.preventDefault(); if (mode === 'unbound') setUnbound(unboundMax); else set(maxFloor); }
+      else if (e.key === 'Home') { e.preventDefault(); if (mode === 'expedition') setUnbound(1); else set(1); }
+      else if (e.key === 'End') { e.preventDefault(); if (mode === 'expedition') setUnbound(unboundMax); else set(maxFloor); }
       else if (e.key === 'Enter') { e.preventDefault(); goBtn?.click(); }
       else if (e.key === 'Escape') { e.preventDefault(); dialog.close(); }
     });
     setMode(mode);
     if (mode === 'campaign' && greedPanel && !greedPanel.hidden) this.autosave();
-    setTimeout(() => { if (mode === 'unbound') { unboundNum.focus(); unboundNum.select(); } else { num.focus(); num.select(); } }, 30);
+    setTimeout(() => { if (mode === 'expedition') { unboundNum.focus(); unboundNum.select(); } else { num.focus(); num.select(); } }, 30);
   },
 
   /** Step through the town portal onto a chosen floor (1 .. deepest reached). */
+  async enterPhobosExpedition(keyCount = 1) {
+    if (this._dungeonEntryPromise) return this._dungeonEntryPromise;
+    const c = G.char;
+    if (!c || G.world?.kind !== 'town') return false;
+    let run = c.phobosExpedition?.active;
+    const resumed = !!run;
+    if (run) {
+      run = { ...run, resumed: true, lastTickAt: 0 };
+    } else {
+      const count = Math.max(1, Math.min(5, Math.floor(Number(keyCount) || 0)));
+      if (!endgameUnlocked(c)) { UI.log('Phobos Expeditions unlock after the campaign is complete.', '#d9b7ff'); return false; }
+      if (keysOf(c) < count) { UI.log(`This expedition requires ${count} Abyssal Key${count === 1 ? '' : 's'}; you have ${keysOf(c)}.`, '#ff9a80'); sfx('error'); return false; }
+      const depth = expeditionProgressionDepth(c);
+      const seed = (Math.random() * 0x1_0000_0000) >>> 0;
+      run = createPhobosExpeditionState({ id: `phobos-${c.id}-${Date.now().toString(36)}-${seed.toString(36)}`, seed, keyCount: count, depth, now: 0,
+        returnState: { depth: c.depth, nextBiome: c.nextBiome } });
+      if (!run) return false;
+    }
+    G.phobosExpeditionPending = run;
+    run.returnState ||= { depth: c.depth, nextBiome: c.nextBiome };
+    c.depth = run.depth;
+    c.nextBiome = 'phobos_expedition';
+    try {
+      const entered = await this.enterDungeon('phobos-expedition');
+      if (!entered) {
+        c.depth = run.returnState?.depth || c.depth;
+        c.nextBiome = run.returnState?.nextBiome || c.nextBiome;
+        G.phobosExpeditionPending = null;
+      }
+      return !!entered;
+    } catch (error) {
+      c.depth = run.returnState?.depth || c.depth;
+      c.nextBiome = run.returnState?.nextBiome || c.nextBiome;
+      G.phobosExpeditionPending = null;
+      recordDeveloperDiagnosticEvent('phobos-expedition-entry-failed', { characterId: c.id || null, keys: run.keyCount, depth: run.depth, seed: run.seed, message: String(error?.message || error).slice(0, 500) }, 'error');
+      UI.log('The Phobos Expedition could not be prepared. No keys were used; try again from the portal.', '#ff8060');
+      return false;
+    }
+  },
+
   enterDungeonAt(depth, affixes) {
     // A town/exit portal can receive repeated clicks while its transition is
     // still preparing. Keep one transition in flight and avoid mutating the
@@ -1714,7 +1800,6 @@ export const game = {
               case 'chooser': this.openVelscourTeleport(); break;
               case 'act2town': G.contactTravel = true; G.contactTravelSnapshot = travelSnapshot; this.enterAct2Town(true); break;
               case 'finalboss': this.finalBoss(); break;
-              case 'unbound': this.enterUnbound(); break;
               case 'heresy': Heresies.open(); break;
               case 'marks': Marks.open(); break;
               case 'macros': MacrosUI.open(); break;
@@ -2048,8 +2133,9 @@ export const game = {
       UI.dialog({ title: 'Dungeon Entry Failed', html: '<p>The selected depth is invalid. No progression or rewards were used. Return to the portal and select a valid depth.</p>' });
       return false;
     }
-    let destination = resolveDepthDestination(depth, c, c.nextBiome);
-    if (!contactTravel && (!c.nextBiome || !biomesForDepth(depth).includes(c.nextBiome) || (depth > FINAL_DEPTH && regionNeeds(BIOME_BY_ID[c.nextBiome], c.level)))) {
+    const phobosEntry = G.phobosExpeditionPending || null;
+    let destination = phobosEntry ? { id: 'phobos_expedition', kind: 'phobos-expedition' } : resolveDepthDestination(depth, c, c.nextBiome);
+    if (!phobosEntry && !contactTravel && (!c.nextBiome || !biomesForDepth(depth).includes(c.nextBiome) || (depth > FINAL_DEPTH && regionNeeds(BIOME_BY_ID[c.nextBiome], c.level)))) {
       c.nextBiome = drawBiome(c, depth);
       destination = resolveDepthDestination(depth, c, c.nextBiome);
     }
@@ -2080,7 +2166,7 @@ export const game = {
     }
     const isStarterDepth = depth === 1;
     const entryId = `dungeon-entry-${++dungeonEntrySequence}-${Date.now()}`;
-    const entryMethod = G.contactTravel ? 'contact-password' : entryMethodOverride || 'depth-transition';
+    const entryMethod = phobosEntry ? 'phobos-expedition' : G.contactTravel ? 'contact-password' : entryMethodOverride || 'depth-transition';
     const entryDetails = (stage, extra = {}) => dungeonEntryContext(c, depth, biome, {
       entryId, entryMethod, stage, worldId: G.world?.id || null, ...extra,
     });
@@ -2138,7 +2224,7 @@ export const game = {
         await yieldForLoadingPaint();
         const preparedCastle = castleLayoutPromise ? await castleLayoutPromise : { layout: null, seed: null };
         const buildStarted = profileStart();
-        try { this.buildDungeon(depth, biome, mix, isStarterDepth, { preparedCastleLayout: preparedCastle.layout, layoutSeedOverride: preparedCastle.seed }); }
+        try { this.buildDungeon(depth, biome, mix, isStarterDepth, { preparedCastleLayout: preparedCastle.layout, layoutSeedOverride: preparedCastle.seed ?? phobosEntry?.seed, phobosExpeditionState: phobosEntry }); }
         finally { if (buildStarted) profileExternalTiming('dungeon.buildAndSpawn', buildStarted, { biome: biome.id, depth, creatures: G.world?.creatures?.length || 0, mapTiles: (G.world?.map?.w || 0) * (G.world?.map?.h || 0) }); }
         // the level's monster art (set 2 sheets load per level); a failed sheet falls back to pixel sprites
         const w = G.world;
@@ -2191,7 +2277,7 @@ export const game = {
         if (activeDungeonWorld && G.world === activeDungeonWorld) this.startEndgameRunClock(activeDungeonWorld);
       }
       if (!failure && activeDungeonWorld && G.world === activeDungeonWorld) {
-        if (depth > 1) {
+        if (depth > 1 && !phobosEntry) {
           c.cleared[depth - 1] = true;
           c.deepest = Math.max(c.deepest || 0, depth - 1);
         }
@@ -2200,6 +2286,23 @@ export const game = {
         if (autosaveStarted) profileExternalTiming('dungeon.entryAutosave', autosaveStarted, { depth, biome: biome.id });
       }
       const entered = !failure && !!activeDungeonWorld && G.world === activeDungeonWorld;
+      if (phobosEntry) {
+        G.phobosExpeditionPending = null;
+        c.depth = phobosEntry.returnState?.depth || c.depth;
+        c.nextBiome = phobosEntry.returnState?.nextBiome || c.nextBiome;
+        if (entered) {
+          const state = c.phobosExpedition ||= { bestDepth: 0, runs: 0, clears: 0, totalKills: 0, totalGold: 0, active: null };
+          if (!phobosEntry.resumed) {
+            c.keys = Math.max(0, (c.keys | 0) - phobosEntry.keyCount);
+            state.runs = (state.runs | 0) + 1;
+            recordLegacyEvent('phobosExpeditionEnter', { depth: phobosEntry.depth, keyCount: phobosEntry.keyCount });
+          }
+          state.active = phobosEntry;
+          state.bestDepth = Math.max(state.bestDepth | 0, phobosEntry.depth | 0);
+          phobosEntry.started = false;
+          this.autosave();
+        }
+      }
       if (entered) {
         recordDeveloperDiagnosticEvent('dungeon-entry-succeeded', entryDetails('arrived', {
           worldId: activeDungeonWorld.id || null,
@@ -2232,7 +2335,7 @@ export const game = {
     return guardedTransition;
   },
 
-  buildDungeon(depth, biome, mix = null, isStarterDepth = false, { practiceFinalBoss = false, contactTravel = false, contactTravelSnapshot = null, preparedCastleLayout = null, layoutSeedOverride = null } = {}) {
+  buildDungeon(depth, biome, mix = null, isStarterDepth = false, { practiceFinalBoss = false, contactTravel = false, contactTravelSnapshot = null, preparedCastleLayout = null, layoutSeedOverride = null, phobosExpeditionState = null } = {}) {
     const c = G.char;
     if (biome.tower && !tower3dReady()) throw new Error(`Cannot generate ${biome.name}: required 3D resources are unavailable.`);
     if (regionOf(biome)?.ready && !regionOf(biome).ready()) throw new Error(`Cannot generate ${biome.name}: its required resources are unavailable.`);
@@ -2251,7 +2354,7 @@ export const game = {
     const kept = freshEndgameRetry ? null : biome.id === 'sea_of_sand' ? c.seaOfSandRuns[depth] : forest ? c.darkForestRuns[depth] : reg && reg.kept ? reg.kept(c, depth) : null;   // (a region may keep its map per depth: the mountains)
     const resumeCandidate = endgameRunResumeCandidate(c.activeEndgameRun, depth, biome.id);
     const resumeSeed = Number(resumeCandidate?.layoutSeed);
-    const seed = layoutSeedOverride ?? (kept ? kept.seed : resumeCandidate && Number.isFinite(resumeSeed) ? resumeSeed : (Math.random() * 1e9) | 0);
+    const seed = phobosExpeditionState?.seed ?? layoutSeedOverride ?? (kept ? kept.seed : resumeCandidate && Number.isFinite(resumeSeed) ? resumeSeed : (Math.random() * 1e9) | 0);
     const sky = biome.id === 'skyship', sea = !!biome.sea;
     const campaignSpecial = !contactTravel && !G.unboundNext ? campaignSpecialForDepth(depth, biome.id) : null;
     const generateAt = (layoutSeed, prepared = null) => reg ? reg.generate(depth, biome, layoutSeed) : forest ? generateDarkForest(depth, biome, tileset, layoutSeed)
@@ -2390,6 +2493,13 @@ export const game = {
     }
     if (biome.id === 'sea_of_sand') { c.lastSand = gen.dunes ? 1 + DUNE_VARIANTS.indexOf(gen.variant) : 0; if (gen.dunes) c.seaOfSandRuns[depth] = { seed: acceptedSeed, dunes: c.lastSand }; }
     const world = new World('dungeon', { map: gen.map, tileset, biome, depth, props: gen.props, torches: gen.torches, wallHangings: gen.wallHangings, looks: gen.looks, townTiles: gen.townTiles || null, buildings: gen.buildings || [], environmentTrapSeed: acceptedSeed, environmentVariant: gen.variant?.id || biome.id });
+    if (phobosExpeditionState) {
+      world.phobosExpedition = phobosExpeditionState;
+      world.phobosRewardMultipliers = PHOBOS_EXPEDITION.rewardMultipliers;
+      world.lootMul = PHOBOS_EXPEDITION.rewardMultipliers.equipment;
+      world.goldMul = PHOBOS_EXPEDITION.rewardMultipliers.gold;
+      world.gemDropMul = PHOBOS_EXPEDITION.rewardMultipliers.gems;
+    }
     world.contactTravel = !!contactTravel;
     world.contactBossDepth = contactTravel ? Number(G.contactBossDepth) || null : null;
     if (contactTravel) world.contactTravelSnapshot = contactTravelSnapshot || G.contactTravelSnapshot || this.captureContactTravelState(c);
@@ -2399,7 +2509,7 @@ export const game = {
     // This metadata is visual-only; chest type and loot rolls remain independent.
     world.chestEnvironmentVariant = gen.variant?.id || '';
     world.chestSeed = acceptedSeed;
-    world.dungeonAffixes = depth <= FINAL_DEPTH ? [] : normalizeDungeonAffixIds(c.nextAffixes ?? c.dungeonAffixes);
+    world.dungeonAffixes = phobosExpeditionState ? [] : depth <= FINAL_DEPTH ? [] : normalizeDungeonAffixIds(c.nextAffixes ?? c.dungeonAffixes);
     applyDungeonAffixWorldEffects(world);
     delete c.nextAffixes;
     for (const monster of world.creatures) for (const id of world.dungeonAffixes) applyDungeonAffix(monster, id);
@@ -2415,10 +2525,17 @@ export const game = {
       }
       const chestId = `${index}:${Math.round(ch.x*100)}:${Math.round(ch.y*100)}`;
       return {
-        ...ch, ...rolled, opened: false, endgameChestId:chestId, reach: 1.3,
+        ...ch, ...rolled, opened: !!(phobosExpeditionState?.openedChestIds || []).includes(chestId), endgameChestId:chestId,
+        ...(phobosExpeditionState ? { phobosExpeditionChestId: chestId } : {}), reach: 1.3,
         use() {
-          if (this.opened || world.endgameRun?.openedChestIds?.includes(chestId)) return;
+          if (this.opened || world.endgameRun?.openedChestIds?.includes(chestId) || (world.phobosExpedition && world.phobosExpedition.openedChestIds.includes(chestId))) return;
           this.opened = true;
+          const recordPhobosOpened = () => {
+            if (!world.phobosExpedition || world.phobosExpedition.openedChestIds.includes(chestId)) return;
+            world.phobosExpedition.openedChestIds.push(chestId);
+            addPhobosExpeditionStat(world.phobosExpedition, 'treasureChestsOpened');
+            recordLegacyEvent('phobosExpeditionProgress', { stat: 'chests' });
+          };
           const recordOpened = () => {
             if (!world.endgameRun || world.endgameRun.openedChestIds.includes(chestId)) return;
             world.endgameRun.openedChestIds.push(chestId);
@@ -2444,6 +2561,7 @@ export const game = {
               mimic.onDeath = () => {
                 sfx('gold');
                 recordOpened();
+                recordPhobosOpened();
                 dropChest(world, rewardChest, depth);
                 sparkle(mimic.x, mimic.y, 20, '#ffd060', 24, 0.6);
                 G.game?.autosave?.();
@@ -2459,6 +2577,7 @@ export const game = {
             // the chest reward rather than trapping the hero or creating an invalid enemy.
           }
           recordOpened();
+          recordPhobosOpened();
           if (this.chestType === 'explosive') {
             floatText(this.x, this.y, 34, 'TRAP!', '#ff7040', 11);
             const source = world.creatures.find((creature) => creature.team === 'enemy') || {
@@ -2473,7 +2592,7 @@ export const game = {
           sfx('gold');
           dropChest(world, this, depth);
           sparkle(this.x, this.y, 20, this.tint || '#ffd060', 20, 0.5);
-          if (world.endgameRun) G.game?.autosave?.();
+          if (world.endgameRun || world.phobosExpedition) G.game?.autosave?.();
         },
       };
     });
@@ -2508,7 +2627,7 @@ export const game = {
     const lvl = depthLevel(depth);
     world.unbound = biome.id === 'throne' && !!G.unboundNext; G.unboundNext = false; // Velscour Unbound (game/unbound.js)
     world.practice = biome.id === 'throne' && practiceFinalBoss && !world.unbound; // Explicit practice calls stay non-progression even at campaign Depth 100.
-    const heresies = heresyBegin(world, c); // the Heresies (game/heresies.js): twinned packs now, BOSS ROOM phases, the rest as monsters appear
+    const heresies = phobosExpeditionState ? null : heresyBegin(world, c); // expedition difficulty snapshots progression without carrying unrelated floor affixes
     const destination = resolveDepthDestination(depth, c, biome.id);
     const greedPopulationEligible = depth > FINAL_DEPTH && endgameUnlocked(c) && destination.kind !== 'breach' && destination.id !== 'throne';
     const generatedSpawns = greedPopulationEligible ? greedPacks(gen.spawns, greedOf(c)) : gen.spawns;
@@ -2520,11 +2639,13 @@ export const game = {
     const enemyInitStarted = profileStart();
     for (const s of scheduledSpawns) {
       if (s.heresySkip) continue;
+      if (phobosExpeditionState?.defeatedIds?.includes(s.id)) continue;
       if (s.rank === 'raid') {
         const superbossId = superbossForDepth(depth);
         const tpl = s.castleVelscourBoss ? gen.castleRaidTemplate : superbossId ? RAID_BOSSES.find((b) => b.id === superbossId) : undefined;
         const m = makeRaidBoss(world, gen.raid, depth, lvl + 3, { tpl });
         if (s.name && !s.castleVelscourBoss) m.name = s.name;
+        if (phobosExpeditionState && s.id) m.phobosExpeditionId = s.id;
         world.add(m);
         world.boss = m;
         world.raid = m.raid;
@@ -2533,6 +2654,7 @@ export const game = {
       if (s.rank === 'boss') {
         const m = makeMonster(world, s.arch, biome, lvl + 2, 'boss', s.x, s.y, 0, s.look);
         if (s.name) m.name = s.name;
+        if (phobosExpeditionState && s.id) m.phobosExpeditionId = s.id;
         if (s.phobosWardLord) applyBossMechanics(m, ART_BY_ID[s.look?.art] || null, 'ward');
         else if (s.castleVelscourBoss) applyBossMechanics(m, ART_BY_ID[s.look?.art] || null, 'lord');
         world.add(m);
@@ -2545,12 +2667,15 @@ export const game = {
       const trait = rollTrait(world, depth) || (s.trait ? rollTrait(world, depth, true) : null);
       const packMembers = [];
       for (let i = 0; i < n; i++) {
+        const entityId = phobosExpeditionState && s.id ? `${s.id}:${i}` : null;
+        if (entityId && phobosExpeditionState.defeatedIds.includes(entityId)) continue;
         const [x, y] = i === 0 ? [s.x, s.y] : gen.map.randomNear(s.x, s.y, 1.6);
         const rank = s.rank === 'unique' ? (i === 0 ? 'unique' : 'normal') : s.rank;
         const m = makeMonster(world, s.arch, biome, lvl + (rank === 'normal' ? 0 : 1), rank, x, y, variant, s.look);
         if (s.castleObjective) { m.castleObjective = s.castleObjective; m.objectiveTarget = true; }
         if (s.castleGateGuardianId) m.castleGateGuardianId = s.castleGateGuardianId;
         if (s.name && i === 0) m.name = s.name;
+        if (entityId) m.phobosExpeditionId = entityId;
         if (s.rank === 'unique' && i > 0) { m.affixes = []; m.name = m.name + ' Minion'; }
         // A rolled pack trait belongs to its lead member; it should not duplicate across the whole group.
         if (trait && i === 0) applyTrait(m, trait);
@@ -2575,14 +2700,14 @@ export const game = {
         floatText(twin.x, twin.y, 72, 'TWIN GUARDIAN', '#ffb060', 11);
       }
     }
-    if (!sky && !sea && biome.id !== 'throne') setupHappenings(world, gen.start, gen); // encounters and interactive objects (game/happenings.js)
+    if (!sky && !sea && biome.id !== 'throne' && !phobosExpeditionState) setupHappenings(world, gen.start, gen); // expedition uses only its authored city encounters
     else {
       setupWorldObjects(world, gen.start, { special: true });
       setupDungeonEvent(world, gen.eventRoom, { start: gen.start });
     }
-    setupCommissions(world, gen.start); // this depth's Town Commission objectives (game/commissions.js)
-    greedWorld(world, c); // Greed adds its selected endgame rewards to existing world dials.
-    heresyWorld(world, c); // the Heresies' rank pays on top (none in Unbound)
+    if (!phobosExpeditionState) setupCommissions(world, gen.start); // this depth's Town Commission objectives (game/commissions.js)
+    if (!phobosExpeditionState) greedWorld(world, c); // Greed adds its selected endgame rewards to existing world dials.
+    if (!phobosExpeditionState) heresyWorld(world, c); // the Heresies' rank pays on top (none in Unbound)
     if (tickBlessing(c, depth)) G.player?.recompute?.();
     world.onBossAwake = (m) => {
       UI.centerMsg(m.name, m.isVelscour ? 'The Demon Lord rises' : m.raid ? `${m.title}${m.raid.mods.length ? ' · ' + m.raid.modText() : ''}` : 'Guardian of the Exit', 3);
@@ -2605,6 +2730,7 @@ export const game = {
       if (spot) { m.x = spot[0]; m.y = spot[1]; m.nav = null; m.aggro = null; }
     };
     world.onBossKilled = (m) => {
+      if (world.phobosExpedition) return;
       if (this.completeContactTravelEncounter(world, exit)) return;
       if (world.endgameRun) {
         if (m.raid && m.raid.court) return;
@@ -2683,6 +2809,24 @@ export const game = {
       }
       this.autosave();
     };
+    if (phobosExpeditionState) {
+      const previousKill = world.onKill;
+      world.onKill = (enemy) => {
+        previousKill?.(enemy);
+        if (enemy?.phobosExpeditionId && !phobosExpeditionState.defeatedIds.includes(enemy.phobosExpeditionId)) phobosExpeditionState.defeatedIds.push(enemy.phobosExpeditionId);
+        addPhobosExpeditionStat(phobosExpeditionState, 'enemiesDefeated');
+        recordLegacyEvent('phobosExpeditionProgress', { stat: 'enemies' });
+        if (enemy?.treasureImp) { addPhobosExpeditionStat(phobosExpeditionState, 'treasureImpsDefeated'); recordLegacyEvent('phobosExpeditionProgress', { stat: 'imps' }); }
+        if (enemy?.gilded) { addPhobosExpeditionStat(phobosExpeditionState, 'gildedCreaturesDefeated'); recordLegacyEvent('phobosExpeditionProgress', { stat: 'gilded' }); }
+        if ((world.creatures || []).every((creature) => creature.team !== 'enemy' || creature.dead)) {
+          phobosExpeditionState.completed = true;
+          const portal = world.portals?.find((entry) => entry.type === 'exit');
+          if (portal) { portal.active = true; portal.color = '#b995d5'; portal.label = 'Conclude Phobos Expedition'; }
+          UI.centerMsg('THE CITY IS SILENT', 'The expedition exit is open.', 4);
+          UI.refresh(); this.autosave();
+        }
+      };
+    }
     if (sky) {   // the Sky Battle (game/skybattle.js): one of eight weathers or thirty stories, never the last one twice
       world.overworldScenario = createSkyBattle(world, gen, biome, depth, { variant: c.skyVariant, last: c.lastSkyVariant, seen: c.skySeen || {} }, () => {
         if (this.completeContactTravelEncounter(world, exit)) return;
@@ -2778,17 +2922,51 @@ export const game = {
       addEffect(new Ring(exit.x, exit.y, 0.2, 3, 1, '#40a0ff', 5));
       sfx('gate'); UI.refresh(); this.autosave();
     });
-    this.setWorld(world, gen.start, old);
+    let arrival = gen.start;
+    if (phobosExpeditionState?.resumed && Array.isArray(phobosExpeditionState.playerPosition)) {
+      const [px, py] = phobosExpeditionState.playerPosition;
+      const reachable = gen.map.movementReachable?.(gen.start, 0.24);
+      if (Number.isFinite(px) && Number.isFinite(py) && gen.map.circleFree?.(px, py, 0.24) && gen.map.movementCanReach?.(gen.start, [px, py], 0.24, reachable)) arrival = [px, py];
+    }
+    this.setWorld(world, arrival, old);
+    if (phobosExpeditionState) {
+      world.time = Math.max(0, Number(phobosExpeditionState.worldTime) || 0);
+      const savedEnemies = new Map((phobosExpeditionState.enemySnapshot || []).map((enemy) => [enemy.id, enemy]));
+      for (const enemy of world.creatures) {
+        const saved = savedEnemies.get(enemy.phobosExpeditionId);
+        if (!saved) continue;
+        if (saved.dead || phobosExpeditionState.defeatedIds.includes(saved.id)) { enemy.hp = 0; enemy.dead = true; continue; }
+        enemy.x = saved.x; enemy.y = saved.y; enemy.hp = Math.max(1, Math.min(enemy.maxHp, Number(saved.hp) || enemy.maxHp)); enemy.awake = !!saved.awake;
+      }
+      world.happen ||= { t: 0, imps: [] };
+      for (const saved of phobosExpeditionState.treasureImpSnapshot || []) {
+        const variant = IMP_BY_ID[saved.variant];
+        if (!variant || !gen.map.circleFree(saved.x, saved.y, 0.35)) continue;
+        const imp = createTreasureImp(world, [saved.x, saved.y], variant);
+        imp.phobosExpeditionId = saved.id;
+        for (const key of ['hp', 'maxHp', 'impGoldReserve', 'impGoldOriginalReserve', 'impGoldModifier', 'impLeft', 'impTrailTimer', 'impTrailGemDrops', 'impPatternTimer', 'impPatternSign']) {
+          if (Number.isFinite(Number(saved[key]))) imp[key] = Number(saved[key]);
+        }
+        for (const key of ['impGoldForfeited', 'impDiscovered', 'impEscapeWarned']) if (typeof saved[key] === 'boolean') imp[key] = saved[key];
+        if (typeof saved.impMovementPattern === 'string') imp.impMovementPattern = saved.impMovementPattern;
+      }
+      for (const loot of [...world.loot]) world.removeLoot(loot);
+      for (const loot of phobosExpeditionState.lootSnapshot || []) {
+        if (!loot || !Number.isFinite(loot.x) || !Number.isFinite(loot.y) || !['item','gold','gem','potion','sigil','key'].includes(loot.kind)) continue;
+        world.addLoot(new GroundItem(loot.x, loot.y, loot.kind, { item: loot.item, amount: loot.amount, z: loot.z, vx: loot.vx, vy: loot.vy, vz: loot.vz, t: loot.t, dropped: !!loot.dropped, fades: loot.fades }));
+      }
+      if (Array.isArray(world.map.seen)) for (const index of phobosExpeditionState.seenTiles || []) if (index < world.map.seen.length) world.map.seen[index] = 1;
+    }
     world.heresyRewardChest = (enemy, pool) => this.awardHeresyEnemyChest(world, enemy, pool);
-    spawnHeresyEncounters(world, (at) => {
+    if (!phobosExpeditionState) spawnHeresyEncounters(world, (at) => {
       const portal = { x: at[0], y: at[1], type: 'heresy-sanctum', active: true, color: '#a82b40', reach: 1.7,
         label: 'Forbidden Sanctum', use: () => this.useHeresySanctum(world, portal) };
       world.portals.push(portal); return portal;
     });
-    spawnGuaranteedImp(world);
+    if (!phobosExpeditionState) spawnGuaranteedImp(world);
     // Beta-labelled environments that are in the shared Infinite Endgame pool
     // are selectable content, not an exemption from timed-run objectives.
-    const endgameEligible = !world.contactTravel && depth > FINAL_DEPTH && endgameUnlocked(c) && !world.unbound && !world.unboundExploration && !world.breach && !world.practice;
+    const endgameEligible = !world.contactTravel && !world.phobosExpedition && depth > FINAL_DEPTH && endgameUnlocked(c) && !world.unbound && !world.unboundExploration && !world.breach && !world.practice;
     if (endgameEligible && !world.boss && !world.creatures.some((m) => m.team === 'enemy' && (m.rank === 'boss' || m.rank === 'raid') && !m.dead)) {
       const bossArch = pick(world.roster) || pickMonsterArchetype(world) || 'demon';
       const requested = Array.isArray(gen.boss) ? gen.boss : gen.exit;
@@ -3190,6 +3368,12 @@ export const game = {
 
   useTownPortal() {
     const w = G.world;
+    if (w?.phobosExpedition) {
+      UI.dialog({ title: 'Conclude Phobos Expedition?', html: '<p>Returning to town ends this expedition. Its keys are not refunded and this city cannot be entered again.</p>', buttons: [
+        { label: 'Stay' }, { label: 'Return to Town', cls: 'red', fn: () => { sfx('portal'); this.enterTown(false, { phobosConclude: true }); } },
+      ] });
+      return;
+    }
     UI.dialog({
       title: 'Return to Town?',
       html: `<p>You will return to Herrington Hollow. ${w?.breach ? `Floor ${w.breach.floor} of the Eternal Breach` : w?.unbound ? 'Velscour Unbound' : `Depth ${G.char.depth}`} will be re-forged when you come back.</p>`,
@@ -3217,6 +3401,23 @@ export const game = {
         html: '<p>The practice encounter is over. No campaign progression or rewards were recorded.</p>',
         buttons: [{ label: 'Return to Town', cls: 'red', fn: () => { sfx('portal'); this.enterTown(); } }, { label: 'Stay' }],
       });
+      return;
+    }
+    if (world.phobosExpedition) {
+      if (!world.phobosExpedition.completed) { floatText(exit?.x || 0, exit?.y || 0, 70, 'Sealed — defeat the city encounters!', '#d7b8eb', 13, { life: 1.6 }); sfx('error'); return; }
+      const run = world.phobosExpedition, map = world.map;
+      const walkableCount = map?.block ? map.block.reduce((total, blocked) => total + (blocked ? 0 : 1), 0) : 0;
+      const exploredCount = Array.isArray(map?.seen) || ArrayBuffer.isView(map?.seen) ? map.seen.reduce((total, seen) => total + (seen ? 1 : 0), 0) : 0;
+      const fullClear = world.chests.length > 0 && world.chests.every((chest) => chest.opened)
+        && !world.creatures.some((enemy) => enemy.team === 'enemy' && !enemy.dead)
+        && !world.happen?.imps?.some((imp) => !imp.dead)
+        && run.treasureImpSpawnsRemaining === 0 && run.stats.treasureImpsDefeated >= PHOBOS_EXPEDITION.rewardMultipliers.treasureImps
+        && walkableCount > 0 && exploredCount / walkableCount >= 0.9;
+      if (fullClear) recordLegacyEvent('phobosExpeditionFullClear', { runId: run.id });
+      world.phobosExpedition.concluding = true;
+      recordLegacyEvent('phobosExpeditionComplete', { runId: world.phobosExpedition.id, environmentId: world.biome?.id, depth: world.depth });
+      if (G.char?.phobosExpedition) G.char.phobosExpedition.active = world.phobosExpedition;
+      this.enterTown(false, { phobosConclude: true });
       return;
     }
     const actFinale = actFinaleExit(world.depth);
@@ -3403,6 +3604,22 @@ export const game = {
   onPlayerDeath(src, info = {}) {
     const c = G.char;
     const w = G.world;
+    if (w?.phobosExpedition) {
+      c.deaths = (c.deaths || 0) + 1;
+      keepDeath(); G.smiteArmed = false;
+      const killer = src ? (src.owner ? src.owner.name : src.name) : null;
+      const taunt = selectDeathTaunt(c, src, info, w);
+      stopMusic(); this.autosave();
+      setTimeout(() => deathScreen(w.depth, killer, () => {
+        const p = G.player;
+        if (G.world !== w || !p) return;
+        p.dead = false; p.buffs = []; p.recompute(); p.hp = p.maxHp; p.mana = p.maxMana;
+        const at = w.map.randomNear(w.startPos?.[0] || p.x, w.startPos?.[1] || p.y, 2);
+        p.x = at[0]; p.y = at[1]; p.path = null; p.moveTarget = null; p.attackTarget = null; p.status = {};
+        this.autosave();
+      }, { where: 'during a Phobos Expedition', taunt }), 1700);
+      return;
+    }
     removeShrinePhoenixCompanions(G.player, w, 'character-death');
     const abandonedEndgame = !!w?.endgameRun;
     if (abandonedEndgame) { w.endgameRun.stats.deaths++; w.endgameRun.stats.currentKillStreak = 0; }
@@ -3616,6 +3833,8 @@ export const game = {
   // ------------------------------------------------------------ VELSCOUR UNBOUND & UNBOUND EXPLORATION (docs/ENDGAME.md)
   /** 1 Abyssal Key (or free when reached via descent / Hearthstone): the rematch on his throne at Floor 100 with the Court of the Abyss. */
   async enterUnbound(floor = 100, costKey = true) {
+    UI.log('Velscour Unbound has been retired. Abyssal Keys now open Phobos Expeditions.', '#d9b7ff');
+    return false;
     const c = G.char;
     if (costKey && !unboundReady(c)) { UI.log(`<b style="color:#20e0ff">Velscour Unbound</b> needs 1 Abyssal Key (you hold ${keysOf(c)})${endgameUnlocked(c) ? '' : ` and Velscour slain at Depth ${FINAL_DEPTH}`}. Keys drop from high-depth bosses and timed Infinite Endgame completions.`, '#a0f0ff'); sfx('error'); return false; }
     if (costKey) spendUnboundKey(c);
@@ -3665,6 +3884,8 @@ export const game = {
 
   /** Step into an Unbound Exploration floor (1..100). costKey is true only when starting or re-entering from town. */
   async enterUnboundExploration(floor = 1, costKey = true) {
+    UI.log('Unbound Exploration has been retired. Abyssal Keys now open Phobos Expeditions.', '#d9b7ff');
+    return false;
     const c = G.char;
     floor = clamp(floor | 0, 1, MAX_UNBOUND_DEPTH);
     if (floor === MAX_UNBOUND_DEPTH) {
@@ -4251,6 +4472,30 @@ export const game = {
         this.autosave();
       }
       if (timer.complete) this.checkEndgameCompletion(w);
+    }
+    if (G.world === w && w.phobosExpedition && G.char?.phobosExpedition?.active) {
+      const run = w.phobosExpedition, now = performance.now();
+      const timer = tickPhobosExpedition(run, now, !!G.paused || !!G.cine);
+      const root = document.getElementById('phobos-expedition-timer');
+      const clock = document.getElementById('phobos-expedition-clock');
+      if (root) root.classList.toggle('hidden', !!G.paused || !!G.cine);
+      if (clock) clock.textContent = `${Math.floor(run.remainingMs / 60000)}:${String(Math.floor(run.remainingMs / 1000) % 60).padStart(2, '0')}`;
+      for (const threshold of timer.warnings) UI.log(`<b style="color:#e2c5ff">${threshold === 300000 ? 'Five minutes' : threshold === 60000 ? 'One minute' : 'Ten seconds'} remain in the Phobos Expedition.</b>`, '#d9b7ff');
+      if (timer.expired) {
+        run.graceRemainingMs = PHOBOS_EXPEDITION.completionGraceMs;
+        run.expiredAt = now;
+        run.gracePlayerPosition = [G.player.x, G.player.y];
+        for (const enemy of w.creatures) if (enemy.team === 'enemy' && !enemy.dead) { enemy.noLoot = true; enemy.awake = false; enemy.targetable = false; enemy.aggro = null; }
+        for (const hazard of w.hazards || []) if (hazard.team === 'enemy') hazard.dead = true;
+        for (const effect of w.effects || []) if (effect.team === 'enemy') effect.dead = true;
+        UI.log('Time expired. Nearby loot remains available during the brief collection grace period.', '#ffb98f');
+      }
+      if (run.status === 'grace' && Array.isArray(run.gracePlayerPosition)) {
+        [G.player.x, G.player.y] = run.gracePlayerPosition;
+        G.player.path = null; G.player.moveTarget = null; G.player.attackTarget = null;
+      }
+      if (now - (run.checkpointAt || 0) >= 5000) { run.checkpointAt = now; this.autosave(); }
+      if (timer.graceFinished) { run.concluding = true; w.phobosExpedition.concluding = true; this.enterTown(false, { phobosConclude: true }); }
     }
     if (!G.cine) camera.follow(p.x, p.y, dt);
     camera.update(dt);

@@ -48,7 +48,7 @@ export function heresyMods(rank) {
 }
 /** The milestones a rank reaches. */
 export const HERESY_MILESTONES = [
-  { rank: 10, icon: '⚿', name: 'Abyssal Key eligibility', text: 'Abyssal Keys may drop from BOSS ROOM bosses past Depth 600 (three open Velscour Unbound).' },
+  { rank: 10, icon: '⚿', name: 'Abyssal Key eligibility', text: 'Abyssal Keys may drop from eligible BOSS ROOM bosses at Depth 400 and beyond.' },
   { rank: 20, icon: '✦', name: 'Infernal Mark', text: '+1 Infernal Mark per eligible endgame depth cleared.' },
   { rank: 30, icon: '♜', name: "Heresy's Bounty", text: '15% chance for a Heretical Treasure Chest after an eligible Boss Room boss.' },
   { rank: 40, icon: '⚔', name: 'The Heretical Hunt', text: '20% chance to encounter a named Heretical Champion in each eligible dungeon.' },

@@ -31,6 +31,47 @@ test('restored full Phobos builds in-browser and stays out of regular pools @gam
   expect(result.spawns).toBeGreaterThan(100);
 });
 
+test('Phobos key selector limits spending and commits keys only after entry succeeds @gameplay', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWPHEX${Date.now().toString().slice(-6)}`);
+  await page.evaluate(async () => {
+    const { G } = window.VELSCOUR;
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const { unlockEndgame } = await import(stamp.startsWith('pages-') ? `./src/game/endgame.js?v=${stamp}` : './src/game/endgame.js');
+    unlockEndgame();
+    G.char.depth = 120; G.char.deepest = 119; G.char.cleared[100] = true;
+    G.char.endgameHighestUnlockedDepth = 120; G.char.keys = 3; G.char.nextBiome = 'catacombs';
+    G.game.autosave();
+  });
+  await page.evaluate(() => window.VELSCOUR.game.confirmDungeon('expedition'));
+  await expect(page.locator('.phobos-key-option')).toHaveCount(5);
+  await expect(page.locator('.phobos-key-option[data-key-count="4"]')).toBeDisabled();
+  await expect(page.locator('.phobos-key-option[data-key-count="5"]')).toBeDisabled();
+  await page.locator('.phobos-key-option[data-key-count="2"]').click();
+  await page.locator('.floor-pick-go').click();
+  await page.waitForFunction(() => window.VELSCOUR?.G?.world?.biome?.id === 'phobos_expedition', null, { timeout: 120_000 });
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 120_000 });
+  await page.waitForFunction(() => window.VELSCOUR?.G?.char?.keys === 1 &&
+    !document.querySelector('#phobos-expedition-timer')?.classList.contains('hidden'), null, { timeout: 30_000 });
+  const result = await page.evaluate(() => ({
+    keys: window.VELSCOUR.G.char.keys,
+    campaignDepth: window.VELSCOUR.G.char.depth,
+    expeditionDepth: window.VELSCOUR.G.world.depth,
+    keysSpent: window.VELSCOUR.G.world.phobosExpedition.keyCount,
+    seed: window.VELSCOUR.G.world.phobosExpedition.seed,
+    clockVisible: !document.querySelector('#phobos-expedition-timer')?.classList.contains('hidden'),
+  }));
+  expect(result).toMatchObject({ keys: 1, campaignDepth: 120, expeditionDepth: 120, keysSpent: 2, clockVisible: true });
+  expect(Number.isSafeInteger(result.seed)).toBe(true);
+  const retiredUnboundKeyDrop = await page.evaluate(async () => {
+    const { keyChance } = await import('./src/game/unbound.js');
+    return keyChance({ depth: 200, unboundExploration: { floor: 100 }, heresy: { rank: 20 } }, { isRaid: true, raid: {} });
+  });
+  expect(retiredUnboundKeyDrop).toBe(0);
+});
+
 test('campaign variant schedule and continuous Bone, Blood and Shadow bridges @gameplay', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });

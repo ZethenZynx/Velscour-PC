@@ -573,7 +573,9 @@ export function dropLoot(world, m) {
   // gear
   // Loot quantity adds extra generated rewards once; it must not also inflate the
   // underlying chance that a normal monster drops its first item.
-  const items = more((rank === 'boss' ? randi(2, 3) + (world.depth % 10 === 0 ? 1 : 0) : rank === 'unique' ? randi(1, 2) : rank === 'champion' ? (chance(0.3) ? randi(1, 2) : 0) : (chance(0.0425 * (world.lootMul || 1)) ? 1 : 0)) * breachScale);
+  const itemCount = rank === 'boss' ? randi(2, 3) + (world.depth % 10 === 0 ? 1 : 0) : rank === 'unique' ? randi(1, 2) : rank === 'champion' ? (chance(0.3) ? randi(1, 2) : 0) : (chance(0.0425 * (world.lootMul || 1)) ? 1 : 0);
+  const phobosEquipmentBonus = world.phobosRewardMultipliers?.equipment || 1;
+  const items = more(itemCount * (rank === 'normal' ? 1 : phobosEquipmentBonus) * breachScale);
   const bonus = rank === 'boss' ? 1.8 : rank === 'unique' ? 0.7 : rank === 'champion' ? 0.35 : 0;
   const boost = (world.raid || m.isRaid || m.isVelscour ? 3 : 1) * (world.relicMul || 1) * (1 + (st.markCollector || 0) / 100); // Collector only modifies eligible Covenant chance
   for (let i = 0; i < items; i++) {
@@ -590,12 +592,12 @@ export function dropLoot(world, m) {
     if (dropped && recordNaturalSigilDrop(world, G.char)) G.game?.autosave?.();
   }
   // An Abyssal Key can drop from eligible raid bosses; only timed Infinite Endgame clears grant progression keys.
-  if (m.isRaid && chance(keyChance(world, m))) add('key', {}); // (keyChance rolls once a boss: a raid boss pays out three dropLoots)
+  if (m.isRaid && !world.phobosExpedition && chance(keyChance(world, m))) add('key', {}); // keys never drop inside Phobos.
   // rings: a guardian usually drops one
   if ((rank === 'boss' && chance(0.6)) || (rank === 'unique' && chance(0.2))) add('item', { item: rollGroundItem(lvl + 2, { world, slot: 'ring', mf: st.magicFind + (world.mfAdd || 0), bonus }) });
   // gems
   const gemChance = Math.min(1, (rank === 'normal' ? 0.025 : 0.25) * (world.gemDropMul || 1) * (1 + (st.markGemChance || 0) / 100) * breachScale);
-  const gems = greedMore(rank === 'boss' ? randi(1, 3) : chance(gemChance) ? 1 : 0);
+  const gems = greedMore(rank === 'boss' ? randi(1, 3) * (world.phobosRewardMultipliers?.gems || 1) : chance(gemChance) ? 1 : 0);
   for (let i = 0; i < gems; i++) { const item = rollGroundGem(lvl + (rank === 'boss' ? 6 : 0), world); add('item', { item, fades: fadeOf(item) }); }
 }
 
@@ -976,6 +978,7 @@ export function dropChest(world, chest, depth) {
   let gearCount = goldOnly || gemsOnly ? 0 : Math.floor(abundantGear) + (chance(abundantGear % 1) ? 1 : 0);
   if (chest.heretical && !goldOnly && !gemsOnly) gearCount = Math.max(chest.heresyPool === 'retribution' ? 3 : 2, gearCount);
   gearCount = breachCount(gearCount);
+  gearCount *= world.phobosRewardMultipliers?.equipment || 1;
   if (!goldOnly && !gemsOnly && (chest.chestType === 'explosive' || chest.chestType === 'mimic')) gearCount++;
     const chestQualityBonus = chest.heretical ? 2.1 : rarity ? [0.35, 0.65, 1.2, 1.5, 1.8, 2.1][rarity.id] : chest.rare ? 1.2 : 0.35;
   for (let i = 0; i < gearCount; i++) {
@@ -984,7 +987,7 @@ export function dropChest(world, chest, depth) {
       ...(chest.heretical ? { equipmentTier: equipmentTierAtIlvl(itemDepth, Math.min(4, groundDropEquipmentTierCap(groundRewardDepth(world, depth)))) } : {}) });
     add('item', { item: maybeAccountRelic(item, (1 + (st.markCollector || 0) / 100) * (world.relicMul || 1), world) });
   }
-  const sigilChance = rarity ? rarity.sigilChance : chest.rare ? 0.25 : 0.06;
+  const sigilChance = (rarity ? rarity.sigilChance : chest.rare ? 0.25 : 0.06) * (world.phobosRewardMultipliers?.sigils || 1);
   if (!goldOnly && !gemsOnly && canDropNaturalSigil(world, G.char)
       && chance(naturalSigilDropChance(sigilChance, world, st))) {
     const dropped = add('item', { item: rollGroundSigil(world, depth) });
@@ -997,7 +1000,7 @@ export function dropChest(world, chest, depth) {
   }
   const goldPiles = gemsOnly ? 0 : greedCount(breachCount(randi(goldRange[0], goldRange[1])) + (goldOnly ? 2 : 0));
   if (!gemsOnly) for (let i = 0; i < goldPiles; i++) add('gold', { amount: Math.round((10 + depthLevel(depth) * 4) * goldScale(depthLevel(depth)) * rand(0.6, 1.4) * ((1 + (st.goldFind + (st.markGold || 0)) / 100) * (world.goldMul || 1) + ((world.greedGoldPct || 0) + (world.heresyGoldPct || 0)) / 100)) });
-  const gemChance = Math.min(1, (rarity ? rarity.gemChance : chest.rare ? 0.8 : 0.3) * (1 + (st.markGemChance || 0) / 100));
+  const gemChance = Math.min(1, (rarity ? rarity.gemChance : chest.rare ? 0.8 : 0.3) * (world.gemDropMul || 1) * (1 + (st.markGemChance || 0) / 100));
   const guaranteedGems = Math.max(gemsOnly ? 1 : 0, rarity ? rarity.guaranteedGems : 0);
   if (!goldOnly) {
     for (let i = 0; i < greedCount(breachCount(guaranteedGems + (chance(rarity?.extraGemChance || 0) ? 1 : 0))); i++) {

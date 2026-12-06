@@ -281,7 +281,7 @@ export class Player extends Creature {
       markPotionDuration: mk.potionDuration, markImpDamage: mk.impDamage,
       markBounty: mk.bounty, markEndgameRewards: mk.endgameRewards, markEndgameDamage: mk.endgameDamage,
       markBreachRewards: mk.breachRewards, markHeretic: mk.heretic,
-      markAffixReduce: mk.affixReduce, markUnboundDamage: mk.unboundDamage,
+      markAffixReduce: mk.affixReduce, markPhobosDamage: mk.phobosDamage,
       markEfficiency: mk.manaCost, markGemMastery: mk.gemTier,
       // These are the exact pre-cap inputs used immediately below. Keeping them beside
       // the live stats lets the Character & Stats sheet explain caps without reimplementing them.
@@ -604,6 +604,11 @@ export class Player extends Creature {
     switch (g.kind) {
       case 'gold':
         c.gold += g.amount; keepGold(g.amount); sfx('gold');
+        if (G.world?.phobosExpedition?.stats) {
+          const amount = Math.max(0, Math.floor(Number(g.amount) || 0));
+          G.world.phobosExpedition.stats.goldCollected += amount;
+          recordLegacyEvent('phobosExpeditionProgress', { stat: 'gold', amount });
+        }
         G.ui?.event?.({ category: 'loot.gold', text: `Picked up ${fmtInt(g.amount)} gold.`, color: '#ffd34a', meta: { data: { amount: g.amount } } });
         floatText(this.x, this.y, 46, `+${fmtInt(g.amount)} gold`, '#ffd34a', 12);
         return true;
@@ -646,15 +651,16 @@ export class Player extends Creature {
         recordLegacyEvent('orbCollected', { orbType: 'fury', rank });
         return true;
       }
-      case 'key': { // an Abyssal Key (docs/ENDGAME.md): three open Velscour Unbound
+      case 'key': { // Abyssal Keys are reserved for Phobos Expeditions.
         c.keys = (c.keys | 0) + 1; endgame().keysFound++; saveEndgame();
-        sfx('levelup', 0.5); floatText(this.x, this.y, 56, `ABYSSAL KEY ${Math.min(3, c.keys)}/3`, '#20e0ff', 15, { life: 2 });
-        if (G.ui) { G.ui.log(`An <b style="color:#20e0ff">Abyssal Key</b>: ${c.keys} held${c.keys >= 3 ? ' — three open <b>Velscour Unbound</b> at the Altar of Heresy' : ' (three open Velscour Unbound)'}.`, '#a0f0ff', { category: 'loot.reward', important: true }); G.ui.refresh(); }
+        sfx('levelup', 0.5); floatText(this.x, this.y, 56, `ABYSSAL KEY ${c.keys}`, '#20e0ff', 15, { life: 2 });
+        if (G.ui) { G.ui.log(`An <b style="color:#20e0ff">Abyssal Key</b>: ${c.keys} held. Commit 1–5 at the Portal to the Depths for a Phobos Expedition.`, '#a0f0ff', { category: 'loot.reward', important: true }); G.ui.refresh(); }
         return true;
       }
       case 'potion':
         if ((c.potions[g.item.kind] || 0) >= potionCapacity(c, g.item.kind)) { if (g.t > 0.6 && !g.warned) { g.warned = true; floatText(this.x, this.y, 50, 'Potion belt full', '#ccc', 11); G.ui?.event?.({ category: 'loot.inventoryFull', text: 'Potion belt full.', color: '#ff7777', meta: { important: true } }); } return false; }
         changePotionCount(c, g.item.kind, 1, g.item.rank || 1); sfx('pickup');
+        if (G.world?.phobosExpedition?.stats) G.world.phobosExpedition.stats.otherRewardsCollected++;
         G.ui?.event?.({ category: 'loot.consumable', text: `Picked up ${g.item.name || g.item.kind}.` });
         G.ui && G.ui.refresh();
         return true;
@@ -668,6 +674,13 @@ export class Player extends Creature {
         } else if (!addToBag(c, g.item)) {
           if (!g.warned) { g.warned = true; const reason = g.item.type === 'gem' ? 'Gem Bag full' : 'Inventory full'; floatText(this.x, this.y, 50, reason, '#ff8080', 12); G.ui?.event?.({ category: 'loot.inventoryFull', text: `${reason}.`, color: '#ff7777', meta: { important: true } }); sfx('error'); }
           return false;
+        }
+        if (G.world?.phobosExpedition?.stats) {
+          const stats = G.world.phobosExpedition.stats;
+          if (g.item?.type === 'gear') { stats.equipmentCollected++; recordLegacyEvent('phobosExpeditionProgress', { stat: 'equipment' }); }
+          else if (g.item?.type === 'gem') { stats.gemsCollected++; recordLegacyEvent('phobosExpeditionProgress', { stat: 'gems' }); }
+          else if (g.item?.type === 'sigil') { stats.sigilStonesCollected++; recordLegacyEvent('phobosExpeditionProgress', { stat: 'sigils' }); }
+          else stats.otherRewardsCollected++;
         }
         keepItem(g.item);
         if (g.item.type === 'gear') {

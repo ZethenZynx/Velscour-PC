@@ -88,7 +88,7 @@ export function markBonuses() {
   b.breachRewards = b.breachMastery;
   b.heretic = b.heretic;
   b.affixReduce = b.affixMastery;
-  b.unboundDamage = b.unboundSlayer;
+  b.phobosDamage = b.unboundSlayer;
   bonusCache = Object.freeze(b); bonusCacheKey = key;
   return bonusCache;
 }

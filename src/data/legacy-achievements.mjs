@@ -85,7 +85,23 @@ for (const [count,points,title] of [[1,10,'A Discipline Awakened'],[3,25,'Threef
 for (const [target,points] of milestones([1,10,25,50,100,250,500,1000,2500,5000],[5,10,25,50,100,100,250,250,250,250])) add(`endgame.clears.${target}`,'endgame',`Into the Endless: ${target}`,`Complete ${target} Infinite Endgame dungeons.`,points,'endgame.clears',target,{icon:'assets/ui/endgame-awards/fantasy_power/01.webp'});
 for (const [target,points] of endgameDepths.map((depth,index)=>[depth,[25,25,25,25,50,50,50,100,100,250,250][index]])) add(`endgame.depth.${target}`,'endgame',`Deeper Still: ${target}`,`Legitimately complete Infinite Endgame depth ${target}.`,points,`endgame.depth`,target,{icon:'assets/ui/endgame-awards/trees/01.webp'});
 for (const depth of endgameDepths) add(`endgame.reach.${depth}`,'endgame',`The Threshold at ${depth}`,`Enter Infinite Endgame depth ${depth} through legitimately unlocked progression.`,depth>=500?50:25,'endgame.reachedDepth',depth,{depth,icon:'assets/ui/endgame-awards/trees/01.webp'});
-for (const target of [1,10,50,100]) add(`endgame.unbound.clears.${target}`,'endgame',`Unbound Horizons: ${target}`,`Complete ${target} Unbound Exploration expeditions.`,target>=100?100:target>=50?50:target>=10?25:10,'unbound.clears',target,{icon:'assets/ui/endgame-awards/trees/09.webp'});
+for (const target of [1,10,50,100]) add(`endgame.unbound.clears.${target}`,'endgame',`Phobos Expedition: ${target}`,`Complete ${target} Phobos Expeditions.`,target>=100?100:target>=50?50:target>=10?25:10,'unbound.clears',target,{icon:'assets/ui/endgame-awards/trees/09.webp'});
+for (const target of [1,10,25,50]) add(`phobos.expeditions.${target}`,'endgame',`The City Endures: ${target}`,`Enter ${target} Phobos Expeditions.`,target>=50?50:target>=25?25:target>=10?10:5,'phobos.expeditions.entered',target,{icon:'assets/tiles/phobos/phobos.webp'});
+for (const [target,points] of [[1,10],[10,25],[50,50]]) add(`phobos.expeditions.completed.${target}`,'endgame',`A City Overcome: ${target}`,`Complete ${target} Phobos Expeditions.`,points,'phobos.expeditions.completed',target,{icon:'assets/tiles/phobos/phobos.webp'});
+for (const [key, title, describe, targets, points] of [
+  ['keysSpent','Keys Into the Deep',(n)=>`Spend ${n} Abyssal Keys on Phobos Expeditions.`,[5,25,100],[10,25,50]],
+  ['fiveKeyRuns','All In',(n)=>`Complete ${n} five-key Phobos Expedition${n===1?'':'s'}.`,[1,10,25],[10,25,50]],
+  ['chests','Treasures of the City',(n)=>`Open ${n} chests in Phobos.`,[25,100,250],[10,25,50]],
+  ['imps','Imp Pursuit',(n)=>`Defeat ${n} Treasure Imp${n===1?'':'s'} in Phobos.`,[1,10,25],[10,25,50]],
+  ['gilded','Gilded Hunt',(n)=>`Defeat ${n} gilded creature${n===1?'':'s'} in Phobos.`,[1,10,50],[10,25,50]],
+  ['enemies','Street by Street',(n)=>`Defeat ${n} enemies in Phobos.`,[100,1000,5000],[10,25,50]],
+  ['gold','A City of Gold',(n)=>`Collect ${n} gold in Phobos.`,[10000,100000,1000000],[10,25,50]],
+  ['equipment','Spoils of Phobos',(n)=>`Collect ${n} equipment items in Phobos.`,[10,100,500],[10,25,50]],
+  ['gems','Shards Beneath the Streets',(n)=>`Collect ${n} gems in Phobos.`,[10,100,500],[10,25,50]],
+  ['sigils','Stones of the Old City',(n)=>`Collect ${n} Sigil Stones in Phobos.`,[1,10,50],[10,25,50]],
+  ['tiles','Every Hidden Quarter',(n)=>`Explore ${n} distinct tiles in Phobos Expeditions.`,[1000,5000,15000],[10,25,50]],
+]) for (let i=0;i<targets.length;i++) add(`phobos.${key}.${targets[i]}`,'endgame',`${title}: ${targets[i]}`,describe(targets[i]),points[i],`phobos.${key}`,targets[i],{icon:'assets/tiles/phobos/phobos.webp'});
+add('phobos.expedition.full-clear','endgame','The City Revealed','Explore at least 90% of walkable Phobos tiles, defeat every remaining hostile, open every chest and defeat all three Treasure Imps in one completed expedition.',50,'phobos.fullClear',1,{icon:'assets/tiles/phobos/phobos.webp'});
 for (let greed=0;greed<=5;greed++) {
   add(`endgame.greed.${greed}`,'endgame',`A Measured Appetite: Greed ${greed}`,`Complete an Infinite Endgame dungeon at Greed ${greed}.`,greed===5?25:10,`endgame.greed.${greed}`,1,{icon:'assets/ui/endgame-awards/fortune/01.webp'});
   add(`endgame.greed.${greed}.rank10`,'endgame',`Unbroken at Greed ${greed}`,`Earn Rank 10 at Greed ${greed}.`,greed===5?100:25,`endgame.rank10.greed.${greed}`,1,{icon:'assets/ui/endgame-awards/combined_materials/09.webp'});
@@ -213,7 +229,7 @@ const secretRows = [
 const secretNames = [
   ['ashen_crown','Crown of Cinders','Defeat a boss while your health is below one tenth.','secret.bossesLowHealth',1],
   ['last_breath','Last Breath, First Victory','Complete a timed dungeon with less than three seconds remaining.','secret.lastSecondClears',1],
-  ['unbound_return','The Road Beyond','Enter Unbound Exploration after a legitimate Infinite Endgame clear.','secret.unboundEntered',1],
+  ['unbound_return','The Road Beyond','Enter a Phobos Expedition after a legitimate campaign clear.','secret.unboundEntered',1],
   ['treasure_imp_all','A Curious Menagerie','Defeat every supported Treasure Imp variant.','secret.allImps',1],
   ['all_awards','A Hall of Relics','Discover every supported Dungeon Award.','secret.allAwards',1],
   ['all_bestiary','The Last Name','Discover every eligible Bestiary creature.','secret.allCreatures',1],

@@ -22,7 +22,7 @@ export const LORE_TIPS = [
   "Monsters with radiant golden auras are Champions. They possess dangerous affixes but carry rare treasure.",
   "Town Commissions offer lucrative bounties for slaying specific monsters or clearing cursed regions.",
   "Death in Herrington Hollow does not erase your hero, but Defiance builds with every fall in the deep.",
-  "Three Abyssal Keys unlock the throne of Velscour Unbound. Only the most fortified heroes survive the rematch.",
+  "Abyssal Keys open a timed expedition into the full city of Phobos. Search its eleven districts before the clock runs down.",
   "Socket gems into socketed weapons and armor to boost attributes, critical damage, and survivability.",
   "Overworld biomes like the Sea of Sand and Castle Hollow feature massive multi-phase raid encounters.",
   "Every class possesses distinct primary attributes. Strength, Dexterity, and Intellect empower unique archetypes.",

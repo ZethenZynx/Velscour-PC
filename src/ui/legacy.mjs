@@ -38,7 +38,7 @@ function achievementGroup(entry) {
     character:id.startsWith('character.level')?'Character Levels':id.includes('aptitude')?'Aptitude':'Skills and Investment',
     mastery:id.startsWith('skill.')?'Individual Skills':id.startsWith('classes.')?'Multi-Class Journeys':'Class Journeys',
     campaign:id.includes('breach')?'Eternal Breaches':id.includes('finale')||id.includes('boss')?'Finale Encounters':id.includes('depth')?'Depths':id.includes('phobos')?'Phobos':id.includes('classes')?'Multiple Classes':'Acts',
-    endgame:id.includes('unbound')?'Unbound Exploration':id.includes('greed')?'Greed':id.includes('rank')?'Performance Ranks':id.includes('chest')?'Completion Chest':id.includes('depth')?'Depth Progress':'Dungeon Completions',
+    endgame:id.includes('unbound')||id.includes('phobos')?'Phobos Expeditions':id.includes('greed')?'Greed':id.includes('rank')?'Performance Ranks':id.includes('chest')?'Completion Chest':id.includes('depth')?'Depth Progress':'Dungeon Completions',
     exploration:id.includes('castle.keep')?'Castle Keep':id.includes('castle.velscour')?'Castle Velscour':id.includes('discoveries')||id.includes('all-environments')?'Environment Collections':'Environments',
     combat:id.includes('damage.')?'Damage Types':id.includes('critical')?'Critical Hits':id.includes('stuns')?'Crowd Control':id.includes('boss')||id.includes('nemesis')||id.includes('champion')||id.includes('unique')?'Ranks and Bosses':'Hostile Defeats',
     equipment:id.includes('covenant')?'Covenants':id.includes('loadout')||id.includes('slots')?'Equipment Sets and Loadouts':'Equipment Tiers',

@@ -58,7 +58,7 @@ export const Heresies = {
     // when they take hold (a level already built keeps the set it was built with)
     const here = w && w.kind === 'dungeon' && !w.unbound ? worldRank(w) : null;
     const built = here !== null && (w.heresy ? w.heresy.ids : []).join() !== on.join();
-    body.appendChild(el('div', 'hx-note', `Your choices take hold from the <b>next level</b> you enter (every depth, the Endless Torment and the Eternal Breach), never in Velscour Unbound.${built ? ` <span class="hx-warn">This level was built at Heresy ${here}: your changes wait for the next one.</span>` : ''}`));
+    body.appendChild(el('div', 'hx-note', `Your choices take hold from the <b>next level</b> you enter (every depth, the Endless Torment and the Eternal Breach), never in a Phobos Expedition.${built ? ` <span class="hx-warn">This level was built at Heresy ${here}: your changes wait for the next one.</span>` : ''}`));
     // Three fixed columns keep all thirty modifier toggles visible together.
     const scrollArea = el('div', 'hx-content');
     const list = el('div', 'hx-list');

@@ -19,6 +19,7 @@ const DEFINITIONS = [
   ['current-enemy', 'Current / previous enemy', '#target-box', .02, .36, 'dom', false], ['minimap', 'Minimap and markers', '#minimap-wrap', .84, .03],
   ['boss-health', 'Boss health bar', '#boss-bar', .5, .03], ['quest-tracker', 'Objective and event tracker', '#sand-objective', .77, .28],
   ['rift-tracker', 'Endgame objectives', '#rift-bar', .76, .2],
+  ['phobos-expedition-timer', 'Phobos Expedition Timer', '#phobos-expedition-timer', .5, .08],
   ['notifications', 'Notifications and event announcements', '#center-msg', .5, .42], ['legacy-notification', 'Legacy achievement notification', '#legacy-notification', .5, .72], ['adventurers-log', "Adventurer's Log", '#game-chat', .02, .58],
   ['game-log', 'Combat and loot messages', '#log', .02, .69], ['hud-buttons', 'Menu Buttons', '#hud-buttons', .96, .62],
   ['damage-numbers', 'Floating damage numbers', null, .5, .5, 'canvas'],

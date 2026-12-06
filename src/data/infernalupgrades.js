@@ -58,7 +58,8 @@ const rows = [
   ['breachMastery','Breach Mastery','endgame',0.5,'% Eternal Breach rewards',25,5,1.13,'Improves eligible Eternal Breach reward quantities.','wizard.0.12'],
   ['heretic','Heretic','endgame',0.35,'% Infernal Marks from Heresy clears',25,5,1.13,'Increases Infernal Mark rewards from eligible Heresy content.','necromancer.0.4'],
   ['affixMastery','Affix Mastery','endgame',0.4,'% dungeon affix hazard damage reduction',25,4,1.12,'Reduces damage from dungeon-affix-created hazards only.','monk.0.6'],
-  ['unboundSlayer','Unbound Slayer','endgame',0.5,'% damage to Velscour Unbound',30,5,1.13,'Increases damage against Velscour Unbound.','paladin.0.7'],
+  // Keep the stable ID so existing account-wide purchases retain their ranks.
+  ['unboundSlayer','Phobos Slayer','endgame',0.5,'% damage to Phobos enemies',30,5,1.13,'Increases damage against enemies during Phobos Expeditions.','paladin.0.7'],
 ];
 
 export const MARK_CATEGORIES = Object.freeze([

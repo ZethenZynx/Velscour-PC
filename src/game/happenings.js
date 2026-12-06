@@ -617,6 +617,7 @@ export function createTreasureImp(world, at, variant, options = {}) {
     UI.centerMsg(`${variant.name.toUpperCase()} SLAIN`, `${variant.name} releases its reward`, 2);
   };
   world.add(m);
+  world.onPhobosTreasureImpCreated?.(m);
   const H = world.happen;
   (H.imps ||= []).push(m); H.imp = m; H.impLeft = m.impLeft || 0;
   addEffect(new Ring(m.x, m.y, 0.2, 2, 0.5, variant.color, 4));
@@ -658,7 +659,7 @@ export function spawnImp(world, options = {}) {
   const primary = createTreasureImp(world, at, variant, { event });
   if (!event) {
     if (!guaranteed) recordImpEncounter(world);
-    if (chance(IMP_GATHERING_CHANCE)) {
+    if (!world.phobosExpedition && chance(IMP_GATHERING_CHANCE)) {
       const pool = Object.values(IMP_BY_ID).filter((candidate) => candidate.id !== variant.id && candidate.id !== 'prismatic' &&
         // keep gatherings small and never make them bypass progression restrictions
         ['common', 'uncommon', 'rare'].includes(candidate.rarity) &&
@@ -712,6 +713,23 @@ function impSpawnTimersTick(world, dt) {
   const c = G.char;
   if (!c || !world?.player || world.player.dead || !world.map || G.paused) return;
   const key = treasureImpAreaKey(world), H = world.happen ||= { t: 0, imps: [] };
+  if (world.phobosExpedition) {
+    const run = world.phobosExpedition;
+    if (run.status !== 'active' || run.treasureImpSpawnsRemaining <= 0 || hasActiveTreasureImp(world)) return;
+    run.treasureImpSpawnTimer = Math.max(0, Number(run.treasureImpSpawnTimer) - dt);
+    if (run.treasureImpSpawnTimer > 0) return;
+    const previousArea = world.impAreaKey;
+    world.impAreaKey = `phobos:${run.id}:treasure:${run.treasureImpSpawnCount}`;
+    const imp = spawnImp(world, { guaranteed: true });
+    world.impAreaKey = previousArea;
+    if (imp) {
+      imp.phobosExpeditionId = `${run.id}:imp:${run.treasureImpSpawnCount++}`;
+      run.treasureImpSpawnsRemaining--;
+      run.treasureImpSpawnTimer = 75;
+    }
+    else run.treasureImpSpawnTimer = 20;
+    return;
+  }
   c.treasureImpGuaranteedPending ||= {};
   c.treasureImpRandomPending ||= {};
   const bossAwake = !!(world.boss && world.boss.awake && !world.boss.dead);

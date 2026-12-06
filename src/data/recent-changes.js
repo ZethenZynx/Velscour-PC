@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-06",
+    "title": "Replace Unbound Exploration with Phobos Expeditions",
+    "summary": "Abyssal Keys now commit to 20–150 minute expeditions in the restored full-sized Phobos city. Runs use a fresh saved seed, preserve their timer and world state across reloads, scale from character progression, and return safely on completion or departure. Phobos has three times the original reachable chest density and elevated equipment, gold, gem, and Sigil rewards; keys cannot drop inside. Unbound Exploration and its separate Velscour rematch are retired, while existing Slayer purchases now improve Phobos damage."
+  },
+  {
+    "date": "2026-12-06",
     "title": "Add campaign tower variants and walkable Spires",
     "summary": "Schedule Rimeglass in Act III, the remaining Serpentine Tower variants in Act IV, Moonlit Barrens once in Act III, and Burning River Wall in Act I. Consolidate Castle Velscour Floors 082–090 into The Bone, Blood and Shadow Spires, remove those floors from Infinite Endgame, and replace their launch crossings with continuous walkable bridges."
   },

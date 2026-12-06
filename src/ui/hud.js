@@ -1010,6 +1010,17 @@ export const HUD = {
       bar.classList.toggle('boss', !!activeBoss);
       bar.classList.toggle('guard', !progress.bossDone && !run.complete);
     });
+    const expedition = w?.phobosExpedition;
+    set('phobosExpeditionTimer', expedition ? `${Math.ceil(expedition.remainingMs / 1000)}|${expedition.status}` : '', () => {
+      const timer = $('#phobos-expedition-timer');
+      const clock = $('#phobos-expedition-clock');
+      timer.classList.toggle('hidden', !expedition);
+      if (expedition) {
+        const left = Math.max(0, Number(expedition.remainingMs) || 0);
+        clock.textContent = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+        timer.classList.toggle('urgent', left <= 60_000 || expedition.status === 'grace');
+      }
+    });
     const forest = w?.biome?.id === 'dark_forest';
     const breach = !!w?.breach;
     const sand = (w?.biome?.id === 'sea_of_sand' || forest || breach) && w.overworldScenario?.hud ? w.overworldScenario.hud : null;

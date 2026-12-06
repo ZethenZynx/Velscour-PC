@@ -21,6 +21,7 @@ import { setPotionCounts } from './potionpurchase.js';
 import { normalizeDeathTauntHistory } from './deathtaunts.js';
 import { resolveEquipmentArtworkId } from '../data/equipment-artwork.mjs';
 import { TOWN_REWARD_MAX_DEPTH } from './defiance.js';
+import { normalizePhobosExpeditionState } from '../data/phobos-expedition.mjs';
 import {
   BAG_COLS, BAG_ROWS, GEM_BAG_COLS, GEM_BAG_BASE_ROWS, JEWEL_BOX_COLS, JEWEL_BOX_BASE_ROWS,
   fixBag, fixGemBag, fixStash, fixJewelBox,
@@ -425,7 +426,7 @@ export function newCharData(classId, name) {
     tabs: Array(TAB_SLOTS).fill(null), tabAt: 0, // the Bard's Tabs: locked Music Sheets he plays (data/tabs.js)
     gold: 150, potions: { hp: 6, mp: 4, rejuv: 1, fury: 1 },
     depth: 1, deepest: 0, nextBiome: 'catacombs', biomeBag: [], cleared: {}, visitedAct2Town: false, act2AutoTravelDone: false, visitedAct4Town: false, act4AutoTravelDone: false, lastTown: 'act1', dungeonAffixes: [], nextAffixes: [], greedLevel: 0, greed: 0, greedSystemV1: true, greedAffixPreview: null, greedAffixPreviews: {}, greedPortalDestinations: {}, overworldMisses: 0, overworldLastVisit: null, seaOfSandRuns: {}, darkForestRuns: {}, wandererBounties: {}, npcEncounterDepths: {}, treasureImpDepths: [], treasureImpGuaranteedAreas: [], treasureImpRandomAreas: [], treasureImpGuaranteedPending: {}, treasureImpRandomCheckedAreas: [], treasureImpRandomPending: {}, treasureImpTutorialShown: false, townVictoryFireworksPending: false, townVictoryFireworksDone: false, breach: { best: 0, cleared: {}, campaignCleared: {}, activeCampaign: null },
-    heresy: { on: [] }, heresyEncounterContext: null, rifts: { open: 1, best: 0, cleared: {}, bestTime: {}, runs: 0, fails: 0, deaths: 0 }, keys: 0, unbound: { wins: 0, best: 0 }, unboundExploration: { depth: 1, deepest: 1, cleared: {} }, sigilDropLevels: [], experienceMarks: { earned: 0, xp: 0 }, experienceMarksAccountMigrationV2: true, infernalMarkReconciliationV1: true, // new heroes use current account-wide rules without a retroactive award
+    heresy: { on: [] }, heresyEncounterContext: null, rifts: { open: 1, best: 0, cleared: {}, bestTime: {}, runs: 0, fails: 0, deaths: 0 }, keys: 0, phobosExpedition: { bestDepth: 0, runs: 0, clears: 0, totalKills: 0, totalGold: 0, active: null }, unbound: { wins: 0, best: 0 }, unboundExploration: { depth: 1, deepest: 1, cleared: {} }, sigilDropLevels: [], experienceMarks: { earned: 0, xp: 0 }, experienceMarksAccountMigrationV2: true, infernalMarkReconciliationV1: true, // new heroes use current account-wide rules without a retroactive award
     kills: 0, deaths: 0, created: Date.now(), lastPlayed: Date.now(), tips: {}, critterTutorialSeen: false, critterArrowEncounters: 0, wdmg: 1,
   };
   c.equip.weapon = rollItem(1, { slot: 'weapon', base: C.weapon, equipmentTier: 0 });
@@ -1643,6 +1644,13 @@ export function migrate(c) {
   c.heresy = Object.assign({ on: [] }, c.heresy); if (!Array.isArray(c.heresy.on)) c.heresy.on = [];
   c.rifts = Object.assign({ open: 1, best: 0, cleared: {}, bestTime: {}, runs: 0, fails: 0, deaths: 0 }, c.rifts); c.rifts.open = Math.max(1, c.rifts.open | 0);
   c.keys = Math.max(0, c.keys | 0);
+  c.phobosExpedition = Object.assign({ bestDepth: 0, runs: 0, clears: 0, totalKills: 0, totalGold: 0, active: null }, c.phobosExpedition);
+  c.phobosExpedition.bestDepth = Math.max(0, Math.floor(Number(c.phobosExpedition.bestDepth) || 0));
+  c.phobosExpedition.runs = Math.max(0, Math.floor(Number(c.phobosExpedition.runs) || 0));
+  c.phobosExpedition.clears = Math.max(0, Math.floor(Number(c.phobosExpedition.clears) || 0));
+  c.phobosExpedition.totalKills = Math.max(0, Math.floor(Number(c.phobosExpedition.totalKills) || 0));
+  c.phobosExpedition.totalGold = Math.max(0, Math.floor(Number(c.phobosExpedition.totalGold) || 0));
+  c.phobosExpedition.active = normalizePhobosExpeditionState(c.phobosExpedition.active);
   c.unbound = Object.assign({ wins: 0, best: 0 }, c.unbound);
   c.unboundExploration = Object.assign({ depth: 1, deepest: 1, cleared: {} }, c.unboundExploration);
   c.unboundExploration.depth = Math.min(100, Math.max(1, c.unboundExploration.depth | 0 || 1));

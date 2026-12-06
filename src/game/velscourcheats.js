@@ -83,7 +83,6 @@ export function createContactPasswordRegistry({ regions = REGIONS, biomes = BIOM
     { name: 'Open environment chooser', functionId: 'chooser', codeSeed: 'choose' },
     { name: 'Act II town', functionId: 'act2town', codeSeed: 'a2t' },
     { name: 'Velscour encounter', functionId: 'finalboss', codeSeed: 'vfb' },
-    { name: 'Velscour Unbound rematch', functionId: 'unbound', codeSeed: 'vub' },
     { name: 'Altar of Heresy', functionId: 'heresy', codeSeed: 'aoh' },
     { name: 'Infernal Marks', functionId: 'marks', codeSeed: 'imk' },
     { name: 'Macros', functionId: 'macros', codeSeed: 'mac' },

@@ -171,7 +171,7 @@ export function renderQuest(body) {
     if (R) { const p = endgameRunProgress(R); h += step(R.complete, `<b style="color:#20e0ff">Infinite Endgame Depth ${R.depth}</b> - ${Math.floor(p.forces*100)}% / ${Math.round(R.requiredForces*100)}% forces; boss ${p.bossDone ? 'defeated' : 'remaining'}${p.complete ? ' · complete' : p.expired ? ' · overtime' : ` · ${Math.ceil(p.remainingMs/1000)}s remaining`}`); }
     h += step(false, `Heresy rank <b>${rank}</b>${rank ? ` (${escapeHtml(heresyText(heresiesOf(c)))})` : ' — none embraced; the Altar of Heresy stands by the plaza'}`);
     h += step((c.endgameHighestUnlockedDepth || 101) > 101, `Highest Infinite Endgame depth unlocked: <b>${Math.max(101, c.endgameHighestUnlockedDepth || 101)}</b>`);
-    h += step(c.unbound.wins > 0, `Velscour Unbound: <b>${Math.min(3, c.keys)}/3</b> Abyssal Keys${c.unbound.wins ? ` · beaten ${c.unbound.wins}x` : ''}`);
+    h += step((c.phobosExpedition?.clears || 0) > 0, `Phobos Expeditions: <b>${c.keys || 0}</b> Abyssal Keys available${c.phobosExpedition?.clears ? ` · successful expeditions ${c.phobosExpedition.clears}x` : ''}`);
     h += step(false, `Infernal Marks: <b>${marksTotal()}</b> (${marksFree()} free)`);
     h += '</div>';
   } else if (deepest >= FINAL_DEPTH - 50) h += `<div class="q-sec"><h3>The Endgame</h3>${step(false, `Slay Velscour at Depth ${FINAL_DEPTH}: Infinite Endgame unlocks for this hero; the Altar of Heresy unlocks account-wide.`)}</div>`;

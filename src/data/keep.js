@@ -35,7 +35,7 @@ export const METRICS = {
   raidFast: 'BOSS ROOMs cleared in under 2 minutes', raidClean: 'BOSS ROOMs cleared without a potion', velscour: 'Velscours slain',
   // absolute (read off the save)
   level: 'hero level', deepest: 'deepest depth', breachBest: 'best Breach floor', kills: 'monsters slain (all time)',
-  unboundWins: 'Velscour Unbound defeated', heresyRank: 'Heresy rank',
+  unboundWins: 'Phobos Expeditions completed', heresyRank: 'Heresy rank',
 };
 export const ABS = new Set(['level', 'deepest', 'breachBest', 'kills', 'unboundWins', 'heresyRank']);
 // per biome / region counters: 'clear:<biome>' and 'region:<id>' (names from data/biomes.js)

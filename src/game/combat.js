@@ -66,6 +66,8 @@ function bloodOf(c) {
  * o: { dot, crit:false to disallow, knock, ang, burn, poison, bleed, slow, freeze, stun, fear, leech, noArc, melee, aoe, silent, noHitSound, bossMul, noStatus, noVariance, damageCap }
  */
 export function hit(src, tgt, amount, el = 'phys', o = {}) {
+  const targetWorld = tgt?.world || src?.world || G.world;
+  if (targetWorld?.phobosExpedition?.status === 'grace') return 0;
   // Reject NaN as well as non-positive hits. NaN HP never reaches the death check.
   if (!tgt || tgt.dead || tgt.invuln > 0 || !(amount > 0)) return 0;
   // Minecart transport is a finite, world-scoped protected state. Check before
@@ -280,7 +282,7 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
       if (tgt.hp >= tgt.maxHp - 1e-8) scaleOutgoing(1 + Math.max(0, st.markFullHealthDamage || 0) / 100);
       if (tgt.hp <= tgt.maxHp * 0.3) scaleOutgoing(1 + Math.max(0, st.markExecution || 0) / 100);
       scaleOutgoing(endgameEnemyDamageMultiplier(st, world));
-      if (world?.unbound || world?.unboundExploration || tgt.isVelscour) scaleOutgoing(1 + Math.max(0, st.markUnboundDamage || 0) / 100);
+      if (world?.phobosExpedition) scaleOutgoing(1 + Math.max(0, st.markPhobosDamage || 0) / 100);
       if (tgt.impVariant) scaleOutgoing(1 + Math.max(0, st.markImpDamage || 0) / 100);
       if (tgt.rank === 'boss' && st.bossDmg) scaleOutgoing(1 + st.bossDmg / 100);
       if (worldAffixes.has('cursed_fortune')) scaleOutgoing(1.15);

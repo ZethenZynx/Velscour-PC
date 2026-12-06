@@ -86,7 +86,7 @@ export function metricValue(c, m) {
     case 'breachBest': return c.breach?.best || 0;
     case 'endgame': return k.st.endgame || 0;
     case 'kills': return c.kills || 0;
-    case 'unboundWins': return c.unbound?.wins || 0;
+    case 'unboundWins': return (c.phobosExpedition?.clears || 0) + (c.unbound?.wins || 0);
     case 'heresyRank': return 0;
     default: return k.st[m] || 0;
   }

@@ -1642,6 +1642,14 @@ body.touch .item-detail, body.touch .skill-detail { width: 230px; font-size: 12p
 #rift-bar.boss { top: 80px; }
 #rift-bar.guard #rift-fill { background: linear-gradient(#fff0a0, #e0a020); }
 #rift-bar.guard #rift-pct { color: #ffd860; }
+#phobos-expedition-timer { position:absolute; top:12px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:12px; padding:5px 12px; border:1px solid #9478a8; border-radius:6px; background:rgba(14,8,20,.84); color:#e3d0f2; font:700 13px var(--font-body); pointer-events:none; white-space:nowrap; text-shadow:0 1px 3px #000; }
+#phobos-expedition-timer b { color:#d6b8e8; font:900 12px var(--font-head); letter-spacing:1px; }
+#phobos-expedition-timer.hidden { display:none; }
+.phobos-key-option { min-width:0; padding:7px 4px; border-color:#76572d; background:linear-gradient(180deg,#2a1b10,#110b08); color:#e8d5b0; font:700 11px/1.2 Cinzel,Georgia,serif; }
+.phobos-key-option.sel,.phobos-key-option[aria-pressed="true"] { border-color:#d4b078; color:#ffe2a7; box-shadow:inset 0 0 8px #bb8c443d,0 0 5px #d4b07833; }
+.phobos-key-option:disabled { opacity:.4; cursor:not-allowed; }
+#phobos-expedition-clock { color:#fff; font:900 17px var(--font-head); min-width:42px; text-align:center; }
+body.touch #phobos-expedition-timer { top:80px; padding:2px 8px; gap:6px; font-size:11px; }
 @keyframes riftpulse { 50% { box-shadow: 0 0 16px #ff4030; } }
 body.touch #rift-bar { top: 80px; left: var(--cc-left); padding: 2px 8px; gap: 6px; font-size: 11px; } /* the centre column */
 body.touch #rift-bar #rift-track { width: 70px; }

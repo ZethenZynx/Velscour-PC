@@ -80,7 +80,6 @@ export function keyChance(world, m) {
   m._keyRoll = true;
   let k = 0;
   if (world.endgameRun) k = 0; // timed completion keys are guaranteed once by the run claim; never double-roll.
-  else if (world.unboundExploration) k = clamp(0.15 + 0.003 * world.unboundExploration.floor, 0.15, 0.5);
   else if (world.depth >= 400 && worldRank(world) >= KEYS_RANK) k = clamp(0.08 + 0.002 * (world.depth - 400), 0, 0.3);
   return k > 0 && G.forceKey ? 1 : k;
 }

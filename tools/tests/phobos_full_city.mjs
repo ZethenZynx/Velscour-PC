@@ -40,6 +40,7 @@ assert.equal(Object.keys(city.squares).length, DISTRICTS.length);
 assert.ok(city.buildings.length >= 900, `full city building count ${city.buildings.length}`);
 assert.ok(city.props.length >= 1500, `city dressing count ${city.props.length}`);
 assert.ok(city.chests.length >= 10, `yard treasure count ${city.chests.length}`);
+assert.equal(city.phobosChestDensity.generated, city.phobosChestDensity.target, 'expedition chest density reaches the threefold target');
 assert.ok(city.map.movementCanReach(city.start, city.exit, 0.24), 'Castle Approach exit is reachable');
 const reachable = city.map.movementReachable(city.start, 0.24);
 for (const chest of city.chests) assert.ok(city.map.movementCanReach(city.start, [chest.x, chest.y], 0.24, reachable), 'yard chest is reachable');
@@ -58,6 +59,9 @@ const expectedPatrolPacks = city.spots.reduce((sum, spots) => sum + (spots.lengt
 const patrols = city.spawns.filter((spawn) => spawn.rank !== 'boss');
 const bosses = city.spawns.filter((spawn) => spawn.rank === 'boss');
 assert.equal(patrols.length, expectedPatrolPacks);
+const alternate = buildPhobosCity(PHOBOS_EXPEDITION_BIOME, tileset, PHOBOS_SEED + 1);
+assert.equal(alternate.seed, PHOBOS_SEED + 1, 'new expedition seed is retained');
+assert.notDeepEqual(alternate.map.t, city.map.t, 'fresh expedition seed generates a different city layout');
 console.log(JSON.stringify({ result: 'pass', plan: `${PW}x${PH}`, world: `${city.map.w}x${city.map.h}`, districts: DISTRICTS.length,
   buildings: city.buildings.length, decorations: city.props.length, reachableTiles: reachable.reduce((sum, value) => sum + value, 0),
   patrolPacks: patrols.length, patrolEnemies: patrols.reduce((sum, spawn) => sum + spawn.n, 0), namedBosses: bosses.length,

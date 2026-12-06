@@ -150,6 +150,12 @@ export function hearthTick(dt) {
 
 /** The button / H key: begin the trip home. */
 export function useHearth() {
+  if (G.world?.phobosExpedition) {
+    UI.dialog({ title: 'Conclude Phobos Expedition?', html: '<p>Using your Hearthstone leaves Phobos and permanently ends this expedition. Keys are not refunded.</p>', buttons: [
+      { label: 'Stay' }, { label: 'Return to Town', cls: 'red', fn: () => G.game?.enterTown?.(false, { phobosConclude: true }) },
+    ] });
+    return false;
+  }
   if (channel || finishing || !hearthReady()) {
     if (!channel && G.char && G.world?.kind === 'dungeon' && hearthOf() < 1) {
       const s = hearthSecondsLeft();

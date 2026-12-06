@@ -453,11 +453,13 @@ export function crittersTick(world, dt) {
   if (G.critterTutorial && G.critterTutorial.world !== world) G.critterTutorial = null;
   if (!G.critterTutorial) hideCritterTutorialPopup();
   if (!allowed(world)) return;
+  if (world.phobosExpedition?.status === 'grace') return;
   if (world.critters) world.critters = world.critters.filter((c) => c.alive || (c.gone && G.world === world && c.t - c.t0 < 0.6));
   if (world.critterT === undefined) { world.critterT = rand(2, 6); loadArt(); }
   if ((world.critterT -= dt) > 0) return;
-  world.critterT = rand(...CRITTER_GAP);
-  if (!world.critters || world.critters.filter((c) => c.alive).length < CRITTER_MAX) spawnCritter(world);
+  const population = world.phobosExpedition ? Math.max(1, Number(world.phobosRewardMultipliers?.gilded) || 1) : 1;
+  world.critterT = rand(...CRITTER_GAP) / population;
+  if (!world.critters || world.critters.filter((c) => c.alive).length < CRITTER_MAX * population) spawnCritter(world);
 }
 
 /** A tap/click at screen point (sx, sy): catch the critter under it. Returns true when one was caught. */

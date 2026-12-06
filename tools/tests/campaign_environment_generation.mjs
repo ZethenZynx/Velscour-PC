@@ -20,10 +20,7 @@ for (const id of ordinary) {
 }
 
 for (const variant of PHOBOS_VARIANTS) {
-  const range = DEPTH_BIOME_RANGES.find((entry) => entry.ids.includes(variant.id));
-  assert.ok(range, `${variant.id} has a campaign sequence slot`);
-  const generated = generateDungeon(range.start, BIOME_BY_ID[variant.id], tileset, seed++ * 7919);
-  assert.ok(generated?.map, `${variant.id} generates at assigned campaign depth ${range.start}`);
+  assert.ok(!DEPTH_BIOME_RANGES.some((entry) => entry.ids.includes(variant.id)), `${variant.id} remains reserved for Phobos Expeditions`);
   assert.equal(BIOME_BY_ID[variant.id].phobosDistrict, variant.phobosDistrict, `${variant.id} resolves to its registered district`);
 }
 
@@ -32,4 +29,4 @@ for (const [depth, id] of Object.entries(CAMPAIGN_BOSS_ENVIRONMENTS)) {
   assert.deepEqual(range.ids, [id], `finale at depth ${depth} remains fixed`);
 }
 
-console.log(`PASS: generated ${ordinary.length} scheduled non-Phobos campaign environments and all ${PHOBOS_VARIANTS.length} Phobos combinations; four finale assignments remain fixed.`);
+console.log(`PASS: generated ${ordinary.length} scheduled campaign environments, kept all ${PHOBOS_VARIANTS.length} Phobos variants out of campaign rotation, and preserved four finale assignments.`);
