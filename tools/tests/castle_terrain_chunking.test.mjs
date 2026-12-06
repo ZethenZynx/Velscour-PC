@@ -16,4 +16,10 @@ test('chunked Castle terrain warmup exactly matches synchronous caches', async (
   assert.equal(actual.cells.size, expected.cells.size);
   assert.ok(actual.chunks instanceof Map && actual.chunks.size > 0, 'Castle first-render column buckets are prepared before gameplay');
   for (const [key, values] of expected.cells) assert.deepEqual(actual.cells.get(key), values, `occluder bucket ${key} matches`);
+
+  const defaultMap = map('async-default');
+  const defaultTerrain = await prepareCastleTerrain(defaultMap);
+  for (const key of ['sw', 'se', 'box', 'order', 'occ', 'covers']) assert.deepEqual(defaultTerrain[key], expected[key], `default chunking preserves ${key}`);
+  assert.equal(defaultMap._castleTerrainPreparationDiagnostic.chunkSize, 2048);
+  assert.ok(defaultMap._castleTerrainPreparationDiagnostic.processSlices <= Math.ceil(count / 2048));
 });

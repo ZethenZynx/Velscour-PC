@@ -148,7 +148,7 @@ export function terrainOf(map) {
 }
 
 /** Prepare Castle terrain behind its loading veil in bounded tasks, retaining identical render caches. */
-export async function prepareCastleTerrain(map, chunkSize = 512) {
+export async function prepareCastleTerrain(map, chunkSize = 2048) {
   if (!map?.castleVariant || !map.hgt || map._terr) return map?._terr || null;
   const totalStarted = performance.now();
   const diag = { tileCount:map.w * map.h, chunkSize, processSlices:0, maxProcessSliceMs:0, sortMs:0, bucketSlices:0, maxBucketSliceMs:0 };
