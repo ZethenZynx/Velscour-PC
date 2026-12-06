@@ -23,6 +23,15 @@ function stripRuntimeResources(value, seen = new WeakMap()) {
   return out;
 }
 
+function collectTransferableBuffers(value, seen = new WeakSet(), buffers = new Set()) {
+  if (value == null || typeof value !== 'object' || seen.has(value)) return buffers;
+  seen.add(value);
+  if (ArrayBuffer.isView(value)) { if (value.buffer instanceof ArrayBuffer) buffers.add(value.buffer); return buffers; }
+  if (value instanceof ArrayBuffer) { buffers.add(value); return buffers; }
+  for (const key of Object.keys(value)) collectTransferableBuffers(value[key], seen, buffers);
+  return buffers;
+}
+
 self.onmessage = async ({ data }) => {
   const started = performance.now();
   try {
@@ -34,7 +43,7 @@ self.onmessage = async ({ data }) => {
     const gen = generateCastle(data.depth, BIOME_BY_ID.castle, data.seed, data.variantId);
     const looksSeed = gen._castleLooksSeed;
     const payload = stripRuntimeResources({ ...gen, looks: null, townTiles: null, _castleLooksSeed: undefined });
-    self.postMessage({ ok: true, payload, looksSeed, elapsedMs: performance.now() - started });
+    self.postMessage({ ok: true, payload, looksSeed, elapsedMs: performance.now() - started }, [...collectTransferableBuffers(payload)]);
   } catch (error) {
     self.postMessage({ ok: false, error: String(error?.stack || error), elapsedMs: performance.now() - started });
   }
