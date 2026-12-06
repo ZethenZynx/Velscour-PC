@@ -149,6 +149,13 @@ const tintFor = (variant, element) => {
   return Object.entries(VARIANT_TINT).find(([key]) => id.includes(key))?.[1] || ELEMENT_COLOR[element] || ELEMENT_COLOR.phys;
 };
 
+const TRAP_CANDIDATE_SAMPLE = 4096;
+function addReservoirCandidate(pool, x, y, seen, rng) {
+  if (pool.length < TRAP_CANDIDATE_SAMPLE) { pool.push([x, y]); return; }
+  const index = Math.floor(rng() * seen);
+  if (index < TRAP_CANDIDATE_SAMPLE) pool[index] = [x, y];
+}
+
 function occupiedIndex(world) {
   const cell = 4, buckets = new Map();
   for (const list of [world.chests, world.npcs, world.portals, world.props, world.hazards, world.interactables, world.worldObjects, world.objectives, world.waystones, world.map?.doors]) for (const o of list || []) {
@@ -166,11 +173,6 @@ function occupiedIndex(world) {
     }
     return false;
   };
-}
-
-function excluded(world, x, y, start, occupied) {
-  if (!world.map.walkable(x, y) || !world.map.circleFree(x, y, 0.55)) return true;
-  return occupied(x, y, start);
 }
 
 export function findDartWallMount(world, x, y, rng = Math.random, diagnostics = null) {
@@ -428,20 +430,31 @@ export function setupEnvironmentalTraps(world, start) {
   const seed = hash((Number(world.environmentTrapSeed) || 1) ^ hash((world.depth || 0) + 0x41c64e6d) ^ hash(String(world.biome?.id || '').split('').reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619), 2166136261)));
   const rng = seeded(seed);
   const floors = [], dartFloors = [], occupied = occupiedIndex(world), diagnostics = world.environmentTrapDiagnostics || null;
-  for (let y = 2; y < world.map.h - 2; y++) for (let x = 2; x < world.map.w - 2; x++) if (!excluded(world, x + 0.5, y + 0.5, start, occupied)) floors.push([x + 0.5, y + 0.5]);
-  // Dart fixtures need a wall-adjacent floor. Requiring a 0.55-radius circle at
-  // the tile center rejects every such tile (the center is 0.5 from the wall).
-  // Use walkable/object-clear cells here, then validate the full clear firing lane.
-  if (profile.includes('dartTrap')) for (let y = 1; y < world.map.h - 1; y++) for (let x = 1; x < world.map.w - 1; x++) {
+  const hasDartTraps = profile.includes('dartTrap');
+  let floorCount = 0, dartFloorCount = 0;
+  // Castle maps have more than 100,000 tiles. Retaining and shuffling every
+  // walkable tile created a large temporary allocation during world entry.
+  // Keep a deterministic uniform sample instead; the exact floor count still
+  // controls trap quantity, and selection remains seeded and spatially checked.
+  for (let y = 1; y < world.map.h - 1; y++) for (let x = 1; x < world.map.w - 1; x++) {
     const px = x + 0.5, py = y + 0.5;
-    if (world.map.walkable(px, py) && !occupied(px, py, start)) dartFloors.push([px, py]);
+    if (!world.map.walkable(px, py)) continue;
+    const isOccupied = occupied(px, py, start);
+    if (hasDartTraps && !isOccupied) {
+      dartFloorCount++;
+      addReservoirCandidate(dartFloors, px, py, dartFloorCount, rng);
+    }
+    if (!isOccupied && world.map.circleFree(px, py, 0.55) && y >= 2 && y < world.map.h - 2 && x >= 2 && x < world.map.w - 2) {
+      floorCount++;
+      addReservoirCandidate(floors, px, py, floorCount, rng);
+    }
   }
-  // Shuffle the valid candidates without touching the game's global random stream.
+  // Shuffle the bounded candidates without touching the game's global random stream.
   for (let i = floors.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [floors[i], floors[j]] = [floors[j], floors[i]]; }
   for (let i = dartFloors.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [dartFloors[i], dartFloors[j]] = [dartFloors[j], dartFloors[i]]; }
-  const targetCount = clamp(Math.round(floors.length / 260), 3, 12);
+  const targetCount = clamp(Math.round(floorCount / 260), 3, 12);
   const sites = [];
-  if (diagnostics) diagnostics.dartCandidateTiles = dartFloors.length;
+  if (diagnostics) diagnostics.dartCandidateTiles = dartFloorCount;
   // Reserve two dart traps in each eligible layout; one was not enough to make
   // the wall-mounted hazard reasonably discoverable. Keep their sites apart.
   // Use the separate wall-mount pool so collision-radius validation cannot erase it.

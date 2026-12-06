@@ -830,7 +830,11 @@ export const game = {
     useDunes(world); // so do the Sea of Sand's dunes and pyramids (game/dunes.js)
     useAlpine(world); // and the mountains: the Mountainside and the Snowy Summit (game/alpine.js)
     useSea(world); // the Pirate Seas' three.js scene goes when the hero leaves the Dawnwake (game/seabattle.js)
+    const trapSetupStarted = profileStart();
     setupEnvironmentalTraps(world, start);
+    if (trapSetupStarted) profileExternalTiming('dungeon.environmentTrapSetup', trapSetupStarted, {
+      biome: world.biome?.id || world.biome?.name, mapTiles: (world.map?.w || 0) * (world.map?.h || 0), sites: world.environmentTraps?.length || 0,
+    });
     camera.computeZoom();
     camera.follow(p.x, p.y, 0, true);
     world.map.reveal(p.x, p.y, 12);
