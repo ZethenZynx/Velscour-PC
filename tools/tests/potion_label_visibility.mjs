@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { G } from '../../src/state.js';
 import { changePotionCount, potionCapacity, potionLabelCanCollect, setPotionCounts } from '../../src/game/potionpurchase.js';
-import { lootLabelFilter, shouldSuppressPotionLabelForCapacity } from '../../src/game/lootfilter.js';
+import { lootLabelFilter, shouldShowOrbLabels, shouldSuppressPotionLabelForCapacity } from '../../src/game/lootfilter.js';
 
 const kinds = ['hp', 'mp', 'rejuv', 'fury'];
 const character = { potions: { hp: 0, mp: 0, rejuv: 0, fury: 0 } };
@@ -11,6 +11,8 @@ assert.equal(potionCapacity(character, 'hp'), 30, 'the current game capacity is 
 G.char = null;
 delete G.settings.lootLabelFilter;
 assert.equal(lootLabelFilter().dynamicPotionLabels, false, 'dynamic potion labels are disabled by default');
+assert.equal(lootLabelFilter().orbs, false, 'orb labels default to off');
+assert.equal(shouldShowOrbLabels(), false, 'orb labels remain disabled by default');
 G.char = character;
 assert.equal(lootLabelFilter().dynamicPotionLabels, false, 'new character label settings inherit the disabled default');
 
@@ -45,8 +47,8 @@ const render = await readFile(new URL('../../src/game/render.js', import.meta.ur
 assert.match(loot, /_potionLabelSuppressedForCapacity = shouldSuppressPotionLabelForCapacity/);
 assert.match(loot, /if \(l\._potionLabelSuppressedForCapacity\) \{[\s\S]*?continue;/, 'only label drawing is skipped while the silent hitbox remains');
 assert.match(loot, /draw\(ctx\)[\s\S]*?const img = this\.icon\(\)/, 'the ground potion sprite rendering path remains intact');
-assert.match(player, /changePotionCount\(c, g\.item\.kind, 1\)/);
-assert.match(player, /changePotionCount\(c, kind, -1\)/);
+assert.match(player, /changePotionCount\(c, g\.item\.kind, 1, g\.item\.rank \|\| 1\)/, 'pickup preserves the rank shown in the potion belt');
+assert.match(player, /consumePotion\(c, kind\)/, 'using a potion consumes the newest held rank through the shared LIFO helper');
 assert.match(vendor, /potionCapacity\(c, kind\)/);
 assert.match(encounters, /changePotionCount\(c, id, 1\)/);
 assert.match(happenings, /changePotionCount\(c, 'hp', 3\)/);
@@ -57,5 +59,9 @@ const lootFilter = await readFile(new URL('../../src/game/lootfilter.js', import
 const screens = await readFile(new URL('../../src/ui/screens.js', import.meta.url), 'utf8');
 assert.match(lootFilter, /dynamicPotionLabels:\s*false/, 'the option defaults off');
 assert.match(screens, /Dynamic Potion Labels[\s\S]*?data-f="dynamicPotionLabels"/, 'the option is in the Ground Label Filter dialog');
+assert.match(screens, /Show Orb Labels[\s\S]*?data-f="orbs"/, 'the option is in the Ground Label Filter dialog');
+assert.match(loot, /ORB_COLOR\[l\.kind\] && !shouldShowOrbLabels\(\)/, 'the shared renderer gates all orb names and ranks');
+lootLabelFilter().orbs = true;
+assert.equal(shouldShowOrbLabels(), true, 'the enabled value immediately reaches the label renderer');
 
 console.log('Potion ground-label capacity, per-type updates, count mutation hooks, and sprite preservation checks passed.');

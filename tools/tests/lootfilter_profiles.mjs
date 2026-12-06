@@ -1,7 +1,7 @@
 // Per-character loot filter migration, isolation, save shape, and autosave hook. Run: node tools/tests/lootfilter_profiles.mjs
 import assert from 'node:assert/strict';
 import { G } from '../../src/state.js';
-import { initializeCharacterLootFilters, lootFilter, lootLabelFilter, saveLootFilterSettings } from '../../src/game/lootfilter.js';
+import { initializeCharacterLootFilters, lootFilter, lootLabelFilter, saveLootFilterSettings, shouldShowOrbLabels } from '../../src/game/lootfilter.js';
 import { listSaves, writeSave } from '../../src/game/save.js';
 
 const local = new Map();
@@ -21,9 +21,11 @@ assert.equal(first.lootFilter.weapon, 3, 'existing shared pickup filter migrates
 assert.equal(first.lootFilter.gems, 0, 'legacy boolean gem setting is normalized');
 assert.equal(first.lootLabelFilter.weapon, 2, 'existing shared label filter migrates independently');
 assert.equal(first.lootLabelFilter.dynamicPotionLabels, false, 'existing label filters gain the disabled default without replacing other choices');
+assert.equal(first.lootLabelFilter.orbs, false, 'existing label filters gain the opt-in orb-label default');
 G.char = first;
 Object.assign(lootFilter(), { on: true, weapon: 5, gems: 4 });
-Object.assign(lootLabelFilter(), { on: true, armor: 6, gems: 3, dynamicPotionLabels: true });
+Object.assign(lootLabelFilter(), { on: true, armor: 6, gems: 3, dynamicPotionLabels: true, orbs: true });
+assert.equal(shouldShowOrbLabels(), true, 'the preference can be enabled per character');
 let saved = 0;
 G.game = { autosave() { saved++; } };
 saveLootFilterSettings();
@@ -42,6 +44,7 @@ const savedSecond = listSaves().find((hero) => hero.id === second.id);
 assert.equal(savedFirst.lootFilter.weapon, 5, 'pickup profile is written into the hero save');
 assert.equal(savedFirst.lootLabelFilter.armor, 6, 'label profile is written into the hero save');
 assert.equal(savedFirst.lootLabelFilter.dynamicPotionLabels, true, 'the option is saved with the label filter');
+assert.equal(savedFirst.lootLabelFilter.orbs, true, 'orb-label preference persists in the character save');
 assert.equal(savedSecond.lootFilter.weapon, -1);
 assert.equal(savedSecond.lootLabelFilter.weapon, 7);
 
@@ -57,6 +60,7 @@ G.char = restored;
 assert.equal(lootFilter().gems, 4, 'character save data retains pickup settings');
 assert.equal(lootLabelFilter().gems, 3, 'character save data retains label settings');
 assert.equal(lootLabelFilter().dynamicPotionLabels, true, 'character save data retains dynamic potion label preference');
+assert.equal(shouldShowOrbLabels(), true, 'orb-label preference survives a save round trip');
 assert.equal(G.settings.lootFilter.weapon, 3, 'active hero edits never overwrite the old shared settings template');
 
 G.char = null;

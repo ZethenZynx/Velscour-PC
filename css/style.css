@@ -146,6 +146,9 @@ button { font-family: var(--font-head); }
 #hud-slots .slot { pointer-events: auto; }
 .slot { position: absolute; cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 2px; }
 .slot canvas, .slot img.icon { width: 100%; height: 100%; border-radius: 2px; image-rendering: auto; }
+.potion-art-mask { position: absolute; z-index: 4; box-sizing: border-box; padding: 4px 4px 0; border-radius: 3px; background-clip: content-box; background-image: radial-gradient(ellipse at 50% 38%, #1d1a16 0%, #100e0c 68%, #080706 100%); pointer-events: none; }
+.potion-slot img.icon { position: relative; z-index: 1; object-fit: contain; padding: 6%; box-sizing: border-box; }
+.potion-slot .count, .potion-slot .cd, .potion-slot .cdtext { z-index: 2; }
 .slot .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.72); pointer-events: none; }
 .slot .cdtext { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 clamp(9px, 1.2vw, 14px) var(--font-head); color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; }
 .slot .count { position: absolute; right: 2px; bottom: 0; font: 700 clamp(9px, 1.1vw, 13px) var(--font-body); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; }
@@ -1992,15 +1995,16 @@ body:not(.touch) .stash-panel { width: min(510px, calc(100vw - 24px)); }
 body:not(.touch) .jewelbox-panel { width: min(522px, calc(100vw - 24px)); }
 body:not(.touch) .reliquary-panel { width: min(548px, calc(100vw - 24px)); }
 body:not(.touch) #panels:has(.vendor-panel, .stash-panel, .reliquary-panel) .vendor-panel { width: min(460px, 35vw); }
-body:not(.touch) .alchemist-vendor-panel { width: min(560px, calc(100vw - 24px)); }
-body:not(.touch) #panels:has(.alchemist-vendor-panel) .alchemist-vendor-panel { width: min(520px, 38vw); }
+body:not(.touch) .alchemist-vendor-panel { width: min(660px, calc(100vw - 24px)); min-height: min(600px, calc(100vh - 32px)); }
+body:not(.touch) #panels:has(.alchemist-vendor-panel) .alchemist-vendor-panel { width: min(660px, 48vw); }
 .alchemist-potion-row {
   display: grid;
-  grid-template-columns: 40px minmax(72px, 88px) minmax(100px, 1fr) minmax(220px, 1.35fr);
+  grid-template-columns: 40px minmax(82px, 96px) minmax(150px, 1fr) minmax(230px, 1.25fr);
   gap: 8px;
   align-items: center;
 }
-.alchemist-rank-select { min-width: 0; width: 100%; }
+.alchemist-rank-select { min-width: 0; width: 100%; color-scheme: dark; color: #f0d8a4; background: linear-gradient(#332416, #17100b); border: 1px solid #8a6539; border-radius: 4px; padding: 6px 8px; font: 600 13px var(--font-body); box-shadow: inset 0 1px 3px #000; }
+.alchemist-rank-select option { color: #f0d8a4; background: #17100b; }
 .alchemist-potion-description { min-width: 0; overflow-wrap: anywhere; }
 .alchemist-buy-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .alchemist-potion-row .alchemist-buy-button {
@@ -2013,7 +2017,7 @@ body:not(.touch) #panels:has(.alchemist-vendor-panel) .alchemist-vendor-panel { 
   .alchemist-potion-row { grid-template-columns: 40px minmax(0, 1fr); }
   .alchemist-potion-description, .alchemist-buy-actions { grid-column: 1 / -1; }
 }
-body.touch .alchemist-vendor-panel { max-width: min(62vw, calc(100vw - 16px)); }
+body.touch .alchemist-vendor-panel { max-width: min(92vw, calc(100vw - 16px)); }
 
 body:not(.touch) .character-panel .inv-wrap,
 body:not(.touch) .inv-wrap.character-view {

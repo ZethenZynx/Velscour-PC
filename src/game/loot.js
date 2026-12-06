@@ -15,7 +15,7 @@ import { heldIcon } from '../gfx/heldart.js';
 import { AUGMENTS } from '../data/rings.js';
 import { depthLevel } from '../data/depth.js';
 import { sheetIcon } from '../gfx/notation.js';
-import { filterPasses, labelFilterPasses, shouldSuppressPotionLabelForCapacity } from './lootfilter.js';
+import { filterPasses, labelFilterPasses, shouldShowOrbLabels, shouldSuppressPotionLabelForCapacity } from './lootfilter.js';
 import { rollSigil, SIGILS } from '../data/items.js';
 import { equipmentArtworkRecord, requestEquipmentArtwork, resolveEquipmentArtworkId } from '../data/equipment-artwork.mjs';
 import { maybeAccountRelic } from './reliquary.js';
@@ -1063,6 +1063,10 @@ export function drawLootLabels(ctx, world, mouse) {
     if (l.kind !== 'item' && l.kind !== 'potion' && l.kind !== 'key' && !ORB_COLOR[l.kind] && !(l.kind === 'gold' && l.amount > 0)) continue;
     const dx = p ? p.x - l.x : 0, dy = p ? p.y - l.y : 0, d2 = dx * dx + dy * dy;
     if (d2 > 196) continue;
+    if (ORB_COLOR[l.kind] && !shouldShowOrbLabels()) {
+      l.named = false; l._orbLabelSuppressed = true; silent.push(l); continue;
+    }
+    l._orbLabelSuppressed = false;
     if (l.kind === 'potion') {
       l._potionLabelSuppressedForCapacity = shouldSuppressPotionLabelForCapacity(p?.char, l.item?.kind);
       if (l._potionLabelSuppressedForCapacity) { l.named = false; silent.push(l); continue; }
@@ -1124,7 +1128,7 @@ export function drawLootLabels(ctx, world, mouse) {
     const [gx, gy] = camera.tileToScreen(l.x, l.y, 6);
     const box = { x: gx, y: gy, w: 30 * z, h: 24 * z, loot: l };
     boxes.push(box);
-    if (l._potionLabelSuppressedForCapacity) {
+    if (l._potionLabelSuppressedForCapacity || l._orbLabelSuppressed) {
       if (mouse && Math.abs(mouse.x - gx) < box.w / 2 && Math.abs(mouse.y - gy) < box.h / 2) shown = true;
       continue;
     }

@@ -1226,7 +1226,7 @@ export function groundLabelFilterDialog(onDone) {
     'Use the ground label filter',
     'This only filters unprompted item labels. It does not change drops or pickup; filtered items can still be picked up and named when hovered. Use Show gold labels to control gold piles.',
     onDone,
-    `<label title="Hide only potion names while you already have the matching potion type at capacity">Dynamic Potion Labels</label><input type="checkbox" data-f="dynamicPotionLabels" ${f.dynamicPotionLabels ? 'checked' : ''}>`
+    `<label title="Hide only potion names while you already have the matching potion type at capacity">Dynamic Potion Labels</label><input type="checkbox" data-f="dynamicPotionLabels" ${f.dynamicPotionLabels ? 'checked' : ''}><label title="Show dropped orb names and ranks; orb artwork remains visible when disabled">Show Orb Labels</label><input type="checkbox" data-f="orbs" ${f.orbs ? 'checked' : ''}>`
   );
 }
 

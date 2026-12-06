@@ -415,7 +415,7 @@ export const UI = {
       const viewportHeight = Math.max(1, Math.min(host.height, window.innerHeight - host.top));
       const side = 8, preferredGap = 10;
       const dimensions = [
-        ['vendor', 460],
+        ['vendor', this.panels.get('vendor')?.root.classList.contains('alchemist-vendor-panel') ? 660 : 460],
         ['character', 580],
         ['inventory', 496],
       ].map(([name, width]) => ({ panel: this.panels.get(name), width }));

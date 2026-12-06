@@ -14,7 +14,7 @@ export const FILTER_ROWS = [
 ];
 export const FILTER_DEFAULT = { on: false, weapon: 0, offhand: 0, armor: 0, ring: 0, trinket: 0, gems: 0, upgrades: true, keep: false };
 
-const LABEL_FILTER_DEFAULT = { on: false, weapon: 0, offhand: 0, armor: 0, ring: 0, trinket: 0, gems: 0, dynamicPotionLabels: false };
+const LABEL_FILTER_DEFAULT = { on: false, weapon: 0, offhand: 0, armor: 0, ring: 0, trinket: 0, gems: 0, dynamicPotionLabels: false, orbs: false };
 
 function normalizedFilter(target, key, defaults, fallback) {
   let f = target[key];
@@ -63,6 +63,9 @@ export function lootLabelFilter() {
 }
 /** The label filter when it is switched on, else null. */
 export const activeLabelFilter = () => { const f = lootLabelFilter(); return f && f.on ? f : null; };
+
+/** Orb labels are opt-in; this preference never affects the visible orb or pickup. */
+export const shouldShowOrbLabels = () => lootLabelFilter().orbs === true;
 
 /** Capacity only suppresses potion labels when the opt-in label-filter preference is enabled. */
 export function shouldSuppressPotionLabelForCapacity(character, kind) {

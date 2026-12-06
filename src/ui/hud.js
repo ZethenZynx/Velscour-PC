@@ -246,6 +246,14 @@ export const HUD = {
     $('#tb-previous')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); sfx('ui'); this.navigateEnemyHistory(-1); });
     $('#tb-next')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); sfx('ui'); this.navigateEnemyHistory(1); });
     const wrap = $('#hud-slots');
+    const bar = $('#hud-bar');
+    this.potionArtMasks = Object.create(null);
+    for (const kind of POTIONS) {
+      const mask = this.potionArtMasks[kind] = el('div', 'potion-art-mask');
+      mask.dataset.potion = kind;
+      mask.setAttribute('aria-hidden', 'true');
+      bar.insertBefore(mask, wrap);
+    }
     geo.slots.forEach((s, i) => {
       const map = SLOT_MAP[i];
       const d = el('div', 'slot');
@@ -386,6 +394,7 @@ export const HUD = {
       }
 
       const potionSize = portrait ? 36 : 40;
+      Object.values(this.potionArtMasks || {}).forEach((mask) => { mask.style.display = 'none'; });
       const potionGap = portrait ? 4 : 6;
       const potionRowW = potionSize * 4 + potionGap * 3;
       const x0 = (bar.width - potionRowW) / 2;
@@ -596,6 +605,16 @@ export const HUD = {
             width: `${(slot.w / g.w) * 100}%`,
             height: `${(slot.h / g.h) * 100}%`,
           });
+          if (potion) {
+            const mask = this.potionArtMasks?.[s.map];
+            if (mask) Object.assign(mask.style, {
+              left: `${slot.x / g.w * 100}%`, top: `${slot.y / g.h * 100}%`,
+              width: `${slot.w / g.w * 100}%`,
+              // Legacy potion art extends below the hit slot; mask that footprint
+              // while keeping the dynamic icon above this layer and XP rail below.
+              height: `${Math.min(g.h - slot.y, slot.h + 36) / g.h * 100}%`, display: 'block',
+            });
+          }
         }
       });
     }
@@ -619,7 +638,7 @@ export const HUD = {
         const iconKey = `${s.map}|${rank}|${potionArtworkRevision()}`;
         if (held && s.last.icon !== iconKey) { s.icon.src = potionIcon({ hp: 'red', mp: 'blue', rejuv: 'purple', fury: 'orange' }[s.map], 64, rank).toDataURL(); s.last.icon = iconKey; }
         s.icon.style.display = held ? 'block' : 'none';
-        s.icon.style.opacity = $('#hud').classList.contains('compact-mobile') ? '1' : '0';
+        s.icon.style.opacity = '1';
         continue;
       }
       const id = c.bar[s.map];
@@ -797,7 +816,8 @@ export const HUD = {
     for (const s of this.slots) {
       if (typeof s.map === 'string') {
         const n = c.potions[s.map] || 0;
-        if (s.last.n !== n) { s.last.n = n; s.cnt.textContent = n; s.d.style.opacity = n ? '1' : '0.45'; }
+        if (s.last.n !== n) { s.last.n = n; s.cnt.textContent = n > 0 ? n : ''; s.cnt.hidden = n <= 0; }
+        s.d.style.opacity = '1';
         continue;
       }
       const id = c.bar[s.map];

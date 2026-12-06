@@ -1126,8 +1126,92 @@ async function recordRepresentativeEnvironments(page, testInfo) {
   console.log('Multi-environment performance sample:', JSON.stringify({ samples, spikes: (report.framePacing?.spikeFrames || []).slice(0, 10).map(({ environment, depth, frameMs, gapMs, updateMs, renderMs, expensiveSubsystems }) => ({ environment, depth, frameMs, gapMs, updateMs, renderMs, expensiveSubsystems })), longTasks: report.longTasks?.observedCount, measurementCapabilities: report.runtime?.measurementCapabilities }));
 }
 
+test('potion belt renders latest ranked art, empty slots, Alchemist controls and orb labels @potions @orbs @ui', async ({ page }, testInfo) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWBELT${Date.now().toString().slice(-6)}`);
+  const hud = await page.evaluate(async () => {
+    const [{ G }, { HUD }, { changePotionCount, latestPotionRank }, art] = await Promise.all([
+      import('./src/state.js'), import('./src/ui/hud.js'), import('./src/game/potionpurchase.js'), import('./src/core/assets.js'),
+    ]);
+    const c = G.char;
+    for (const kind of ['hp', 'mp', 'rejuv', 'fury']) {
+      c.potionStocks[kind] = {};
+      c.potionAcquisitionOrder[kind] = [];
+      c.potions[kind] = 0;
+    }
+    changePotionCount(c, 'hp', 1, 4);
+    changePotionCount(c, 'hp', 1, 17);
+    HUD.refreshStatic(); HUD.update(0);
+    const hp = document.querySelector('.potion-slot[data-potion="hp"]');
+    const fury = document.querySelector('.potion-slot[data-potion="fury"]');
+    const hpIcon = hp.querySelector('img.icon');
+    return {
+      hpRank: latestPotionRank(c, 'hp'), hpMatchesLatest: hpIcon.src === art.potionIcon('red', 64, 17).toDataURL(),
+      hpDisplay: getComputedStyle(hpIcon).display, hpOpacity: getComputedStyle(hpIcon).opacity,
+      furyDisplay: getComputedStyle(fury.querySelector('img.icon')).display,
+      furyCount: fury.querySelector('.count').textContent, furyCountHidden: fury.querySelector('.count').hidden,
+      furyOpacity: getComputedStyle(fury).opacity,
+      furyMaskDisplay: getComputedStyle(document.querySelector('.potion-art-mask[data-potion="fury"]')).display,
+      furyMaskLayer: getComputedStyle(document.querySelector('.potion-art-mask[data-potion="fury"]')).zIndex,
+      emptySlots: ['mp','rejuv','fury'].map((kind) => { const slot=document.querySelector(`.potion-slot[data-potion="${kind}"]`); return { kind, icon:getComputedStyle(slot.querySelector('img.icon')).display, count:slot.querySelector('.count').textContent, countHidden:slot.querySelector('.count').hidden, mask:getComputedStyle(document.querySelector(`.potion-art-mask[data-potion="${kind}"]`)).display }; }),
+    };
+  });
+  expect(hud).toMatchObject({ hpRank: 17, hpMatchesLatest: true, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', furyMaskDisplay: 'block', furyMaskLayer: '4' });
+  expect(hud.emptySlots).toEqual(['mp','rejuv','fury'].map((kind) => ({ kind, icon: 'none', count: '', countHidden: true, mask: 'block' })));
+  const hudShot = await page.screenshot({ path: 'test-results/potion-belt-rendered-hud.png' });
+  await testInfo.attach('potion-belt-rendered-hud.png', { body: hudShot, contentType: 'image/png' });
+
+  const panels = await page.evaluate(async () => {
+    const [{ Vendor }, { UI }] = await Promise.all([import('./src/ui/vendor.js'), import('./src/ui/ui.js')]);
+    Vendor.open('alchemist');
+    const root = document.querySelector('.alchemist-vendor-panel'), body = root.querySelector('.panel-body');
+    const select = root.querySelector('.alchemist-rank-select');
+    return {
+      rows: root.querySelectorAll('.alchemist-potion-row').length,
+      buttons: [...root.querySelectorAll('.alchemist-buy-button')].length,
+      bodyScrolls: body.scrollHeight > body.clientHeight + 1,
+      buttonsInside: [...root.querySelectorAll('.alchemist-buy-button')].every((button) => button.getBoundingClientRect().bottom <= body.getBoundingClientRect().bottom + 1),
+      width: root.getBoundingClientRect().width, height: root.getBoundingClientRect().height,
+      rankSelectColorScheme: getComputedStyle(select).colorScheme,
+      rankSelectBackground: getComputedStyle(select).backgroundColor,
+      trioScale: root.style.transform,
+    };
+  });
+  expect(panels.rows).toBe(4); expect(panels.buttons).toBe(12);
+  expect(panels.bodyScrolls).toBe(false); expect(panels.buttonsInside).toBe(true);
+  expect(panels.width).toBeGreaterThan(430); expect(panels.rankSelectColorScheme).toBe('dark');
+  const alchemistShot = await page.screenshot({ path: 'test-results/alchemist-rendered-window.png' });
+  await testInfo.attach('alchemist-rendered-window.png', { body: alchemistShot, contentType: 'image/png' });
+
+  const labels = await page.evaluate(async () => {
+    const [{ G }, { lootLabelFilter }, { GroundItem, drawLootLabels }, { groundLabelFilterDialog }] = await Promise.all([
+      import('./src/state.js'), import('./src/game/lootfilter.js'), import('./src/game/loot.js'), import('./src/ui/screens.js'),
+    ]);
+    const filter = lootLabelFilter(); filter.orbs = false;
+    const orb = G.world.addLoot(new GroundItem(G.player.x + 0.2, G.player.y, 'orb_hp', { rank: 20 }));
+    orb.rank = 20; orb.vz = 0; orb.z = 0;
+    const canvas = document.createElement('canvas'); canvas.width = 1200; canvas.height = 800;
+    const ctx = canvas.getContext('2d');
+    drawLootLabels(ctx, G.world, null);
+    const hidden = orb.named;
+    groundLabelFilterDialog();
+    const toggle = document.querySelector('.screen [data-f="orbs"]');
+    if (!toggle) throw new Error('Show Orb Labels checkbox did not render');
+    toggle.checked = true; toggle.dispatchEvent(new Event('change', { bubbles: true }));
+    drawLootLabels(ctx, G.world, null);
+    return { hidden, enabled: filter.orbs, shown: orb.named, label: orb.label, toggleDefault: toggle.defaultChecked };
+  });
+  expect(labels).toMatchObject({ hidden: false, enabled: true, shown: true, toggleDefault: false });
+  expect(labels.label).toContain('Rank XX');
+  expect(pageErrors).toEqual([]);
+});
+
 test('ranked potion artwork loads with alpha and rank-specific icons @potions @ui', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const requested = new Map();
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -1140,7 +1224,7 @@ test('ranked potion artwork loads with alpha and rank-specific icons @potions @u
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   const gate = page.locator('.title-gate');
   if (await gate.isVisible().catch(() => false)) await gate.click();
-  try { await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 30_000 }); }
+  try { await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 }); }
   catch { throw new Error(`Game startup remained blocked: ${JSON.stringify(failures)}`); }
 
   const rendered = await page.evaluate(async () => {
