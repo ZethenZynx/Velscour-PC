@@ -1170,9 +1170,14 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
       emptySlots: ['mp','rejuv','fury'].map((kind) => { const slot=document.querySelector(`.potion-slot[data-potion="${kind}"]`); return { kind, icon:getComputedStyle(slot.querySelector('img.icon')).display, count:slot.querySelector('.count').textContent, countHidden:slot.querySelector('.count').hidden }; }),
       resourceFill: document.querySelector('#mana-orb-fill').src,
       resourceCoverFull: document.querySelector('#mana-cover .orb-empty').style.height,
+      textureVisible: getComputedStyle(document.querySelector('#mana-orb-texture')).opacity,
+      frameAssetsLoaded: ['#life-orb-frame','#mana-orb-frame','#life-orb-texture','#actionbar-rail-left','#actionbar-center-flourish'].every((selector) => {const image=document.querySelector(selector); return image.complete && image.naturalWidth > 0;}),
+      slotFrameAsset: getComputedStyle(document.querySelector('#hud-slots .slot'),'::before').backgroundImage,
+      keyPanelAsset: getComputedStyle(document.querySelector('.actionbar-shortcut-panel-label')).backgroundImage,
     };
   });
-  expect(hud).toMatchObject({ hpRank: 17, hpMatchesLatest: true, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', slotCount: 18, reboundPanelKey:'Q', restoredPanelKey:'Z', resourceCoverFull:'0%' });
+  expect(hud).toMatchObject({ hpRank: 17, hpMatchesLatest: true, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', slotCount: 18, reboundPanelKey:'Q', restoredPanelKey:'Z', resourceCoverFull:'0%', textureVisible:'0.56', frameAssetsLoaded:true });
+  expect(hud.slotFrameAsset).toContain('slot-frame.webp'); expect(hud.keyPanelAsset).toContain('key-panel.webp');
   expect(hud.panelLabels).toHaveLength(18);
   expect(hud.panelLabels[0]).toBe('LMB'); expect(hud.panelLabels[17]).toBe('RMB');
   expect(hud.panelLabels.slice(1, 13)).toEqual(['1','2','3','4','5','6','7','8','9','0','-','=']);
@@ -1203,17 +1208,19 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
     const imageLoaded = document.querySelector('#hud-img').complete && document.querySelector('#hud-img').naturalWidth === 2000;
     const compactMode = document.querySelector('#hud').getBoundingClientRect().height;
     const compactFill = document.querySelector('#mana-orb-fill').src;
+    const textureVisible = getComputedStyle(document.querySelector('#mana-orb-texture')).opacity;
+    const frameLoaded = ['#life-orb-frame','#mana-orb-frame','#life-orb-texture','#actionbar-rail-left','#actionbar-center-flourish'].every((selector) => {const image=document.querySelector(selector); return image.complete && image.naturalWidth > 0;});
     G.player.mana = G.player.maxMana * 0.5; HUD.update(0);
     const partial = document.querySelector('#mana-cover .orb-empty').style.height;
     G.player.mana = 0; HUD.update(0);
     const empty = document.querySelector('#mana-cover .orb-empty').style.height;
     G.player.mana = G.player.maxMana; HUD.update(0);
     setKeyBinding('healthPotion', 'KeyZ');
-    return { labels, panels, bg, imageLoaded, compactMode, compactFill, partial, empty, restored: document.querySelector('#mana-cover .orb-empty').style.height, potionEmpty: ['mp','rejuv','fury'].every((kind) => getComputedStyle(document.querySelector(`.potion-slot[data-potion="${kind}"] img.icon`)).display === 'none') };
+    return { labels, panels, bg, imageLoaded, compactMode, compactFill, textureVisible, frameLoaded, partial, empty, restored: document.querySelector('#mana-cover .orb-empty').style.height, potionEmpty: ['mp','rejuv','fury'].every((kind) => getComputedStyle(document.querySelector(`.potion-slot[data-potion="${kind}"] img.icon`)).display === 'none') };
   });
   expect(compactKeys.labels).toContain('Q'); expect(compactKeys.labels).toContain('RMB');
   expect(compactKeys.panels).toHaveLength(18); expect(compactKeys.panels.every((display) => display === 'none')).toBe(true);
-  expect(compactKeys.bg).toContain('data:image/svg+xml'); expect(compactKeys.imageLoaded).toBe(true); expect(compactKeys.potionEmpty).toBe(true);
+  expect(compactKeys.bg).toContain('data:image/svg+xml'); expect(compactKeys.imageLoaded).toBe(true); expect(compactKeys.potionEmpty).toBe(true); expect(compactKeys.frameLoaded).toBe(true); expect(compactKeys.textureVisible).toBe('0.56');
   expect(decodeURIComponent(compactKeys.compactFill).toLowerCase()).toContain('#ffd860');
   expect(compactKeys.partial).not.toBe(compactKeys.empty); expect(compactKeys.restored).toBe('0%');
   await page.keyboard.press('Escape');

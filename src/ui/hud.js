@@ -9,7 +9,7 @@ import { UI, $, droppable } from './ui.js';
 import { skillIconURL, buffIconURL, smiteIcon, madnessIcon, ultimateIcon } from './icons.js';
 import { CLASSES } from '../data/classes.js';
 import { applyManaTexture } from './mana-pool-texture.mjs';
-import { ACTION_BAR_THEMES, actionBarLayout, actionBarSvg, resourceOrbSvg } from './actionbar-theme.mjs';
+import { ACTION_BAR_ASSETS, ACTION_BAR_THEMES, actionBarLayout, actionBarSvg, resourceOrbSvg } from './actionbar-theme.mjs';
 import { manaPoolColor } from '../data/mana-pool-colors.js';
 import { potionDescription, potionName } from '../data/items.js';
 import { latestPotionRank } from '../game/potionpurchase.js';
@@ -212,6 +212,17 @@ export const HUD = {
     CharacterPortrait.init($('#hud'));
     const sourceGeo = A.hudGeo;
     this.initFrames(sourceGeo);
+    for (const [id, asset] of [
+      ['life-orb-texture', ACTION_BAR_ASSETS.orbGlassTexture], ['mana-orb-texture', ACTION_BAR_ASSETS.orbGlassTexture],
+      ['life-orb-frame', ACTION_BAR_ASSETS.orbBezel], ['mana-orb-frame', ACTION_BAR_ASSETS.orbBezel],
+      ['actionbar-rail-left', ACTION_BAR_ASSETS.railCap], ['actionbar-rail-right', ACTION_BAR_ASSETS.railCap],
+      ['actionbar-center-flourish', ACTION_BAR_ASSETS.railCenter],
+    ]) $(`#${id}`).src = asset;
+    $('#actionbar-rail-right').style.transform = 'scaleX(-1)';
+    $('#actionbar-metal-texture').style.backgroundImage = `url("${ACTION_BAR_ASSETS.railTexture}")`;
+    document.documentElement.style.setProperty('--actionbar-slot-frame', `url("${ACTION_BAR_ASSETS.slotFrame}")`);
+    document.documentElement.style.setProperty('--actionbar-xp-cap', `url("${ACTION_BAR_ASSETS.progressEndcap}")`);
+    document.documentElement.style.setProperty('--actionbar-primordial', `url("${ACTION_BAR_ASSETS.primordialFrame}")`);
     const sharedGeo = { ring: sourceGeo.ring, buttons: sourceGeo.buttons };
     this.actionBarGeoStandard = { ...sourceGeo, ...actionBarLayout('standard', SLOT_MAP.length), ...sharedGeo };
     this.actionBarGeoCompact = { ...sourceGeo, ...actionBarLayout('compact', SLOT_MAP.length), ...sharedGeo };
@@ -297,7 +308,7 @@ export const HUD = {
       const map = SLOT_MAP[index];
       panelLabel.dataset.slot = typeof map === 'string' ? map : SLOT_LABELS[map];
       panelLabel.setAttribute('aria-hidden', 'true');
-      Object.assign(panelLabel.style, { left: pct(slot.x, geo.w), top: pct(geo.slotPanel.y, geo.h), width: pct(slot.w, geo.w), height: pct(geo.slotPanel.h, geo.h) });
+      Object.assign(panelLabel.style, { left: pct(slot.x, geo.w), top: pct(geo.slotPanel.y, geo.h), width: pct(slot.w, geo.w), height: pct(geo.slotPanel.h, geo.h), backgroundImage: `url("${ACTION_BAR_ASSETS.keyPanel}")` });
       $('#hud-bar').appendChild(panelLabel);
       this.actionBarPanels[index] = panelLabel;
       this.slots[index].panelLabel = panelLabel;
@@ -362,10 +373,21 @@ export const HUD = {
       Object.assign(text.style, { left: '50%', top: '50%', width: '100%', fontSize: '' });
     };
     place($('#life-orb-group'), lo); place($('#mana-orb-group'), mo);
-    for (const [id, orb] of [['life-orb-fill', lo], ['mana-orb-fill', mo]]) {
-      const fill = $(`#${id}`);
-      if (fill) Object.assign(fill.style, { left: pct(orb.cx - orb.r, geo.w), top: pct(orb.cy - orb.r, geo.h), width: pct(orb.r * 2, geo.w), height: pct(orb.r * 2, geo.h) });
+    for (const [kind, orb] of [['life', lo], ['mana', mo]]) {
+      const fill = $(`#${kind}-orb-fill`), texture = $(`#${kind}-orb-texture`), frame = $(`#${kind}-orb-frame`);
+      for (const layer of [fill, texture]) {
+        if (layer) Object.assign(layer.style, { left: pct(orb.cx - orb.r, geo.w), top: pct(orb.cy - orb.r, geo.h), width: pct(orb.r * 2, geo.w), height: pct(orb.r * 2, geo.h) });
+      }
+      if (frame) Object.assign(frame.style, { left: pct(orb.cx - orb.frameR, geo.w), top: pct(orb.cy - orb.frameR, geo.h), width: pct(orb.frameR * 2, geo.w), height: pct(orb.frameR * 2, geo.h) });
     }
+  },
+
+  layoutActionBarArtwork(geo) {
+    const place = (id, x, y, w, h) => Object.assign($(`#${id}`).style, { left: pct(x, geo.w), top: pct(y, geo.h), width: pct(w, geo.w), height: pct(h, geo.h) });
+    place('actionbar-metal-texture', geo.rail.x, geo.rail.y, geo.rail.w, geo.rail.h);
+    place('actionbar-rail-left', geo.rail.x, geo.ornaments.capY, geo.ornaments.capW, geo.ornaments.capH);
+    place('actionbar-rail-right', geo.rail.x + geo.rail.w - geo.ornaments.capW, geo.ornaments.capY, geo.ornaments.capW, geo.ornaments.capH);
+    place('actionbar-center-flourish', (geo.w - geo.ornaments.centerW) / 2, geo.ornaments.centerY, geo.ornaments.centerW, geo.ornaments.centerH);
   },
 
   layoutMobile() {
@@ -384,6 +406,7 @@ export const HUD = {
     A.hudGeo = geo;
     document.documentElement.style.setProperty('--hud-k', String(geo.h / geo.w));
     this.actionBarTextureSource = actionBarSvg({ mode: this.actionBarMode, slotCount: SLOT_MAP.length });
+    this.layoutActionBarArtwork(geo);
     this.manaPoolTextureSource = compact ? 'assets/ui/hud-orb-mana.webp' : this.actionBarTextureSource;
     document.body.classList.toggle('compact-mobile-hud', compact);
     document.body.classList.toggle('actionbar-keybind-panels', showPanels);

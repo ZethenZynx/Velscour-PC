@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { ACTION_BAR_THEMES, actionBarLayout, actionBarSvg, resourceOrbSvg } from '../../src/ui/actionbar-theme.mjs';
+import { readFile, stat } from 'node:fs/promises';
+import { ACTION_BAR_ASSETS, ACTION_BAR_THEMES, actionBarLayout, actionBarSvg, resourceOrbSvg } from '../../src/ui/actionbar-theme.mjs';
 import { MANA_POOL_COLORS } from '../../src/data/mana-pool-colors.js';
 
 const keys = ['LMB','1','2','3','4','5','6','7','8','9','0','-','=','Z','X','C','V','RMB'];
@@ -17,13 +17,16 @@ assert.equal(Object.keys(ACTION_BAR_THEMES).length, 1, 'future class themes do n
 
 const standard = decodeURIComponent(actionBarSvg({ mode: 'standard', slotCount: 18 }));
 const compact = decodeURIComponent(actionBarSvg({ mode: 'compact', slotCount: 18 }));
-assert.equal((standard.match(/id="action-slot-/g) || []).length, 18);
-assert.equal((standard.match(/id="action-slot-/g) || []).length, (compact.match(/id="action-slot-/g) || []).length);
 assert.doesNotMatch(standard, /<text|LMB|RMB|>1</, 'key lettering is not baked into art');
 assert.doesNotMatch(standard, /potion|progress|#4169e1/i, 'potion art, experience fill and class resource color are separate layers');
-assert.ok(standard.includes('orb-resource') && compact.includes('orb-resource'), 'both modes retain a neutral resource-globe frame');
-assert.match(standard, /r="100" fill="none" stroke="url\(#metal\)" stroke-width="12"/, 'orb bezels are rings that leave the dynamic resource fill visible');
+assert.doesNotMatch(standard, /r="100"|id="orb-/, 'orb art is composited as a separate reusable component');
 assert.notEqual(standard, compact, 'standard and compact are separately composed layouts');
+assert.deepEqual(Object.keys(ACTION_BAR_ASSETS).sort(), ['keyPanel','orbBezel','orbGlassTexture','primordialFrame','progressEndcap','railCenter','railCap','railTexture','slotFrame'].sort());
+for (const [name, url] of Object.entries(ACTION_BAR_ASSETS)) {
+  const file = new URL(url).pathname.split('/').at(-1);
+  const info = await stat(new URL(`../../assets/ui/actionbar-theme/${file}`, import.meta.url));
+  assert.ok(info.size > 8_000 && info.size < 80_000, `${name} is present and production-lightweight`);
+}
 
 for (const [classId, color] of Object.entries(MANA_POOL_COLORS)) {
   const fill = decodeURIComponent(resourceOrbSvg(color));
@@ -40,9 +43,11 @@ assert.match(hud, /actionBarSvg\(\{ mode: this\.actionBarMode, slotCount: SLOT_M
 assert.match(hud, /#life-orb-fill/);
 assert.match(hud, /#mana-orb-fill/);
 assert.match(hud, /panelLabel\.dataset\.slot/);
-assert.match(html, /id="life-orb-fill"[\s\S]*id="mana-orb-fill"/);
+assert.match(html, /id="life-orb-fill"[\s\S]*id="mana-orb-fill"[\s\S]*id="life-orb-texture"[\s\S]*id="mana-orb-texture"[\s\S]*id="life-orb-frame"[\s\S]*id="mana-orb-frame"/);
 assert.match(screens, /Show Action Bar Keybind Panels[\s\S]*?data-k="showActionBarKeybindPanels"/);
 assert.match(css, /\.actionbar-shortcut-panel-label/);
+assert.match(css, /actionbar-xp-cap/);
+assert.match(css, /\.hud-orb-texture[\s\S]*mix-blend-mode: soft-light/);
 assert.match(css, /body:not\(\.actionbar-keybind-panels\) \.actionbar-shortcut-corner/);
 assert.doesNotMatch(css, /\.actionbar-potion-key-panel|potion-art-mask/);
 

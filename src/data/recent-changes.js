@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-05",
+    "title": "Refine dark fantasy action bar artwork",
+    "summary": "Textured liquid-glass globes now sit inside detailed aged-metal bezels, with painterly railwork, individual Gothic slot and shortcut frames, an ornate experience rail, and a connected base for F/G/H indicators. The shared theme remains class-neutral and keeps colors, items, keys, and progress dynamically rendered."
+  },
+  {
+    "date": "2026-12-05",
     "title": "Polish action bar slots and shortcut display",
     "summary": "The action bar is rebuilt from reusable dark-metal components for all 18 slots, with a continuous experience rail and a shared theme foundation. Potion slots use ranked art only when stocked, key labels follow rebinding, and standard panels or compact corner labels are selectable. Resource globe fills render independently in each class’s established color."
   },
