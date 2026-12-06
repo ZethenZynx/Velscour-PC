@@ -1,19 +1,25 @@
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
-import { ACTION_BAR_ASSETS, ACTION_BAR_THEMES, actionBarLayout, actionBarSvg, resourceOrbSvg } from '../../src/ui/actionbar-theme.mjs';
+import { ACTION_BAR_ASSETS, ACTION_BAR_THEMES, actionBarLayout, actionBarSvg, resourceOrbSvg, resourceOrbReflectionSvg } from '../../src/ui/actionbar-theme.mjs';
 import { MANA_POOL_COLORS } from '../../src/data/mana-pool-colors.js';
 
 const keys = ['LMB','1','2','3','4','5','6','7','8','9','0','-','=','Z','X','C','V','RMB'];
 for (const mode of ['standard', 'compact']) {
   const layout = actionBarLayout(mode, keys.length);
   assert.equal(layout.slots.length, 18, `${mode} layout provides the exact action-bar slot count`);
-  assert.ok(layout.slots.every((slot) => slot.w === 68 && slot.h > 0), `${mode} uses one consistent reusable slot frame size`);
-  assert.ok(layout.slots.every((slot, i, all) => i === 0 || Math.abs((slot.x - all[i - 1].x) - 80.76) < 0.1), `${mode} evenly distributes all 18 slots`);
+  assert.ok(layout.slots.every((slot) => slot.w === 77.5 && slot.h === 77.5), `${mode} uses true square reusable slots`);
+  assert.ok(layout.slots.every((slot, i, all) => i === 0 || Math.abs((slot.x - all[i - 1].x) - 80.147) < 0.1), `${mode} has narrow, even gaps for all 18 slots`);
+  const defaultScale = 1170 / layout.w;
+  assert.ok(layout.slots.slice(1).every((slot, i) => {
+    const gap = (slot.x - (layout.slots[i].x + layout.slots[i].w)) * defaultScale;
+    return gap >= 1 && gap <= 2;
+  }), `${mode} gaps render at 1–2 screen pixels at the default 1440×900 HUD scale`);
   assert.equal(layout.slotPanel !== null, mode === 'standard', `${mode} panel geometry is intentionally present or absent`);
 }
 assert.ok(actionBarLayout('compact').h < actionBarLayout('standard').h, 'compact artwork has a genuinely shorter layout');
 assert.equal(ACTION_BAR_THEMES.velscour.id, 'velscour', 'all classes currently share a data-driven theme');
 assert.equal(Object.keys(ACTION_BAR_THEMES).length, 1, 'future class themes do not duplicate HUD behavior');
+for (const orb of actionBarLayout('standard').orbs) assert.ok(orb.r / orb.frameR >= 0.85 && orb.r / orb.frameR <= 0.9, 'colored orb fills 85–90% of its decorative surround');
 
 const standard = decodeURIComponent(actionBarSvg({ mode: 'standard', slotCount: 18 }));
 const compact = decodeURIComponent(actionBarSvg({ mode: 'compact', slotCount: 18 }));
@@ -42,13 +48,22 @@ const screens = await readFile(new URL('../../src/ui/screens.js', import.meta.ur
 assert.match(hud, /actionBarSvg\(\{ mode: this\.actionBarMode, slotCount: SLOT_MAP\.length \}\)/);
 assert.match(hud, /#life-orb-fill/);
 assert.match(hud, /#mana-orb-fill/);
+assert.match(hud, /resourceOrbReflectionSvg/);
+assert.match(decodeURIComponent(resourceOrbReflectionSvg()), /<ellipse/);
+assert.doesNotMatch(decodeURIComponent(resourceOrbSvg('#aa0000')), /<ellipse|<path/, 'liquid art contains no baked glass reflections');
 assert.match(hud, /panelLabel\.dataset\.slot/);
 assert.match(html, /id="life-orb-fill"[\s\S]*id="mana-orb-fill"[\s\S]*id="life-orb-texture"[\s\S]*id="mana-orb-texture"[\s\S]*id="life-orb-frame"[\s\S]*id="mana-orb-frame"/);
+assert.match(html, /id="life-orb-base"[\s\S]*id="life-orb-fill"[\s\S]*id="life-orb-texture"[\s\S]*id="life-orb-reflection"[\s\S]*id="life-orb-frame"[\s\S]*id="life-cover"[\s\S]*id="life-text"/, 'each globe has separate base, liquid, glass texture/reflection, frame, clipped depletion mask and text layers');
 assert.match(screens, /Show Action Bar Keybind Panels[\s\S]*?data-k="showActionBarKeybindPanels"/);
 assert.match(css, /\.actionbar-shortcut-panel-label/);
 assert.match(css, /actionbar-xp-cap/);
 assert.match(css, /\.hud-orb-texture[\s\S]*mix-blend-mode: soft-light/);
+assert.match(css, /\.hud-orb-reflection \{[^}]*z-index: 7/);
+assert.match(css, /\.orb-cover[\s\S]*clip-path: circle\(50% at 50% 50%\)/);
+assert.match(css, /\.hud-orb-frame \{[^}]*z-index: 8/);
+assert.match(css, /\.orb-text \{[^}]*z-index: 10/);
 assert.match(css, /body:not\(\.actionbar-keybind-panels\) \.actionbar-shortcut-corner/);
+assert.match(css, /\.special-btn::before[\s\S]*actionbar-special-frame/);
 assert.doesNotMatch(css, /\.actionbar-potion-key-panel|potion-art-mask/);
 
 console.log('Modular action-bar layouts, 18 slot frames, key panels and all 19 separate resource fills passed.');

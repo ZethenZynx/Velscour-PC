@@ -1127,12 +1127,14 @@ async function recordRepresentativeEnvironments(page, testInfo) {
 }
 
 test('potion belt renders latest ranked art, empty slots, Alchemist controls and orb labels @potions @orbs @ui', async ({ page }, testInfo) => {
-  test.setTimeout(180_000);
+  test.setTimeout(210_000);
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') pageErrors.push(`console: ${message.text()}`); });
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
-  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  try { await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 120_000 }); }
+  catch (error) { throw new Error(`Game startup did not finish. Browser errors: ${pageErrors.join(' | ') || 'none recorded'}`, { cause: error }); }
   await createIsolatedHero(page, `PWBELT${Date.now().toString().slice(-6)}`);
   const hud = await page.evaluate(async () => {
     const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content;
@@ -1171,13 +1173,20 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
       resourceFill: document.querySelector('#mana-orb-fill').src,
       resourceCoverFull: document.querySelector('#mana-cover .orb-empty').style.height,
       textureVisible: getComputedStyle(document.querySelector('#mana-orb-texture')).opacity,
-      frameAssetsLoaded: ['#life-orb-frame','#mana-orb-frame','#life-orb-texture','#actionbar-rail-left','#actionbar-center-flourish'].every((selector) => {const image=document.querySelector(selector); return image.complete && image.naturalWidth > 0;}),
+      frameAssetsLoaded: ['#life-orb-frame','#mana-orb-frame','#life-orb-texture','#life-orb-reflection','#mana-orb-reflection','#actionbar-rail-left','#actionbar-center-flourish'].every((selector) => {const image=document.querySelector(selector); return image.complete && image.naturalWidth > 0;}),
+      slotRects: [...document.querySelectorAll('#hud-slots .slot')].map((node) => {const r=node.getBoundingClientRect(); return {width:r.width,height:r.height};}),
+      slotGaps: [...document.querySelectorAll('#hud-slots .slot')].slice(1).map((node,index,array) => {const r=node.getBoundingClientRect(), prior=document.querySelectorAll('#hud-slots .slot')[index].getBoundingClientRect(); return r.left-prior.right;}),
+      orbFillRatio: document.querySelector('#life-orb-fill').getBoundingClientRect().width / document.querySelector('#life-orb-frame').getBoundingClientRect().width,
       slotFrameAsset: getComputedStyle(document.querySelector('#hud-slots .slot'),'::before').backgroundImage,
       keyPanelAsset: getComputedStyle(document.querySelector('.actionbar-shortcut-panel-label')).backgroundImage,
+      primordialFrameAsset: getComputedStyle(document.querySelector('.special-btn'),'::before').backgroundImage,
     };
   });
   expect(hud).toMatchObject({ hpRank: 17, hpMatchesLatest: true, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', slotCount: 18, reboundPanelKey:'Q', restoredPanelKey:'Z', resourceCoverFull:'0%', textureVisible:'0.56', frameAssetsLoaded:true });
-  expect(hud.slotFrameAsset).toContain('slot-frame.webp'); expect(hud.keyPanelAsset).toContain('key-panel.webp');
+  expect(hud.slotRects.every(({width,height}) => Math.abs(width-height) < 0.5)).toBe(true);
+  expect(hud.slotGaps.every((gap) => gap >= 1 && gap <= 2)).toBe(true);
+  expect(hud.orbFillRatio).toBeGreaterThanOrEqual(0.85); expect(hud.orbFillRatio).toBeLessThanOrEqual(0.9);
+  expect(hud.slotFrameAsset).toContain('slot-frame-gritty.webp'); expect(hud.keyPanelAsset).toContain('key-panel-gritty.webp'); expect(hud.primordialFrameAsset).toContain('orb-bezel-gritty.webp');
   expect(hud.panelLabels).toHaveLength(18);
   expect(hud.panelLabels[0]).toBe('LMB'); expect(hud.panelLabels[17]).toBe('RMB');
   expect(hud.panelLabels.slice(1, 13)).toEqual(['1','2','3','4','5','6','7','8','9','0','-','=']);
@@ -1187,6 +1196,32 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   expect(decodeURIComponent(hud.resourceFill)).not.toMatch(/#4169e1/i);
   expect(hud.potionPanels).toEqual([{kind:'hp',text:'Z',visible:'flex'},{kind:'mp',text:'X',visible:'flex'},{kind:'rejuv',text:'R',visible:'flex'},{kind:'fury',text:'V',visible:'flex'}]);
   expect(hud.emptySlots).toEqual(['mp','rejuv','fury'].map((kind) => ({ kind, icon: 'none', count: '', countHidden: true })));
+  const orbFillChecks = await page.evaluate(async () => {
+    const [{ G }, { HUD }] = await Promise.all([import('./src/state.js'), import('./src/ui/hud.js')]);
+    const player = G.player, original = { hp:player.hp, mana:player.mana }, checks=[];
+    for (const fill of [0,25,50,75,100]) {
+      player.hp = player.maxHp * fill / 100; player.mana = player.maxMana * fill / 100; HUD.update(0);
+      const lifeFrame=document.querySelector('#life-orb-frame'), manaFrame=document.querySelector('#mana-orb-frame');
+      checks.push({fill, lifeMask:document.querySelector('#life-cover .orb-empty').style.height, manaMask:document.querySelector('#mana-cover .orb-empty').style.height,
+        lifeFrameOpacity:getComputedStyle(lifeFrame).opacity, manaFrameOpacity:getComputedStyle(manaFrame).opacity,
+        frameZ:Number(getComputedStyle(lifeFrame).zIndex), maskZ:Number(getComputedStyle(document.querySelector('#life-cover')).zIndex),
+        reflectionZ:Number(getComputedStyle(document.querySelector('#life-orb-reflection')).zIndex),
+        maskClip:getComputedStyle(document.querySelector('#life-cover')).clipPath, maskOverflow:getComputedStyle(document.querySelector('#life-cover')).overflow});
+    }
+    player.hp=original.hp; player.mana=original.mana; HUD.update(0);
+    return checks;
+  });
+  expect(orbFillChecks.map(({fill})=>fill)).toEqual([0,25,50,75,100]);
+  for (const check of orbFillChecks) {
+    const depletion=`${100-check.fill}%`;
+    expect(check.lifeMask).toBe(depletion); expect(check.manaMask).toBe(depletion);
+    expect(check.lifeFrameOpacity).toBe('1'); expect(check.manaFrameOpacity).toBe('1'); expect(check.reflectionZ).toBeGreaterThan(check.maskZ);
+    expect(check.frameZ).toBeGreaterThan(check.maskZ); expect(check.maskClip).toBe('circle(50% at 50% 50%)'); expect(check.maskOverflow).toBe('hidden');
+  }
+  await page.evaluate(async () => { const [{G},{HUD}]=await Promise.all([import('./src/state.js'),import('./src/ui/hud.js')]); G.player.hp=G.player.maxHp*.25; G.player.mana=G.player.maxMana*.25; HUD.update(0); });
+  const quarterOrbShot=await page.screenshot({path:'test-results/actionbar-orbs-quarter-fill.png'});
+  await testInfo.attach('actionbar-orbs-quarter-fill.png',{body:quarterOrbShot,contentType:'image/png'});
+  await page.evaluate(async () => { const [{G},{HUD}]=await Promise.all([import('./src/state.js'),import('./src/ui/hud.js')]); G.player.hp=G.player.maxHp; G.player.mana=G.player.maxMana; HUD.update(0); });
   const hudShot = await page.screenshot({ path: 'test-results/potion-belt-rendered-hud.png' });
   await testInfo.attach('potion-belt-rendered-hud.png', { body: hudShot, contentType: 'image/png' });
 
@@ -1209,18 +1244,22 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
     const compactMode = document.querySelector('#hud').getBoundingClientRect().height;
     const compactFill = document.querySelector('#mana-orb-fill').src;
     const textureVisible = getComputedStyle(document.querySelector('#mana-orb-texture')).opacity;
-    const frameLoaded = ['#life-orb-frame','#mana-orb-frame','#life-orb-texture','#actionbar-rail-left','#actionbar-center-flourish'].every((selector) => {const image=document.querySelector(selector); return image.complete && image.naturalWidth > 0;});
+    const frameLoaded = ['#life-orb-frame','#mana-orb-frame','#life-orb-texture','#life-orb-reflection','#mana-orb-reflection','#actionbar-rail-left','#actionbar-center-flourish'].every((selector) => {const image=document.querySelector(selector); return image.complete && image.naturalWidth > 0;});
+    const slotRects = [...document.querySelectorAll('#hud-slots .slot')].map((node) => {const r=node.getBoundingClientRect(); return {width:r.width,height:r.height};});
+    const slotGaps = [...document.querySelectorAll('#hud-slots .slot')].slice(1).map((node,index) => node.getBoundingClientRect().left-document.querySelectorAll('#hud-slots .slot')[index].getBoundingClientRect().right);
     G.player.mana = G.player.maxMana * 0.5; HUD.update(0);
     const partial = document.querySelector('#mana-cover .orb-empty').style.height;
     G.player.mana = 0; HUD.update(0);
     const empty = document.querySelector('#mana-cover .orb-empty').style.height;
     G.player.mana = G.player.maxMana; HUD.update(0);
     setKeyBinding('healthPotion', 'KeyZ');
-    return { labels, panels, bg, imageLoaded, compactMode, compactFill, textureVisible, frameLoaded, partial, empty, restored: document.querySelector('#mana-cover .orb-empty').style.height, potionEmpty: ['mp','rejuv','fury'].every((kind) => getComputedStyle(document.querySelector(`.potion-slot[data-potion="${kind}"] img.icon`)).display === 'none') };
+    return { labels, panels, bg, imageLoaded, compactMode, compactFill, textureVisible, frameLoaded, slotRects, slotGaps, partial, empty, restored: document.querySelector('#mana-cover .orb-empty').style.height, potionEmpty: ['mp','rejuv','fury'].every((kind) => getComputedStyle(document.querySelector(`.potion-slot[data-potion="${kind}"] img.icon`)).display === 'none') };
   });
   expect(compactKeys.labels).toContain('Q'); expect(compactKeys.labels).toContain('RMB');
   expect(compactKeys.panels).toHaveLength(18); expect(compactKeys.panels.every((display) => display === 'none')).toBe(true);
   expect(compactKeys.bg).toContain('data:image/svg+xml'); expect(compactKeys.imageLoaded).toBe(true); expect(compactKeys.potionEmpty).toBe(true); expect(compactKeys.frameLoaded).toBe(true); expect(compactKeys.textureVisible).toBe('0.56');
+  expect(compactKeys.slotRects.every(({width,height}) => Math.abs(width-height) < 0.5)).toBe(true);
+  expect(compactKeys.slotGaps.every((gap) => gap >= 1 && gap <= 2)).toBe(true);
   expect(decodeURIComponent(compactKeys.compactFill).toLowerCase()).toContain('#ffd860');
   expect(compactKeys.partial).not.toBe(compactKeys.empty); expect(compactKeys.restored).toBe('0%');
   await page.keyboard.press('Escape');
@@ -1244,7 +1283,8 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   });
   expect(scaledLayout.bar.left).toBeGreaterThanOrEqual(0); expect(scaledLayout.bar.right).toBeLessThanOrEqual(1280);
   expect(new Set(scaledLayout.sizes.map(([w,h])=>`${w.toFixed(2)}x${h.toFixed(2)}`)).size).toBe(1);
-  expect(scaledLayout.gaps.every((gap)=>gap>0)).toBe(true);
+  expect(scaledLayout.sizes.every(([w,h])=>Math.abs(w-h)<0.5)).toBe(true);
+  expect(scaledLayout.gaps.every((gap)=>gap>=1 && gap<=2)).toBe(true);
   expect(scaledLayout.panelWidths.every((width)=>Math.abs(width-scaledLayout.sizes[0][0])<0.2)).toBe(true);
   const panels = await page.evaluate(async () => {
     const [{ Vendor }, { UI }] = await Promise.all([import('./src/ui/vendor.js'), import('./src/ui/ui.js')]);
@@ -1362,6 +1402,62 @@ test('ranked potion artwork loads with alpha and rank-specific icons @potions @u
   expect(rendered['hp:20'].description).toContain('64%');
   if (excludedThirdPartyFailures.length) console.log('Excluded third-party responses (recorded; not game asset failures):', JSON.stringify(excludedThirdPartyFailures));
   expect(failures).toEqual([]);
+});
+
+test('globe depletion masks stay inside both liquid circles at every fill level @ui', async ({ page }, testInfo) => {
+  test.setTimeout(75_000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 45_000 });
+  await createIsolatedHero(page, `PWORB${Date.now().toString().slice(-6)}`);
+
+  const sample = async (fill) => page.evaluate(async (fillPercent) => {
+    const [{ G }, { HUD }] = await Promise.all([import('./src/state.js'), import('./src/ui/hud.js')]);
+    G.player.hp = G.player.maxHp * fillPercent / 100;
+    G.player.mana = G.player.maxMana * fillPercent / 100;
+    HUD.update(0);
+    const read = (kind) => {
+      const frame = document.querySelector(`#${kind}-orb-frame`);
+      const reflection = document.querySelector(`#${kind}-orb-reflection`);
+      const mask = document.querySelector(`#${kind}-cover`);
+      return {
+        depletion: mask.querySelector('.orb-empty').style.height,
+        clip: getComputedStyle(mask).clipPath,
+        overflow: getComputedStyle(mask).overflow,
+        frameOpacity: getComputedStyle(frame).opacity,
+        frameFilter: getComputedStyle(frame).filter,
+        frameZ: Number(getComputedStyle(frame).zIndex),
+        reflectionOpacity: getComputedStyle(reflection).opacity,
+        reflectionZ: Number(getComputedStyle(reflection).zIndex),
+        maskZ: Number(getComputedStyle(mask).zIndex),
+        layersLoaded: frame.complete && frame.naturalWidth > 0 && reflection.complete && reflection.naturalWidth > 0,
+      };
+    };
+    return { health: read('life'), resource: read('mana') };
+  }, fill);
+
+  const samples = [];
+  for (const fill of [0, 25, 50, 75, 100]) samples.push({ fill, ...(await sample(fill)) });
+  for (const { fill, health, resource } of samples) {
+    const expectedMask = `${100 - fill}%`;
+    for (const globe of [health, resource]) {
+      expect(globe.depletion).toBe(expectedMask);
+      expect(globe.clip).toBe('circle(50% at 50% 50%)');
+      expect(globe.overflow).toBe('hidden');
+      expect(globe.frameOpacity).toBe('1');
+      expect(globe.frameFilter).toBe('none');
+      expect(globe.reflectionOpacity).toBe('1');
+      expect(globe.reflectionZ).toBeGreaterThan(globe.maskZ);
+      expect(globe.frameZ).toBeGreaterThan(globe.maskZ);
+      expect(globe.layersLoaded).toBe(true);
+    }
+  }
+  await sample(25);
+  const screenshot = await page.screenshot({ path: 'test-results/globe-depletion-mask-25-percent.png' });
+  await testInfo.attach('globe-depletion-mask-25-percent.png', { body: screenshot, contentType: 'image/png' });
+  expect(errors).toEqual([]);
 });
 
 test('orb progression uses 20 stamped shared frames with single- and split-color cores @orbs @ui @gameplay', async ({ page }) => {

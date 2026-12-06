@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-05",
+    "title": "Reconstruct action bar in weathered blackened steel",
+    "summary": "All 18 slots are square with narrow uniform gaps, larger glass globes sit within charcoal steel and dark bronze surrounds, and the key panels and rail use a more weathered Gothic finish. Globe depletion is clipped to the liquid layer, leaving reflections and metal frames clear at every fill level."
+  },
+  {
+    "date": "2026-12-05",
     "title": "Refine dark fantasy action bar artwork",
     "summary": "Textured liquid-glass globes now sit inside detailed aged-metal bezels, with painterly railwork, individual Gothic slot and shortcut frames, an ornate experience rail, and a connected base for F/G/H indicators. The shared theme remains class-neutral and keeps colors, items, keys, and progress dynamically rendered."
   },

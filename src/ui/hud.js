@@ -9,7 +9,7 @@ import { UI, $, droppable } from './ui.js';
 import { skillIconURL, buffIconURL, smiteIcon, madnessIcon, ultimateIcon } from './icons.js';
 import { CLASSES } from '../data/classes.js';
 import { applyManaTexture } from './mana-pool-texture.mjs';
-import { ACTION_BAR_ASSETS, ACTION_BAR_THEMES, actionBarLayout, actionBarSvg, resourceOrbSvg } from './actionbar-theme.mjs';
+import { ACTION_BAR_ASSETS, ACTION_BAR_THEMES, actionBarLayout, actionBarSvg, resourceOrbSvg, resourceOrbReflectionSvg } from './actionbar-theme.mjs';
 import { manaPoolColor } from '../data/mana-pool-colors.js';
 import { potionDescription, potionName } from '../data/items.js';
 import { latestPotionRank } from '../game/potionpurchase.js';
@@ -214,6 +214,7 @@ export const HUD = {
     this.initFrames(sourceGeo);
     for (const [id, asset] of [
       ['life-orb-texture', ACTION_BAR_ASSETS.orbGlassTexture], ['mana-orb-texture', ACTION_BAR_ASSETS.orbGlassTexture],
+      ['life-orb-reflection', resourceOrbReflectionSvg()], ['mana-orb-reflection', resourceOrbReflectionSvg()],
       ['life-orb-frame', ACTION_BAR_ASSETS.orbBezel], ['mana-orb-frame', ACTION_BAR_ASSETS.orbBezel],
       ['actionbar-rail-left', ACTION_BAR_ASSETS.railCap], ['actionbar-rail-right', ACTION_BAR_ASSETS.railCap],
       ['actionbar-center-flourish', ACTION_BAR_ASSETS.railCenter],
@@ -223,6 +224,7 @@ export const HUD = {
     document.documentElement.style.setProperty('--actionbar-slot-frame', `url("${ACTION_BAR_ASSETS.slotFrame}")`);
     document.documentElement.style.setProperty('--actionbar-xp-cap', `url("${ACTION_BAR_ASSETS.progressEndcap}")`);
     document.documentElement.style.setProperty('--actionbar-primordial', `url("${ACTION_BAR_ASSETS.primordialFrame}")`);
+    document.documentElement.style.setProperty('--actionbar-special-frame', `url("${ACTION_BAR_ASSETS.orbBezel}")`);
     const sharedGeo = { ring: sourceGeo.ring, buttons: sourceGeo.buttons };
     this.actionBarGeoStandard = { ...sourceGeo, ...actionBarLayout('standard', SLOT_MAP.length), ...sharedGeo };
     this.actionBarGeoCompact = { ...sourceGeo, ...actionBarLayout('compact', SLOT_MAP.length), ...sharedGeo };
@@ -368,17 +370,19 @@ export const HUD = {
         width: `${detached ? width * sx : width / geo.w * 100}${detached ? 'px' : '%'}`,
         height: `${detached ? height * sy : height / geo.h * 100}${detached ? 'px' : '%'}`,
       });
-      const cover = group.querySelector('.orb-cover'), text = group.querySelector('.orb-text');
+      const cover = group.querySelector('.orb-cover');
       Object.assign(cover.style, { left: '50%', top: '50%', width: `${(o.r * 2 / width) * 100}%`, height: `${(o.r * 2 / height) * 100}%` });
-      Object.assign(text.style, { left: '50%', top: '50%', width: '100%', fontSize: '' });
     };
     place($('#life-orb-group'), lo); place($('#mana-orb-group'), mo);
     for (const [kind, orb] of [['life', lo], ['mana', mo]]) {
-      const fill = $(`#${kind}-orb-fill`), texture = $(`#${kind}-orb-texture`), frame = $(`#${kind}-orb-frame`);
-      for (const layer of [fill, texture]) {
+      const width = 220;
+      const base = $(`#${kind}-orb-base`), fill = $(`#${kind}-orb-fill`), texture = $(`#${kind}-orb-texture`), reflection = $(`#${kind}-orb-reflection`), frame = $(`#${kind}-orb-frame`);
+      for (const layer of [base, fill, texture, reflection]) {
         if (layer) Object.assign(layer.style, { left: pct(orb.cx - orb.r, geo.w), top: pct(orb.cy - orb.r, geo.h), width: pct(orb.r * 2, geo.w), height: pct(orb.r * 2, geo.h) });
       }
       if (frame) Object.assign(frame.style, { left: pct(orb.cx - orb.frameR, geo.w), top: pct(orb.cy - orb.frameR, geo.h), width: pct(orb.frameR * 2, geo.w), height: pct(orb.frameR * 2, geo.h) });
+      const text = $(`#${kind}-text`);
+      Object.assign(text.style, { left: pct(orb.cx - width / 2, geo.w), top: pct(orb.cy - orb.r, geo.h), width: pct(width, geo.w), height: pct(orb.r * 2, geo.h), fontSize: '' });
     }
   },
 
@@ -578,18 +582,19 @@ export const HUD = {
         { frameX: lifeFrameX, cx: lifeGeo.cx, cy: lifeGeo.cy, r: lifeGeo.r },
         { frameX: manaFrameX, cx: manaGeo.cx - 1653, cy: manaGeo.cy, r: manaGeo.r },
       ];
-      const placeOrb = (group, p) => {
+      const placeOrb = (name, group, p) => {
         const cx = p.frameX + p.cx * scale;
         const cy = frameY + p.cy * scale;
         const diameter = p.r * 2 * scale;
         const detached = group.parentElement === hud;
         Object.assign(group.style, { left: `${detached ? bar.left + cx - 110 : cx - 110}px`, top: `${detached ? bar.top + cy - diameter / 2 : cy - diameter / 2}px`, width: '220px', height: `${diameter}px` });
-        const cover = group.querySelector('.orb-cover'), text = group.querySelector('.orb-text');
+        const cover = group.querySelector('.orb-cover');
         Object.assign(cover.style, { left: '50%', top: '50%', width: `${diameter}px`, height: `${diameter}px` });
-        Object.assign(text.style, { left: '50%', top: '50%', width: '100%', fontSize: portrait ? '9.5px' : '10.5px' });
+        const text = $(`#${name}-text`);
+        Object.assign(text.style, { left: `${cx - 110}px`, top: `${cy - diameter / 2}px`, width: '220px', height: `${diameter}px`, fontSize: portrait ? '9.5px' : '10.5px' });
       };
-      placeOrb($('#life-orb-group'), orbPos[0]);
-      placeOrb($('#mana-orb-group'), orbPos[1]);
+      placeOrb('life', $('#life-orb-group'), orbPos[0]);
+      placeOrb('mana', $('#mana-orb-group'), orbPos[1]);
 
       this.slots.forEach((s) => {
         const potion = typeof s.map === 'string';
