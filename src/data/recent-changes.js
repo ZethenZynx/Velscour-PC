@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-05",
+    "title": "Polish action bar slots and shortcut display",
+    "summary": "The action bar now uses complete, evenly spaced frames without the obsolete backtick slot. Potion slots are rebuilt as true empty slots with ranked artwork layered only when owned; potion shortcuts follow rebinding, and a saved setting switches between lower key panels and compact corner labels."
+  },
+  {
+    "date": "2026-12-05",
     "title": "Retire unranked potions and set orb rank by depth",
     "summary": "Legacy potion stock migrates to Rank I without changing totals, and all potion-related achievements use rank-specific artwork. Orb drops now always use the single highest rank eligible for their dungeon depth; existing orb drop chances and quantities are unchanged."
   },

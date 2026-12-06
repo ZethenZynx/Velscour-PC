@@ -146,8 +146,11 @@ button { font-family: var(--font-head); }
 #hud-slots .slot { pointer-events: auto; }
 .slot { position: absolute; cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 2px; }
 .slot canvas, .slot img.icon { width: 100%; height: 100%; border-radius: 2px; image-rendering: auto; }
-.potion-art-mask { position: absolute; z-index: 4; box-sizing: border-box; padding: 4px 4px 0; border-radius: 3px; background-clip: content-box; background-image: radial-gradient(ellipse at 50% 38%, #1d1a16 0%, #100e0c 68%, #080706 100%); pointer-events: none; }
 .potion-slot img.icon { position: relative; z-index: 1; object-fit: contain; padding: 6%; box-sizing: border-box; }
+.actionbar-potion-key-panel { position: absolute; z-index: 6; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border: 1px solid #76552c; border-top-color: #bd8b45; border-radius: 0 0 3px 3px; background: linear-gradient(180deg, rgba(43,29,17,.98), rgba(12,9,7,.99)); box-shadow: inset 0 1px 0 rgba(255,215,145,.18), 0 2px 3px #000; font: 700 clamp(9px, .62vw, 12px)/1 var(--font-head); letter-spacing: .04em; color: #e6c17e; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.actionbar-shortcut-corner { display: none; position: absolute; z-index: 3; top: 2px; right: 3px; max-width: 80%; overflow: hidden; font: 700 clamp(8px, .62vw, 12px)/1 var(--font-head); color: #fff0c3; text-shadow: -1px -1px 1px #140c06, 1px -1px 1px #140c06, -1px 1px 1px #140c06, 1px 1px 2px #140c06, 0 0 4px #000; pointer-events: none; white-space: nowrap; }
+body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block; }
+body:not(.actionbar-keybind-panels) .actionbar-potion-key-panel { display: none; }
 .potion-slot .count, .potion-slot .cd, .potion-slot .cdtext { z-index: 2; }
 .slot .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.72); pointer-events: none; }
 .slot .cdtext { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 clamp(9px, 1.2vw, 14px) var(--font-head); color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; }

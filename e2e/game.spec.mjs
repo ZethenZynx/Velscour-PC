@@ -1127,6 +1127,7 @@ async function recordRepresentativeEnvironments(page, testInfo) {
 }
 
 test('potion belt renders latest ranked art, empty slots, Alchemist controls and orb labels @potions @orbs @ui', async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
@@ -1136,8 +1137,8 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   const hud = await page.evaluate(async () => {
     const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content;
     const load = (path) => import(buildId?.startsWith('pages-') ? `${path}?v=${buildId}` : path);
-    const [{ G }, { HUD }, { changePotionCount, ensurePotionStocks, latestPotionRank }, art] = await Promise.all([
-      load('./src/state.js'), load('./src/ui/hud.js'), load('./src/game/potionpurchase.js'), load('./src/core/assets.js'),
+    const [{ G }, { HUD }, { changePotionCount, ensurePotionStocks, latestPotionRank }, art, keybinds] = await Promise.all([
+      load('./src/state.js'), load('./src/ui/hud.js'), load('./src/game/potionpurchase.js'), load('./src/core/assets.js'), load('./src/core/input.js'),
     ]);
     const c = G.char;
     ensurePotionStocks(c);
@@ -1152,22 +1153,72 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
     const hp = document.querySelector('.potion-slot[data-potion="hp"]');
     const fury = document.querySelector('.potion-slot[data-potion="fury"]');
     const hpIcon = hp.querySelector('img.icon');
+    keybinds.setKeyBinding('healthPotion', 'KeyQ');
+    const reboundPanelKey = document.querySelector('.actionbar-potion-key-panel[data-potion="hp"]').textContent;
+    keybinds.setKeyBinding('healthPotion', 'KeyZ');
     return {
       hpRank: latestPotionRank(c, 'hp'), hpMatchesLatest: hpIcon.src === art.potionIcon('red', 64, 17).toDataURL(),
       hpDisplay: getComputedStyle(hpIcon).display, hpOpacity: getComputedStyle(hpIcon).opacity,
       furyDisplay: getComputedStyle(fury.querySelector('img.icon')).display,
       furyCount: fury.querySelector('.count').textContent, furyCountHidden: fury.querySelector('.count').hidden,
       furyOpacity: getComputedStyle(fury).opacity,
-      furyMaskDisplay: getComputedStyle(document.querySelector('.potion-art-mask[data-potion="fury"]')).display,
-      furyMaskLayer: getComputedStyle(document.querySelector('.potion-art-mask[data-potion="fury"]')).zIndex,
-      emptySlots: ['mp','rejuv','fury'].map((kind) => { const slot=document.querySelector(`.potion-slot[data-potion="${kind}"]`); return { kind, icon:getComputedStyle(slot.querySelector('img.icon')).display, count:slot.querySelector('.count').textContent, countHidden:slot.querySelector('.count').hidden, mask:getComputedStyle(document.querySelector(`.potion-art-mask[data-potion="${kind}"]`)).display }; }),
+      slotCount: HUD.slots.length,
+      reboundPanelKey, restoredPanelKey: document.querySelector('.actionbar-potion-key-panel[data-potion="hp"]').textContent,
+      potionPanels: ['hp','mp','rejuv','fury'].map((kind) => ({kind, text:document.querySelector(`.actionbar-potion-key-panel[data-potion="${kind}"]`).textContent, visible:getComputedStyle(document.querySelector(`.actionbar-potion-key-panel[data-potion="${kind}"]`)).display})),
+      emptySlots: ['mp','rejuv','fury'].map((kind) => { const slot=document.querySelector(`.potion-slot[data-potion="${kind}"]`); return { kind, icon:getComputedStyle(slot.querySelector('img.icon')).display, count:slot.querySelector('.count').textContent, countHidden:slot.querySelector('.count').hidden }; }),
     };
   });
-  expect(hud).toMatchObject({ hpRank: 17, hpMatchesLatest: true, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', furyMaskDisplay: 'block', furyMaskLayer: '4' });
-  expect(hud.emptySlots).toEqual(['mp','rejuv','fury'].map((kind) => ({ kind, icon: 'none', count: '', countHidden: true, mask: 'block' })));
+  expect(hud).toMatchObject({ hpRank: 17, hpMatchesLatest: true, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', slotCount: 18, reboundPanelKey:'Q', restoredPanelKey:'Z' });
+  expect(hud.potionPanels).toEqual([{kind:'hp',text:'Z',visible:'flex'},{kind:'mp',text:'X',visible:'flex'},{kind:'rejuv',text:'R',visible:'flex'},{kind:'fury',text:'V',visible:'flex'}]);
+  expect(hud.emptySlots).toEqual(['mp','rejuv','fury'].map((kind) => ({ kind, icon: 'none', count: '', countHidden: true })));
   const hudShot = await page.screenshot({ path: 'test-results/potion-belt-rendered-hud.png' });
   await testInfo.attach('potion-belt-rendered-hud.png', { body: hudShot, contentType: 'image/png' });
 
+  await page.locator('#hud-buttons [data-act="configuration"]').click();
+  await expect(page.locator('.settings-dialog')).toBeVisible();
+  await page.locator('.settings-dialog [data-tab="hud"]').click({ force: true });
+  const panelToggle = page.locator('.settings-dialog [data-k="showActionBarKeybindPanels"]');
+  await expect(panelToggle).toBeChecked();
+  await panelToggle.uncheck({ force: true });
+  await expect.poll(() => page.locator('body').evaluate((body) => body.classList.contains('actionbar-keybind-panels'))).toBe(false);
+  const compactKeys = await page.evaluate(async () => {
+    const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content;
+    const load = (path) => import(buildId?.startsWith('pages-') ? `${path}?v=${buildId}` : path);
+    const [{ setKeyBinding }, { HUD }] = await Promise.all([load('./src/core/input.js'), load('./src/ui/hud.js')]);
+    setKeyBinding('healthPotion', 'KeyQ');
+    const labels = [...document.querySelectorAll('#hud-slots .actionbar-shortcut-corner')].map((node) => node.textContent);
+    const panels = [...document.querySelectorAll('.actionbar-potion-key-panel')].map((node) => getComputedStyle(node).display);
+    const bg = HUD.actionBarTextureSource;
+    const imageLoaded = document.querySelector('#hud-img').naturalWidth === 2000;
+    setKeyBinding('healthPotion', 'KeyZ');
+    return { labels, panels, bg, imageLoaded, potionEmpty: ['mp','rejuv','fury'].every((kind) => getComputedStyle(document.querySelector(`.potion-slot[data-potion="${kind}"] img.icon`)).display === 'none') };
+  });
+  expect(compactKeys.labels).toContain('Q'); expect(compactKeys.labels).toContain('RMB');
+  expect(compactKeys.panels).toEqual(['none','none','none','none']);
+  expect(compactKeys.bg).toContain('hud-no-keypanels.webp'); expect(compactKeys.imageLoaded).toBe(true); expect(compactKeys.potionEmpty).toBe(true);
+  await page.keyboard.press('Escape');
+  const compactHudShot = await page.screenshot({ path: 'test-results/actionbar-compact-key-display.png' });
+  await testInfo.attach('actionbar-compact-key-display.png', { body: compactHudShot, contentType: 'image/png' });
+  await page.locator('#hud-buttons [data-act="configuration"]').click();
+  await expect(page.locator('.settings-dialog')).toBeVisible();
+  await page.locator('.settings-dialog [data-tab="hud"]').click({ force: true });
+  const panelToggleAgain = page.locator('.settings-dialog [data-k="showActionBarKeybindPanels"]');
+  await expect(panelToggleAgain).not.toBeChecked();
+  await panelToggleAgain.check({ force: true });
+  await page.keyboard.press('Escape');
+  const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('velscour_settings_v1') || '{}').showActionBarKeybindPanels);
+  expect(persisted).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const scaledLayout = await page.evaluate(() => {
+    const bar = document.querySelector('#hud-bar').getBoundingClientRect();
+    const slots = [...document.querySelectorAll('#hud-slots .slot')].map((node) => node.getBoundingClientRect());
+    const panels = [...document.querySelectorAll('.actionbar-potion-key-panel')].map((node) => node.getBoundingClientRect());
+    return { bar: { left:bar.left, right:bar.right, bottom:bar.bottom }, sizes:slots.map(({width,height})=>[width,height]), panelWidths:panels.map(({width})=>width), gaps:slots.slice(1).map((slot,i)=>slot.left-slots[i].right) };
+  });
+  expect(scaledLayout.bar.left).toBeGreaterThanOrEqual(0); expect(scaledLayout.bar.right).toBeLessThanOrEqual(1280);
+  expect(new Set(scaledLayout.sizes.map(([w,h])=>`${w.toFixed(2)}x${h.toFixed(2)}`)).size).toBe(1);
+  expect(scaledLayout.gaps.every((gap)=>gap>0)).toBe(true);
+  expect(scaledLayout.panelWidths.every((width)=>Math.abs(width-scaledLayout.sizes[0][0])<0.2)).toBe(true);
   const panels = await page.evaluate(async () => {
     const [{ Vendor }, { UI }] = await Promise.all([import('./src/ui/vendor.js'), import('./src/ui/ui.js')]);
     Vendor.open('alchemist');

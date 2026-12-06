@@ -742,6 +742,7 @@ export function settingsDialog() {
       <label>Lock portrait movement and resizing</label><input type="checkbox" data-portrait="locked" ${st.characterPortrait?.locked ? 'checked' : ''}>
       <label>Portrait size <output data-portrait-size>${st.characterPortrait?.size || 100}%</output></label><input type="range" min="75" max="150" step="25" value="${st.characterPortrait?.size || 100}" data-portrait="size">
       <label>Portrait position</label><button type="button" class="btn small" data-portrait-reset>Reset position</button>
+      <label title="Show decorative shortcut panels below action-bar slots; turn off to show keys in each icon's upper-right corner">Show Action Bar Keybind Panels</label><input type="checkbox" data-k="showActionBarKeybindPanels" ${st.showActionBarKeybindPanels !== false ? 'checked' : ''}>
       <label>Damage numbers</label><input type="checkbox" data-k="dmgNumbers" ${st.dmgNumbers ? 'checked' : ''}>
       <label title="Show selected combat and progress messages in a compact scrolling banner at the top of the screen">Message ticker</label><input type="checkbox" data-k="ticker" ${st.ticker === true ? 'checked' : ''}>
       <label>Ticker size <output data-ticker-size>${Math.round((Number(st.tickerSize) || 1) * 100)}%</output></label><input type="range" min="0.7" max="1.4" step="0.1" value="${Number(st.tickerSize) || 1}" data-k="tickerSize">
@@ -1170,6 +1171,7 @@ export function settingsDialog() {
       if (k === 'tabMapTransparency') d.box.querySelector('[data-map-opacity]').textContent = `${st[k]}%`;
       if (k === 'tickerSize') d.box.querySelector('[data-ticker-size]').textContent = `${Math.round(st[k] * 100)}%`;
       if ((k === 'showHeroStats' || k === 'showTargetBox' || k === 'showTargetSprite') && UI.hud && UI.hud.applyVisibilitySettings) UI.hud.applyVisibilitySettings();
+      if (k === 'showActionBarKeybindPanels') UI.hud?.applyActionBarKeybindMode?.();
       if (k === 'inventoryEquipmentRecommendationGlows') UI.refresh();
       applyVolumes();
       saveSettings();

@@ -23,7 +23,8 @@ JSON atlases under assets/. Re-run this whenever a source sheet changes:
 Outputs
   assets/sprites/classes/<class>.webp  one trimmed full-body sprite per class
   assets/ui/logo.webp                  trimmed title logo
-  assets/ui/hud.webp                   skill bar (15 skill + 4 potion slots) with an empty (transparent) XP track
+  assets/ui/hud.webp                   action bar (14 action + 4 potion slots) with an empty (transparent) XP track
+  assets/ui/hud-no-keypanels.webp      compact action bar without lower shortcut panels
   assets/ui/hud-orbs.webp              health and mana orbs, cropped from the standard HUD art
   assets/ui/hud.json                   slot / orb / xp-bar / ring / button geometry
   assets/ui/potion_<color>.png         potion icons cut out of the skill bar
@@ -173,9 +174,9 @@ def process_ui():
     process_hud()
 
 
-# The HUD art (assets/source/hud_bar.webp, 2000x667 transparent): two orbs and a 19-slot bar, LMB ` 1-9 0 - =
-# (13 keys), four potions (Z X C V), RMB; the XP track under it. Pixel positions measured from the art.
-HUD_KEYS = ["LMB", "`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "Z", "X", "C", "V", "RMB"]
+# The HUD source art (2000x667 transparent) includes an obsolete backtick cell;
+# the rendered 18-slot bar is LMB, 1-9, 0, -, =, four potions, RMB.
+HUD_KEYS = ["LMB", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "Z", "X", "C", "V", "RMB"]
 # hud_frames.webp (1415x1111): the minimap ring on top, the five retained HUD buttons under it
 HUD_BUTTONS = [("bag", 0), ("skills", 1), ("quest", 3), ("auto", 4), ("menu", 5)]
 BTN_SPLIT = [40, 270, 489, 708, 927, 1146, 1376]   # midpoints of the jewel pairs that join the buttons
@@ -189,9 +190,30 @@ def process_hud():
     oy, h = 204, 296
     hud = hud.crop((0, oy, 2000, oy + h))
     arr = np.asarray(hud).copy()
-    pitch = (1653 - 279) / 18
-    slot_x = [(round(279 + i * pitch), round(279 + i * pitch) + 67) for i in range(19)]
+    # Eighteen real slots: LMB, 1–=, four potions and RMB. Remove the obsolete
+    # backtick cell and rebuild the row from complete source cells so adjacent
+    # frames never lose an edge pixel during the shift.
+    source_pitch = (1653 - 279) / 18
+    source_slots = [(round(279 + i * source_pitch), round(279 + i * source_pitch) + 67) for i in range(19)]
+    # Keep the final RMB frame against the same end of the rail/orb bezel and
+    # distribute the 18 real slots evenly across the available span.
+    pitch = (1653 - 279) / 17
+    slot_x = [(round(279 + i * pitch), round(279 + i * pitch) + 67) for i in range(18)]
     sy0, sy1 = 316 - oy, 383 - oy
+    blank_slot = arr[sy0:sy1, source_slots[2][0]:source_slots[2][0] + 67].copy()
+    source = np.asarray(hud).copy()
+    # Clear the complete old slot run first; otherwise the discarded backtick
+    # frame and the original potion artwork remain visible under the rebuilt row.
+    arr[sy0:221, 279:1720, 3] = 0
+    for i, (x0, x1) in enumerate(slot_x):
+        original_index = 0 if i == 0 else i + 1
+        sx = source_slots[original_index][0]
+        arr[sy0:sy1, x0:x1] = blank_slot if 13 <= i <= 16 else source[sy0:sy1, sx:sx + 67]
+        if 13 <= i <= 16:
+            # Potion belt slots contain no baked bottle, silhouette or quantity.
+            arr[sy1:221, x0:x1, 3] = 0
+        else:
+            arr[sy1:221, x0:x1] = source[sy1:221, sx:sx + 67]
     # potion icons: cut from the first HUD art (hud_bar_v1.webp), whose bottles sit clear of the slot frames
     v1 = np.asarray(Image.open(os.path.join(SRC, "hud_bar_v1.webp")).convert("RGBA").crop((0, 146, 2000, 461))).copy()
     for name, (x0, x1) in zip(["red", "blue", "purple", "orange"], [(1219, 1293), (1321, 1395), (1423, 1497), (1524, 1598)]):
@@ -203,6 +225,15 @@ def process_hud():
     ty0, ty1, tx0, tx1 = 441 - oy, 459 - oy, 263, 1737
     arr[ty0:ty1, tx0:tx1, 3] = 0
     save(Image.fromarray(arr), os.path.join(OUT, "ui", "hud.webp"))
+    # Compact key mode has no lower key panels: remove them from the source art
+    # itself rather than covering them with CSS. The labels are drawn in the
+    # upper-right of each interactive slot by the HUD.
+    compact = arr.copy()
+    compact[sy1:221, 263:1737, 3] = 0
+    lower = arr[221:296, 263:1737].copy()
+    compact[221:296, 263:1737] = 0
+    compact[199:274, 263:1737] = lower
+    save(Image.fromarray(compact), os.path.join(OUT, "ui", "hud-no-keypanels.webp"))
     orbs = np.zeros_like(arr)
     orbs[:, :270] = arr[:, :270]
     orbs[:, 1730:] = arr[:, 1730:]
@@ -240,6 +271,7 @@ def process_hud():
         "slotKeys": HUD_KEYS,
         "orbs": [{"cx": 154, "cy": 349.5 - oy, "r": 92}, {"cx": 1845, "cy": 348 - oy, "r": 93}],
         "xp": {"x": tx0, "y": ty0, "w": tx1 - tx0, "h": ty1 - ty0},
+        "xpCompact": {"x": tx0, "y": ty0 - 22, "w": tx1 - tx0, "h": ty1 - ty0},
         "barTop": 290 - oy,   # top edge of the slot rail (above it only the orbs' frames rise)
         "ring": {"w": RING_BOX[2] - RING_BOX[0], "h": RING_BOX[3] - RING_BOX[1],
                  "hole": {"cx": RING_HOLE[0] - RING_BOX[0], "cy": RING_HOLE[1] - RING_BOX[1], "rx": RING_HOLE[2], "ry": RING_HOLE[3]}},

@@ -44,6 +44,7 @@ export const G = {
     heldGear: true, // the hero holds his weapon and off-hand (src/gfx/heldart.js)
     hiResHero: false, // lazily load smooth 4x player, armor and helmet art only when requested
     heldFx: true, // their glows and particles, gem sparks and rarity sparkles on armor (with held gear on)
+    showActionBarKeybindPanels: true, // decorative labels below action-bar slots; off uses compact corner labels
     autoSummon: true, // re-raise pets, totems and turrets on the skill bar the moment one is missing (Player.autoSummon)
     autoEquip: true, // equip received gear when a matching equipment slot is empty
     inventoryEquipmentRecommendationGlows: true, // color-coded, read-only gear recommendations in the backpack

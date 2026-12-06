@@ -78,11 +78,13 @@ export function setKeyBinding(action, code) {
   if (other) next[other.id] = previous;
   G.settings.keybinds = next;
   saveSettings();
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('velscour:keybindings-changed'));
   return true;
 }
 export function resetKeyBindings() {
   G.settings.keybinds = {};
   saveSettings();
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('velscour:keybindings-changed'));
 }
 
 export const input = {

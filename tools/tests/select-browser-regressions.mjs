@@ -11,6 +11,7 @@ const NODE_TESTS = {
     'tools/tests/runtime_errors.mjs',
   ],
   ui: [
+    'tools/tests/actionbar_keybind_display.test.mjs',
     'tools/tests/configuration_secondary_windows.test.mjs',
     'tools/tests/environment_affix_alignment.mjs',
     'tools/tests/layout_customizer_previews.mjs',
