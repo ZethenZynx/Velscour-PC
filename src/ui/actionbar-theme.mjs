@@ -3,6 +3,8 @@ import { manaPoolColor } from '../data/mana-pool-colors.js';
 const ASSET_FILES = Object.freeze({
   orbBezel: 'orb-bezel-gritty.webp',
   slotFrame: 'slot-frame-gritty.webp',
+  // Historical 55×55 empty slot interior cropped from hud.webp at 8f9d0d9f.
+  slotInterior: 'slot-interior-original.webp',
   keyPanel: 'key-panel-gritty.webp',
   progressEndcap: 'xp-endcap.webp',
   primordialFrame: 'orb-bezel-gritty.webp',

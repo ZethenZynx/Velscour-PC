@@ -1254,6 +1254,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
       resourceCoverFull: document.querySelector('#mana-cover .orb-empty').style.height,
       frameAssetsLoaded: ['#life-orb-frame','#mana-orb-frame','#life-orb-fill','#mana-orb-fill'].every((selector) => {const image=document.querySelector(selector); return image.complete && image.naturalWidth > 0;}),
       continuousTrayAbsent: !document.querySelector('#actionbar-metal-texture,#actionbar-rail-left,#actionbar-center-flourish'),
+      slotInteriorAsset: getComputedStyle(document.querySelector('#hud-slots .slot')).backgroundImage,
       emptyStatusChipsHidden: [...document.querySelectorAll('#hud-slots .slot .cdtext:empty,#hud-slots .slot .count:empty')].every((node) => getComputedStyle(node).display === 'none'),
       slotRects: [...document.querySelectorAll('#hud-slots .slot')].map((node) => {const r=node.getBoundingClientRect(); return {width:r.width,height:r.height};}),
       slotGaps: [...document.querySelectorAll('#hud-slots .slot')].slice(1).map((node,index,array) => {const r=node.getBoundingClientRect(), prior=document.querySelectorAll('#hud-slots .slot')[index].getBoundingClientRect(); return r.left-prior.right;}),
@@ -1265,6 +1266,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   });
   expect(hud).toMatchObject({ hpRank: 17, hpMatchesLatest: true, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', slotCount: 18, reboundPanelKey:'Q', restoredPanelKey:'Z', resourceCoverFull:'0%', resourceTintClass:'paladin', frameAssetsLoaded:true, continuousTrayAbsent:true, emptyStatusChipsHidden:true });
   expect(hud.resourceBase).toContain('assets/ui/hud-orb-mana.webp'); expect(hud.lifeTexture).toContain('assets/ui/hud-orb-life.webp');
+  expect(hud.slotInteriorAsset).toContain('slot-interior-original.webp');
   expect(hud.slotRects.every(({width,height}) => Math.abs(width-height) < 0.5)).toBe(true);
   expect(hud.slotGaps.every((gap) => gap >= 1 && gap <= 2)).toBe(true);
   expect(hud.orbFillRatio).toBeGreaterThanOrEqual(0.85); expect(hud.orbFillRatio).toBeLessThanOrEqual(0.9);
@@ -1328,6 +1330,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
     const resourceBase = document.querySelector('#mana-orb-fill').dataset.manaBaseSrc;
     const frameLoaded = ['#life-orb-frame','#mana-orb-frame','#life-orb-fill','#mana-orb-fill'].every((selector) => {const image=document.querySelector(selector); return image.complete && image.naturalWidth > 0;});
     const trayAbsent = !document.querySelector('#actionbar-metal-texture,#actionbar-rail-left,#actionbar-center-flourish');
+    const slotInteriorAsset = getComputedStyle(document.querySelector('#hud-slots .slot')).backgroundImage;
     const emptyStatusChipsHidden = [...document.querySelectorAll('#hud-slots .slot .cdtext:empty,#hud-slots .slot .count:empty')].every((node) => getComputedStyle(node).display === 'none');
     const slotRects = [...document.querySelectorAll('#hud-slots .slot')].map((node) => {const r=node.getBoundingClientRect(); return {width:r.width,height:r.height};});
     const slotGaps = [...document.querySelectorAll('#hud-slots .slot')].slice(1).map((node,index) => node.getBoundingClientRect().left-document.querySelectorAll('#hud-slots .slot')[index].getBoundingClientRect().right);
@@ -1337,11 +1340,11 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
     const empty = document.querySelector('#mana-cover .orb-empty').style.height;
     G.player.mana = G.player.maxMana; HUD.update(0);
     setKeyBinding('healthPotion', 'KeyZ');
-    return { labels, panels, bg, imageLoaded, compactMode, compactFill, resourceTintClass, resourceBase, frameLoaded, trayAbsent, emptyStatusChipsHidden, slotRects, slotGaps, partial, empty, restored: document.querySelector('#mana-cover .orb-empty').style.height, potionEmpty: ['mp','rejuv','fury'].every((kind) => getComputedStyle(document.querySelector(`.potion-slot[data-potion="${kind}"] img.icon`)).display === 'none') };
+    return { labels, panels, bg, imageLoaded, compactMode, compactFill, resourceTintClass, resourceBase, frameLoaded, trayAbsent, slotInteriorAsset, emptyStatusChipsHidden, slotRects, slotGaps, partial, empty, restored: document.querySelector('#mana-cover .orb-empty').style.height, potionEmpty: ['mp','rejuv','fury'].every((kind) => getComputedStyle(document.querySelector(`.potion-slot[data-potion="${kind}"] img.icon`)).display === 'none') };
   });
   expect(compactKeys.labels).toContain('Q'); expect(compactKeys.labels).toContain('RMB');
   expect(compactKeys.panels).toHaveLength(18); expect(compactKeys.panels.every((display) => display === 'none')).toBe(true);
-  expect(compactKeys.bg).toContain('data:image/svg+xml'); expect(compactKeys.imageLoaded).toBe(true); expect(compactKeys.potionEmpty).toBe(true); expect(compactKeys.frameLoaded).toBe(true); expect(compactKeys.trayAbsent).toBe(true); expect(compactKeys.emptyStatusChipsHidden).toBe(true);
+  expect(compactKeys.bg).toContain('data:image/svg+xml'); expect(compactKeys.imageLoaded).toBe(true); expect(compactKeys.potionEmpty).toBe(true); expect(compactKeys.frameLoaded).toBe(true); expect(compactKeys.trayAbsent).toBe(true); expect(compactKeys.slotInteriorAsset).toContain('slot-interior-original.webp'); expect(compactKeys.emptyStatusChipsHidden).toBe(true);
   expect(compactKeys.slotRects.every(({width,height}) => Math.abs(width-height) < 0.5)).toBe(true);
   expect(compactKeys.slotGaps.every((gap) => gap >= 1 && gap <= 2)).toBe(true);
   expect(compactKeys.resourceTintClass).toBe('paladin'); expect(compactKeys.resourceBase).toContain('assets/ui/hud-orb-mana.webp');

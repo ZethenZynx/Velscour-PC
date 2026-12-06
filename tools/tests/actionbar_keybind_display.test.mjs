@@ -28,11 +28,11 @@ for (const mode of ['standard', 'compact']) {
   assert.doesNotMatch(svg, /<text|LMB|RMB|potion|progress|#4169e1/i, 'dynamic action-bar content is not baked into the background art');
 }
 
-assert.deepEqual(Object.keys(ACTION_BAR_ASSETS).sort(), ['keyPanel','orbBezel','primordialFrame','progressEndcap','slotFrame'].sort());
+assert.deepEqual(Object.keys(ACTION_BAR_ASSETS).sort(), ['keyPanel','orbBezel','primordialFrame','progressEndcap','slotFrame','slotInterior'].sort());
 for (const [name, url] of Object.entries(ACTION_BAR_ASSETS)) {
   const file = new URL(url).pathname.split('/').at(-1);
   const info = await stat(new URL(`../../assets/ui/actionbar-theme/${file}`, import.meta.url));
-  assert.ok(info.size > 8_000 && info.size < 80_000, `${name} is present and production-lightweight`);
+  assert.ok(info.size > (name === 'slotInterior' ? 200 : 8_000) && info.size < 80_000, `${name} is present and production-lightweight`);
 }
 
 const hud = await readFile(new URL('../../src/ui/hud.js', import.meta.url), 'utf8');
@@ -47,7 +47,9 @@ assert.match(html, /id="life-cover"><img id="life-orb-fill"[\s\S]*?class="orb-em
 assert.match(html, /id="mana-cover"><img id="mana-orb-fill"[\s\S]*?class="orb-empty"/);
 assert.doesNotMatch(html, /hud-orb-texture|hud-orb-reflection|actionbar-metal-texture|actionbar-rail-left|actionbar-center-flourish/);
 assert.doesNotMatch(css, /\.hud-orb-texture|\.hud-orb-reflection|#actionbar-metal-texture|\.actionbar-rail-cap/);
-assert.match(css, /\.slot\s*\{[^}]*background:\s*transparent/);
+assert.match(hud, /--actionbar-slot-interior[\s\S]*ACTION_BAR_ASSETS\.slotInterior/);
+assert.match(css, /\.slot\s*\{[^}]*background-image:\s*var\(--actionbar-slot-interior\)/);
+assert.match(css, /\.slot\s*\{[^}]*background-size:\s*100% 100%/);
 assert.match(css, /\.slot \.cdtext:empty, \.slot \.count:empty\s*\{\s*display:\s*none/);
 assert.match(css, /\.orb-cover\.hud-orb-fill|\.orb-cover \.hud-orb-fill/);
 assert.match(css, /\.orb-empty\s*\{[^}]*z-index:\s*2/);

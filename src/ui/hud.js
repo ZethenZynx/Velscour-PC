@@ -216,6 +216,7 @@ export const HUD = {
     $('#mana-orb-fill').src = `assets/ui/hud-orb-mana.webp${buildQuery}`;
     for (const id of ['life-orb-frame', 'mana-orb-frame']) $(`#${id}`).src = ACTION_BAR_ASSETS.orbBezel;
     document.documentElement.style.setProperty('--actionbar-slot-frame', `url("${ACTION_BAR_ASSETS.slotFrame}")`);
+    document.documentElement.style.setProperty('--actionbar-slot-interior', `url("${ACTION_BAR_ASSETS.slotInterior}")`);
     document.documentElement.style.setProperty('--actionbar-xp-cap', `url("${ACTION_BAR_ASSETS.progressEndcap}")`);
     document.documentElement.style.setProperty('--actionbar-primordial', `url("${ACTION_BAR_ASSETS.primordialFrame}")`);
     document.documentElement.style.setProperty('--actionbar-special-frame', `url("${ACTION_BAR_ASSETS.orbBezel}")`);
