@@ -145,7 +145,7 @@ export function castleSpan({ L, T = 1, zs, zc, zt, axis = 'x', warm = false, por
   const HWp = 32, HHp = 16, top = zt + (merlons ? 18 : 0);
   const w = Math.ceil((L + T) * HWp) + 2, h = Math.ceil(top + T * HHp + L * HHp - zs + 4);
   const key = [L, T, zs, zc, zt, axis, warm, portcullis, merlons, topTile?.name].join('|');
-  const spr = { sx: 0, sy: 0, w, h, ox: axis === 'x' ? -1 : -(w - 1), oy: -(top + T * HHp + 1), name: 'castle_span_' + key, castle: true, lazy: true };
+  const spr = { sx: 0, sy: 0, w, h, ox: axis === 'x' ? -1 : -(w - 1), oy: -(top + T * HHp + 1), name: 'castle_span_' + key, castle: true, lazy: true, workerArt:'castle-span', workerParams:{L,T,zs,zc,zt,axis,warm,portcullis,merlons,top:topTile} };
   Object.defineProperty(spr, 'img', { enumerable: true, get() {
     if (typeof document === 'undefined') return null;
     let c = spanCache.get(key);
@@ -231,7 +231,7 @@ const panelCache = new Map();
 export function castlePanel(art, { len = 1, hpx = 52, axis = 'y', trim = [0, 0, 0, 0], shade = null }) {
   const run = len * 32, rise = len * 16, w = run + 2, h = hpx + rise + 2, key = art.name + '|' + len + '|' + hpx + '|' + axis + '|' + trim.join(',');
   // axis 'y' climbs to the right, so its start (the pivot) is the canvas's low left corner; 'x' falls to the right
-  const spr = { sx: 0, sy: 0, w, h, ox: -1, oy: -(hpx + 1 + (axis === 'y' ? rise : 0)), name: 'castle_panel_' + key, castle: true, lazy: true };
+  const spr = { sx: 0, sy: 0, w, h, ox: -1, oy: -(hpx + 1 + (axis === 'y' ? rise : 0)), name: 'castle_panel_' + key, castle: true, lazy: true, workerArt:'castle-panel', workerArtSource:art, workerParams:{len,hpx,axis,trim,shade} };
   Object.defineProperty(spr, 'img', { enumerable: true, get() {
     if (typeof document === 'undefined' || !art.img) return null;
     let c = panelCache.get(key);

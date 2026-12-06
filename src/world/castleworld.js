@@ -75,6 +75,10 @@ const PILLAR_STONE={colorize:[34,.28],light:.06,contrast:1.05};
 const FOREST_TREES=['ancient_black_oak','spire_pine','twisted_yew','cathedral_redwood','hollow_ash','hanging_moss_fir',
   'fungal_beech','root_fused_twins','thornbound_cypress','weeping_willow','split_lightning_oak','dead_crowned_elm'];
 
+export function castleLayoutTownTiles(groundPalette=null){
+  return [...castleFloorTiles(groundPalette),...castleKeepFloorTiles(),...castleCarpetTiles(),...castleRampartTops(),...castleRampartTops(KEEP_STONE),castlePlankTile()];
+}
+
 function noise2(seed){
   const h=(x,y)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(seed,1442695041)|0;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;};
   const v=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy),
@@ -676,7 +680,7 @@ export function generateCastle(depth,biome,seed,variant=null){
   const bossPoint=near(hallC('throne_hall'),3);
   if(!ok(bossPoint))throw new Error('Castle throne room is not reachable from its main gate; '+V.id+' seed '+seed);
   const castleBiome={...biome,variant:V.id};
-  const looks=rollLooks(castleBiome,rng.fn()),spawns=[];
+  const looksSeed=rng.s>>>0,looks=rollLooks(castleBiome,rng.fn()),spawns=[];
   for(let k=0;k<70;k++){
     const x=rng.int(10,W-11)+.5,y=rng.int(10,H-11)+.5;
     if(distSq(x,y,ENTRY)<576||distSq(x,y,bossPoint)<576||mat[I(x|0,y|0)]===MAT.hall||!spawnOK([x,y]))continue;
@@ -946,7 +950,7 @@ export function generateCastle(depth,biome,seed,variant=null){
   const council=room3('council').tiles;
   const story={herald:near([ENTRY[0]+3.5,ENTRY[1]-9],3),lord:near([(council[0]+council[2]+1)/2,(council[1]+council[3]+1)/2],2)};
   map.stepMask();
-  return {map,props,buildings,trees,wallHangings:[],townTiles:[...floors,...keepFloors,...castleCarpetTiles(),...castleRampartTops(),...castleRampartTops(KEEP_STONE),castlePlankTile()],looks,spawns,chests,torches:[],castleObjectives,
+  return {map,props,buildings,trees,wallHangings:[],townTiles:castleLayoutTownTiles(look.ground||null),looks,_castleLooksSeed:looksSeed,spawns,chests,torches:[],castleObjectives,
     start:ENTRY,exit,boss:bossPoint,scenarioId,seed,engines,tents,variant:V,story};
 }
 

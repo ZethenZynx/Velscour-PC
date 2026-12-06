@@ -73,9 +73,9 @@ function liftWilds(map,rng,flags,seed,reserved) {
   let lo=Infinity,hi=-Infinity;for(let i=0;i<N;i++){lo=Math.min(lo,hgt[i]);hi=Math.max(hi,hgt[i]);}
   Object.assign(map,{hgt,climb:4,drop:10,minLevel:lo,maxLevel:hi,baseLevel:lo-14,noSky:true,_terr:null});
 }
-export function generateOverworld(depth,biome,seed,variant=null) {
+export function generateOverworld(depth,biome,seed,variant=null,preparedCastleLayout=null) {
   if (biome.id === 'castle') {
-    const gen = generateCastle(depth,biome,seed,variant), map = gen.map;
+    const gen = preparedCastleLayout?.seed === seed ? preparedCastleLayout : generateCastle(depth,biome,seed,variant), map = gen.map;
     // The castle's fixed entrance tile can sit within the player's body radius of a
     // steep riverbank in a few seeded variants. The tile itself is walkable, but the
     // height-map drop check rejects the spawn circle, leaving the hero embedded at

@@ -52,6 +52,7 @@ import { releaseKeepArt, loadKeepArt } from '../gfx/keepart.js';
 import { keepClear, keepDeath, keepBreach } from './keep.js';
 import { isCurrentWorldForArtRelease, shouldReleaseCastle3D, shouldReleaseTownSheets } from './levelart.mjs';
 import { generateOverworld } from '../world/overworld.js';
+import { prepareCastleLayout } from '../world/castle-layout.js';
 import { createOverworldScenario } from './overworld.js';
 import { tickScenarioRuntime } from './scenario-runtime.js';
 import { addWanderers } from './wanderers.js';
@@ -215,6 +216,30 @@ import { REGIONS, regionOf, regionNeeds, rollRegionVariant } from './regions.js'
 import './regions/index.js';
 import { Macros } from './macros.js';
 
+
+function resolveDungeonLayoutSeed(character, depth, biome) {
+  const reg = regionOf(biome);
+  const freshEndgameRetry = depth > FINAL_DEPTH && character.endgameFreshRetry === true;
+  const kept = freshEndgameRetry ? null : reg?.kept ? reg.kept(character, depth) : null;
+  const resumeCandidate = endgameRunResumeCandidate(character.activeEndgameRun, depth, biome.id);
+  const resumeSeed = Number(resumeCandidate?.layoutSeed);
+  return kept ? kept.seed : resumeCandidate && Number.isFinite(resumeSeed) ? resumeSeed : (Math.random() * 1e9) | 0;
+}
+
+async function prepareCastleLayoutForEntry(character, depth, biome) {
+  if (biome.id !== 'castle') return { layout: null, seed: null };
+  const seed = resolveDungeonLayoutSeed(character, depth, biome), variant = G.castleNext;
+  const started = profileStart();
+  try {
+    const prepared = await prepareCastleLayout(depth, variant, seed);
+    if (started) profileExternalTiming('castle.layoutWorkerGeneration', started, { biome: biome.id, depth, variant, async: true });
+    return { layout: prepared.gen, seed };
+  } catch (error) {
+    if (started) profileExternalTiming('castle.layoutWorkerFallback', started, { biome: biome.id, depth, variant, async: true });
+    recordDeveloperDiagnosticEvent('castle-layout-worker-fallback', { biome: biome.id, depth, variant, message: String(error?.message || error).slice(0, 400) }, 'info');
+    return { layout: null, seed };
+  }
+}
 
 const STEP_SURFACE = { sunken: 'water', plague: 'water', sewers: 'water', serpent: 'water', library: 'wood', gilded: 'wood', sea_of_sand:'sand', dark_forest:'wood', skyship:'wood', pirate_seas:'wood' };   // footstep sounds; default stone
 const CONTACT_TRAVEL_FIELDS = [
@@ -1806,9 +1831,10 @@ export const game = {
       const mix = mixPartner(biome);
       LoadingScreen.setProgress(30, `Summoning ${biome.name}…`);
       await this.loadLevelArt(biome, mix, { campaignAct: contactTravel ? null : campaignActForBiome(depth, biome.id) });
+      const preparedCastle = await prepareCastleLayoutForEntry(c, depth, biome);
       LoadingScreen.setProgress(55, 'Forging realm…');
       markCastleEntryStage('dungeon-build');
-      this.buildDungeon(depth, biome, mix, false, { practiceFinalBoss, contactTravel, contactTravelSnapshot });
+      this.buildDungeon(depth, biome, mix, false, { practiceFinalBoss, contactTravel, contactTravelSnapshot, preparedCastleLayout: preparedCastle.layout, layoutSeedOverride: preparedCastle.seed });
       const w = G.world;
       LoadingScreen.setProgress(75, 'Awakening inhabitants…');
       markCastleEntryStage('creature-art-load');
@@ -1851,8 +1877,9 @@ export const game = {
     try {
       LoadingScreen.setProgress(30, `Summoning ${biome.name}…`);
       await this.loadLevelArt(biome, null, { campaignAct: campaignActForBiome(depth, biome.id) });
+      const preparedCastle = await prepareCastleLayoutForEntry(c, depth, biome);
       LoadingScreen.setProgress(55, 'Forging realm…');
-      this.buildDungeon(depth, biome, null);
+      this.buildDungeon(depth, biome, null, false, { preparedCastleLayout: preparedCastle.layout, layoutSeedOverride: preparedCastle.seed });
       const w = G.world;
       for (const l of carry) { const [x, y] = w.map.randomNear(p.x, p.y, 1.8); l.x = x; l.y = y; l.z = 0; l.vx = l.vy = 0; l.vz = 40; w.addLoot(l); }
       if (carry.length) UI.log('The spoils of the summit came with you.', '#ffe2a0');
@@ -2063,6 +2090,7 @@ export const game = {
       void (async () => {
       let activeDungeonWorld = null;
       let failure = null;
+      let castleLayoutPromise = null;
       try {
         if (G.room && net.connected) {
           net.requestDungeonState(depth);
@@ -2073,6 +2101,7 @@ export const game = {
         const campaignAct = campaignActForBiome(depth, biome.id);
         try { await this.loadLevelArt(biome, mix, { campaignAct }); }
         finally { if (loadArtStarted) profileExternalTiming('dungeon.requiredArtLoad', loadArtStarted, { biome: biome.id, depth, async: true }); }
+        castleLayoutPromise = prepareCastleLayoutForEntry(c, depth, biome);
       } catch (e) {
         failure = e;
         c.nextBiome = biome.id;
@@ -2094,8 +2123,9 @@ export const game = {
         await yieldForLoadingPaint();
         LoadingScreen.setProgress(50, 'Forging labyrinth…');
         await yieldForLoadingPaint();
+        const preparedCastle = castleLayoutPromise ? await castleLayoutPromise : { layout: null, seed: null };
         const buildStarted = profileStart();
-        try { this.buildDungeon(depth, biome, mix, isStarterDepth); }
+        try { this.buildDungeon(depth, biome, mix, isStarterDepth, { preparedCastleLayout: preparedCastle.layout, layoutSeedOverride: preparedCastle.seed }); }
         finally { if (buildStarted) profileExternalTiming('dungeon.buildAndSpawn', buildStarted, { biome: biome.id, depth, creatures: G.world?.creatures?.length || 0, mapTiles: (G.world?.map?.w || 0) * (G.world?.map?.h || 0) }); }
         // the level's monster art (set 2 sheets load per level); a failed sheet falls back to pixel sprites
         const w = G.world;
@@ -2189,7 +2219,7 @@ export const game = {
     return guardedTransition;
   },
 
-  buildDungeon(depth, biome, mix = null, isStarterDepth = false, { practiceFinalBoss = false, contactTravel = false, contactTravelSnapshot = null } = {}) {
+  buildDungeon(depth, biome, mix = null, isStarterDepth = false, { practiceFinalBoss = false, contactTravel = false, contactTravelSnapshot = null, preparedCastleLayout = null, layoutSeedOverride = null } = {}) {
     const c = G.char;
     if (biome.tower && !tower3dReady()) throw new Error(`Cannot generate ${biome.name}: required 3D resources are unavailable.`);
     if (regionOf(biome)?.ready && !regionOf(biome).ready()) throw new Error(`Cannot generate ${biome.name}: its required resources are unavailable.`);
@@ -2208,16 +2238,16 @@ export const game = {
     const kept = freshEndgameRetry ? null : biome.id === 'sea_of_sand' ? c.seaOfSandRuns[depth] : forest ? c.darkForestRuns[depth] : reg && reg.kept ? reg.kept(c, depth) : null;   // (a region may keep its map per depth: the mountains)
     const resumeCandidate = endgameRunResumeCandidate(c.activeEndgameRun, depth, biome.id);
     const resumeSeed = Number(resumeCandidate?.layoutSeed);
-    const seed = kept ? kept.seed : resumeCandidate && Number.isFinite(resumeSeed) ? resumeSeed : (Math.random() * 1e9) | 0;
+    const seed = layoutSeedOverride ?? (kept ? kept.seed : resumeCandidate && Number.isFinite(resumeSeed) ? resumeSeed : (Math.random() * 1e9) | 0);
     const sky = biome.id === 'skyship', sea = !!biome.sea;
-    const generateAt = (layoutSeed) => reg ? reg.generate(depth, biome, layoutSeed) : forest ? generateDarkForest(depth, biome, tileset, layoutSeed)
+    const generateAt = (layoutSeed, prepared = null) => reg ? reg.generate(depth, biome, layoutSeed) : forest ? generateDarkForest(depth, biome, tileset, layoutSeed)
       : sky ? generateSkyship(depth, biome, layoutSeed, castle3dState())
       : sea ? generateSeaship(depth, biome, layoutSeed, SEA_VARIANTS.find((q) => q.id === (G.seaNext || c.seaVariant))?.size)
       : biome.tower ? generateTower(depth, biome, layoutSeed, G.towerVariant)
       : biome.cave ? generateCaverns(depth, biome, layoutSeed, G.caveVariant ?? G.caveNext)
       : biome.id === 'scorpion_king_pyramid' && dunes3dReady() ? generateDunes(depth, biome, layoutSeed, DUNE_VARIANTS.findIndex((v) => v.id === 'red'))
       : biome.id === 'sea_of_sand' && (G.sandVariant ?? G.sandNext) > 0 && dunes3dReady() ? generateDunes(depth, biome, layoutSeed, (G.sandVariant ?? G.sandNext) - 1)
-      : biome.overworld ? generateOverworld(depth, biome, layoutSeed, biome.id === 'castle' ? G.castleNext : null) : generateDungeon(depth, biome, tileset, layoutSeed, {
+      : biome.overworld ? generateOverworld(depth, biome, layoutSeed, biome.id === 'castle' ? G.castleNext : null, prepared) : generateDungeon(depth, biome, tileset, layoutSeed, {
         practiceVelscour: practiceFinalBoss, unbound: contactTravel ? false : !!G.unboundNext,
         raid: contactTravel && biome.id === 'castle_keep' && G.castleKeepLayout ? false : undefined,
         castleKeepLayoutId: biome.castleKeepLayoutId || (contactTravel ? G.castleKeepLayout : undefined),
@@ -2226,7 +2256,7 @@ export const game = {
     for (let attempt = 0; attempt <= 4; attempt++) {
       generationSeed = attempt === 0 ? seed : ((seed + Math.imul(attempt, 0x9e3779b9)) >>> 0);
       const layoutStarted = profileStart();
-      try { gen = generateAt(generationSeed); }
+      try { gen = generateAt(generationSeed, attempt === 0 ? preparedCastleLayout : null); }
       catch (error) {
         if (!/accessibility|movement-access|unreachable|no way to the peak/i.test(String(error?.message || error))) throw error;
         accessibilityError = error; continue;
@@ -3586,9 +3616,10 @@ export const game = {
     try {
       LoadingScreen.setProgress(30, 'Unsealing the throne room…');
       await this.loadLevelArt(biome);
+      const preparedCastle = await prepareCastleLayoutForEntry(c, depth, biome);
       G.unboundNext = true;
       LoadingScreen.setProgress(55, 'Rebuilding the court…');
-      this.buildDungeon(depth, biome);
+      this.buildDungeon(depth, biome, null, false, { preparedCastleLayout: preparedCastle.layout, layoutSeedOverride: preparedCastle.seed });
       const w = G.world;
       w.unboundExploration = { floor: 100, active: true };
       LoadingScreen.setProgress(75, 'Awakening the demon lord…');
@@ -3658,7 +3689,8 @@ export const game = {
       try {
         LoadingScreen.setProgress(50, 'Forging abyssal labyrinth…');
         G.unboundExplorationFloor = floor;
-        this.buildDungeon(depth, biome, mix);
+        const preparedCastle = await prepareCastleLayoutForEntry(c, depth, biome);
+        this.buildDungeon(depth, biome, mix, false, { preparedCastleLayout: preparedCastle.layout, layoutSeedOverride: preparedCastle.seed });
         const w = G.world;
         LoadingScreen.setProgress(75, 'Summoning inhabitants…');
         await loadArtFor([...w.creatures.map((m) => m.art), ...(w.looks ? w.looks.ids() : [])], true).catch((e) => console.warn(e));

@@ -1,8 +1,9 @@
 // Runtime access to the complete, pivot-preserving CASTLE biome atlas pack.
 import { recolor, pageAtlas } from '../core/util.js';
+import { assetUrl } from '../core/asset-url.js';
 import { isoFix, isoFixImage } from './isofix.js';
 const DIR='assets/tiles/castle/';
-let loading=null,meta=null,images=null,ramparts=null;
+let loading=null,meta=null,images=null,ramparts=null,layoutMetadataOnly=false;
 const recolored=new Map();
 function loadImage(name){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error(`Failed to load ${DIR}${name}.webp`));img.src=`${DIR}${name}.webp`;});}
 export function loadCastlePack(){
@@ -15,15 +16,22 @@ export function loadCastlePack(){
   .catch(e=>{loading=null;throw e;});
  return loading;
 }
+/** Load only geometry metadata for the Castle layout worker; decoded atlases stay on the main thread. */
+export async function loadCastleLayoutMetadata(){
+ if(meta&&layoutMetadataOnly)return;
+ const [m,rp]=await Promise.all(['pack.json','ramparts.json'].map(async n=>{const r=await fetch(assetUrl(`${DIR}${n}`));if(!r.ok)throw new Error(`CASTLE metadata missing: ${n}`);return r.json();}));
+ meta=m;ramparts={...rp,img:null};images=null;layoutMetadataOnly=true;
+}
 /** Let the pack's atlases go (~120 MB decoded) once the Castle is left; loadCastlePack fetches them again. */
-export function releaseCastlePack(){if(!images)return;images=null;ramparts=null;loading=null;recolored.clear();}
+export function releaseCastlePack(){if(!images&&!layoutMetadataOnly)return;images=null;ramparts=null;loading=null;layoutMetadataOnly=false;recolored.clear();}
 /** The wall masonry atlas: {img, rects: {face, warm, corbel, plinth, slit, arch, top_0..7: [x, y, w, h]}}, or null. */
 export function castleRamparts(){return ramparts;}
 /** The flagstone wall-walk tops as floor tiles: two painted slabs, each in four turns (tools/castleramparts.py). */
 export function castleRampartTops(palette=null){
  if(!ramparts)return [];
  const key='ramparts|'+JSON.stringify(palette),src=ramparts.img;
- return Array.from({length:8},(_,k)=>{const [x,y,w,h]=ramparts.rects['top_'+k],f={sx:x,sy:y,w,h,lum:0.02,seamless:true,name:'castle_rampart_top_'+k+(palette?'_tint':''),castle:true};
+ return Array.from({length:8},(_,k)=>{const [x,y,w,h]=ramparts.rects['top_'+k],f={sx:x,sy:y,w,h,lum:0.02,seamless:true,name:'castle_rampart_top_'+k+(palette?'_tint':''),castle:true,workerArt:'castle-rampart',palette,k};
+  if(layoutMetadataOnly){f.img=null;return f;}
   // a recoloured copy (the halls' limestone) is made on first draw
   Object.defineProperty(f,'img',{enumerable:true,get:()=>{if(!palette)return src;if(!recolored.has(key))recolored.set(key,recolor(src,palette));return recolored.get(key);}});
   return f;});
@@ -45,15 +53,15 @@ export function castleObject(id,category='scatter',palette=null){
  if(!f)return null;
  const [px,py]=f.pivot||[f.w/2,f.h];
  const tree=category==='trees';
- const spr={...pageAtlas(imageFor(category))(f.x,f.y),w:f.w,h:f.h,ox:-px,oy:-py,
+ const spr={...(layoutMetadataOnly?{img:null,sx:f.x,sy:f.y}:pageAtlas(imageFor(category))(f.x,f.y)),w:f.w,h:f.h,ox:-px,oy:-py,
   fp:tree ? 0.72 : (f.w > 260 ? 0.7 : 0.42),block:tree,tree,name:f.id,isometric:true,castle:true,
-  category,connectionMask:f.connection_mask??f.mask??null,orientation:f.orientation||null};
+  category,palette,workerArt:'castle',connectionMask:f.connection_mask??f.mask??null,orientation:f.orientation||null};
  // scatter re-projected onto the 2:1 grid by tools/isofix.py
  const fix=category==='scatter'&&isoFix('castle',f.id);
- if(fix){Object.assign(spr,fix);if(palette)Object.defineProperty(spr,'img',{get:()=>fixFor(palette),enumerable:true});return spr;}
+ if(fix){Object.assign(spr,fix);if(palette&&!layoutMetadataOnly)Object.defineProperty(spr,'img',{get:()=>fixFor(palette),enumerable:true});return spr;}
  // A recoloured copy is built on first draw (small atlases only, so page offsets don't change);
  // map generation stays canvas-free and can run under Node.
- if(palette)Object.defineProperty(spr,'img',{get:()=>imageFor(category,palette),enumerable:true});
+ if(palette&&!layoutMetadataOnly)Object.defineProperty(spr,'img',{get:()=>imageFor(category,palette),enumerable:true});
  return spr;
 }
 // A vertical slice of a wide authored sprite (e.g. one tile's worth of the crenellated
@@ -151,7 +159,7 @@ const TENT_CLOTH=[['#8c7a5a','#6b5c42','#a8946c','#4a3f2c'],['#7a2a24','#5a1e1a'
   ['#c8a46a','#9a7a48','#e0c08a','#5a4428'],['#3a3634','#24201e','#55504c','#100e0c']];
 const tentCache=new Map();
 export function castleTent(variant=0){
- const v=variant%TENT_CLOTH.length,spr={sx:0,sy:0,w:140,h:120,ox:-70,oy:-86,name:'castle_tent_'+v,category:'tent',castle:true,isometric:true};
+ const v=variant%TENT_CLOTH.length,spr={sx:0,sy:0,w:140,h:120,ox:-70,oy:-86,name:'castle_tent_'+v,variant:v,category:'tent',castle:true,workerArt:'castle',isometric:true};
  Object.defineProperty(spr,'img',{enumerable:true,get(){
   if(typeof document==='undefined')return null;
   if(tentCache.has(v))return tentCache.get(v);
@@ -196,6 +204,7 @@ export function castleFlipped(spr){
 const scaledCache=new Map();
 export function castleScaled(spr,k,over=2.5){
  const s=Math.min(1,k*over);if(s>=.9)return [spr,k];
+ if(layoutMetadataOnly)return [{...spr,sx:0,sy:0,w:Math.ceil(spr.w*s),h:Math.ceil(spr.h*s),ox:spr.ox*s,oy:spr.oy*s,prescaled:s,scaleInput:k,scaleOutput:k/s},k/s];
  const w=Math.ceil(spr.w*s),h=Math.ceil(spr.h*s),key=spr.name+'|'+w+'x'+h,src={img:spr.img,sx:spr.sx,sy:spr.sy,w:spr.w,h:spr.h};
  const out={...spr,sx:0,sy:0,w,h,ox:spr.ox*s,oy:spr.oy*s,prescaled:s};
  Object.defineProperty(out,'img',{enumerable:true,get(){

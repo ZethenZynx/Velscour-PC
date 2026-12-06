@@ -8,6 +8,7 @@
 // anchors. Each castle variant (src/data/castles.js) has a bake of its own in a folder of its own (`look.dir`; the first
 // castle's is assets/tiles/castle3d/ itself). One set is loaded at a time.
 import { castleVariant } from '../data/castles.js';
+import { assetUrl } from '../core/asset-url.js';
 const DIR = 'assets/tiles/castle3d/';
 let state = null, loading = null, loadingDir = null, loadingVersion = null;
 
@@ -32,6 +33,14 @@ export function loadBaked(dir, version = '') {
 const castleDir = (v) => { const V = castleVariant(v); return DIR + (V.look?.dir ? V.look.dir + '/' : ''); };
 /** Castle variant `v`'s masonry (the first castle when omitted). */
 export const loadCastle3D = (v) => loadBaked(castleDir(v));
+/** Load Castle geometry only for off-thread layout generation; decoded image pages stay in the live renderer. */
+export async function loadCastle3DLayoutMetadata(v){
+ const dir=castleDir(v),response=await fetch(assetUrl(dir+'index.json'));if(!response.ok)throw new Error('Castle geometry metadata missing');
+ const idx=await response.json(),base=new Map(),over=new Map();
+ for(let k=0;k<idx.tiles.length;k+=3)(idx.tiles[k+1]?over:base).set(idx.tiles[k],idx.tiles[k+2]);
+ state={dir,version:'',S:idx.S,imgs:[],pieces:idx.pieces,base,over,roofs:idx.roofs,moving:idx.moving,sprites:idx.sprites,anchors:idx.anchors,idx};
+ return state;
+}
 /** The loaded set (castle variant `v`'s only, when given). */
 export const castle3dState = (v) => (state && (v == null || state.dir === castleDir(v)) ? state : null);
 /** Draw a pixel of every page onto ctx (the screen, behind the loading screen): the GPU takes the pages in then, not
@@ -74,5 +83,5 @@ export function pieceRect(id, px, py) {
 /** A sprite record for a roof strip, drawn like a scatter prop (k = 1 / S, pivot at the world origin's screen point). */
 export function roofStrip(id) {
   const [pg, sx, sy, w, h, ox, oy] = state.pieces[id];
-  return { img: state.imgs[pg], sx, sy, w, h, ox: ox * state.S, oy: oy * state.S, roof: true };
+  return { img: state.imgs[pg], sx, sy, w, h, ox: ox * state.S, oy: oy * state.S, roof: true, workerArt:'castle3d-roof', roofId:id };
 }

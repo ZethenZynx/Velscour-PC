@@ -1,6 +1,7 @@
 // Scatter sprites re-projected onto the 2:1 iso grid by tools/isofix.py (assets/tiles/isofix/; docs/ISOFIX.md).
 // The sprite getters (biomeTileSet, townObject, castleObject, seaOfSandObject) use a fixed copy wherever one exists.
 const DIR = 'assets/tiles/isofix/';
+import { assetUrl } from '../core/asset-url.js';
 let meta = null;
 const images = {};
 
@@ -14,6 +15,11 @@ export function preloadIsoFix() {
   return fetch(DIR + 'isofix.json').then((r) => (r.ok ? r.json() : null)).then((m) => m && Promise.all(
     Object.entries(m).map(([k, v]) => loadImage(DIR + v.file).then((img) => { images[k] = img; }))).then(() => { meta = m; }))
     .catch((e) => console.warn('VELSCOUR iso fixes unavailable:', e.message));
+}
+/** Load only rectangle metadata for a layout worker; decoded atlas pages stay on the main thread. */
+export async function preloadIsoFixMetadata(){
+ if(meta)return;
+ const r=await fetch(assetUrl(DIR+'isofix.json'));if(r.ok)meta=await r.json();
 }
 
 /** The fixed atlas of a source ('pack:<id>', 'town', 'castle', 'sea_of_sand'), or null. */
