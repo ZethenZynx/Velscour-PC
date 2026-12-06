@@ -20,6 +20,56 @@ const hash = (x, y, s) => {
 
 // ------------------------------------------------------------------ rock
 const rocks = {};
+function rockPoints() {
+  const S = 64, pts = [];
+  for (let k = 0; k < 26; k++) pts.push([hash(k, 1, 91) * S, hash(k, 2, 91) * S]);
+  return pts;
+}
+function paintRockRows(p, pts, dark, style, y0, y1) {
+  const S = 64;
+  for (let y = y0; y < y1; y++) for (let x = 0; x < S; x++) {
+    let d1 = Infinity, d2 = Infinity, near = 0, vy = 0;
+    for (let k = 0; k < pts.length; k++) {
+      let dx = x - pts[k][0], dy = y - pts[k][1];
+      dx -= S * Math.round(dx / S); dy -= S * Math.round(dy / S);
+      const dd = Math.hypot(dx * 1.5, dy * 0.85);
+      if (dd < d1) { d2 = d1; d1 = dd; near = k; vy = dy; } else if (dd < d2) d2 = dd;
+    }
+    const edge = d2 - d1, tone = hash(near, 3, 7);
+    let v = 0.34 + tone * 0.16 - vy * 0.012 + (hash(x, y, 5) - 0.5) * 0.08 + (hash(x >> 1, y >> 1, 9) - 0.5) * 0.05;
+    const crack = hash((x + near * 7) >> 2, (y + near * 3) >> 2, 21) > 0.35;
+    if (edge < 0.9 && crack) v -= 0.2; else if (edge < 1.8) v -= vy > 0 ? 0.09 : -0.05;
+    let r = v * 1.02 + 0.015, gg = v * 0.96 + 0.01, b = v * 0.86;
+    if (hash(near, 4, 13) > 0.8 && edge > 2 && hash(x >> 1, y >> 1, 17) > 0.5) { r = r * 0.82 + 0.05; gg = gg * 0.85 + 0.11; b *= 0.72; }
+    if (style === 'breach') {
+      const l = r * 0.3 + gg * 0.59 + b * 0.11;
+      r = l * 0.78 + 0.03; gg = l * 0.66; b = l * 0.95 + 0.05;
+      if (edge < 0.9 && crack && hash(near, 6, 19) > 0.8) { r = 0.55; gg = 0.25; b = 0.85; }
+    }
+    if (dark) { r *= 0.7; gg *= 0.72; b *= 0.82; }
+    const i = (y * S + x) * 4;
+    p[i] = 255 * clamp(r, 0, 1); p[i + 1] = 255 * clamp(gg, 0, 1); p[i + 2] = 255 * clamp(b, 0, 1); p[i + 3] = 255;
+  }
+}
+/** Build first-use cliff textures incrementally so their pixel work cannot monopolize a frame. */
+export async function prepareRockTextures(style = '') {
+  if (rocks[style]?.lit && rocks[style]?.dark) return { totalMs:0, maxSliceMs:0 };
+  const started = performance.now(), pts = rockPoints(); let maxSliceMs = 0;
+  const make = async (dark) => {
+    const S = 64, c = makeCanvas(S, S), g = c.getContext('2d'), image = g.createImageData(S, S), p = image.data;
+    for (let y = 0; y < S; y += 4) {
+      const slice = performance.now();
+      paintRockRows(p, pts, dark, style, y, Math.min(S, y + 4));
+      maxSliceMs = Math.max(maxSliceMs, performance.now() - slice);
+      if (y + 4 < S) await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    g.putImageData(image, 0, 0);
+    return c;
+  };
+  const [lit, dark] = await Promise.all([make(false), make(true)]);
+  rocks[style] = { lit, dark };
+  return { totalMs:Number((performance.now() - started).toFixed(2)), maxSliceMs:Number(maxSliceMs.toFixed(2)) };
+}
 /** Two 64x64 tiling rock faces (lit SW faces, shaded SE faces): broken granite in angular facets, taller than wide,
  * each lit along its top and shadowed at its foot, with thin broken cracks between and a little lichen. */
 function rockPatterns(ctx, style = '') {

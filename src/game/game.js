@@ -67,7 +67,7 @@ import { breachDepth, breachLevel, BREACH_ART, BREACH_ARCHS, MAX_BREACH_FLOOR, r
 import { useAlpine } from './alpine.js';
 import { alpineScene, buildAlpine3D, loadAlpine3D } from '../gfx/alpine3d.js';
 import { castle3dTick } from './castle3d.js';
-import { useTerrain, prepareCastleTerrain, prepareHeightmapTerrain } from '../gfx/terrain.js';
+import { useTerrain, prepareCastleTerrain, prepareHeightmapTerrain, prepareRockTextures } from '../gfx/terrain.js';
 import { generateTower } from '../world/tower.js';
 import { createTowerRun, useTower } from './tower.js';
 import { buildTower3D, loadTower3D, tower3dReady, towerScene } from '../gfx/tower3d.js';
@@ -392,6 +392,8 @@ async function warmLevelArt(w) {
     if (w.map.castleVariant) await prepareCastleTerrain(w.map);
     else await prepareHeightmapTerrain(w.map);
     if (terrainStarted) profileExternalTiming('terrain.heightMapPreparation', terrainStarted, { biome: w.biome?.id, variant: w.map.castleVariant, mapTiles: w.map.w * w.map.h, columns: w.map._terr?.order?.length || 0, ...(w.map._heightmapTerrainPreparationDiagnostic || {}) });
+    const rockStarted = profileStart(), rockTexture = await prepareRockTextures(w.map.voidFace || '');
+    if (rockStarted) profileExternalTiming('terrain.cliffTexturePreparation', rockStarted, { biome:w.biome?.id, ...(rockTexture || {}) });
   }
   warmSky(w); // the Sky Battle's clouds
   if (w.seaState && w.seaState.warm) w.seaState.warm(); // the Pirate Seas' Lampwardens (recoloured townsfolk sheets)
