@@ -1134,8 +1134,10 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
   await createIsolatedHero(page, `PWBELT${Date.now().toString().slice(-6)}`);
   const hud = await page.evaluate(async () => {
+    const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content;
+    const load = (path) => import(buildId?.startsWith('pages-') ? `${path}?v=${buildId}` : path);
     const [{ G }, { HUD }, { changePotionCount, ensurePotionStocks, latestPotionRank }, art] = await Promise.all([
-      import('./src/state.js'), import('./src/ui/hud.js'), import('./src/game/potionpurchase.js'), import('./src/core/assets.js'),
+      load('./src/state.js'), load('./src/ui/hud.js'), load('./src/game/potionpurchase.js'), load('./src/core/assets.js'),
     ]);
     const c = G.char;
     ensurePotionStocks(c);
@@ -1189,8 +1191,10 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   await testInfo.attach('alchemist-rendered-window.png', { body: alchemistShot, contentType: 'image/png' });
 
   const labels = await page.evaluate(async () => {
+    const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content;
+    const load = (path) => import(buildId?.startsWith('pages-') ? `${path}?v=${buildId}` : path);
     const [{ G }, { lootLabelFilter }, { GroundItem, drawLootLabels }, { groundLabelFilterDialog }] = await Promise.all([
-      import('./src/state.js'), import('./src/game/lootfilter.js'), import('./src/game/loot.js'), import('./src/ui/screens.js'),
+      load('./src/state.js'), load('./src/game/lootfilter.js'), load('./src/game/loot.js'), load('./src/ui/screens.js'),
     ]);
     const filter = lootLabelFilter(); filter.orbs = false;
     const orb = G.world.addLoot(new GroundItem(G.player.x + 0.2, G.player.y, 'orb_hp', { rank: 20 }));
