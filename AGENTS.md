@@ -43,6 +43,7 @@
 - In hot loops, perform cheap bounds, state, and squared-distance rejection before collision, pathfinding, rendering, or asset work. Avoid repeated full-collection scans when a local/indexed query preserves behavior.
 - Keep expensive generation, rendering preparation, and UI work bounded or incremental where practical. Reuse transient buffers/resources and keep optional diagnostics low-overhead when recording is off.
 - Re-profile the same scenario after each material performance change, and run the dedicated serial `@performance` tests. Report remaining measured spikes and profiler limitations instead of claiming a fix from FPS alone.
+- Keep engine callback work, requestAnimationFrame wall-clock gaps, browser long tasks, and presentation timing as distinct measurements. Preserve raw gaps for freeze evidence, but attribute them to game code only when processing measurements support that conclusion.
 
 ## Deployment
 
