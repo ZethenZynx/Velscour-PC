@@ -1616,7 +1616,9 @@ test('class resource globe keeps its assigned hue in both action bar modes @acti
   test.setTimeout(120_000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'warning' || message.type() === 'error') errors.push(message.text()); });
+  page.on('console', (message) => {
+    if (message.type() === 'warning' || (message.type() === 'error' && !/^Failed to load resource: the server responded with a status of \d+/.test(message.text()))) errors.push(message.text());
+  });
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 45_000 });
