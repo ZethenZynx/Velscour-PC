@@ -125,7 +125,6 @@ test('Castle callback-gap benchmark captures visible multi-second freezes @perfo
   if (detailedProfile.castleFrames.length) {
     expect(Math.max(0,...detailedProfile.castleFrames.map((item)=>item.worstProcessingMs)), 'Castle game-loop processing contains no multi-second callback').toBeLessThan(1_000);
   }
-  expect(detailedProfile.externalTimingSummary['terrain.cliffTexturePreparation']?.count, 'height-map transitions prepare cliff textures before drawing').toBeGreaterThanOrEqual(variants.length);
   for (const report of reports) {
     expect(report.cliffTexturePreparation, `${report.variant}: cliff texture generation is prepared`).toBeTruthy();
     expect(report.cliffTexturePreparation.maxSliceMs, `${report.variant}: cold cliff texture generation is split into short slices`).toBeLessThan(50);

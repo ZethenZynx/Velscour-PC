@@ -1072,13 +1072,13 @@ function floorTileBounds(map, x0, y0, x1, y1) {
     ty0:clamp(Math.floor(tr[1]) - 1, 0, map.h - 1), ty1:clamp(Math.ceil(bl[1]) + 1, 0, map.h - 1),
   };
 }
-function drawFloorTiles(ctx, world, x0, y0, x1, y1, force, tileRows = null) {
+function drawFloorTiles(ctx, world, x0, y0, x1, y1, force, tileRows = null, tileColumns = null) {
   const map = world.map;
   if (map.hgt) return drawTerrain(ctx, world, x0, y0, x1, y1, floorEntry, map.castleMat ? (force ? castleDressBake : castleDress) : null); // height map: lifted columns and cliffs
   if (map.sheer) return drawSheerFloor(ctx, world, x0, y0, x1, y1, force);
   const { tx0, tx1, ty0, ty1 } = floorTileBounds(map, x0, y0, x1, y1);
   for (let ty = Math.max(ty0, tileRows?.[0] ?? ty0); ty <= Math.min(ty1, tileRows?.[1] ?? ty1); ty++) {
-    for (let tx = tx0; tx <= tx1; tx++) {
+    for (let tx = Math.max(tx0, tileColumns?.[0] ?? tx0); tx <= Math.min(tx1, tileColumns?.[1] ?? tx1); tx++) {
       const i = ty * map.w + tx;
       if (map.t[i] !== 1) continue;
       const px = (tx - ty) * HW, py = (tx + ty) * HH;
@@ -1287,16 +1287,18 @@ export async function warmVisibleFloorChunks(world) {
         }
       }
     } else {
-      const { ty0, ty1 } = floorTileBounds(map, wx, wy, wx + CW, wy + CW);
+      const { tx0, tx1, ty0, ty1 } = floorTileBounds(map, wx, wy, wx + CW, wy + CW);
       for (let ty = ty0; ty <= ty1; ty++) {
-        drawFloorTiles(ctx, world, wx, wy, wx + CW, wy + CW, true, [ty, ty]);
-        diag.rows++;
-        const sliceMs = performance.now() - sliceStarted;
-        if (sliceMs >= 8 || ty === ty1) {
-          diag.maxSliceMs = Math.max(diag.maxSliceMs, sliceMs);
-          if (ty < ty1) await new Promise((resolve) => setTimeout(resolve, 0));
-          if (!G.loading || G.world !== world) { canvas.width = canvas.height = 0; return diag.chunks; }
-          sliceStarted = performance.now();
+        for (let tx = tx0; tx <= tx1; tx += 4) {
+          drawFloorTiles(ctx, world, wx, wy, wx + CW, wy + CW, true, [ty, ty], [tx, Math.min(tx1, tx + 3)]);
+          diag.rows++;
+          const sliceMs = performance.now() - sliceStarted;
+          if (sliceMs >= 8 || (ty === ty1 && tx + 4 > tx1)) {
+            diag.maxSliceMs = Math.max(diag.maxSliceMs, sliceMs);
+            if (ty < ty1 || tx + 4 <= tx1) await new Promise((resolve) => setTimeout(resolve, 0));
+            if (!G.loading || G.world !== world) { canvas.width = canvas.height = 0; return diag.chunks; }
+            sliceStarted = performance.now();
+          }
         }
       }
     }
