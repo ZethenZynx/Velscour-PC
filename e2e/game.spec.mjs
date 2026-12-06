@@ -1228,7 +1228,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
     }
     changePotionCount(c, 'hp', 1, 4);
     changePotionCount(c, 'hp', 1, 17);
-    HUD.refreshStatic(); HUD.update(0);
+    HUD.refreshStatic(); HUD.update(0); await HUD.refreshManaPoolTexture(G.player.classId);
     const hp = document.querySelector('.potion-slot[data-potion="hp"]');
     const fury = document.querySelector('.potion-slot[data-potion="fury"]');
     const hpIcon = hp.querySelector('img.icon');

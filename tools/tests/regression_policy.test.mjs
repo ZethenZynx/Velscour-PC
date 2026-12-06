@@ -63,7 +63,7 @@ test('action-bar-only releases run only action bar browser and Node regressions'
   assert.equal(plan.full,false);
   assert.equal(plan.browserGrep,'@actionbar');
   assert.equal(plan.browserGrepInvert,'@performance');
-  for(const file of ['tools/tests/actionbar_keybind_display.test.mjs','tools/tests/ui_layout_editor_regression.mjs','tools/tests/ui_layout_grouping.mjs','tools/tests/recent_changes.mjs','tools/tests/regression_policy.test.mjs']) assert.ok(plan.nodeTests.includes(file),`${file} remains covered`);
+  for(const file of ['tools/tests/actionbar_keybind_display.test.mjs','tools/tests/mana_pool_colors.mjs','tools/tests/ui_layout_editor_regression.mjs','tools/tests/ui_layout_grouping.mjs','tools/tests/recent_changes.mjs','tools/tests/regression_policy.test.mjs']) assert.ok(plan.nodeTests.includes(file),`${file} remains covered`);
 });
 
 test('critical shared runtime and explicit scope requests run the complete suite', () => {
@@ -107,6 +107,7 @@ test('Pages workflow and covered scope-policy edits use focused checks instead o
   assert.equal(selector.full, false);
   assert.deepEqual(selector.nodeTests, [
     'tools/tests/actionbar_keybind_display.test.mjs',
+    'tools/tests/mana_pool_colors.mjs',
     'tools/tests/recent_changes.mjs',
     'tools/tests/regression_policy.test.mjs',
     'tools/tests/select-browser-regressions.mjs',

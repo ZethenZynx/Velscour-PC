@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 const NODE_TESTS = {
   actionbar: [
     'tools/tests/actionbar_keybind_display.test.mjs',
+    'tools/tests/mana_pool_colors.mjs',
     'tools/tests/ui_layout_editor_regression.mjs',
     'tools/tests/ui_layout_grouping.mjs',
     'tools/tests/recent_changes.mjs',
