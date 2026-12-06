@@ -148,20 +148,30 @@ export function terrainOf(map) {
 }
 
 /** Prepare Castle terrain behind its loading veil in bounded tasks, retaining identical render caches. */
-export async function prepareCastleTerrain(map, chunkSize = 256) {
+export async function prepareCastleTerrain(map, chunkSize = 512) {
   if (!map?.castleVariant || !map.hgt || map._terr) return map?._terr || null;
+  const totalStarted = performance.now();
+  const diag = { tileCount:map.w * map.h, chunkSize, processSlices:0, maxProcessSliceMs:0, sortMs:0, bucketSlices:0, maxBucketSliceMs:0 };
   const builder = terrainBuilder(map);
   for (let from = 0; from < builder.N; from += chunkSize) {
+    const started = performance.now();
     builder.process(from, Math.min(builder.N, from + chunkSize));
+    diag.processSlices++; diag.maxProcessSliceMs = Math.max(diag.maxProcessSliceMs, performance.now() - started);
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
+  const sortStarted = performance.now();
   builder.sortOrder();
+  diag.sortMs = performance.now() - sortStarted;
   for (let from = 0; from < builder.occ.length; from += chunkSize) {
+    const started = performance.now();
     builder.bucket(from, Math.min(builder.occ.length, from + chunkSize));
+    diag.bucketSlices++; diag.maxBucketSliceMs = Math.max(diag.maxBucketSliceMs, performance.now() - started);
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
   const terrain = builder.complete();
   await prepareCastleChunkIndex(terrain, chunkSize);
+  diag.totalMs = performance.now() - totalStarted;
+  map._castleTerrainPreparationDiagnostic = diag;
   return terrain;
 }
 

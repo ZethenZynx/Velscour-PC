@@ -55,7 +55,7 @@ test('Castle callback-gap benchmark captures visible multi-second freezes @perfo
       World.prototype.reconcileChestAccessibility = reconcile;
       const source=await (await fetch('./src/gfx/castleground.js',{cache:'no-store'})).text();
       const rafGapEvents=longTasks.filter((item)=>item.kind==='raf-gap');
-      return { variant:variantId, directPaletteGeneration:source.includes('makeParticleSprites(palette)')&&!source.includes('recolor(c, palette)'), entryMs:+elapsedMs.toFixed(1), buildDungeonMs:+buildMs.toFixed(1), maxEntryGapMs:+Math.max(0,...rafGapEvents.map((item)=>item.durationMs)).toFixed(1), preparedColumnBuckets:G.world.map._terr?.chunks?.size||0, warmedFloorChunks:G.world.floorChunks?.map?.size||0, floorWarmup:G.world._castleFloorWarmupDiagnostic||null, bakedWarmup:G.world._castleBakedWarmupDiagnostic||null, enemyArtWarmup:G.world._castleEnemyArtWarmupDiagnostic||null, heapBytes:performance.memory?.usedJSHeapSize||null, chestReconciliation, longTasks:longTasks.filter((item)=>item.durationMs>=50&&item.startTimeMs>=started&&item.startTimeMs<=ended) };
+      return { variant:variantId, directPaletteGeneration:source.includes('makeParticleSprites(palette)')&&!source.includes('recolor(c, palette)'), entryMs:+elapsedMs.toFixed(1), buildDungeonMs:+buildMs.toFixed(1), maxEntryGapMs:+Math.max(0,...rafGapEvents.map((item)=>item.durationMs)).toFixed(1), preparedColumnBuckets:G.world.map._terr?.chunks?.size||0, warmedFloorChunks:G.world.floorChunks?.map?.size||0, terrainPreparation:G.world.map._castleTerrainPreparationDiagnostic||null, floorWarmup:G.world._castleFloorWarmupDiagnostic||null, bakedWarmup:G.world._castleBakedWarmupDiagnostic||null, enemyArtWarmup:G.world._castleEnemyArtWarmupDiagnostic||null, heapBytes:performance.memory?.usedJSHeapSize||null, chestReconciliation, longTasks:longTasks.filter((item)=>item.durationMs>=50&&item.startTimeMs>=started&&item.startTimeMs<=ended) };
     }, variant);
     const report = await page.evaluate(async (variantId) => {
       const gaps = [], tasks = [];
@@ -85,12 +85,15 @@ test('Castle callback-gap benchmark captures visible multi-second freezes @perfo
   });
   await testInfo.attach('castle-subsystem-timings.json', { body: JSON.stringify(detailedProfile, null, 2), contentType:'application/json' });
   console.log(`Castle profiled subsystem timings: ${JSON.stringify(Object.fromEntries(Object.entries(detailedProfile).filter(([name])=>name.startsWith('dungeon.')||name.startsWith('castle.')).map(([name,value])=>[name,{calls:value.calls,meanMs:value.meanMs,maxMs:value.maxMs,byEnvironment:value.byEnvironment}])))}`);
-  console.log(`Castle callback gaps by variant: ${JSON.stringify(reports.map(({variant,entryMs,buildDungeonMs,maxEntryGapMs,floorWarmup,bakedWarmup,enemyArtWarmup,chestReconciliation,longTasks,inWorld})=>({variant,entryMs,buildDungeonMs,maxEntryGapMs,floorWarmupMs:floorWarmup?.totalMs,maxFloorSyncSliceMs:floorWarmup?.maxSyncSliceMs,bakedWarmup,enemyArtWarmup,chestReconciliation,longTaskMaxMs:Math.max(0,...longTasks.map(x=>x.durationMs)),longTaskStages:longTasks.filter(x=>x.kind==='raf-gap'),inWorld})))}`);
+  console.log(`Castle callback gaps by variant: ${JSON.stringify(reports.map(({variant,entryMs,buildDungeonMs,maxEntryGapMs,terrainPreparation,floorWarmup,bakedWarmup,enemyArtWarmup,chestReconciliation,longTasks,inWorld})=>({variant,entryMs,buildDungeonMs,maxEntryGapMs,terrainPreparation,floorWarmupMs:floorWarmup?.totalMs,maxFloorSyncSliceMs:floorWarmup?.maxSyncSliceMs,bakedWarmup,enemyArtWarmup,chestReconciliation,longTaskMaxMs:Math.max(0,...longTasks.map(x=>x.durationMs)),longTaskStages:longTasks.filter(x=>x.kind==='raf-gap'),inWorld})))}`);
   expect(reports.every((report) => report.inWorld.frames > 0)).toBeTruthy();
   for (const report of reports) {
     expect(report.directPaletteGeneration, `${report.variant}: palette sprites use the pixel-readback-free generation path`).toBeTruthy();
     expect(report.preparedColumnBuckets, `${report.variant}: terrain column index is prepared`).toBeGreaterThan(0);
     expect(report.warmedFloorChunks, `${report.variant}: visible Castle floor chunks are prepared before control`).toBeGreaterThan(0);
+    expect(report.terrainPreparation?.maxProcessSliceMs, `${report.variant}: Castle terrain work remains sliced`).toBeLessThan(50);
+    expect(report.terrainPreparation?.maxBucketSliceMs, `${report.variant}: Castle occlusion indexing remains sliced`).toBeLessThan(50);
+    expect(report.terrainPreparation?.sortMs, `${report.variant}: Castle terrain ordering remains responsive`).toBeLessThan(100);
     expect(report.buildDungeonMs, `${report.variant}: generated Castle layouts stay off the main thread`).toBeLessThan(900);
     expect(report.maxEntryGapMs, `${report.variant}: entry callback gaps remain below 900 ms`).toBeLessThan(900);
     expect(report.enemyArtWarmup?.maxSpriteMs, `${report.variant}: a first-use enemy sprite must not monopolize the main thread`).toBeLessThan(500);
