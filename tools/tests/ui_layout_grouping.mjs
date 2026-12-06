@@ -45,14 +45,15 @@ assert.equal(migrateGroupedHudLayout(state), false, 'migration must be idempoten
 
 const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
 for (const [group, content, next] of [
-  ['life-orb-group', ['life-cover', 'life-text'], 'mana-orb-group'],
-  ['mana-orb-group', ['mana-cover', 'mana-text'], 'xp-text'],
+  ['life-orb-group', ['life-cover'], 'mana-orb-group'],
+  ['mana-orb-group', ['mana-cover'], 'life-text'],
 ]) {
   const start = html.indexOf(`id="${group}"`), end = html.indexOf(`id="${next}"`, start);
   assert.ok(start >= 0 && end > start, `${group} should exist in the HUD`);
   const markup = html.slice(start, end);
   for (const id of content) assert.ok(markup.includes(`id="${id}"`), `${id} should stay inside ${group}`);
 }
+assert.match(html, /id="hud-bar"[\s\S]*id="life-text"[\s\S]*id="mana-text"[\s\S]*id="xp-text"/, 'numeric values remain separate globe layers within the grouped action bar');
 assert.match(html, /id="hud-bar"[\s\S]*id="xp-track"[\s\S]*id="hud-img"[\s\S]*id="life-orb-group"[\s\S]*id="mana-orb-group"[\s\S]*id="xp-text"[\s\S]*id="hud-slots"/,
   'the Main Action Bar parent should contain its artwork, experience UI, orb groups and slots');
 
