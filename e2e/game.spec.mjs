@@ -1134,10 +1134,11 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
   await createIsolatedHero(page, `PWBELT${Date.now().toString().slice(-6)}`);
   const hud = await page.evaluate(async () => {
-    const [{ G }, { HUD }, { changePotionCount, latestPotionRank }, art] = await Promise.all([
+    const [{ G }, { HUD }, { changePotionCount, ensurePotionStocks, latestPotionRank }, art] = await Promise.all([
       import('./src/state.js'), import('./src/ui/hud.js'), import('./src/game/potionpurchase.js'), import('./src/core/assets.js'),
     ]);
     const c = G.char;
+    ensurePotionStocks(c);
     for (const kind of ['hp', 'mp', 'rejuv', 'fury']) {
       c.potionStocks[kind] = {};
       c.potionAcquisitionOrder[kind] = [];
