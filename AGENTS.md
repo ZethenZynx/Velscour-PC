@@ -2,9 +2,9 @@
 
 ## Development efficiency
 
-- Start implementation promptly. Keep investigation to the requested change and directly affected systems; do not repeat unchanged-file audits, expand scope, or add refactors and documentation without a clear need.
-- Prefer the smallest maintainable change and reuse existing code, assets, fixtures, dependencies, browser installs, and build outputs.
-- Optimize for the shortest practical completion time and lowest reasonable token and compute use. Do not raise reasoning effort or add agents to make routine work appear faster.
+- Standing priority for every task: complete the requested work as quickly as reasonably possible while minimizing token and compute use. Begin promptly; do not increase reasoning effort or spawn agents to accelerate routine work.
+- Keep investigation and implementation limited to the request and directly affected systems. Avoid repeated reads or searches, redundant tool calls, unrelated audits, scope expansion, and unnecessary refactoring or documentation.
+- Use the simplest reliable, maintainable solution and reuse existing code, assets, fixtures, dependencies, browser installs, and build outputs.
 - Run only relevant validation. Text, documentation, artwork, and cosmetic changes do not need new tests unless the change creates a credible regression risk; use existing integrity checks where sufficient.
 - Keep final reports concise. Commit and deploy completed work promptly through the stamped Pages workflow.
 
