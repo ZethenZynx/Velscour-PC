@@ -21,7 +21,24 @@ import { VELSCOUR_RAIDS, WING_RAIDS } from '../phobosraids.js';
 
 export const CASTLE_VELSCOUR_FLOORS = 100;
 export const castleFloorAtDepth = (depth) => ((Math.max(0, Math.floor(Number(depth) || 101) - 101) % CASTLE_VELSCOUR_FLOORS) + CASTLE_VELSCOUR_FLOORS) % CASTLE_VELSCOUR_FLOORS + 1;
-const selectedCastleFloor = (biome, depth) => {
+export const selectedCastleFloor = (biome, depth, character = G.char) => {
+  if (Array.isArray(biome?.castleFloorChoices) && biome.castleFloorChoices.length) {
+    const key = String(Math.max(1, Math.floor(Number(depth) || 82)));
+    const previous = Number(character?.lastBoneBloodShadowSpireFloor);
+    const saved = Number(character?.boneBloodShadowSpireFloors?.[key]);
+    if (biome.castleFloorChoices.includes(saved)) {
+      if (character) character.lastBoneBloodShadowSpireFloor = saved;
+      return saved;
+    }
+    let choices = biome.castleFloorChoices.filter((floor) => floor !== previous);
+    if (!choices.length) choices = biome.castleFloorChoices;
+    const selected = choices[Math.floor(Math.random() * choices.length)];
+    if (character) {
+      (character.boneBloodShadowSpireFloors ||= {})[key] = selected;
+      character.lastBoneBloodShadowSpireFloor = selected;
+    }
+    return selected;
+  }
   const selected = Math.floor(Number(biome?.castleFloorSelection));
   return selected >= 1 && selected <= CASTLE_VELSCOUR_FLOORS ? selected : castleFloorAtDepth(depth);
 };
@@ -132,7 +149,7 @@ registerRegion({
     const wingBiome = { ...biome, sheer };
     const atlasTileset = castleVelscourTileset(tileset || biomeTileSet(biome));
     let gen = layout === 'spires'
-      ? generateSpires(floor, { name: placeOf(floor) }, wingBiome, atlasTileset, seed, { looks, raid: floor % 10 === 0 })
+      ? generateSpires(floor, { name: placeOf(floor) }, wingBiome, atlasTileset, seed, { looks, raid: floor % 10 === 0, walkableCrossings: floor >= 82 && floor <= 90 })
       : generateCastleFloor(floor, layout, wingBiome, atlasTileset, seed, { looks, color: wing.color, raid: floor % 10 === 0 });
     // Every tenth authored configuration is a four-phase Castle raid. The three
     // Velscour themes cycle on Infinite Endgame depth; they do not unlock or gate

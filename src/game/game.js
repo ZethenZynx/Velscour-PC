@@ -22,7 +22,7 @@ import { preloadBarFx } from '../gfx/artfx.js';
 import { SKILLS } from '../data/skills.js';
 import { setClassItems, setRingContext } from '../data/items.js';
 import { BREACH_BIOME, BREACH_WALLS } from '../data/biomes.js';
-import { BIOMES, BETA_BIOMES, BIOME_BY_ID, TOWN_BIOME, ACT2_TOWN_BIOME, ACT3_TOWN_BIOME, drawBiome, biomeChoices, biomesForDepth, takeBiome, mixPartner, recordBiomeVisit, campaignActForBiome, campaignBiomeForDepth, chooseCampaignVariant, eligibleCampaignVariants } from '../data/biomes.js';
+import { BIOMES, BETA_BIOMES, BIOME_BY_ID, TOWN_BIOME, ACT2_TOWN_BIOME, ACT3_TOWN_BIOME, drawBiome, biomeChoices, biomesForDepth, takeBiome, mixPartner, recordBiomeVisit, campaignActForBiome, campaignBiomeForDepth, campaignSpecialForDepth, chooseCampaignVariant, eligibleCampaignVariants } from '../data/biomes.js';
 import { ARCH } from '../data/enemies.js';
 import { resolveContactPassword } from './velscourcheats.js';
 import { CLASSES } from '../data/classes.js';
@@ -68,7 +68,7 @@ import { useAlpine } from './alpine.js';
 import { alpineScene, buildAlpine3D, loadAlpine3D } from '../gfx/alpine3d.js';
 import { castle3dTick } from './castle3d.js';
 import { useTerrain, prepareCastleTerrain, prepareHeightmapTerrain, prepareRockTextures } from '../gfx/terrain.js';
-import { generateTower } from '../world/tower.js';
+import { generateTower, TOWER_VARIANTS } from '../world/tower.js';
 import { createTowerRun, useTower } from './tower.js';
 import { buildTower3D, loadTower3D, tower3dReady, towerScene } from '../gfx/tower3d.js';
 import { generateCaverns, CAVE_VARIANTS } from '../world/caverns.js';
@@ -2253,13 +2253,14 @@ export const game = {
     const resumeSeed = Number(resumeCandidate?.layoutSeed);
     const seed = layoutSeedOverride ?? (kept ? kept.seed : resumeCandidate && Number.isFinite(resumeSeed) ? resumeSeed : (Math.random() * 1e9) | 0);
     const sky = biome.id === 'skyship', sea = !!biome.sea;
+    const campaignSpecial = !contactTravel && !G.unboundNext ? campaignSpecialForDepth(depth, biome.id) : null;
     const generateAt = (layoutSeed, prepared = null) => reg ? reg.generate(depth, biome, layoutSeed) : forest ? generateDarkForest(depth, biome, tileset, layoutSeed)
       : sky ? generateSkyship(depth, biome, layoutSeed, castle3dState())
       : sea ? generateSeaship(depth, biome, layoutSeed, SEA_VARIANTS.find((q) => q.id === (G.seaNext || c.seaVariant))?.size)
-      : biome.tower ? generateTower(depth, biome, layoutSeed, G.towerVariant)
+      : biome.tower ? generateTower(depth, biome, layoutSeed, campaignSpecial?.towerVariantId ? TOWER_VARIANTS.findIndex((variant) => variant.id === campaignSpecial.towerVariantId) : G.towerVariant)
       : biome.cave ? generateCaverns(depth, biome, layoutSeed, G.caveVariant ?? G.caveNext)
       : biome.id === 'scorpion_king_pyramid' && dunes3dReady() ? generateDunes(depth, biome, layoutSeed, DUNE_VARIANTS.findIndex((v) => v.id === 'red'))
-      : biome.id === 'sea_of_sand' && (G.sandVariant ?? G.sandNext) > 0 && dunes3dReady() ? generateDunes(depth, biome, layoutSeed, (G.sandVariant ?? G.sandNext) - 1)
+      : biome.id === 'sea_of_sand' && (campaignSpecial?.duneVariantId || (G.sandVariant ?? G.sandNext) > 0) && dunes3dReady() ? generateDunes(depth, biome, layoutSeed, campaignSpecial?.duneVariantId ? DUNE_VARIANTS.findIndex((variant) => variant.id === campaignSpecial.duneVariantId) : (G.sandVariant ?? G.sandNext) - 1)
       : biome.overworld ? generateOverworld(depth, biome, layoutSeed, biome.id === 'castle' ? G.castleNext : null, prepared) : generateDungeon(depth, biome, tileset, layoutSeed, {
         practiceVelscour: practiceFinalBoss, unbound: contactTravel ? false : !!G.unboundNext,
         raid: contactTravel && biome.id === 'castle_keep' && G.castleKeepLayout ? false : undefined,

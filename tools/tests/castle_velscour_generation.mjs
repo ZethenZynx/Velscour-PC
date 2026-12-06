@@ -4,7 +4,7 @@ import { BIOME_BY_ID, ENDGAME_POOL_VERSION, biomesForDepth, biomeChoices, drawBi
 import { phobosToken } from '../../src/data/phobosfamily.js';
 import { WINGS, placeLayout } from '../../src/data/phobos.js';
 import { REGIONS, regionOf } from '../../src/game/regions.js';
-import { castleFloorAtDepth } from '../../src/game/regions/castle_velscour.js';
+import { castleFloorAtDepth, selectedCastleFloor } from '../../src/game/regions/castle_velscour.js';
 import { WING_RAIDS, VELSCOUR_RAIDS } from '../../src/game/phobosraids.js';
 import { SIGS, SIG_NAMES, PASSIVES } from '../../src/game/raidsigs.js';
 import { ART_BY_ID } from '../../src/data/bestiary.js';
@@ -18,12 +18,20 @@ const tileset = {
   scatter: [], k: 1, arches: pack.arches, archSpan: pack.archSpan, doors: pack.doors, pack: 'ph_keep',
 };
 const depth = 101, biome = BIOME_BY_ID.castle_velscour, region = REGIONS.castle_velscour;
+const compositeSpire = BIOME_BY_ID.bone_blood_shadow_spires, spireSelection = {};
+assert.equal(compositeSpire.name, 'The Bone, Blood and Shadow Spires');
+const firstSpire = selectedCastleFloor(compositeSpire, 82, spireSelection);
+assert.ok(firstSpire >= 82 && firstSpire <= 90);
+assert.equal(selectedCastleFloor(compositeSpire, 82, spireSelection), firstSpire, 'the chosen variant is stable through load and generation');
+const secondSpire = selectedCastleFloor(compositeSpire, 94, spireSelection);
+assert.ok(secondSpire >= 82 && secondSpire <= 90 && secondSpire !== firstSpire, 'consecutive campaign appearances avoid repeating the same variant');
 assert.ok(region, 'Castle Velscour is registered in the production region registry');
 assert.equal(castleFloorAtDepth(101), 1);
 assert.equal(castleFloorAtDepth(200), 100);
 assert.equal(castleFloorAtDepth(201), 1, 'Castle configurations cycle on Infinite Endgame depth without adding a new progression track');
 assert.ok(!biomesForDepth(depth).includes(biome.id), 'the generic Castle Velscour entry is not weighted in Infinite Endgame');
-assert.ok(biomesForDepth(depth).filter((id) => id.startsWith('castle_velscour_floor_')).length === 100, 'all 100 individually identified Castle floors are in the actual pool');
+assert.ok(biomesForDepth(depth).filter((id) => id.startsWith('castle_velscour_floor_')).length === 91, 'the 91 non-spire Castle floors remain individually identified in Infinite Endgame');
+assert.ok([82,83,84,85,86,87,88,89,90].every((floor) => !biomesForDepth(depth).includes(`castle_velscour_floor_${String(floor).padStart(3, '0')}`)), 'Castle floors 82–90 are removed from Infinite Endgame');
 assert.ok(!biomesForDepth(100).includes(biome.id), 'Castle Velscour is not in campaign progression');
 
 function reachableWithLinks(gen) {
@@ -50,11 +58,13 @@ const forcedCastle = (id) => ({ biomeBag: [id], biomeBagRegistryTokens: familyTo
 for (let floor = 1; floor <= 100; floor++) {
   const id = `castle_velscour_floor_${String(floor).padStart(3, '0')}`, floorBiome = BIOME_BY_ID[id];
   assert.ok(floorBiome && regionOf(floorBiome) === region, `Castle floor ${floor} resolves to the existing production region`);
+  const endgameEligible = floor < 82 || floor > 90;
   const autoCharacter = forcedCastle(id);
-  assert.equal(drawBiome(autoCharacter, depth), id, `Castle configuration ${floor} is selectable from town`);
+  if (endgameEligible) assert.equal(drawBiome(autoCharacter, depth), id, `Castle configuration ${floor} is selectable from town`);
+  else assert.notEqual(drawBiome(autoCharacter, depth), id, `Castle configuration ${floor} is not selectable in Infinite Endgame`);
   const exitCharacter = forcedCastle(id);
   const cards = biomeChoices(exitCharacter, depth, 3);
-  assert.ok(cards.includes(id), `Castle configuration ${floor} appears in the exit selection`);
+  assert.equal(cards.includes(id), endgameEligible, `Castle configuration ${floor} exit eligibility matches the approved pool`);
   takeBiome(exitCharacter, id, depth);
   const gen = region.generate(depth, floorBiome, (floor * 0x9e3779b1) >>> 0, tileset);
   assert.equal(gen.castleFloor, floor, `floor ${floor} retains its authored configuration identity`);
@@ -63,6 +73,13 @@ for (let floor = 1; floor <= 100; floor++) {
   assert.equal(bosses.length, 1, `floor ${floor} has one completion boss`);
   assert.equal(gen.accessibility?.validated, true, `floor ${floor} passed the runtime movement validator`);
   assert.ok(gen.map.movementCanReach(gen.start, gen.exit, 0.24, reachableWithLinks(gen)), `floor ${floor} exit is reachable by its walk/leap routes`);
+  if (floor >= 82 && floor <= 90) {
+    assert.equal(gen.leaps.length, 0, `Spire floor ${floor} has no launch traversal triggers`);
+    assert.ok(gen.spires.bridges.every((bridge) => bridge.kind === 'bridge' && bridge.gap === 0), `Spire floor ${floor} has continuous walkable bridge crossings`);
+    assert.ok(gen.map.movementCanReach(gen.start, gen.exit, 0.24), `Spire floor ${floor} is traversable without launch links`);
+    assert.ok(gen.spawns.every((spawn) => gen.map.movementCanReach(gen.start, [spawn.x, spawn.y], 0.24)), `Spire floor ${floor} enemy routes use the continuous walking map`);
+    assert.ok(gen.chests.every((chest) => gen.map.movementCanReach(gen.start, [chest.x, chest.y], 0.24)), `Spire floor ${floor} chests remain reachable on foot`);
+  }
   const boss = bosses[0];
   const bossPosition = boss.rank === 'raid' ? [boss.x + 4, boss.y] : [boss.x, boss.y];
   assert.ok(gen.map.movementCanReach(gen.start, bossPosition, 0.24, reachableWithLinks(gen)), `floor ${floor} boss is reachable by its walk/leap routes`);
@@ -119,5 +136,5 @@ try {
   assert.ok(townHits > 0, 'Castle Velscour floors are selectable from town');
   assert.ok(exitCards > 0, 'Castle Velscour floors appear in exit destination choices');
   assert.ok(exitSelections > 0, 'Castle Velscour floors can be selected from exit destination choices');
-  console.log(`PASS: 100/100 independently selectable Castle floors; ${wings.size} wings; ${layouts.size} authored layouts; seeded movement and floor-art checks. 10,000 town draws: ${townHits}; 10,000 exit windows: ${exitCards} card appearances, ${exitSelections} selections.`);
+  console.log(`PASS: 91 eligible Castle floors, all 100 layouts generated; floors 82–90 use walkable crossings; ${wings.size} wings; ${layouts.size} authored layouts. 10,000 town draws: ${townHits}; 10,000 exit windows: ${exitCards} card appearances, ${exitSelections} selections.`);
 } finally { Math.random = originalRandom; }

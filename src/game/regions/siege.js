@@ -2,9 +2,10 @@
 // mend them and load the ballistae between; the last wave brings the horde's lord, and holding it opens the exit.
 // The map: world/siege.js; the run: game/siege.js; its moving parts drawn: gfx/siege.js.
 import { registerRegion, regionVariant } from '../regions.js';
+import { G } from '../../state.js';
 import { loadCastlePack, castleRamparts } from '../../gfx/castle.js';
 import { loadBiomeArt } from '../../core/assets.js';
-import { BIOME_BY_ID, campaignActForBiome } from '../../data/biomes.js';
+import { BIOME_BY_ID, campaignActForBiome, campaignSpecialForDepth } from '../../data/biomes.js';
 import { generateSiege, keepSet, SIEGE_VARIANTS } from '../../world/siege.js';
 import { createSiegeRun, siegeWaves } from '../siege.js';
 
@@ -19,7 +20,15 @@ const R = registerRegion({
   ready: () => !!castleRamparts() && !!keepSet(),
   castleArt: true,   // keep the Castle pack loaded while here (game.js releaseLevelArt)
   generate: (depth, biome, seed) => {
-    const v = regionVariant(R, campaignActForBiome(depth, biome.id))?.id || 'keep';
+    const scheduled = campaignSpecialForDepth(depth, biome.id)?.regionVariantId;
+    const v = scheduled || regionVariant(R, campaignActForBiome(depth, biome.id))?.id || 'keep';
+    if (scheduled) {
+      const selected = R.variants.find((variant) => variant.id === scheduled);
+      if (selected) {
+        (G.regionNext ||= {})[R.id] = selected;
+        if (G.char) (G.char.lastRegionVariant ||= {})[R.id] = selected.id;
+      }
+    }
     for (let k = 0; k < 6; k++) { try { return generateSiege(depth, biome, (seed + k * 7919) >>> 0, v); } catch (e) { if (k === 5) throw e; } }
   },
   createRun: (world, gen, biome, depth, win) => createSiegeRun(world, gen, biome, depth, win),

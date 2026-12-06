@@ -635,6 +635,22 @@ export const CASTLE_VELSCOUR_ENDGAME_BIOMES = Object.freeze(Array.from({ length:
 }));
 for (const biome of CASTLE_VELSCOUR_ENDGAME_BIOMES) BIOME_BY_ID[biome.id] = biome;
 
+// Floors 82–90 form one nine-variant campaign dungeon. The variant is derived
+// from the scheduled appearance depth so loading and generation resolve the
+// same authored floor without adding nine separate campaign entries.
+export const BONE_BLOOD_SHADOW_SPIRE_FLOORS = Object.freeze(Array.from({ length: 9 }, (_, i) => i + 82));
+const castleSpireBase = CASTLE_VELSCOUR_ENDGAME_BIOMES[81];
+export const BONE_BLOOD_SHADOW_SPIRES_BIOME = Object.freeze({
+  ...castleSpireBase,
+  id: 'bone_blood_shadow_spires',
+  name: 'The Bone, Blood and Shadow Spires',
+  regionId: 'castle_velscour',
+  castleFloorSelection: undefined,
+  castleFloorChoices: BONE_BLOOD_SHADOW_SPIRE_FLOORS,
+  castleSpireCampaignComposite: true,
+});
+BIOME_BY_ID[BONE_BLOOD_SHADOW_SPIRES_BIOME.id] = BONE_BLOOD_SHADOW_SPIRES_BIOME;
+
 // Castle Keep's authored layouts are distinct dungeons in Infinite Endgame.
 // They share the existing environment systems while retaining their own stable IDs.
 const castleKeepBase = BIOME_BY_ID.castle_keep;
@@ -654,10 +670,27 @@ export const CAMPAIGN_ENVIRONMENT_ROTATIONS = {
   // The non-finale depths cycle through these environments; finale depths are fixed below.
   // The added families are shared across Acts, with variant pools filtered by the authoritative assignments.
   1: ['overworld', 'dark_forest', 'castle', 'great_hunt', 'endless_siege'],
-  2: ['sea_of_sand', 'great_hunt', 'serpentine_tower', 'castle', 'scorpion_king_pyramid'],
+  2: ['sea_of_sand', 'great_hunt', 'depths_edge', 'castle', 'scorpion_king_pyramid'],
   3: ['mountainside', 'depths_edge', 'snowy_summit', 'endless_siege', 'castle', 'great_hunt'],
   4: ['pirate_seas', 'skyship', 'ghost_train', 'deep_mines'],
 };
+
+/** Authored campaign variant visits. These replace ordinary rotation slots, never add campaign depths. */
+export const CAMPAIGN_SPECIAL_DEPTHS = Object.freeze({
+  17: Object.freeze({ biomeId: 'endless_siege', regionVariantId: 'river' }),
+  56: Object.freeze({ biomeId: 'serpentine_tower', towerVariantId: 'rimeglass' }),
+  68: Object.freeze({ biomeId: 'sea_of_sand', duneVariantId: 'moonlit' }),
+  78: Object.freeze({ biomeId: 'serpentine_tower', towerVariantId: 'serpentine' }),
+  82: Object.freeze({ biomeId: BONE_BLOOD_SHADOW_SPIRES_BIOME.id }),
+  84: Object.freeze({ biomeId: 'serpentine_tower', towerVariantId: 'obsidian' }),
+  90: Object.freeze({ biomeId: 'serpentine_tower', towerVariantId: 'bloodstone' }),
+  94: Object.freeze({ biomeId: BONE_BLOOD_SHADOW_SPIRES_BIOME.id }),
+  96: Object.freeze({ biomeId: 'serpentine_tower', towerVariantId: 'sunken_bell' }),
+});
+export function campaignSpecialForDepth(depth, biomeId = null) {
+  const special = CAMPAIGN_SPECIAL_DEPTHS[Math.floor(Number(depth))];
+  return special && (biomeId == null || special.biomeId === biomeId) ? special : null;
+}
 
 /** Empty compatibility export: Phobos no longer occupies campaign depths. */
 export const CAMPAIGN_PHOBOS_DEPTHS = Object.freeze({
@@ -677,7 +710,8 @@ export const CAMPAIGN_VARIANT_ACTS = Object.freeze({
     cinderhold: 1, mourncross: 1, goldspire: 1, bloodmoat: 1, hexenmere: 1, thornwick: 1,
   }),
   great_hunt: Object.freeze({ wood: 1, badlands: 2, tundra: 3, fen: 1, crags: 3 }),
-  endless_siege: Object.freeze({ keep: 1, frost: 3, river: 3, pass: 3, mire: 1 }),
+  endless_siege: Object.freeze({ keep: 1, frost: 3, river: 1, pass: 3, mire: 1 }),
+  serpentine_tower: Object.freeze({ serpentine: 4, obsidian: 4, bloodstone: 4, rimeglass: 3, sunken_bell: 4 }),
 });
 
 /** Return the variants allowed for a campaign Act. An empty array is intentional: callers must not fall back across Acts. */
@@ -723,6 +757,8 @@ export function campaignBiomeForDepth(depth) {
   depth = Math.max(1, Math.floor(Number(depth) || 1));
   const finale = CAMPAIGN_BOSS_ENVIRONMENTS[depth];
   if (finale) return finale;
+  const special = CAMPAIGN_SPECIAL_DEPTHS[depth];
+  if (special) return special.biomeId;
   const act = ACTS.find((entry) => depth >= entry.start && depth <= entry.end);
   if (!act) return 'throne';
   const rotation = CAMPAIGN_ENVIRONMENT_ROTATIONS[act.act];
@@ -746,7 +782,7 @@ export const DEPTH_BIOME_RANGES = Array.from({ length: FINAL_DEPTH }, (_, i) => 
 const CAMPAIGN_ENVIRONMENTS = new Set(DEPTH_BIOME_RANGES.flatMap((range) => range.ids));
 // Infinite Endgame is a dungeon progression mode. Keep this list explicit so
 // adding a campaign zone or a new biome cannot silently make it selectable.
-// Phobos remains campaign-only; Castle Velscour floors are individually weighted.
+// Phobos and floors 82–90 are campaign-only; remaining Castle Velscour floors are individually weighted.
 export const ENDGAME_DUNGEON_IDS = Object.freeze(new Set([
   'catacombs', 'sheer_ossuary', 'frozen', 'sheer_rime', 'ice_temple',
   'molten', 'sheer_cinder', 'fungal', 'sunken', 'sheer_drowned', 'blood', 'ashen',
@@ -754,7 +790,7 @@ export const ENDGAME_DUNGEON_IDS = Object.freeze(new Set([
   'desert', 'sheer_canyon', 'shadow', 'forge', 'abyss', 'thorn', 'storm', 'obsidian',
   'flesh', 'serpent', 'shattered', 'sheer_storm', 'library', 'sewers', 'necropolis',
   'cathedral', 'sheer_cloister', 'amber', 'desert_temple', 'hell', 'astral_plane', 'heavenly',
-  ...CASTLE_VELSCOUR_ENDGAME_BIOMES.map((biome) => biome.id),
+  ...CASTLE_VELSCOUR_ENDGAME_BIOMES.filter((_, index) => index < 81 || index > 89).map((biome) => biome.id),
   ...CASTLE_KEEP_ENDGAME_BIOMES.map((biome) => biome.id),
 ]));
 const ENDGAME_DUNGEON_IDS_MISSING = [...ENDGAME_DUNGEON_IDS].filter((id) => !BIOME_BY_ID[id]);
@@ -780,7 +816,7 @@ export const DEPTH_DUNGEON_RANGES = [{
   end: Number.MAX_SAFE_INTEGER,
   ids: [...ENDGAME_DUNGEON_IDS],
 }];
-export const ENDGAME_POOL_VERSION = 10;
+export const ENDGAME_POOL_VERSION = 11;
 
 /** Campaign depths use exactly one scheduled environment; endgame depths share the open dungeon pool. */
 export function biomesForDepth(depth) {

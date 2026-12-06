@@ -31,6 +31,37 @@ test('restored full Phobos builds in-browser and stays out of regular pools @gam
   expect(result.spawns).toBeGreaterThan(100);
 });
 
+test('campaign variant schedule and continuous Bone, Blood and Shadow bridges @gameplay', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  const result = await page.evaluate(async () => {
+    const [{ G }, { generateSpires }, { campaignBiomeForDepth, CAMPAIGN_SPECIAL_DEPTHS, BIOME_BY_ID, ENDGAME_DUNGEON_IDS }] = await Promise.all([
+      import('./src/state.js'), import('./src/world/castlespires.js'), import('./src/data/biomes.js'),
+    ]);
+    G.spiresPlan = null;
+    const layouts = [];
+    for (let floor = 82; floor <= 90; floor++) {
+      const gen = generateSpires(floor, { name: `Floor ${floor}` }, {}, null, 0x5a000 + floor,
+        { walkableCrossings: true, looks: { pickArt: () => ({ arch: 'knight', id: 'test' }) } });
+      layouts.push({ floor, noLaunches: gen.leaps.length === 0,
+        bridges: gen.spires.bridges.length, continuous: gen.spires.bridges.every((bridge) => bridge.kind === 'bridge' && bridge.gap === 0),
+        reachable: gen.map.movementCanReach(gen.start, gen.exit, 0.24) });
+    }
+    const campaign = {
+      burningRiver: campaignBiomeForDepth(17) === 'endless_siege' && CAMPAIGN_SPECIAL_DEPTHS[17].regionVariantId === 'river',
+      rimeglass: campaignBiomeForDepth(56) === 'serpentine_tower' && CAMPAIGN_SPECIAL_DEPTHS[56].towerVariantId === 'rimeglass',
+      moonlitOnce: Array.from({ length: 25 }, (_, i) => CAMPAIGN_SPECIAL_DEPTHS[i + 51]?.duneVariantId).filter((id) => id === 'moonlit').length === 1,
+      actIVTowers: [78,84,90,96].every((depth) => campaignBiomeForDepth(depth) === 'serpentine_tower'),
+      spires: [82,94].every((depth) => campaignBiomeForDepth(depth) === 'bone_blood_shadow_spires' && !!BIOME_BY_ID.bone_blood_shadow_spires),
+      removedFromEndgame: [82,83,84,85,86,87,88,89,90].every((floor) => !ENDGAME_DUNGEON_IDS.has(`castle_velscour_floor_${String(floor).padStart(3, '0')}`)),
+    };
+    return { layouts, campaign };
+  });
+  expect(result.layouts).toHaveLength(9);
+  expect(result.layouts.every((layout) => layout.noLaunches && layout.continuous && layout.reachable && layout.bridges > 0)).toBe(true);
+  expect(result.campaign).toEqual({ burningRiver: true, rimeglass: true, moonlitOnce: true, actIVTowers: true, spires: true, removedFromEndgame: true });
+});
+
 test('Castle callback-gap benchmark captures visible multi-second freezes @performance', async ({ page }, testInfo) => {
   test.setTimeout(240_000);
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });

@@ -24,7 +24,7 @@ assert.ok(pool.length > 0);
 assert.equal(pool.includes('phobos_city_family'), false);
 assert.equal(pool.includes('castle_velscour'), false);
 assert.equal(pool.includes('castle_keep'), false);
-assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.every(({ id }) => pool.includes(id) && BIOME_BY_ID[id]));
+assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.every(({ id }, i) => pool.includes(id) === !(i >= 81 && i <= 89) && BIOME_BY_ID[id]));
 assert.ok(CASTLE_KEEP_ENDGAME_BIOMES.every(({ id }) => pool.includes(id) && BIOME_BY_ID[id]));
 
 // Prior-version character rotation bags are sanitized before a destination is drawn.

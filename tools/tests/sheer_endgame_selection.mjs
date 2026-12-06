@@ -25,10 +25,11 @@ assert.equal(PHOBOS_VARIANTS.length, 38);
 assert.ok(sheerIds.every((id) => pool.includes(id)), 'all Sheer Drops are in Infinite Endgame');
 assert.ok(PHOBOS_VARIANTS.every(({ id }) => !pool.includes(id)), 'all 38 Phobos combinations remain campaign-only');
 assert.deepEqual(new Set(pool), ENDGAME_DUNGEON_IDS, 'the actual pool is exactly the explicit approved dungeon registry');
-assert.equal(pool.length, 164, 'pool removes Phobos and both generic Castle entries, adding 100 Castle Velscour floors and all Castle Keep layouts');
+assert.equal(pool.length, 155, 'pool removes Phobos, generic Castle entries, and Castle Velscour floors 82–90');
 assert.equal(new Set(pool).size, pool.length, 'every pool entry has a unique selection identity');
 assert.equal(CASTLE_VELSCOUR_ENDGAME_BIOMES.length, 100);
-assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.every(({ id }) => pool.includes(id)), 'all 100 Castle Velscour floors are independently selectable');
+assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.every(({ id }, i) => pool.includes(id) === !(i >= 81 && i <= 89)), 'floors 82–90 are excluded while other floors remain individually selectable');
+assert.ok(!pool.includes('bone_blood_shadow_spires'), 'the consolidated campaign dungeon is not added to Infinite Endgame');
 assert.ok(CASTLE_KEEP_ENDGAME_BIOMES.length > 0 && CASTLE_KEEP_ENDGAME_BIOMES.every(({ id }) => pool.includes(id)), 'all Castle Keep layouts are independently selectable');
 assert.ok(!pool.includes('castle_keep'), 'the generic Castle Keep entry has no selection weight');
 for (const biome of [...BIOMES, ...BETA_BIOMES]) {
@@ -53,7 +54,7 @@ assert.equal(freshExit.biomeBag.length, tokens.length, 'new-character exit choic
 // broad-pool outdoor entries. Campaign depth and completion records remain intact.
 const legacy = {
   depth: 164, deepest: 163, cleared: { 100: true, 163: true }, inventory: [{ id: 'keep-me' }],
-  biomeBag: ['catacombs', 'castle_velscour', 'phobos-city-family', 'removed-old-biome'], sheerEndgamePoolVersion: 2, lastBiome: 'frozen',
+  biomeBag: ['catacombs', 'castle_velscour', 'castle_velscour_floor_082', 'phobos-city-family', 'removed-old-biome'], sheerEndgamePoolVersion: 2, lastBiome: 'frozen',
 };
 biomeChoices(legacy, depth, 3);
 assert.ok(legacy.biomeBag.includes('catacombs'), 'valid old unspent destinations are preserved');
@@ -62,8 +63,9 @@ assert.ok(!legacy.biomeBag.includes('removed-old-biome'), 'obsolete destinations
 assert.ok(!legacy.biomeBag.includes('overworld') && !legacy.biomeBag.includes('castle_keep'), 'general zones and the generic Castle Keep entry are removed');
 assert.ok(CASTLE_KEEP_ENDGAME_BIOMES.every(({ id }) => legacy.biomeBag.includes(id)), 'all Castle Keep layouts are migrated into old saved rotations');
 assert.ok(!legacy.biomeBag.includes('castle_velscour'), 'the obsolete generic Castle entry is removed');
-assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.every(({ id }) => legacy.biomeBag.includes(id)), 'all individual Castle floors are migrated into old saved rotations');
+assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.every(({ id }, i) => legacy.biomeBag.includes(id) === !(i >= 81 && i <= 89)), 'legacy rotations drop 82–90 and migrate remaining floors');
 assert.ok(!legacy.biomeBag.includes('frozen'), 'migration does not re-add a previously spent old-family token');
+assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.slice(81, 90).every(({ id }) => !legacy.biomeBag.includes(id)), 'removed spire floors cannot persist in a migrated rotation');
 assert.deepEqual(legacy.biomeBagRegistryTokens, currentSnapshot, 'the current registry snapshot is saved');
 assert.equal(legacy.endgamePoolVersion, ENDGAME_POOL_VERSION);
 assert.equal(legacy.depth, 164); assert.equal(legacy.deepest, 163); assert.deepEqual(legacy.cleared, { 100: true, 163: true }); assert.deepEqual(legacy.inventory, [{ id: 'keep-me' }]);
@@ -73,7 +75,7 @@ syncSavedEndgamePool(broadV6Save,pool);
 assert.equal(broadV6Save.biomeBag.includes('catacombs'),true, 'v6 migration retains valid unspent dungeon entries');
 assert.equal(broadV6Save.biomeBag.includes('castle_velscour'),false, 'v6 migration removes the generic Castle entry');
 assert.equal(broadV6Save.biomeBag.includes('phobos-city-family'),false, 'v6 migration removes Phobos');
-assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.every(({ id }) => broadV6Save.biomeBag.includes(id)), 'v6 migration adds each independently weighted Castle floor');
+assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.every(({ id }, i) => broadV6Save.biomeBag.includes(id) === !(i >= 81 && i <= 89)), 'v6 migration adds only eligible Castle floors');
 assert.ok(CASTLE_KEEP_ENDGAME_BIOMES.every(({ id }) => broadV6Save.biomeBag.includes(id)), 'v6 migration adds every Castle Keep layout');
 assert.equal(broadV6Save.depth,207); assert.equal(broadV6Save.deepest,206); assert.equal(broadV6Save.keys,14, 'v6 migration preserves all progression fields');
 const migratedBag = legacy.biomeBag.slice();

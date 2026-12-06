@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-06",
+    "title": "Add campaign tower variants and walkable Spires",
+    "summary": "Schedule Rimeglass in Act III, the remaining Serpentine Tower variants in Act IV, Moonlit Barrens once in Act III, and Burning River Wall in Act I. Consolidate Castle Velscour Floors 082–090 into The Bone, Blood and Shadow Spires, remove those floors from Infinite Endgame, and replace their launch crossings with continuous walkable bridges."
+  },
+  {
+    "date": "2026-12-06",
     "title": "Restore original City State Phobos",
     "summary": "The original 344×204 Phobos city generator is restored with eleven districts, buildings, street encounters, named bosses, treasure and exploration. Phobos variants are removed from campaign rotations, and the full city is reserved outside campaign and random Infinite Endgame selection. Existing campaign length, milestones and progression are preserved."
   },

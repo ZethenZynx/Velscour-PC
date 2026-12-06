@@ -4,7 +4,8 @@ import {
   BIOME_BY_ID, CAMPAIGN_BOSS_ENVIRONMENTS, CAMPAIGN_ENVIRONMENT_ROTATIONS, CAMPAIGN_PHOBOS_DEPTHS,
   CASTLE_KEEP_ENDGAME_BIOMES, CASTLE_VELSCOUR_ENDGAME_BIOMES, DEPTH_BIOME_RANGES,
   DEPTH_DUNGEON_RANGES, ENDGAME_EXCLUDED_BIOME_IDS, ENDGAME_DUNGEON_IDS,
-  PHOBOS_EXPEDITION_BIOME, biomesForDepth, drawBiome, biomeChoices, campaignBiomeForDepth,
+  PHOBOS_EXPEDITION_BIOME, BONE_BLOOD_SHADOW_SPIRE_FLOORS, BONE_BLOOD_SHADOW_SPIRES_BIOME,
+  CAMPAIGN_SPECIAL_DEPTHS, biomesForDepth, drawBiome, biomeChoices, campaignBiomeForDepth,
   isCampaignPhobosDepth, syncSavedEndgamePool,
 } from '../../src/data/biomes.js';
 import { ACTS, FINAL_DEPTH } from '../../src/data/depth.js';
@@ -47,8 +48,21 @@ assert.ok(!endgame.has(PHOBOS_EXPEDITION_BIOME.id));
 assert.ok(ENDGAME_EXCLUDED_BIOME_IDS.has(PHOBOS_EXPEDITION_BIOME.id));
 assert.ok(PHOBOS_VARIANTS.every(({ id }) => BIOME_BY_ID[id] && !endgame.has(id)));
 assert.equal(CASTLE_VELSCOUR_ENDGAME_BIOMES.length, 100);
-assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.every(({ id }) => endgame.has(id)));
+assert.ok(CASTLE_VELSCOUR_ENDGAME_BIOMES.every(({ id }, i) => endgame.has(id) === !(i >= 81 && i <= 89)));
 assert.ok(CASTLE_KEEP_ENDGAME_BIOMES.every(({ id }) => endgame.has(id)));
+assert.deepEqual(BONE_BLOOD_SHADOW_SPIRE_FLOORS, [82,83,84,85,86,87,88,89,90]);
+assert.equal(BONE_BLOOD_SHADOW_SPIRES_BIOME.name, 'The Bone, Blood and Shadow Spires');
+assert.equal(endgame.has(BONE_BLOOD_SHADOW_SPIRES_BIOME.id), false);
+assert.deepEqual(Object.keys(CAMPAIGN_SPECIAL_DEPTHS).map(Number), [17,56,68,78,82,84,90,94,96]);
+assert.equal(campaignBiomeForDepth(17), 'endless_siege');
+assert.equal(CAMPAIGN_SPECIAL_DEPTHS[17].regionVariantId, 'river');
+assert.equal(CAMPAIGN_SPECIAL_DEPTHS[56].towerVariantId, 'rimeglass');
+assert.equal(CAMPAIGN_SPECIAL_DEPTHS[68].duneVariantId, 'moonlit');
+assert.equal(CAMPAIGN_SPECIAL_DEPTHS[82].biomeId, BONE_BLOOD_SHADOW_SPIRES_BIOME.id);
+assert.equal(CAMPAIGN_SPECIAL_DEPTHS[94].biomeId, BONE_BLOOD_SHADOW_SPIRES_BIOME.id);
+assert.equal(DEPTH_BIOME_RANGES.slice(50,75).filter((range) => range.ids[0] === 'sea_of_sand').length, 1, 'Sea of Sand appears once in Act III');
+assert.equal(DEPTH_BIOME_RANGES.slice(50,75).filter((range) => CAMPAIGN_SPECIAL_DEPTHS[range.start]?.duneVariantId === 'moonlit').length, 1, 'Moonlit Barrens is scheduled exactly once');
+assert.deepEqual([78,84,90,96].map((depth) => CAMPAIGN_SPECIAL_DEPTHS[depth].towerVariantId).sort(), ['bloodstone','obsidian','serpentine','sunken_bell']);
 for (const depth of [101, 102, 125, 500, 501, Number.MAX_SAFE_INTEGER]) {
   const eligible = biomesForDepth(depth);
   assert.ok(eligible.length && eligible.every((id) => endgame.has(id)));
