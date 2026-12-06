@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { terrainOf, prepareCastleTerrain } from '../../src/gfx/terrain.js';
+import { terrainOf, prepareCastleTerrain, prepareHeightmapTerrain } from '../../src/gfx/terrain.js';
 
 test('chunked Castle terrain warmup exactly matches synchronous caches', async () => {
   const w = 128, h = 96, count = w * h, tiles = new Uint8Array(count).fill(1), heights = new Uint8Array(count);
@@ -22,4 +22,11 @@ test('chunked Castle terrain warmup exactly matches synchronous caches', async (
   for (const key of ['sw', 'se', 'box', 'order', 'occ', 'covers']) assert.deepEqual(defaultTerrain[key], expected[key], `default chunking preserves ${key}`);
   assert.equal(defaultMap._castleTerrainPreparationDiagnostic.chunkSize, 2048);
   assert.ok(defaultMap._castleTerrainPreparationDiagnostic.processSlices <= Math.ceil(count / 2048));
+
+  const wildsMap = map(null);
+  const wildsTerrain = await prepareHeightmapTerrain(wildsMap, 128);
+  const wildsExpected = terrainOf(map('wilds-sync'));
+  for (const key of ['sw', 'se', 'box', 'order', 'occ', 'covers']) assert.deepEqual(wildsTerrain[key], wildsExpected[key], `non-Castle heightmap preserves ${key}`);
+  assert.ok(wildsTerrain.chunks instanceof Map && wildsTerrain.chunks.size > 0, 'non-Castle heightmap prepares first-render columns');
+  assert.equal(wildsMap._heightmapTerrainPreparationDiagnostic.chunkSize, 128);
 });

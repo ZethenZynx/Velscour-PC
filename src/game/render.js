@@ -1064,15 +1064,20 @@ const castleDressWith = (force) => (g, w, tx, ty, px, py, f) => {
 };
 const castleDress = castleDressWith(false), castleDressBake = castleDressWith(true);
 let chunkBudgetFrame = -1, chunkBudget = 0;
-function drawFloorTiles(ctx, world, x0, y0, x1, y1, force) {
+function floorTileBounds(map, x0, y0, x1, y1) {
+  const tl = [(x0 / HW + y0 / HH) / 2, (y0 / HH - x0 / HW) / 2], br = [(x1 / HW + y1 / HH) / 2, (y1 / HH - x1 / HW) / 2];
+  const tr = [(x1 / HW + y0 / HH) / 2, (y0 / HH - x1 / HW) / 2], bl = [(x0 / HW + y1 / HH) / 2, (y1 / HH - x0 / HW) / 2];
+  return {
+    tx0:clamp(Math.floor(tl[0]) - 1, 0, map.w - 1), tx1:clamp(Math.ceil(br[0]) + 1, 0, map.w - 1),
+    ty0:clamp(Math.floor(tr[1]) - 1, 0, map.h - 1), ty1:clamp(Math.ceil(bl[1]) + 1, 0, map.h - 1),
+  };
+}
+function drawFloorTiles(ctx, world, x0, y0, x1, y1, force, tileRows = null) {
   const map = world.map;
   if (map.hgt) return drawTerrain(ctx, world, x0, y0, x1, y1, floorEntry, map.castleMat ? (force ? castleDressBake : castleDress) : null); // height map: lifted columns and cliffs
   if (map.sheer) return drawSheerFloor(ctx, world, x0, y0, x1, y1, force);
-  const tl = [(x0 / HW + y0 / HH) / 2, (y0 / HH - x0 / HW) / 2], br = [(x1 / HW + y1 / HH) / 2, (y1 / HH - x1 / HW) / 2];
-  const tr = [(x1 / HW + y0 / HH) / 2, (y0 / HH - x1 / HW) / 2], bl = [(x0 / HW + y1 / HH) / 2, (y1 / HH - x0 / HW) / 2];
-  const tx0 = clamp(Math.floor(tl[0]) - 1, 0, map.w - 1), tx1 = clamp(Math.ceil(br[0]) + 1, 0, map.w - 1);
-  const ty0 = clamp(Math.floor(tr[1]) - 1, 0, map.h - 1), ty1 = clamp(Math.ceil(bl[1]) + 1, 0, map.h - 1);
-  for (let ty = ty0; ty <= ty1; ty++) {
+  const { tx0, tx1, ty0, ty1 } = floorTileBounds(map, x0, y0, x1, y1);
+  for (let ty = Math.max(ty0, tileRows?.[0] ?? ty0); ty <= Math.min(ty1, tileRows?.[1] ?? ty1); ty++) {
     for (let tx = tx0; tx <= tx1; tx++) {
       const i = ty * map.w + tx;
       if (map.t[i] !== 1) continue;
@@ -1245,6 +1250,68 @@ export async function warmCastleFloorChunks(world) {
   diag.totalMs = Number((performance.now() - warmupStarted).toFixed(2));
   world._castleFloorWarmupDiagnostic = diag;
   return baked;
+}
+
+/** Prepare only the first view of flat floors behind the transition veil in short row batches. */
+export async function warmVisibleFloorChunks(world) {
+  if (!G.loading || !world || world.kind === 'town' || world.map?.sheer) return 0;
+  const started = performance.now(), map = world.map;
+  const diag = { chunks:0, rows:0, maxSliceMs:0 };
+  const zr = camera.zoom * G.dpr, flux = !!G.zoomFlux, z = flux ? Math.min(2.4, 2 ** (Math.round(Math.log2(zr) * 6) / 6)) : camera.zoom * (G.dprFull || G.dpr);
+  const slot = flux ? 'floorChunksFlux' : 'floorChunks';
+  const fc = world[slot] && world[slot].z === z ? world[slot] : (world[slot] = { z, map:new Map() });
+  const vr = camera.viewRect(40), cx0 = Math.floor((vr.x0 - 8) / CW), cx1 = Math.floor((vr.x1 + 8) / CW);
+  const cy0 = Math.floor((vr.y0 - 8) / CW), cy1 = Math.floor((vr.y1 + 8) / CW);
+  const cap = Math.max(10, 2 * (cx1 - cx0 + 1) * (cy1 - cy0 + 1));
+  fc.cx0 = cx0; fc.cx1 = cx1; fc.cy0 = cy0; fc.cy1 = cy1;
+  const parts = buildTransitionParticles(world);
+  for (let cy = cy0; cy <= cy1 && G.loading && G.world === world; cy++) for (let cx = cx0; cx <= cx1 && G.loading && G.world === world; cx++) {
+    const key = chunkKey(cx, cy);
+    if (fc.map.has(key)) continue;
+    const wx = cx * CW, wy = cy * CW, n = Math.ceil(CW * z), canvas = makeCanvas(n, n), ctx = canvas.getContext('2d');
+    if (!ctx) return diag.chunks;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
+    ctx.setTransform(n / CW, 0, 0, n / CW, -wx * n / CW, -wy * n / CW);
+    let sliceStarted = performance.now();
+    if (map.hgt) {
+      const columns = terrainColumnsInRect(map, wx, wy, wx + CW, wy + CW);
+      for (let from = 0; from < columns.length; from++) {
+        drawTerrainColumnRange(ctx, world, columns, from, from + 1, floorEntry);
+        diag.rows++;
+        const sliceMs = performance.now() - sliceStarted;
+        if (sliceMs >= 8 || from + 1 === columns.length) {
+          diag.maxSliceMs = Math.max(diag.maxSliceMs, sliceMs);
+          if (from + 1 < columns.length) await new Promise((resolve) => setTimeout(resolve, 0));
+          if (!G.loading || G.world !== world) { canvas.width = canvas.height = 0; return diag.chunks; }
+          sliceStarted = performance.now();
+        }
+      }
+    } else {
+      const { ty0, ty1 } = floorTileBounds(map, wx, wy, wx + CW, wy + CW);
+      for (let ty = ty0; ty <= ty1; ty++) {
+        drawFloorTiles(ctx, world, wx, wy, wx + CW, wy + CW, true, [ty, ty]);
+        diag.rows++;
+        const sliceMs = performance.now() - sliceStarted;
+        if (sliceMs >= 8 || ty === ty1) {
+          diag.maxSliceMs = Math.max(diag.maxSliceMs, sliceMs);
+          if (ty < ty1) await new Promise((resolve) => setTimeout(resolve, 0));
+          if (!G.loading || G.world !== world) { canvas.width = canvas.height = 0; return diag.chunks; }
+          sliceStarted = performance.now();
+        }
+      }
+    }
+    ctx.imageSmoothingEnabled = false;
+    for (const pt of parts) if (pt.x >= wx - 4 && pt.x <= wx + CW + 4 && pt.y >= wy - 4 && pt.y <= wy + CW + 4) {
+      ctx.drawImage(transitionSprite(pt.color, pt.size), pt.x - pt.size / 2, pt.y - pt.size / 2);
+    }
+    canvas.dseq = 0;
+    canvas.addEventListener('contextlost', () => { if (fc.map.get(key) === canvas) fc.map.delete(key); });
+    fc.map.set(key, canvas); diag.chunks++;
+    while (fc.map.size > cap) fc.map.delete(fc.map.keys().next().value);
+  }
+  diag.totalMs = Number((performance.now() - started).toFixed(2));
+  world._floorChunkWarmupDiagnostic = diag;
+  return diag.chunks;
 }
 
 // The Castle's walls stand far taller than a tile: a static thing behind one (a prop, a tree, a building, a chest)

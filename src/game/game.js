@@ -67,7 +67,7 @@ import { breachDepth, breachLevel, BREACH_ART, BREACH_ARCHS, MAX_BREACH_FLOOR, r
 import { useAlpine } from './alpine.js';
 import { alpineScene, buildAlpine3D, loadAlpine3D } from '../gfx/alpine3d.js';
 import { castle3dTick } from './castle3d.js';
-import { useTerrain, terrainOf, prepareCastleTerrain } from '../gfx/terrain.js';
+import { useTerrain, prepareCastleTerrain, prepareHeightmapTerrain } from '../gfx/terrain.js';
 import { generateTower } from '../world/tower.js';
 import { createTowerRun, useTower } from './tower.js';
 import { buildTower3D, loadTower3D, tower3dReady, towerScene } from '../gfx/tower3d.js';
@@ -179,7 +179,7 @@ import { applyBossMechanics } from './phobosbosses.js';
 import { recordDeveloperDiagnosticEvent } from '../core/developer-diagnostics.js';
 import { dropChest, GroundItem, dropEndgameCompletionRewards, ensureEndgameCompletionChest, endgameCompletionChestCurrentTierChance, endgameCompletionChestMaxEquipmentTier } from './loot.js';
 import { initializeCharacterLootFilters } from './lootfilter.js';
-import { renderWorld, drawMinimap, preloadTownSheets, releaseTownSheets, propReach, warmCastleFloorChunks } from './render.js';
+import { renderWorld, drawMinimap, preloadTownSheets, releaseTownSheets, propReach, warmCastleFloorChunks, warmVisibleFloorChunks } from './render.js';
 import { controls } from './controls.js';
 import { writeSave, newCharData, migrate } from './save.js';
 import { selectDeathTaunt } from './deathtaunts.js';
@@ -390,8 +390,8 @@ async function warmLevelArt(w) {
   if (w.map.hgt) {
     const terrainStarted = profileStart();
     if (w.map.castleVariant) await prepareCastleTerrain(w.map);
-    else terrainOf(w.map);
-    if (terrainStarted) profileExternalTiming('castle.heightMapPreparation', terrainStarted, { biome: w.biome?.id, variant: w.map.castleVariant, mapTiles: w.map.w * w.map.h, columns: w.map._terr?.order?.length || 0 });
+    else await prepareHeightmapTerrain(w.map);
+    if (terrainStarted) profileExternalTiming('terrain.heightMapPreparation', terrainStarted, { biome: w.biome?.id, variant: w.map.castleVariant, mapTiles: w.map.w * w.map.h, columns: w.map._terr?.order?.length || 0, ...(w.map._heightmapTerrainPreparationDiagnostic || {}) });
   }
   warmSky(w); // the Sky Battle's clouds
   if (w.seaState && w.seaState.warm) w.seaState.warm(); // the Pirate Seas' Lampwardens (recoloured townsfolk sheets)
@@ -403,6 +403,10 @@ async function warmLevelArt(w) {
     const floorStarted = profileStart();
     const chunks = await warmCastleFloorChunks(w);
     if (floorStarted) profileExternalTiming('castle.visibleFloorChunkWarmup', floorStarted, { variant:w.map.castleVariant, chunks, ...(w._castleFloorWarmupDiagnostic || {}) });
+  } else {
+    const floorStarted = profileStart();
+    const chunks = await warmVisibleFloorChunks(w);
+    if (floorStarted) profileExternalTiming('dungeon.visibleFloorChunkWarmup', floorStarted, { biome:w.biome?.id, chunks, ...(w._floorChunkWarmupDiagnostic || {}) });
   }
   await warmEnemyArt(w);
 }

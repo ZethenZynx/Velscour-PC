@@ -147,9 +147,9 @@ export function terrainOf(map) {
   return builder.complete();
 }
 
-/** Prepare Castle terrain behind its loading veil in bounded tasks, retaining identical render caches. */
-export async function prepareCastleTerrain(map, chunkSize = 2048) {
-  if (!map?.castleVariant || !map.hgt || map._terr) return map?._terr || null;
+/** Prepare height-map terrain behind its loading veil in bounded tasks, retaining identical render caches. */
+export async function prepareHeightmapTerrain(map, chunkSize = 2048) {
+  if (!map?.hgt || map._terr) return map?._terr || null;
   const totalStarted = performance.now();
   const diag = { tileCount:map.w * map.h, chunkSize, processSlices:0, maxProcessSliceMs:0, sortMs:0, bucketSlices:0, maxBucketSliceMs:0 };
   const builder = terrainBuilder(map);
@@ -171,8 +171,15 @@ export async function prepareCastleTerrain(map, chunkSize = 2048) {
   const terrain = builder.complete();
   await prepareCastleChunkIndex(terrain, chunkSize);
   diag.totalMs = performance.now() - totalStarted;
-  map._castleTerrainPreparationDiagnostic = diag;
+  map._heightmapTerrainPreparationDiagnostic = diag;
+  if (map.castleVariant) map._castleTerrainPreparationDiagnostic = diag;
   return terrain;
+}
+
+/** Backward-compatible Castle entry point. */
+export async function prepareCastleTerrain(map, chunkSize = 2048) {
+  if (!map?.castleVariant) return map?._terr || null;
+  return prepareHeightmapTerrain(map, chunkSize);
 }
 
 /**
