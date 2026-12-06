@@ -1,6 +1,36 @@
 import { test, expect } from '@playwright/test';
 import { MANA_POOL_COLORS } from '../src/data/mana-pool-colors.js';
 
+test('restored full Phobos builds in-browser and stays out of regular pools @gameplay', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  const result = await page.evaluate(async () => {
+    const { GAME_BUILD_ID } = await import('./src/data/build-version.js');
+    const version = GAME_BUILD_ID.startsWith('pages-') ? `?v=${GAME_BUILD_ID}` : '';
+    await import(`./src/game/regions/phobos_expedition.js${version}`);
+    const [{ REGIONS }, { BIOME_BY_ID, ENDGAME_DUNGEON_IDS, biomesForDepth }, { biomeTileSet }] = await Promise.all([
+      import(`./src/game/regions.js${version}`), import(`./src/data/biomes.js${version}`), import(`./src/core/assets.js${version}`),
+    ]);
+    const region = REGIONS.phobos_expedition;
+    const biome = BIOME_BY_ID.phobos_expedition;
+    if (!region || !biome) throw new Error('Full Phobos region was not registered');
+    await region.load(biome);
+    if (!region.ready()) throw new Error('Full Phobos art did not become ready');
+    const gen = region.generate(200, biome);
+    if (!gen.map.movementCanReach(gen.start, gen.exit, 0.24)) throw new Error('City exit is unreachable');
+    if (gen.chests.some((chest) => !gen.map.movementCanReach(gen.start, [chest.x, chest.y], 0.24))) throw new Error('City chest is unreachable');
+    const campaignHasPhobos = Array.from({ length: 100 }, (_, index) => biomesForDepth(index + 1)).flat()
+      .some((id) => /phobos/i.test(id));
+    return { width: gen.map.w, height: gen.map.h, districts: Object.keys(gen.squares).length,
+      buildings: gen.buildings.length, chests: gen.chests.length, spawns: gen.spawns.length,
+      campaignHasPhobos, tileSetReady: !!biomeTileSet(biome), poolEligible: ENDGAME_DUNGEON_IDS.has(biome.id) };
+  });
+  expect(result).toMatchObject({ width: 204, height: 344, districts: 11, campaignHasPhobos: false, tileSetReady: true, poolEligible: false });
+  expect(result.buildings).toBeGreaterThan(900);
+  expect(result.chests).toBeGreaterThan(10);
+  expect(result.spawns).toBeGreaterThan(100);
+});
+
 test('Castle callback-gap benchmark captures visible multi-second freezes @performance', async ({ page }, testInfo) => {
   test.setTimeout(240_000);
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });

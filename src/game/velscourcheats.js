@@ -50,6 +50,9 @@ export function createContactPasswordRegistry({ regions = REGIONS, biomes = BIOM
   // Every region is registered from the active region system, including its selectable variants.
   for (const region of Object.values(regions || {})) {
     const biome = biomes[region.id];
+    // Future expedition environments are deliberately absent from Contact Velscour
+    // until their entry/cost progression is implemented.
+    if (biome?.phobosExpedition) continue;
     if (biome && !allBiomes.some((b) => b.id === biome.id)) add({ name: biome.name, biomeId: biome.id, category: 'environment' });
     if (!biome) continue;
     for (const variant of region.variants || []) add({ name: biome.name, biomeId: biome.id, variantName: variant.name, variantId: variant.id,

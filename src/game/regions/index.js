@@ -6,4 +6,5 @@ import './hunt.js';
 import './mountain.js';
 import './summit.js';
 import './phobos.js';
+import './phobos_expedition.js';
 import './castle_velscour.js';

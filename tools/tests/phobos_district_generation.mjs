@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { A } from '../../src/core/assets.js';
-import { BIOME_BY_ID, biomesForDepth, campaignActForBiome, drawBiome, DEPTH_BIOME_RANGES, CAMPAIGN_PHOBOS_DEPTHS } from '../../src/data/biomes.js';
-import { PHOBOS_VARIANTS, PHOBOS_ENVIRONMENTS, PHOBOS_DISTRICTS, PHOBOS_SELECTION_TOKEN, phobosToken } from '../../src/data/phobosfamily.js';
+import { BIOME_BY_ID, biomesForDepth, campaignActForBiome, DEPTH_BIOME_RANGES } from '../../src/data/biomes.js';
+import { PHOBOS_VARIANTS, PHOBOS_ENVIRONMENTS, PHOBOS_DISTRICTS, phobosToken } from '../../src/data/phobosfamily.js';
 import { generatePhobosDistrict } from '../../src/world/phobosdistrict.js';
 import '../../src/game/regions/phobos.js';
 import { REGIONS } from '../../src/game/regions.js';
@@ -30,12 +30,9 @@ assert.deepEqual(PHOBOS_ENVIRONMENTS.map((env) => PHOBOS_VARIANTS.filter((varian
 assert.equal(new Set(PHOBOS_VARIANTS.map((variant) => variant.id)).size, 38, 'all combination IDs unique');
 for (const variant of PHOBOS_VARIANTS) {
   assert.equal(BIOME_BY_ID[variant.id]?.id, variant.id, `registered ${variant.id}`);
-  for (const assignedDepth of CAMPAIGN_PHOBOS_DEPTHS[variant.phobosAct]) {
-    assert.equal(campaignActForBiome(assignedDepth, variant.id), variant.phobosAct);
-    assert.ok(biomesForDepth(assignedDepth).includes(variant.id), `${variant.id} campaign eligible at assigned depth ${assignedDepth}`);
-  }
-  assert.equal(campaignActForBiome(CAMPAIGN_PHOBOS_DEPTHS[variant.phobosAct][0] + 1, variant.id), null, `${variant.id} is restricted to assigned Phobos slots`);
-  assert.ok(!biomesForDepth(101).includes(variant.id), `${variant.id} remains campaign-only and is excluded from Infinite Endgame`);
+  assert.equal(campaignActForBiome(variant.phobosAct * 25, variant.id), null, `${variant.id} is not a campaign destination`);
+  for (let depth = 1; depth <= 100; depth++) assert.ok(!biomesForDepth(depth).includes(variant.id), `${variant.id} excluded at depth ${depth}`);
+  assert.ok(!biomesForDepth(101).includes(variant.id), `${variant.id} excluded from Infinite Endgame`);
   assert.ok(variant.name.includes(variant.phobosDistrictName) && variant.name.includes('Phobos'), `readable level label: ${variant.name}`);
 }
 for (const invalid of ['phobos_sunscorched_wharf', 'phobos_frostbound_cinder', 'phobos_sunscorched_cinder', 'phobos_frostbound_tanners', 'phobos_hellfallen_wharf']) {
@@ -67,30 +64,12 @@ for (const variant of PHOBOS_VARIANTS) {
 assert.equal(tested.size, 38);
 for (const [variant, signatures] of layoutSignatures) assert.ok(signatures.size >= 2, `${variant} layout varies by seed`);
 
-// Phobos remains fully available in the campaign, but none of its 38 combinations
-// receives a selection token in the Infinite Endgame pool.
+// District variants remain registered for save compatibility, but no longer enter
+// campaign or Infinite Endgame rotations.
 const endgame = biomesForDepth(101), tokens = [...new Set(endgame.map(phobosToken))];
-assert.equal(tokens.filter((token) => token === PHOBOS_SELECTION_TOKEN).length, 0);
+assert.ok(tokens.every((token) => !token.includes('phobos')));
 assert.equal(endgame.filter((id) => BIOME_BY_ID[id].phobos).length, 0);
-let phobosCampaignRolls = 0;
-const originalRandom = Math.random;
-try {
-  for (const act of [1, 2, 3, 4]) {
-    const low = CAMPAIGN_PHOBOS_DEPTHS[act][0];
-    Math.random = () => 0.01;
-    const chosen = drawBiome({ lastPhobosDistrict: null }, low);
-    assert.ok(BIOME_BY_ID[chosen]?.phobos && BIOME_BY_ID[chosen].phobosAct === act, `campaign Act ${act} can roll Phobos`);
-    phobosCampaignRolls++;
-  }
-  for (const variant of PHOBOS_VARIANTS) {
-    const actVariants = PHOBOS_VARIANTS.filter((candidate) => candidate.phobosAct === variant.phobosAct);
-    const index = actVariants.findIndex((candidate) => candidate.id === variant.id);
-    const assignedDepth = CAMPAIGN_PHOBOS_DEPTHS[variant.phobosAct][0];
-    Math.random = () => (index + 0.25) / actVariants.length;
-    assert.equal(drawBiome({ lastPhobosDistrict: null }, assignedDepth), variant.id, `${variant.id} can be directly selected at its scheduled campaign depth`);
-  }
-} finally { Math.random = originalRandom; }
-assert.equal(phobosCampaignRolls, 4);
+assert.ok(DEPTH_BIOME_RANGES.every((range) => !range.ids.some((id) => /phobos/i.test(id))));
 const districtBiome = BIOME_BY_ID[PHOBOS_VARIANTS[0].id];
 const world = { creatures: [], player: { dead: false, x: 50, y: 50 }, roster: ['knight'], kind: 'dungeon' };
 let wins = 0;
@@ -106,4 +85,4 @@ assert.equal(DEPTH_BIOME_RANGES[49].ids.includes('scorpion_king_pyramid'), true,
 assert.equal(DEPTH_BIOME_RANGES[74].ids.includes('snowy_summit'), true, 'Act III finale unchanged');
 assert.equal(DEPTH_BIOME_RANGES[99].ids.includes('throne'), true, 'Act IV finale unchanged');
 
-console.log(`PASS: ${tested.size} Phobos combinations; 152 seeded layouts; dimensions, route/boss reachability, district IDs, Act gates, finale preservation, and one-family selection weight verified.`);
+console.log(`PASS: ${tested.size} legacy Phobos IDs and 152 seeded compatibility layouts; all excluded from campaign and Infinite Endgame.`);

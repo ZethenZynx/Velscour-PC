@@ -17,6 +17,7 @@ import { renderContactPasswordReference } from '../contact_password_reference.mj
 
 const all = [...registry.entries, ...registry.functions, ...registry.bosses];
 assert.deepEqual(validateContactPasswordRegistry(registry), [], 'registry destinations and variants are valid');
+assert.ok(!registry.entries.some((entry) => entry.biomeId === 'phobos_expedition'), 'reserved Phobos Expedition is not available through Contact Velscour');
 assert.equal(registry.entries.length, new Map([...BIOMES, ...BETA_BIOMES, BREACH_BIOME].filter(Boolean).map((b) => [b.id, b])).size
   + Object.values(REGIONS).reduce((n, r) => n + (r.variants || []).length, 0)
   + CASTLE_VARIANTS.length + CASTLE_KEEP_LAYOUTS.length + DUNE_VARIANTS.length + CAVE_VARIANTS.length + SEA_VARIANTS.length + SKY_ALL.length + TOWER_VARIANTS.length + 101,

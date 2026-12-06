@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-06",
+    "title": "Restore original City State Phobos",
+    "summary": "The original 344×204 Phobos city generator is restored with eleven districts, buildings, street encounters, named bosses, treasure and exploration. Phobos variants are removed from campaign rotations, and the full city is reserved outside campaign and random Infinite Endgame selection. Existing campaign length, milestones and progression are preserved."
+  },
+  {
+    "date": "2026-12-06",
     "title": "Correct class-specific resource globe colors",
     "summary": "The textured resource globe now applies each class's established color across the liquid core, preventing pale source-blue pixels from showing through. Class changes refresh immediately while the original texture, highlights, depletion mask, and metallic frame remain intact."
   },

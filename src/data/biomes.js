@@ -4,7 +4,7 @@ import { BREACH_ARCHS } from './breach.js';
 // mon -> hue/sat/light shift applied to monster palettes.
 import { ACTS, FINAL_DEPTH } from './depth.js';
 import { SHEER } from './sheer.js';
-import { PHOBOS_VARIANTS, PHOBOS_SELECTION_TOKEN, phobosToken, choosePhobosVariant, phobosEligibleForAct } from './phobosfamily.js';
+import { PHOBOS_VARIANTS, phobosToken } from './phobosfamily.js';
 import { CASTLE_KEEP_LAYOUTS } from './castlekeeplayouts.js';
 export const BIOMES = [
   {
@@ -609,6 +609,17 @@ export const SCORPION_KING_PYRAMID_BIOME = {
 };
 export const BIOME_BY_ID = Object.fromEntries([...BIOMES, ...BETA_BIOMES, BREACH_BIOME, SCORPION_KING_PYRAMID_BIOME].map((b) => [b.id, b]));
 
+// Original full-sized City State Phobos is reserved for the future expedition.
+// Keep it addressable for generation and tests but outside all regular rotations.
+const phobosCityArtBase = BIOME_BY_ID[PHOBOS_VARIANTS.find((variant) => variant.phobosAct === 1)?.id];
+export const PHOBOS_EXPEDITION_BIOME = Object.freeze({
+  ...phobosCityArtBase,
+  id: 'phobos_expedition', name: 'City State Phobos', pack: 'ph_city', wallPack: 'ph_wall',
+  palette: null, dark: 0.5, light: 11.5, regionId: 'phobos_expedition', phobos: false,
+  phobosExpedition: true, overworld: false,
+});
+BIOME_BY_ID[PHOBOS_EXPEDITION_BIOME.id] = PHOBOS_EXPEDITION_BIOME;
+
 // Each authored Castle Velscour floor is an independent Infinite Endgame destination.
 // Keep the original base biome for campaign/debug travel, but do not weight that generic
 // entry in the Endgame pool. The selected floor is metadata; it never changes run depth.
@@ -638,7 +649,7 @@ for (const biome of CASTLE_KEEP_ENDGAME_BIOMES) BIOME_BY_ID[biome.id] = biome;
 /** Registered overworld biomes; campaign eligibility is limited by DEPTH_BIOME_RANGES below. */
 export const OVERWORLD_BIOME_IDS = BIOMES.filter((b) => b.overworld).map((b) => b.id);
 
-/** The fixed environment order for each 25-depth campaign act. Each cycle restarts at its act boundary. */
+/** Environment families for each Act; successive full cycles rotate to keep replacements varied. */
 export const CAMPAIGN_ENVIRONMENT_ROTATIONS = {
   // The non-finale depths cycle through these environments; finale depths are fixed below.
   // The added families are shared across Acts, with variant pools filtered by the authoritative assignments.
@@ -648,18 +659,14 @@ export const CAMPAIGN_ENVIRONMENT_ROTATIONS = {
   4: ['pirate_seas', 'skyship', 'ghost_train', 'deep_mines'],
 };
 
-/** Fixed Phobos campaign slots. Each Act gets recurring visits inside its approved range. */
+/** Empty compatibility export: Phobos no longer occupies campaign depths. */
 export const CAMPAIGN_PHOBOS_DEPTHS = Object.freeze({
-  1: Object.freeze([12, 17, 22]),
-  2: Object.freeze([37, 42, 47]),
-  3: Object.freeze([62, 67, 72]),
-  4: Object.freeze([87, 92, 97]),
+  1: Object.freeze([]), 2: Object.freeze([]), 3: Object.freeze([]), 4: Object.freeze([]),
 });
 
 export function isCampaignPhobosDepth(depth) {
-  depth = Math.floor(Number(depth) || 0);
-  const act = ACTS.find((entry) => depth >= entry.start && depth <= entry.end)?.act;
-  return !!act && CAMPAIGN_PHOBOS_DEPTHS[act]?.includes(depth);
+  void depth;
+  return false;
 }
 
 /** Campaign-only Act assignments for variants in the three multi-Act level families.
@@ -718,26 +725,22 @@ export function campaignBiomeForDepth(depth) {
   if (finale) return finale;
   const act = ACTS.find((entry) => depth >= entry.start && depth <= entry.end);
   if (!act) return 'throne';
-  if (CAMPAIGN_PHOBOS_DEPTHS[act.act]?.includes(depth)) return phobosEligibleForAct(act.act)[0]?.id || 'throne';
   const rotation = CAMPAIGN_ENVIRONMENT_ROTATIONS[act.act];
   if (!rotation?.length) return 'throne';
-  // Act I's three fixed Phobos visits replace ordinary rotation slots. Advance
-  // the five-environment cycle only on ordinary campaign depths so the removal
-  // of Castle Keep does not leave one environment underrepresented.
-  const skippedActOneSlots = act.act === 1
-    ? CAMPAIGN_PHOBOS_DEPTHS[1].filter((scheduledDepth) => scheduledDepth < depth).length
-    : 0;
-  return rotation[(depth - act.start - skippedActOneSlots) % rotation.length];
+  const position = depth - act.start;
+  // The replaced Phobos slots fell exactly five depths apart in Acts I–II.
+  // Rotate those cycles so they receive different environments; later Acts'
+  // existing rotation lengths already distribute the replacements naturally.
+  const cycleShift = act.act <= 2 ? Math.floor(position / rotation.length) : 0;
+  return rotation[(position % rotation.length + cycleShift) % rotation.length];
 }
 
 /** Point ranges preserve the existing range API while making the campaign schedule deterministic per depth. */
 export const DEPTH_BIOME_RANGES = Array.from({ length: FINAL_DEPTH }, (_, i) => {
   const depth = i + 1;
   const act = ACTS.find((entry) => depth >= entry.start && depth <= entry.end)?.act;
-  const ids = isCampaignPhobosDepth(depth)
-    ? phobosEligibleForAct(act).map((b) => b.id)
-    : [campaignBiomeForDepth(depth)];
-  return { start: depth, end: depth, act, family: isCampaignPhobosDepth(depth) ? PHOBOS_SELECTION_TOKEN : ids[0], ids };
+  const ids = [campaignBiomeForDepth(depth)];
+  return { start: depth, end: depth, act, family: ids[0], ids };
 });
 
 const CAMPAIGN_ENVIRONMENTS = new Set(DEPTH_BIOME_RANGES.flatMap((range) => range.ids));
@@ -770,14 +773,14 @@ const LEGACY_ENDGAME_IDS = [...new Set([...BIOMES, ...BETA_BIOMES]
 export const ENDGAME_EXCLUDED_BIOME_IDS = Object.freeze(new Set([
   ...[...BIOMES, ...BETA_BIOMES, SCORPION_KING_PYRAMID_BIOME].map((b) => b.id)
     .filter((id) => !ENDGAME_DUNGEON_IDS.has(id)),
-  'throne', 'town', 'act2_town', 'act3_town', 'eternal_breach',
+  'throne', 'town', 'act2_town', 'act3_town', 'eternal_breach', 'phobos_expedition',
 ]));
 export const DEPTH_DUNGEON_RANGES = [{
   start: FINAL_DEPTH + 1,
   end: Number.MAX_SAFE_INTEGER,
   ids: [...ENDGAME_DUNGEON_IDS],
 }];
-export const ENDGAME_POOL_VERSION = 9;
+export const ENDGAME_POOL_VERSION = 10;
 
 /** Campaign depths use exactly one scheduled environment; endgame depths share the open dungeon pool. */
 export function biomesForDepth(depth) {
@@ -818,17 +821,7 @@ export function syncSavedEndgamePool(c, all) {
  * A shuffled pool for this depth's configured ranges. Campaign bands are fixed; Endgame cycles only approved dungeons.
  */
 export function drawBiome(c, depth) {
-  if (depth <= FINAL_DEPTH) {
-    if (isCampaignPhobosDepth(depth)) {
-      const act = ACTS.find((entry) => depth >= entry.start && depth <= entry.end)?.act;
-      const options = DEPTH_BIOME_RANGES[depth - 1].ids.map((id) => BIOME_BY_ID[id]).filter(Boolean);
-      const selected = choosePhobosVariant(options, { act, lastId: c?.lastPhobosDistrict });
-      if (selected && c) c.lastPhobosDistrict = selected.id;
-      return selected?.id || campaignBiomeForDepth(depth);
-    }
-    const schedule = campaignBiomeForDepth(depth);
-    return schedule;
-  }
+  if (depth <= FINAL_DEPTH) return campaignBiomeForDepth(depth);
   const all = biomesForDepth(depth);
   if (!all.length) throw new Error(`No eligible dungeon environments are registered for depth ${depth}.`);
   syncSavedEndgamePool(c, all);
@@ -838,15 +831,7 @@ export function drawBiome(c, depth) {
   const pool = bag.filter((id) => id !== phobosToken(c.lastBiome));
   const token = pool.length ? pool[Math.floor(Math.random() * pool.length)] : bag[0] || tokens[0];
   c.biomeBag = bag.filter((x) => x !== token);
-  return token === PHOBOS_SELECTION_TOKEN ? selectPhobosForCharacter(c, all) : token;
-}
-
-function selectPhobosForCharacter(c, all, act = null) {
-  const pool = all.map((id) => BIOME_BY_ID[id]).filter((b) => b?.phobos && (act == null || b.phobosAct === act));
-  const selected = choosePhobosVariant(pool, { lastId: c?.lastPhobosDistrict });
-  if (!selected) throw new Error(`The Phobos family has no eligible district at depth ${c?.depth ?? 'unknown'}.`);
-  if (c) c.lastPhobosDistrict = selected.id;
-  return selected.id;
+  return token;
 }
 
 /**
@@ -866,7 +851,7 @@ export function biomeChoices(c, depth, n = 3) {
   for (const id of mix(tokens)) if (out.length < n && id !== phobosToken(c.lastBiome) && !out.includes(id)) out.push(id);
   if (!out.length && tokens.length) out.push(tokens[0]);
   if (!out.length) throw new Error(`No eligible dungeon families remain for depth ${depth}.`);
-  return out.map((token) => token === PHOBOS_SELECTION_TOKEN ? selectPhobosForCharacter(c, all) : token);
+  return out;
 }
 /** The portal taken: spend its family token from the saved destination bag. */
 export function takeBiome(c, id, depth) {
