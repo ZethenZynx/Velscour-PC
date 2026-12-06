@@ -3,6 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const NODE_TESTS = {
+  actionbar: [
+    'tools/tests/actionbar_keybind_display.test.mjs',
+    'tools/tests/ui_layout_editor_regression.mjs',
+    'tools/tests/ui_layout_grouping.mjs',
+    'tools/tests/recent_changes.mjs',
+  ],
   combat: [
     'tools/tests/combat_environment_retaliation.mjs',
     'tools/tests/dungeon_event_hazards.mjs',
@@ -58,7 +64,7 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
   };
 
   for (const group of e2eGroups) if (NODE_TESTS[group]) addGroup(group);
-  const explicitFocusedScope = message.match(/(?:^|\n)Test-Scope:\s*(ui|gameplay|combat|inventory|equipment|legacy|performance)\b/i)?.[1]?.toLowerCase();
+  const explicitFocusedScope = message.match(/(?:^|\n)Test-Scope:\s*(actionbar|ui|gameplay|combat|inventory|equipment|legacy|performance)\b/i)?.[1]?.toLowerCase();
   if (explicitFocusedScope) addGroup(explicitFocusedScope);
 
   const changedE2eSpecs = paths.filter((path) => path.startsWith('e2e/') && /\.spec\.[cm]?js$/i.test(path));
@@ -78,20 +84,23 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
   const actionBarFocusedFiles = new Set([
     'css/style.css',
     'e2e/game.spec.mjs',
+    'index.html',
     'src/core/input.js',
     'src/data/recent-changes.js',
     'src/state.js',
+    'src/ui/actionbar-theme.mjs',
     'src/ui/hud.js',
     'src/ui/mana-pool-texture.mjs',
     'src/ui/screens.js',
     'tools/assetmanager/build.mjs',
     'tools/process_assets.py',
     'tools/tests/actionbar_keybind_display.test.mjs',
-    'tools/tests/regression_policy.test.mjs',
-    'tools/tests/select-browser-regressions.mjs',
+    'tools/tests/ui_layout_editor_regression.mjs',
+    'tools/tests/ui_layout_grouping.mjs',
   ]);
+  const coveredSelectorPolicyEdit = paths.includes('tools/tests/select-browser-regressions.mjs') && paths.includes('tools/tests/regression_policy.test.mjs');
   const actionBarOnlyChange = paths.length > 0 && paths.every((path) =>
-    actionBarFocusedFiles.has(path) || path.startsWith('assets/ui/hud')
+    actionBarFocusedFiles.has(path) || path.startsWith('assets/ui/hud') || (coveredSelectorPolicyEdit && ['tools/tests/select-browser-regressions.mjs','tools/tests/regression_policy.test.mjs'].includes(path))
   );
   const sharedStateChanged = paths.includes('src/state.js') && !actionBarOnlyChange;
   const full = !!forceFull || !!missingBase || isFullTestRequest(message) || testInfrastructureChanged || sharedRuntimeChanged || sharedStateChanged || (changedE2eSpecs.length > 0 && e2eGroups.length === 0);
@@ -106,7 +115,14 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
     return { level: 'full', full: true, browserGrep: '', browserGrepInvert: '', nodeTests: sortPaths(nodeTests), runtimeGraph, equipmentArtwork, changedFiles: paths };
   }
 
+  if (actionBarOnlyChange) addGroup('actionbar');
+
   for (const path of paths) {
+    if (actionBarOnlyChange) {
+      const standaloneTest = path.match(/^(tools\/tests\/[^/]+\.mjs)$/)?.[1];
+      if (standaloneTest) nodeTests.add(standaloneTest);
+      continue;
+    }
     const basename = path.split('/').at(-1) || path;
     if (/^(?:docs\/|wiki\/)/.test(path) || /\.(?:md|txt)$/i.test(path)) continue;
     // Node regression files run themselves; their filenames (for example,
@@ -146,7 +162,7 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
   if (/Test-Scope:\s*performance\b/i.test(message)) addGroup('performance');
 
   const browserGrep = [...groups].map((name) => `@${name}`).join('|');
-  const level = groups.has('performance') ? 'performance' : groups.has('ui') || groups.has('inventory') ? 'ui' : groups.size ? 'gameplay' : 'minor';
+  const level = groups.has('performance') ? 'performance' : groups.has('actionbar') || groups.has('ui') || groups.has('inventory') ? 'ui' : groups.size ? 'gameplay' : 'minor';
   const browserGrepInvert = browserGrep && !groups.has('performance') ? '@performance' : '';
   return { level, full: false, browserGrep, browserGrepInvert, nodeTests: sortPaths(nodeTests), runtimeGraph, equipmentArtwork, changedFiles: paths };
 }

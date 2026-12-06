@@ -54,6 +54,18 @@ test('action bar asset, keybinding, and HUD layout work stays on focused UI regr
   assert.ok(actionBar.nodeTests.includes('tools/tests/regression_policy.test.mjs'));
 });
 
+test('action-bar-only releases run only action bar browser and Node regressions', () => {
+  const plan=selectRegressionPlan({
+    changedFiles:['css/style.css','e2e/game.spec.mjs','index.html','src/data/recent-changes.js','src/ui/actionbar-theme.mjs','src/ui/hud.js','tools/tests/actionbar_keybind_display.test.mjs','tools/tests/regression_policy.test.mjs','tools/tests/select-browser-regressions.mjs','tools/tests/ui_layout_editor_regression.mjs','tools/tests/ui_layout_grouping.mjs'],
+    e2eGroups:['actionbar'],
+    commitMessage:'Correct action bar display\n\nTest-Scope: actionbar',
+  });
+  assert.equal(plan.full,false);
+  assert.equal(plan.browserGrep,'@actionbar');
+  assert.equal(plan.browserGrepInvert,'@performance');
+  for(const file of ['tools/tests/actionbar_keybind_display.test.mjs','tools/tests/ui_layout_editor_regression.mjs','tools/tests/ui_layout_grouping.mjs','tools/tests/recent_changes.mjs','tools/tests/regression_policy.test.mjs']) assert.ok(plan.nodeTests.includes(file),`${file} remains covered`);
+});
+
 test('critical shared runtime and explicit scope requests run the complete suite', () => {
   assert.equal(selectRegressionPlan({ changedFiles: ['src/game/game.js'] }).full, true);
   assert.equal(selectRegressionPlan({ changedFiles: ['src/ui/inventory.js'], commitMessage: 'Fix UI\n\nTest-Scope: full' }).full, true);
@@ -93,7 +105,14 @@ test('Pages workflow and covered scope-policy edits use focused checks instead o
     changedFiles: ['tools/tests/select-browser-regressions.mjs', 'tools/tests/regression_policy.test.mjs'],
   });
   assert.equal(selector.full, false);
-  assert.deepEqual(selector.nodeTests, ['tools/tests/regression_policy.test.mjs', 'tools/tests/select-browser-regressions.mjs']);
+  assert.deepEqual(selector.nodeTests, [
+    'tools/tests/actionbar_keybind_display.test.mjs',
+    'tools/tests/recent_changes.mjs',
+    'tools/tests/regression_policy.test.mjs',
+    'tools/tests/select-browser-regressions.mjs',
+    'tools/tests/ui_layout_editor_regression.mjs',
+    'tools/tests/ui_layout_grouping.mjs',
+  ]);
 
   assert.equal(selectRegressionPlan({ changedFiles: ['tools/tests/select-browser-regressions.mjs'] }).full, true,
     'selector edits without matching policy tests remain conservative');
