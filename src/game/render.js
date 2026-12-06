@@ -1289,13 +1289,13 @@ export async function warmVisibleFloorChunks(world) {
     } else {
       const { tx0, tx1, ty0, ty1 } = floorTileBounds(map, wx, wy, wx + CW, wy + CW);
       for (let ty = ty0; ty <= ty1; ty++) {
-        for (let tx = tx0; tx <= tx1; tx += 4) {
-          drawFloorTiles(ctx, world, wx, wy, wx + CW, wy + CW, true, [ty, ty], [tx, Math.min(tx1, tx + 3)]);
+        for (let tx = tx0; tx <= tx1; tx += 2) {
+          drawFloorTiles(ctx, world, wx, wy, wx + CW, wy + CW, true, [ty, ty], [tx, Math.min(tx1, tx + 1)]);
           diag.rows++;
           const sliceMs = performance.now() - sliceStarted;
-          if (sliceMs >= 8 || (ty === ty1 && tx + 4 > tx1)) {
+          if (sliceMs >= 8 || (ty === ty1 && tx + 2 > tx1)) {
             diag.maxSliceMs = Math.max(diag.maxSliceMs, sliceMs);
-            if (ty < ty1 || tx + 4 <= tx1) await new Promise((resolve) => setTimeout(resolve, 0));
+            if (ty < ty1 || tx + 2 <= tx1) await new Promise((resolve) => setTimeout(resolve, 0));
             if (!G.loading || G.world !== world) { canvas.width = canvas.height = 0; return diag.chunks; }
             sliceStarted = performance.now();
           }
