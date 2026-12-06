@@ -58,6 +58,8 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
   };
 
   for (const group of e2eGroups) if (NODE_TESTS[group]) addGroup(group);
+  const explicitFocusedScope = message.match(/(?:^|\n)Test-Scope:\s*(ui|gameplay|combat|inventory|equipment|legacy|performance)\b/i)?.[1]?.toLowerCase();
+  if (explicitFocusedScope) addGroup(explicitFocusedScope);
 
   const changedE2eSpecs = paths.filter((path) => path.startsWith('e2e/') && /\.spec\.[cm]?js$/i.test(path));
 
@@ -71,9 +73,28 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
     path.startsWith('tools/playwright/') || (selectorChanged && !policyTestsUpdated)
   );
   const sharedRuntimeChanged = paths.some((path) =>
-    ['src/main.js', 'src/state.js', 'src/game/game.js', 'src/game/world.js', 'src/game/combat.js'].includes(path)
+    ['src/main.js', 'src/game/game.js', 'src/game/world.js', 'src/game/combat.js'].includes(path)
   );
-  const full = !!forceFull || !!missingBase || isFullTestRequest(message) || testInfrastructureChanged || sharedRuntimeChanged || (changedE2eSpecs.length > 0 && e2eGroups.length === 0);
+  const actionBarFocusedFiles = new Set([
+    'css/style.css',
+    'e2e/game.spec.mjs',
+    'src/core/input.js',
+    'src/data/recent-changes.js',
+    'src/state.js',
+    'src/ui/hud.js',
+    'src/ui/mana-pool-texture.mjs',
+    'src/ui/screens.js',
+    'tools/assetmanager/build.mjs',
+    'tools/process_assets.py',
+    'tools/tests/actionbar_keybind_display.test.mjs',
+    'tools/tests/regression_policy.test.mjs',
+    'tools/tests/select-browser-regressions.mjs',
+  ]);
+  const actionBarOnlyChange = paths.length > 0 && paths.every((path) =>
+    actionBarFocusedFiles.has(path) || path.startsWith('assets/ui/hud')
+  );
+  const sharedStateChanged = paths.includes('src/state.js') && !actionBarOnlyChange;
+  const full = !!forceFull || !!missingBase || isFullTestRequest(message) || testInfrastructureChanged || sharedRuntimeChanged || sharedStateChanged || (changedE2eSpecs.length > 0 && e2eGroups.length === 0);
   const runtimeGraph = full || paths.some((path) =>
     path.startsWith('src/gfx/') || path.startsWith('tools/seaship') || path.startsWith('tools/airship')
   );

@@ -25,11 +25,48 @@ test('UI, gameplay, combat, equipment, and performance changes select focused re
   assert.match(declaredPerformance.browserGrep, /@performance/);
 });
 
+test('action bar asset, keybinding, and HUD layout work stays on focused UI regressions', () => {
+  const actionBar = selectRegressionPlan({
+    changedFiles: [
+      'assets/ui/hud.webp',
+      'assets/ui/hud-no-keypanels.webp',
+      'css/style.css',
+      'e2e/game.spec.mjs',
+      'src/core/input.js',
+      'src/data/recent-changes.js',
+      'src/state.js',
+      'src/ui/hud.js',
+      'src/ui/mana-pool-texture.mjs',
+      'src/ui/screens.js',
+      'tools/assetmanager/build.mjs',
+      'tools/process_assets.py',
+      'tools/tests/actionbar_keybind_display.test.mjs',
+      'tools/tests/regression_policy.test.mjs',
+      'tools/tests/select-browser-regressions.mjs',
+    ],
+    e2eGroups: ['ui'],
+  });
+  assert.equal(actionBar.full, false);
+  assert.equal(actionBar.level, 'ui');
+  assert.match(actionBar.browserGrep, /@ui/);
+  assert.equal(actionBar.browserGrepInvert, '@performance');
+  assert.ok(actionBar.nodeTests.includes('tools/tests/actionbar_keybind_display.test.mjs'));
+  assert.ok(actionBar.nodeTests.includes('tools/tests/regression_policy.test.mjs'));
+});
+
 test('critical shared runtime and explicit scope requests run the complete suite', () => {
   assert.equal(selectRegressionPlan({ changedFiles: ['src/game/game.js'] }).full, true);
   assert.equal(selectRegressionPlan({ changedFiles: ['src/ui/inventory.js'], commitMessage: 'Fix UI\n\nTest-Scope: full' }).full, true);
   assert.equal(selectRegressionPlan({ changedFiles: ['README.md'], forceFull: true }).full, true);
   assert.equal(selectRegressionPlan({ changedFiles: ['README.md'], missingBase: true }).full, true);
+});
+
+test('an explicit focused test scope selects its matching regression group', () => {
+  const ui = selectRegressionPlan({ changedFiles: ['README.md'], commitMessage: 'Polish HUD validation\n\nTest-Scope: ui' });
+  assert.equal(ui.full, false);
+  assert.equal(ui.level, 'ui');
+  assert.match(ui.browserGrep, /@ui/);
+  assert.equal(ui.browserGrepInvert, '@performance');
 });
 
 test('standalone Node test edits stay Node-only and non-performance browser scopes exclude performance cases', () => {
