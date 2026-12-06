@@ -393,6 +393,7 @@ async function warmLevelArt(w) {
     else await prepareHeightmapTerrain(w.map);
     if (terrainStarted) profileExternalTiming('terrain.heightMapPreparation', terrainStarted, { biome: w.biome?.id, variant: w.map.castleVariant, mapTiles: w.map.w * w.map.h, columns: w.map._terr?.order?.length || 0, ...(w.map._heightmapTerrainPreparationDiagnostic || {}) });
     const rockStarted = profileStart(), rockTexture = await prepareRockTextures(w.map.voidFace || '');
+    w._cliffTexturePreparationDiagnostic = rockTexture;
     if (rockStarted) profileExternalTiming('terrain.cliffTexturePreparation', rockStarted, { biome:w.biome?.id, ...(rockTexture || {}) });
   }
   warmSky(w); // the Sky Battle's clouds
