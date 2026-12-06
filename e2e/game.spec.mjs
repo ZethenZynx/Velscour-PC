@@ -136,6 +136,11 @@ test('Castle callback-gap benchmark captures visible multi-second freezes @perfo
     // Use the same module instance as main.js so its live frame loop advances
     // this diagnostic record after the synthetic long callback.
     const { recordCastleFrameEnd, recordCastleFrameStart } = await import('./src/core/perfdiagnostics.js');
+    const { G } = window.VELSCOUR;
+    const previousStage = G._castleEntryStage;
+    // Keep the synthetic probe inside the instrumented Castle lifecycle even
+    // if the last transition left the hero in a non-Castle environment.
+    G._castleEntryStage = 'automated-regression-probe';
     // Seed the diagnostic ring explicitly: the smoke test may enter Castle
     // before the regular game loop has produced a complete frame history.
     for (let index=0;index<4;index++) {
@@ -148,6 +153,7 @@ test('Castle callback-gap benchmark captures visible multi-second freezes @perfo
     recordCastleFrameEnd(token, 'automated-regression-probe');
     await new Promise((resolve) => { let n=0; const tick=()=>++n<30?requestAnimationFrame(tick):resolve(); requestAnimationFrame(tick); });
     const events = JSON.parse(localStorage.getItem('velscour.castle-frame-stalls.v1') || '[]');
+    G._castleEntryStage = previousStage;
     return events.slice().reverse().find((event) => event.stage === 'automated-regression-probe');
   });
   expect(persisted).toMatchObject({ stage: 'automated-regression-probe', pageVisibility: 'visible' });
