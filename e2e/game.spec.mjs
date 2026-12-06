@@ -1220,6 +1220,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
       load('./src/state.js'), load('./src/ui/hud.js'), load('./src/game/potionpurchase.js'), load('./src/core/assets.js'), load('./src/core/input.js'),
     ]);
     const c = G.char;
+    const resourceTintImage = document.querySelector('#hud').classList.contains('compact-mobile') ? HUD.portraitOrbFrames?.[1] : document.querySelector('#mana-orb-fill');
     ensurePotionStocks(c);
     for (const kind of ['hp', 'mp', 'rejuv', 'fury']) {
       c.potionStocks[kind] = {};
@@ -1249,7 +1250,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
       emptySlots: ['mp','rejuv','fury'].map((kind) => { const slot=document.querySelector(`.potion-slot[data-potion="${kind}"]`); return { kind, icon:getComputedStyle(slot.querySelector('img.icon')).display, count:slot.querySelector('.count').textContent, countHidden:slot.querySelector('.count').hidden }; }),
       resourceFill: document.querySelector('#mana-orb-fill').src,
       resourceBase: document.querySelector('#mana-orb-fill').dataset.manaBaseSrc,
-      resourceTintClass: document.querySelector('#mana-orb-fill').dataset.manaTintClass,
+      resourceTintClass: resourceTintImage?.dataset.manaTintClass,
       lifeTexture: document.querySelector('#life-orb-fill').src,
       resourceCoverFull: document.querySelector('#mana-cover .orb-empty').style.height,
       frameAssetsLoaded: ['#life-orb-frame','#mana-orb-frame','#life-orb-fill','#mana-orb-fill'].every((selector) => {const image=document.querySelector(selector); return image.complete && image.naturalWidth > 0;}),
@@ -1326,7 +1327,8 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
     const imageLoaded = document.querySelector('#hud-img').complete && document.querySelector('#hud-img').naturalWidth === 2000;
     const compactMode = document.querySelector('#hud').getBoundingClientRect().height;
     const compactFill = document.querySelector('#mana-orb-fill').src;
-    const resourceTintClass = document.querySelector('#mana-orb-fill').dataset.manaTintClass;
+    const resourceTintImage = document.querySelector('#hud').classList.contains('compact-mobile') ? HUD.portraitOrbFrames?.[1] : document.querySelector('#mana-orb-fill');
+    const resourceTintClass = resourceTintImage?.dataset.manaTintClass;
     const resourceBase = document.querySelector('#mana-orb-fill').dataset.manaBaseSrc;
     const frameLoaded = ['#life-orb-frame','#mana-orb-frame','#life-orb-fill','#mana-orb-fill'].every((selector) => {const image=document.querySelector(selector); return image.complete && image.naturalWidth > 0;});
     const trayAbsent = !document.querySelector('#actionbar-metal-texture,#actionbar-rail-left,#actionbar-center-flourish');
