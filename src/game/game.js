@@ -229,12 +229,14 @@ function resolveDungeonLayoutSeed(character, depth, biome) {
 async function prepareCastleLayoutForEntry(character, depth, biome) {
   if (biome.id !== 'castle') return { layout: null, seed: null };
   const seed = resolveDungeonLayoutSeed(character, depth, biome), variant = G.castleNext;
+  G._castleLayoutGenerationDiagnostic = { variant, depth, source:'worker', fallback:false };
   const started = profileStart();
   try {
     const prepared = await prepareCastleLayout(depth, variant, seed);
     if (started) profileExternalTiming('castle.layoutWorkerGeneration', started, { biome: biome.id, depth, variant, async: true });
     return { layout: prepared.gen, seed };
   } catch (error) {
+    G._castleLayoutGenerationDiagnostic = { variant, depth, source:'main-thread-fallback', fallback:true };
     if (started) profileExternalTiming('castle.layoutWorkerFallback', started, { biome: biome.id, depth, variant, async: true });
     recordDeveloperDiagnosticEvent('castle-layout-worker-fallback', { biome: biome.id, depth, variant, message: String(error?.message || error).slice(0, 400) }, 'info');
     return { layout: null, seed };
