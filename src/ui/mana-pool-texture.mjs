@@ -9,6 +9,14 @@ export const MANA_ART_GEOMETRY = Object.freeze({
   'assets/ui/hud-orb-mana.webp': Object.freeze({ cx: 115, cy: 144, radius: 91 }),
 });
 
+export function manaArtGeometry(src) {
+  const path = String(src || '').split(/[?#]/, 1)[0];
+  const direct = MANA_ART_GEOMETRY[path];
+  if (direct) return direct;
+  // Pages stamping versions literal asset paths, including keys in this table.
+  return Object.entries(MANA_ART_GEOMETRY).find(([key]) => key.split(/[?#]/, 1)[0] === path)?.[1];
+}
+
 const SOURCE_SATURATION = 0.7273; // Royal Blue #4169E1
 const CACHE_LIMIT = 6;
 const sourceImages = new Map();
@@ -43,7 +51,7 @@ function toRgb(hue, saturation, light) {
   return rgb.map((value) => Math.round(Math.max(0, Math.min(1, value + offset)) * 255));
 }
 
-/** Transform every chromatic liquid pixel in place, preserving lightness and alpha. */
+/** Apply the class hue throughout the liquid core while preserving texture, lightness and alpha. */
 export function recolorManaPixels(data, width, height, color, { cx, cy, radius }) {
   const target = hsl(color), x0 = Math.max(0, Math.floor(cx - radius)), x1 = Math.min(width - 1, Math.ceil(cx + radius));
   const y0 = Math.max(0, Math.floor(cy - radius)), y1 = Math.min(height - 1, Math.ceil(cy + radius));
@@ -53,13 +61,15 @@ export function recolorManaPixels(data, width, height, color, { cx, cy, radius }
     if (!alpha) continue;
     const r = data[index] / 255, g = data[index + 1] / 255, b = data[index + 2] / 255;
     const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-    if (d < 0.015) continue; // preserve the white glints and neutral reflections
-    const light = (max + min) / 2, sourceSaturation = d / (1 - Math.abs(2 * light - 1));
+    const light = (max + min) / 2, saturationRange = 1 - Math.abs(2 * light - 1);
+    const sourceSaturation = saturationRange > 0 ? d / saturationRange : 0;
     // Source artwork can contain blue plus another tint in the same glass area.
     // Recolor by the circular liquid mask, not by its starting hue, so old blue
     // pixels cannot bleed through class-specific colors.
-    if (sourceSaturation < 0.025) continue;
-    const saturation = target.saturation * Math.max(0.7, Math.min(1.15, sourceSaturation / SOURCE_SATURATION));
+    // Keep only nearly-white neutral glints. Recolor pale blue/gray pixels too,
+    // otherwise the source liquid can visibly bleed through yellow and other hues.
+    if (light > 0.97 && d < 0.006) continue;
+    const saturation = target.saturation * Math.max(0.28, Math.min(1.15, sourceSaturation / SOURCE_SATURATION));
     const [nr, ng, nb] = toRgb(target.hue, Math.min(1, saturation), light);
     data[index] = nr; data[index + 1] = ng; data[index + 2] = nb; data[index + 3] = alpha;
   }
@@ -107,7 +117,7 @@ export async function applyManaTexture(imageElement, src, classId) {
     imageElement.dataset.manaTintClass = classId;
     return true;
   }
-  const geometry = MANA_ART_GEOMETRY[String(src).split(/[?#]/, 1)[0]];
+  const geometry = manaArtGeometry(src);
   if (!geometry) return false;
   try {
     const original = await loadSource(src);

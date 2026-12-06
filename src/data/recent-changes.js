@@ -2,6 +2,11 @@
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
   {
+    "date": "2026-12-06",
+    "title": "Correct class-specific resource globe colors",
+    "summary": "The textured resource globe now applies each class's established color across the liquid core, preventing pale source-blue pixels from showing through. Class changes refresh immediately while the original texture, highlights, depletion mask, and metallic frame remain intact."
+  },
+  {
     "date": "2026-12-05",
     "title": "Correct action bar globe and overlay rendering",
     "summary": "Health and resource values are centered within their globes, which now render above the central rail. New gritty liquid texture preserves each class's resource color, depletion stays inside the liquid, and compact keybinds, potion counts, cooldowns, and F/G/H indicators have dedicated unclipped positions."

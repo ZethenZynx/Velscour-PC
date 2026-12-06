@@ -22,4 +22,9 @@ export const MANA_POOL_COLORS = Object.freeze({
   ninja: '#49275E',
 });
 
-export const manaPoolColor = (classId) => MANA_POOL_COLORS[classId] || MANA_POOL_COLORS.wizard;
+const CLASS_ID_ALIASES = Object.freeze({ astronomer: 'arcane_sorcerer' });
+
+export const manaPoolColor = (classId) => {
+  const normalized = String(classId || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return MANA_POOL_COLORS[CLASS_ID_ALIASES[normalized] || normalized] || MANA_POOL_COLORS.wizard;
+};

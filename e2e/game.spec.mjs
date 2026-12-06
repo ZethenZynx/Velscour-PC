@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { MANA_POOL_COLORS } from '../src/data/mana-pool-colors.js';
 
 test('Castle callback-gap benchmark captures visible multi-second freezes @performance', async ({ page }, testInfo) => {
   test.setTimeout(240_000);
@@ -1547,6 +1548,62 @@ test('globe depletion masks stay inside both liquid circles at every fill level 
   await sample(25);
   const screenshot = await page.screenshot({ path: 'test-results/globe-depletion-mask-25-percent.png' });
   await testInfo.attach('globe-depletion-mask-25-percent.png', { body: screenshot, contentType: 'image/png' });
+  expect(errors).toEqual([]);
+});
+
+test('class resource globe keeps its assigned hue in both action bar modes @actionbar', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'warning' || message.type() === 'error') errors.push(message.text()); });
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 45_000 });
+  await createIsolatedHero(page, `PWCLR${Date.now().toString().slice(-6)}`);
+
+  const results = await page.evaluate(async (palettes) => {
+    const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(buildId.startsWith('pages-') ? `${path}?v=${buildId}` : path);
+    const [{ G }, { HUD }, { hsl }] = await Promise.all([load('./src/state.js'), load('./src/ui/hud.js'), load('./src/ui/mana-pool-texture.mjs')]);
+    const rows = [];
+    for (const showPanels of [true, false]) {
+      G.settings.showActionBarKeybindPanels = showPanels;
+      HUD.applyActionBarKeybindMode();
+      for (const [classId, color] of Object.entries(palettes)) {
+        G.player.classId = classId;
+        const applied = await HUD.refreshManaPoolTexture(classId);
+        const image = document.querySelector('#mana-orb-fill');
+        const deadline = performance.now() + 15_000;
+        while (image.dataset.manaTintClass !== classId && performance.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+        if (image.dataset.manaTintClass !== classId) throw new Error(`Resource globe did not switch to ${classId} (applied=${applied}, src=${image.src}, build=${buildId}, touch=${G.touch}, compact=${document.querySelector('#hud').classList.contains('compact-mobile')}, frames=${HUD.portraitOrbFrames?.length || 0}, hasFill=${!!image})`);
+        if (!(image.complete && image.naturalWidth)) await new Promise((resolve, reject) => { image.addEventListener('load', resolve, { once: true }); image.addEventListener('error', reject, { once: true }); });
+        await image.decode?.().catch(() => {});
+        const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d', { willReadFrequently: true }); context.drawImage(image, 0, 0);
+        const rgba = context.getImageData(115, 144, 1, 1).data;
+        const actual = hsl(`#${[...rgba].slice(0, 3).map((value) => value.toString(16).padStart(2, '0')).join('')}`);
+        const target = hsl(color);
+        const hueError = Math.abs(((actual.hue - target.hue + 540) % 360) - 180);
+        for (const manaPercent of [100, 50, 0]) {
+          G.player.mana = G.player.maxMana * manaPercent / 100;
+          HUD.update(0);
+          rows.push({ showPanels, classId, manaPercent, hueError, tintClass: image.dataset.manaTintClass,
+            depletion: document.querySelector('#mana-cover .orb-empty').style.height,
+            frameOpacity: getComputedStyle(document.querySelector('#mana-orb-frame')).opacity });
+        }
+      }
+    }
+    return rows;
+  }, MANA_POOL_COLORS);
+
+  expect(results).toHaveLength(19 * 2 * 3);
+  for (const result of results) {
+    expect(result.tintClass).toBe(result.classId);
+    expect(result.depletion).toBe(`${100 - result.manaPercent}%`);
+    expect(result.frameOpacity).toBe('1');
+    if (result.classId === 'paladin' || result.classId === 'arcane_sorcerer') expect(result.hueError).toBeLessThan(5);
+    else expect(result.hueError).toBeLessThan(12);
+  }
   expect(errors).toEqual([]);
 });
 
