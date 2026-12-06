@@ -130,10 +130,10 @@ button { font-family: var(--font-head); }
 #hud-rail { position: absolute; left: 0; right: 0; bottom: 0; top: 29%; z-index: 1; pointer-events: auto; }
 #hud #hud-bar { pointer-events: none; }
 #hud-img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
-.hud-orb-background { position: absolute; z-index: 0; border-radius: 50%; background: radial-gradient(circle at 34% 24%,#343431,#121415 65%,#050607); box-shadow: inset 0 0 10px #030405; pointer-events: none; }
-.hud-orb-fill { position: absolute; z-index: 1; border-radius: 50%; object-fit: contain; pointer-events: none; }
-.hud-orb-texture { position: absolute; z-index: 6; border-radius: 50%; object-fit: contain; opacity: .56; mix-blend-mode: soft-light; pointer-events: none; }
-.hud-orb-reflection { position: absolute; z-index: 7; border-radius: 50%; object-fit: contain; pointer-events: none; }
+.hud-orb-background { position: absolute; z-index: 3; border-radius: 50%; background: radial-gradient(circle at 34% 24%,#343431,#121415 65%,#050607); box-shadow: inset 0 0 10px #030405; pointer-events: none; }
+.hud-orb-fill { position: absolute; z-index: 4; border-radius: 50%; object-fit: contain; pointer-events: none; }
+.hud-orb-texture { position: absolute; z-index: 4; border-radius: 50%; object-fit: contain; opacity: .66; mix-blend-mode: soft-light; pointer-events: none; }
+.hud-orb-reflection { position: absolute; z-index: 6; border-radius: 50%; object-fit: contain; pointer-events: none; }
 .hud-orb-frame { position: absolute; z-index: 8; object-fit: fill; pointer-events: none; }
 #actionbar-metal-texture { position: absolute; z-index: 2; pointer-events: none; opacity: .3; filter: grayscale(.72) brightness(.72) contrast(1.18); background-repeat: repeat-x; background-position: center; background-size: auto 100%; mix-blend-mode: screen; }
 .actionbar-rail-cap, #actionbar-center-flourish { position: absolute; z-index: 3; object-fit: fill; filter: grayscale(.62) brightness(.78) contrast(1.15); pointer-events: none; }
@@ -148,11 +148,10 @@ button { font-family: var(--font-head); }
 #hud-bar:hover #xp-text, #xp-track:hover ~ #xp-text, #xp-text:hover, #xp-text.show-full { opacity: 1; color: #ffffff; text-shadow: 0 0 3px #000, 0 0 5px #000, 0 0 8px rgba(255, 211, 106, 0.45); }
 #hud-bar:hover #xp-text .xp-text-short, #xp-track:hover ~ #xp-text .xp-text-short, #xp-text:hover .xp-text-short, #xp-text.show-full .xp-text-short { display: none; }
 #hud-bar:hover #xp-text .xp-text-full, #xp-track:hover ~ #xp-text .xp-text-full, #xp-text:hover .xp-text-full, #xp-text.show-full .xp-text-full { display: inline; }
-.resource-orb-group { position: absolute; z-index: 5; pointer-events: none; }
-.resource-orb-group { z-index: 5; overflow: visible; }
+.resource-orb-group { position: absolute; z-index: 9; pointer-events: none; overflow: visible; }
 .orb-cover { position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 5; border-radius: 50%; overflow: hidden; clip-path: circle(50% at 50% 50%); pointer-events: none; }
 .orb-empty { position: absolute; left: 0; right: 0; top: 0; height: 0%; background: linear-gradient(rgba(4,5,6,.92), rgba(6,7,8,.9)); transition: height .15s; box-shadow: none; }
-.orb-text { position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 10; font: 700 clamp(9px, 1.3vw, 14px) var(--font-head); color: #fff; text-shadow: 0 0 3px #000, 0 0 4px #000, 0 0 2px #000; text-align: center; pointer-events: none; white-space: nowrap; }
+.orb-text { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; font: 700 clamp(9px, 1.3vw, 14px) var(--font-head); color: #fff; text-shadow: 0 0 3px #000, 0 0 4px #000, 0 0 2px #000; text-align: center; pointer-events: none; white-space: nowrap; }
 #hud-slots { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 #hud-slots .slot { pointer-events: auto; }
 .slot { position: absolute; cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 0; background: radial-gradient(ellipse at 50% 30%, #1b1d1e, #08090a 70%); }
@@ -160,13 +159,13 @@ button { font-family: var(--font-head); }
 #hud-slots .slot::before { content: ''; position: absolute; z-index: 5; inset: 0; border-radius: 0; background-image: var(--actionbar-slot-frame); background-repeat: no-repeat; background-position: center; background-size: 100% 100%; pointer-events: none; }
 .potion-slot img.icon { position: relative; z-index: 1; object-fit: contain; padding: 6%; box-sizing: border-box; }
 .actionbar-shortcut-panel-label { position: absolute; z-index: 6; display: flex; align-items: center; justify-content: center; box-sizing: border-box; background-repeat: no-repeat; background-position: center; background-size: 100% 100%; font: 700 clamp(9px, .62vw, 12px)/1 var(--font-head); letter-spacing: .04em; color: #f0d18c; text-shadow: 0 1px 2px #000, 0 0 4px #000; pointer-events: none; }
-.actionbar-shortcut-corner { display: none; position: absolute; z-index: 3; top: 3px; right: 4px; max-width: 80%; overflow: hidden; padding: 0; border: 0; background: transparent; box-shadow: none; font: 700 clamp(8px, .62vw, 12px)/1 var(--font-head); color: #f2d28b; text-shadow: 0 1px 2px #080503, 0 0 3px #000, 0 0 5px rgba(0,0,0,.95); pointer-events: none; white-space: nowrap; }
+.actionbar-shortcut-corner { display: none; position: absolute; z-index: 7; top: 2px; right: 5px; max-width: calc(100% - 10px); overflow: visible; padding: 0; border: 0; background: transparent; box-shadow: none; font: 700 clamp(9px, .65vw, 10px)/1.05 var(--font-head); color: #f2d28b; text-align: right; text-shadow: 0 1px 2px #080503, 0 0 3px #000, 0 0 5px rgba(0,0,0,.95); pointer-events: none; white-space: nowrap; }
 body.actionbar-keybind-panels .actionbar-shortcut-corner { display: none; }
 body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block; }
 .potion-slot .count, .potion-slot .cd, .potion-slot .cdtext { z-index: 2; }
 .slot .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.72); pointer-events: none; }
-.slot .cdtext { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 clamp(9px, 1.2vw, 14px) var(--font-head); color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; }
-.slot .count { position: absolute; right: 2px; bottom: 0; font: 700 clamp(9px, 1.1vw, 13px) var(--font-body); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; }
+.slot .cdtext { position: absolute; z-index: 6; left: 50%; top: 46%; translate: -50% -50%; display: flex; align-items: center; justify-content: center; min-width: 2.2em; min-height: 1em; padding: 0 2px; border-radius: 3px; background: rgba(3,4,5,.82); font: 700 clamp(8px, .65vw, 10px)/1 var(--font-head); color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; white-space: nowrap; }
+.slot .count { position: absolute; z-index: 7; right: 5px; bottom: 3px; max-width: calc(100% - 10px); font: 700 clamp(9px, .75vw, 10px)/1 var(--font-body); color: #fff; text-align: right; background: rgba(3,4,5,.7); padding: 1px 2px; border-radius: 2px; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; white-space: nowrap; }
 .slot .nomana { position: absolute; inset: 0; background: rgba(20,40,160,.45); pointer-events: none; }
 .slot.drop-target { outline: 2px solid var(--gold-bright); box-shadow: 0 0 12px var(--gold); }
 .slot:hover { filter: brightness(1.2); }
@@ -216,12 +215,12 @@ body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block;
 @keyframes madglow { 50% { filter: brightness(1.5); } }
 
 #special-actions {
-  position: absolute; left: max(8px, calc(50% - var(--hud-w) * 0.5 - 122px)); bottom: 16px;
-  display: flex; flex-direction: row; align-items: center; gap: 10px; pointer-events: auto; z-index: 6; isolation: isolate;
+  position: absolute; left: 4px; bottom: 16px;
+  display: flex; flex-direction: row; align-items: center; gap: 2px; pointer-events: auto; z-index: 12; isolation: isolate;
 }
 #special-actions::before { content: ''; position: absolute; z-index: -1; inset: -6px -7px; border-radius: 8px; background: var(--actionbar-primordial) center / 100% 100% no-repeat; opacity: .82; filter: brightness(.76); pointer-events: none; }
 .special-btn {
-  position: relative; width: 50px; height: 50px; border-radius: 50%;
+  position: relative; width: 46px; height: 46px; border-radius: 50%;
   border: 1px solid rgba(137, 133, 121, 0.7); padding: 0; margin: 0; outline: none;
   background: #0d0604; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.9), inset 0 0 6px #000;
   cursor: pointer; pointer-events: auto; user-select: none; -webkit-tap-highlight-color: transparent;
@@ -230,8 +229,8 @@ body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block;
 }
 .special-btn::before { content: ''; position: absolute; z-index: 2; inset: -3px; background: var(--actionbar-special-frame) center / 100% 100% no-repeat; pointer-events: none; }
 .special-btn:active { transform: scale(0.92); }
-.special-btn .special-icon { position: relative; z-index: 3; width: 42px; height: 42px; border-radius: 50%; display: block; pointer-events: none; transition: opacity 0.2s ease, filter 0.2s ease; }
-.special-btn .special-ring { position: absolute; z-index: 3; inset: -2px; width: 50px; height: 50px; pointer-events: none; transform: rotate(-90deg); }
+.special-btn .special-icon { position: relative; z-index: 3; width: 36px; height: 36px; border-radius: 50%; display: block; pointer-events: none; transition: opacity 0.2s ease, filter 0.2s ease; }
+.special-btn .special-ring { position: absolute; z-index: 3; inset: -2px; width: 46px; height: 46px; pointer-events: none; transform: rotate(-90deg); }
 .special-btn .ring-track { fill: none; stroke: rgba(14, 8, 5, 0.85); stroke-width: 3.5px; }
 .special-btn .ring-fill { fill: none; stroke-width: 3.5px; stroke-linecap: round; stroke-dasharray: 144.5; stroke-dashoffset: 144.5; transition: stroke-dashoffset 0.15s linear; }
 .special-btn.smite { border-color: rgba(137, 133, 121, 0.7); }
@@ -245,6 +244,7 @@ body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block;
 .special-btn.hearth.active { border-color: #ffffff; box-shadow: 0 0 24px rgba(127, 216, 255, 0.95), inset 0 0 12px #e8faff; animation: smiteAimPulse 0.45s ease-in-out infinite alternate; }
 .special-btn.hearth.ready .special-status { background: linear-gradient(#0e3a58, #041828); border-color: #7fd8ff; color: #d8f6ff; }
 .special-btn.hidden, .special-btn.charging { display: flex !important; pointer-events: auto; }
+.vertical-stack { flex-direction: column !important; gap: 2px !important; }
 .special-btn.hidden .special-icon, .special-btn.charging .special-icon { opacity: 0.5; filter: saturate(0.5) brightness(0.7); }
 .special-btn.ready { box-shadow: 0 0 16px rgba(0, 0, 0, 0.95); animation: specialReadyPulse 1.8s ease-in-out infinite; }
 .special-btn.ready::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; animation: specialRingAura 2s ease-in-out infinite; }
@@ -267,14 +267,14 @@ body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block;
 .special-btn.madness.active { border-color: #ff70b0; box-shadow: 0 0 24px rgba(255, 30, 100, 0.95), inset 0 0 12px rgba(255, 160, 210, 0.6); animation: madnessFrenzy 0.35s ease-in-out infinite alternate; }
 @keyframes madnessFrenzy { from { filter: brightness(1) saturate(1.2); } to { filter: brightness(1.35) saturate(1.5); } }
 .special-btn .special-badge {
-  position: absolute; top: -3px; left: -2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 4px;
+  position: absolute; z-index: 8; top: -16px; left: 50%; translate: -50% 0; min-width: 18px; height: 14px; padding: 0 3px; border-radius: 4px;
   background: linear-gradient(#2a180e, #100804); border: 1px solid #c29548; color: #ffdf8a;
-  font: 700 8.5px/14px var(--font-head); text-align: center; pointer-events: none; box-shadow: 0 1px 3px #000; text-shadow: 0 0 2px #000;
+  font: 700 8.5px/12px var(--font-head); text-align: center; pointer-events: none; box-shadow: 0 1px 3px #000; text-shadow: 0 0 2px #000; white-space: nowrap;
 }
 .special-btn .special-status {
-  position: absolute; bottom: -4px; right: -2px; min-width: 22px; height: 13px; padding: 0 3px; border-radius: 3px;
+  position: absolute; z-index: 8; bottom: -16px; left: 50%; right: auto; translate: -50% 0; min-width: 34px; height: 14px; padding: 0 3px; border-radius: 3px;
   background: rgba(10, 6, 4, 0.92); border: 1px solid rgba(180, 130, 60, 0.6); color: #fff;
-  font: 700 8px/13px var(--font-head); text-align: center; letter-spacing: 0.5px; pointer-events: none;
+  font: 700 8px/12px var(--font-head); text-align: center; letter-spacing: 0.35px; pointer-events: none;
   box-shadow: 0 1px 3px #000; text-shadow: 0 0 2px #000; white-space: nowrap;
 }
 .special-btn.ready .special-status { background: linear-gradient(#4a2c00, #1e1000); border-color: #ffcc44; color: #ffea88; }

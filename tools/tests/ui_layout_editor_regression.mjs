@@ -78,7 +78,7 @@ assert.doesNotMatch(source, /innerWidth \* dx|innerHeight \* dy|present \? rect\
 assert.match(source, /this\.bind\(\); this\.applyAll\(\); this\.beginPreviews\(\); this\.applyAll\(\); this\.renderAll\(\)/, 'saved transforms and inert content previews are applied before the editor measures HUD elements');
 const uiManager = await readFile(new URL('../../src/ui/ui.js', import.meta.url), 'utf8');
 assert.doesNotMatch(uiManager, /registerElement\(\{ id: layoutId/, 'temporary panels are not dynamically added to Customize UI');
-assert.match(html, /id="hud-bar"[\s\S]*id="life-orb-group"[\s\S]*id="life-cover"[\s\S]*id="mana-orb-group"[\s\S]*id="mana-cover"[\s\S]*id="life-text"[\s\S]*id="mana-text"[\s\S]*id="hud-slots"/, 'the independent resource groups and numeric layers are descendants of the unified Main Action Bar');
+assert.match(html, /id="hud-bar"[\s\S]*id="life-orb-group"[\s\S]*id="life-cover"[\s\S]*id="life-text"[\s\S]*id="mana-orb-group"[\s\S]*id="mana-cover"[\s\S]*id="mana-text"[\s\S]*id="hud-slots"/, 'each numerical layer stays anchored inside its own globe group within the Main Action Bar');
 assert.match(styles, /\.ui-layout-item \{[^}]*box-sizing: border-box/, 'outline borders are included in their measured dimensions');
 const startChar = gameSource.match(/startChar\(c, fresh\)\s*\{([\s\S]*?)\n\s*\},\s*autosave/);
 assert.ok(startChar, 'character startup lifecycle is present');

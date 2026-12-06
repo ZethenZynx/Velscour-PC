@@ -382,7 +382,7 @@ export const HUD = {
       }
       if (frame) Object.assign(frame.style, { left: pct(orb.cx - orb.frameR, geo.w), top: pct(orb.cy - orb.frameR, geo.h), width: pct(orb.frameR * 2, geo.w), height: pct(orb.frameR * 2, geo.h) });
       const text = $(`#${kind}-text`);
-      Object.assign(text.style, { left: pct(orb.cx - width / 2, geo.w), top: pct(orb.cy - orb.r, geo.h), width: pct(width, geo.w), height: pct(orb.r * 2, geo.h), fontSize: '' });
+      text.style.fontSize = '';
     }
   },
 
@@ -591,7 +591,7 @@ export const HUD = {
         const cover = group.querySelector('.orb-cover');
         Object.assign(cover.style, { left: '50%', top: '50%', width: `${diameter}px`, height: `${diameter}px` });
         const text = $(`#${name}-text`);
-        Object.assign(text.style, { left: `${cx - 110}px`, top: `${cy - diameter / 2}px`, width: '220px', height: `${diameter}px`, fontSize: portrait ? '9.5px' : '10.5px' });
+        text.style.fontSize = portrait ? '9.5px' : '10.5px';
       };
       placeOrb('life', $('#life-orb-group'), orbPos[0]);
       placeOrb('mana', $('#mana-orb-group'), orbPos[1]);
@@ -666,8 +666,33 @@ export const HUD = {
         }
       });
     }
+    if (!G.touch) this.layoutSpecialActions(bar, A.hudGeo);
     this.refreshActionBarKeybinds();
     if (G.player?.classId) this.refreshManaPoolTexture(G.player.classId);
+  },
+
+  layoutSpecialActions(bar, geo) {
+    const group = $('#special-actions');
+    if (!group || !geo?.orbs?.length) return;
+    const [life, resource] = geo.orbs;
+    const lifeLeft = bar.left + (life.cx - life.frameR) / geo.w * bar.width;
+    const resourceRight = bar.left + (resource.cx + resource.frameR) / geo.w * bar.width;
+    const rightSpace = innerWidth - resourceRight;
+    group.style.bottom = '16px';
+    if (lifeLeft >= 150) {
+      group.classList.remove('vertical-stack');
+      group.style.left = `${Math.max(4, lifeLeft - 150)}px`;
+      group.style.right = 'auto';
+      return;
+    }
+    group.classList.add('vertical-stack');
+    if (rightSpace >= 54) {
+      group.style.left = 'auto';
+      group.style.right = '4px';
+    } else {
+      group.style.right = 'auto';
+      group.style.left = '4px';
+    }
   },
 
   refreshManaPoolTexture(classId) {

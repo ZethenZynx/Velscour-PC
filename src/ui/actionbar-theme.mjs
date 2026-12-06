@@ -2,7 +2,7 @@ import { manaPoolColor } from '../data/mana-pool-colors.js';
 
 const ASSET_FILES = Object.freeze({
   orbBezel: 'orb-bezel-gritty.webp',
-  orbGlassTexture: 'orb-glass-texture.webp',
+  orbGlassTexture: 'orb-liquid-grit.webp',
   slotFrame: 'slot-frame-gritty.webp',
   keyPanel: 'key-panel-gritty.webp',
   railTexture: 'rail-metal-tile.webp',
@@ -101,7 +101,7 @@ export function resourceOrbSvg(fillColor = '#4169e1') {
   if (orbCache.has(cacheKey)) return orbCache.get(cacheKey);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="204" height="204" viewBox="0 0 204 204">
     <defs>
-      <radialGradient id="liquid" cx=".31" cy=".22"><stop stop-color="${color(fillColor, 1.5)}"/><stop offset=".32" stop-color="${color(fillColor, 1.17)}"/><stop offset=".72" stop-color="${fillColor}"/><stop offset=".93" stop-color="${color(fillColor, 0.74)}"/><stop offset="1" stop-color="${color(fillColor, 0.48)}"/></radialGradient>
+      <radialGradient id="liquid" cx=".45" cy=".38"><stop stop-color="${color(fillColor, 1.06)}"/><stop offset=".38" stop-color="${color(fillColor, 1)}"/><stop offset=".76" stop-color="${color(fillColor, 0.82)}"/><stop offset=".94" stop-color="${color(fillColor, 0.68)}"/><stop offset="1" stop-color="${color(fillColor, 0.54)}"/></radialGradient>
     </defs>
     <circle cx="102" cy="102" r="101" fill="url(#liquid)"/>
   </svg>`;
@@ -115,14 +115,12 @@ export function resourceOrbReflectionSvg() {
   if (orbReflectionUrl) return orbReflectionUrl;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="204" height="204" viewBox="0 0 204 204">
     <defs>
-      <linearGradient id="glass" x2=".08" y2="1"><stop stop-color="#fff" stop-opacity=".12"/><stop offset=".38" stop-color="#fff" stop-opacity="0"/><stop offset=".75" stop-color="#100b08" stop-opacity=".1"/><stop offset="1" stop-color="#050404" stop-opacity=".28"/></linearGradient>
-      <radialGradient id="glint"><stop stop-color="#fff8e4" stop-opacity=".42"/><stop offset="1" stop-color="#fff8e4" stop-opacity="0"/></radialGradient>
+      <linearGradient id="glass" x2=".08" y2="1"><stop stop-color="#fff" stop-opacity=".065"/><stop offset=".38" stop-color="#fff" stop-opacity="0"/><stop offset=".75" stop-color="#100b08" stop-opacity=".07"/><stop offset="1" stop-color="#050404" stop-opacity=".18"/></linearGradient>
+      <radialGradient id="glint"><stop stop-color="#fff8e4" stop-opacity=".12"/><stop offset="1" stop-color="#fff8e4" stop-opacity="0"/></radialGradient>
     </defs>
     <circle cx="102" cy="102" r="101" fill="url(#glass)"/>
-    <ellipse cx="69" cy="46" rx="32" ry="11" fill="url(#glint)" transform="rotate(-26 69 46)"/>
-    <ellipse cx="68" cy="53" rx="21" ry="4.5" fill="#fff" opacity=".2" transform="rotate(-26 68 53)"/>
-    <path d="M19 95Q53 68 79 77M119 137Q148 116 183 124" fill="none" stroke="#fff8e3" stroke-opacity=".17" stroke-width="1.5"/>
-    <path d="M20 120Q40 140 61 132M145 72Q168 82 178 104" fill="none" stroke="#090705" stroke-opacity=".2" stroke-width="3.3"/>
+    <ellipse cx="67" cy="45" rx="25" ry="7" fill="url(#glint)" transform="rotate(-26 67 45)"/>
+    <path d="M25 65Q40 48 58 45" fill="none" stroke="#fff8e3" stroke-opacity=".085" stroke-width="2" stroke-linecap="round"/>
   </svg>`;
   orbReflectionUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   return orbReflectionUrl;

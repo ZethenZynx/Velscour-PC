@@ -1182,7 +1182,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
       primordialFrameAsset: getComputedStyle(document.querySelector('.special-btn'),'::before').backgroundImage,
     };
   });
-  expect(hud).toMatchObject({ hpRank: 17, hpMatchesLatest: true, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', slotCount: 18, reboundPanelKey:'Q', restoredPanelKey:'Z', resourceCoverFull:'0%', textureVisible:'0.56', frameAssetsLoaded:true });
+  expect(hud).toMatchObject({ hpRank: 17, hpMatchesLatest: true, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', slotCount: 18, reboundPanelKey:'Q', restoredPanelKey:'Z', resourceCoverFull:'0%', textureVisible:'0.66', frameAssetsLoaded:true });
   expect(hud.slotRects.every(({width,height}) => Math.abs(width-height) < 0.5)).toBe(true);
   expect(hud.slotGaps.every((gap) => gap >= 1 && gap <= 2)).toBe(true);
   expect(hud.orbFillRatio).toBeGreaterThanOrEqual(0.85); expect(hud.orbFillRatio).toBeLessThanOrEqual(0.9);
@@ -1257,7 +1257,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   });
   expect(compactKeys.labels).toContain('Q'); expect(compactKeys.labels).toContain('RMB');
   expect(compactKeys.panels).toHaveLength(18); expect(compactKeys.panels.every((display) => display === 'none')).toBe(true);
-  expect(compactKeys.bg).toContain('data:image/svg+xml'); expect(compactKeys.imageLoaded).toBe(true); expect(compactKeys.potionEmpty).toBe(true); expect(compactKeys.frameLoaded).toBe(true); expect(compactKeys.textureVisible).toBe('0.56');
+  expect(compactKeys.bg).toContain('data:image/svg+xml'); expect(compactKeys.imageLoaded).toBe(true); expect(compactKeys.potionEmpty).toBe(true); expect(compactKeys.frameLoaded).toBe(true); expect(compactKeys.textureVisible).toBe('0.66');
   expect(compactKeys.slotRects.every(({width,height}) => Math.abs(width-height) < 0.5)).toBe(true);
   expect(compactKeys.slotGaps.every((gap) => gap >= 1 && gap <= 2)).toBe(true);
   expect(decodeURIComponent(compactKeys.compactFill).toLowerCase()).toContain('#ffd860');
@@ -1458,6 +1458,55 @@ test('globe depletion masks stay inside both liquid circles at every fill level 
   const screenshot = await page.screenshot({ path: 'test-results/globe-depletion-mask-25-percent.png' });
   await testInfo.attach('globe-depletion-mask-25-percent.png', { body: screenshot, contentType: 'image/png' });
   expect(errors).toEqual([]);
+});
+
+test('action bar text, numeric overlays, and F/G/H indicators remain unclipped in both modes @ui', async ({ page }, testInfo) => {
+  const pageErrors=[]; page.on('pageerror',(error)=>pageErrors.push(error.message));
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWBAR${Date.now().toString().slice(-6)}`);
+  const metrics = await page.evaluate(async () => {
+    const [{ G }, { HUD }] = await Promise.all([import('./src/state.js'), import('./src/ui/hud.js')]);
+    const rect = (node) => { const r = node.getBoundingClientRect(); return { left:r.left, top:r.top, right:r.right, bottom:r.bottom, width:r.width, height:r.height }; };
+    const contained = (inner, outer) => inner.left >= outer.left - .5 && inner.top >= outer.top - .5 && inner.right <= outer.right + .5 && inner.bottom <= outer.bottom + .5;
+    const overlaps = (a,b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const slots = [...document.querySelectorAll('#hud-slots .slot')];
+    slots.forEach((slot) => { slot.querySelector('.actionbar-shortcut-corner').textContent ||= 'RMB'; slot.querySelector('.count').hidden = false; slot.querySelector('.count').textContent = '99'; slot.querySelector('.cdtext').textContent = '12.4'; });
+    for (const [id, key, status] of [['smite-btn','F','100%'],['madness-btn','G','100%'],['hearth-btn','H','READY']]) {
+      const button=document.getElementById(id); button.classList.remove('hidden'); button.querySelector('.special-badge').textContent=key; button.querySelector('.special-status').textContent=status;
+    }
+    G.settings.showActionBarKeybindPanels = true; HUD.layoutMobile();
+    const collect = () => ({
+      orbText: ['#life-text','#mana-text'].map((selector) => { const node=document.querySelector(selector), group=node.parentElement; const a=rect(node), b=rect(group); return { centered:Math.abs((a.left+a.width/2)-(b.left+b.width/2))<.5 && Math.abs((a.top+a.height/2)-(b.top+b.height/2))<.5, group:b, frame:rect(document.querySelector(selector==='#life-text'?'#life-orb-frame':'#mana-orb-frame')) }; }),
+      slots: slots.map((slot) => { const box=rect(slot), keyNode=slot.querySelector('.actionbar-shortcut-corner'), key=rect(keyNode), count=rect(slot.querySelector('.count')), cooldown=rect(slot.querySelector('.cdtext')), keyVisible=getComputedStyle(keyNode).display!=='none'; return { contained:(!keyVisible||contained(key,box))&&contained(count,box)&&contained(cooldown,box), separated:!overlaps(key,cooldown)&&!overlaps(count,cooldown), key: keyNode.textContent, box, keyBox:key, countBox:count, cooldownBox:cooldown }; }),
+      panels: [...document.querySelectorAll('.actionbar-shortcut-panel-label')].map((node)=>({display:getComputedStyle(node).display, rect:rect(node)})),
+      specials: ['smite-btn','madness-btn','hearth-btn'].map((id)=>{const button=document.getElementById(id), icon=rect(button.querySelector('.special-icon')), badge=rect(button.querySelector('.special-badge')), status=rect(button.querySelector('.special-status')); return {button:rect(button), icon, badge, status, clear:!overlaps(badge,icon)&&!overlaps(status,icon)};}),
+    });
+    const standard=collect();
+    G.settings.showActionBarKeybindPanels=false; HUD.layoutMobile();
+    const compact=collect();
+    G.settings.showActionBarKeybindPanels=true; HUD.layoutMobile();
+    return {standard,compact};
+  });
+  for (const mode of ['standard','compact']) {
+    const state=metrics[mode];
+    expect(state.orbText.every((orb)=>orb.centered)).toBeTruthy();
+    expect(state.orbText.every(({frame})=>frame.left>=0&&frame.right<=1440)).toBeTruthy();
+    expect(state.slots).toHaveLength(18);
+    expect(state.slots.every((slot)=>slot.contained&&slot.separated), `${mode}: every key, quantity and cooldown remains inside the slot in its own readable area`).toBeTruthy();
+    expect(state.slots[0].key).toBe('LMB'); expect(state.slots[17].key).toBe('RMB');
+    expect(state.specials.every((item)=>item.clear&&item.badge.left>=0&&item.status.right<=1440)).toBeTruthy();
+    expect(state.specials.every((item)=>item.button.top>=0&&item.button.bottom<=900)).toBeTruthy();
+  }
+  expect(metrics.standard.panels.every((panel)=>panel.display==='flex')).toBeTruthy();
+  expect(metrics.compact.panels.every((panel)=>panel.display==='none')).toBeTruthy();
+  expect(pageErrors).toEqual([]);
+  for (const mode of ['standard','compact']) {
+    await page.evaluate(async (value)=>{const {G}=await import('./src/state.js'),{HUD}=await import('./src/ui/hud.js');G.settings.showActionBarKeybindPanels=value==='standard';HUD.layoutMobile();}, mode);
+    const shot=await page.screenshot({path:`test-results/actionbar-corrected-${mode}.png`});
+    await testInfo.attach(`actionbar-corrected-${mode}.png`,{body:shot,contentType:'image/png'});
+  }
 });
 
 test('orb progression uses 20 stamped shared frames with single- and split-color cores @orbs @ui @gameplay', async ({ page }) => {

@@ -3,8 +3,8 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-05",
-    "title": "Reconstruct action bar in weathered blackened steel",
-    "summary": "All 18 slots are square with narrow uniform gaps, larger glass globes sit within charcoal steel and dark bronze surrounds, and the key panels and rail use a more weathered Gothic finish. Globe depletion is clipped to the liquid layer, leaving reflections and metal frames clear at every fill level."
+    "title": "Correct action bar globe and overlay rendering",
+    "summary": "Health and resource values are centered within their globes, which now render above the central rail. New gritty liquid texture preserves each class's resource color, depletion stays inside the liquid, and compact keybinds, potion counts, cooldowns, and F/G/H indicators have dedicated unclipped positions."
   },
   {
     "date": "2026-12-05",
