@@ -65,11 +65,39 @@ test('Phobos key selector limits spending and commits keys only after entry succ
   }));
   expect(result).toMatchObject({ keys: 1, campaignDepth: 120, expeditionDepth: 120, keysSpent: 2, clockVisible: true });
   expect(Number.isSafeInteger(result.seed)).toBe(true);
+  const xpBeforeDeath = await page.evaluate(() => {
+    const { G } = window.VELSCOUR;
+    G.player.gainXp(1000);
+    return G.world.phobosExpedition.stats.experienceCollected;
+  });
   const retiredUnboundKeyDrop = await page.evaluate(async () => {
     const { keyChance } = await import('./src/game/unbound.js');
     return keyChance({ depth: 200, unboundExploration: { floor: 100 }, heresy: { rank: 20 } }, { isRaid: true, raid: {} });
   });
   expect(retiredUnboundKeyDrop).toBe(0);
+  await page.evaluate(() => {
+    const p = window.VELSCOUR.G.player;
+    p.st.legendary.phoenix = 0; p.st.cheatDeath = null;
+    p.die(null, { test: 'phobos-expedition-failure' });
+  });
+  await page.waitForFunction(() => window.VELSCOUR?.G?.world?.kind === 'town' && !window.VELSCOUR?.G?.char?.phobosExpedition?.active, null, { timeout: 30_000 });
+  const failedRun = await page.evaluate(() => ({
+    keys: window.VELSCOUR.G.char.keys,
+    deaths: window.VELSCOUR.G.char.deaths,
+    active: window.VELSCOUR.G.char.phobosExpedition.active,
+    summary: window.VELSCOUR.G.char.phobosExpedition.lastRunSummary,
+    defiance: window.VELSCOUR.G.char.defiance,
+  }));
+  expect(failedRun.keys).toBe(1);
+  expect(failedRun.deaths).toBe(1);
+  expect(failedRun.active).toBeNull();
+  expect(failedRun.defiance?.n).toBe(1);
+  expect(failedRun.summary).toMatchObject({ status: 'failed', reason: 'character-death', keysSpent: 2, remainingMs: expect.any(Number), stats: { experienceCollected: xpBeforeDeath } });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 30_000 });
+  await page.getByRole('button', { name: /Continue/ }).click();
+  await page.waitForFunction(() => window.VELSCOUR?.G?.world?.kind === 'town' && window.VELSCOUR?.G?.char?.phobosExpedition?.active === null, null, { timeout: 60_000 });
+  await expect.poll(() => page.evaluate(() => window.VELSCOUR.G.char.phobosExpedition.lastRunSummary?.status)).toBe('failed');
 });
 
 test('campaign variant schedule and continuous Bone, Blood and Shadow bridges @gameplay', async ({ page }) => {

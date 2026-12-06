@@ -28,8 +28,8 @@ assert.equal(PHOBOS_VARIANTS.length, 38, 'existing 38 Phobos theme/district sele
 assert.deepEqual(PHOBOS_ENVIRONMENTS.map((env) => PHOBOS_VARIANTS.filter((variant) => variant.phobosAct === env.act).length), [10, 9, 9, 10]);
 for (const env of PHOBOS_ENVIRONMENTS) assert.notEqual(phobosPathMapColor(env.id, 1), phobosPathMapColor(env.id, 2), `${env.id}: TAB and minimap path/shoulder colors differ`);
 const wallGeometry = phobosReducedWallGeometry({ sy: 100, h: 237 }, 1.5);
-assert.equal(wallGeometry.sections.reduce((sum, part) => sum + part.h, 0), 237 * 0.5, 'short walls retain only the original top and base quarters');
-assert.equal(wallGeometry.height, 237 * 0.5 * 1.5, 'shortened wall height is half-scale without rescaling source masonry');
+assert.equal(wallGeometry.sections.reduce((sum, part) => sum + part.h, 0), 237 * 0.4, 'short walls retain only the original top and base fifths');
+assert.equal(wallGeometry.height, 237 * 0.4 * 1.5, 'shortened wall height is 40% without rescaling source masonry');
 assert.equal(wallGeometry.sections[1].sy + wallGeometry.sections[1].h, 100 + 237, 'lower course remains anchored to the original wall foot');
 for (const variant of PHOBOS_VARIANTS) {
   assert.ok(BIOME_BY_ID[variant.id], `registered biome ${variant.id}`);

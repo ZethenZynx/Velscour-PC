@@ -131,6 +131,9 @@ export class World {
   }
 
   add(c) {
+    if (['grace', 'failed'].includes(this.phobosExpedition?.status) && c?.team === 'enemy') {
+      c.world = null; c.phobosExpirationSuppressed = true; return c;
+    }
     // A completed Infinite Endgame floor is a quiet collection space. Late wave
     // callbacks cannot repopulate it after the one-time cleanup.
     if (this.endgameCompletionSafe && c?.team === 'enemy') {
@@ -159,6 +162,9 @@ export class World {
   }
   addHazard(h) {
     if (!h || typeof h.update !== 'function') throw new TypeError('World hazards must implement update(dt).');
+    if (['grace', 'failed'].includes(this.phobosExpedition?.status) && (h.team === 'enemy' || h.src?.team === 'enemy' || h.owner?.team === 'enemy')) {
+      h.dead = true; h.world = null; return h;
+    }
     if (this.hazards.includes(h)) return h;
     if (this.endgameCompletionSafe && (h?.team || h?.src?.team || h?.owner?.team) === 'enemy') {
       h.dead = true; h.world = null; h.endgameCompletionSuppressed = true;
@@ -183,6 +189,8 @@ export class World {
     return this.hazards;
   }
   addLoot(l) {
+    if (this.phobosExpedition?.status === 'failed' || (this.phobosExpedition?.status === 'grace' && !l?._phobosExpeditionRestored)) return null;
+    if (l?._phobosExpeditionRestored) delete l._phobosExpeditionRestored;
     assignOrbRank(l, this.depth || 1);
     // A newly generated world can receive transferred rewards before setWorld
     // attaches the hero. Use its intended entry point instead of coordinates

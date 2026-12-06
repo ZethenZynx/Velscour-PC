@@ -517,7 +517,15 @@ function drawProp(ctx, pr, alpha) {
   } else if (pr.k) {
     // biome pack scatter: drawn from its ground pivot (ox/oy in native px), maybe mirrored about it
     const s = pr.spr, w = s.w * pr.k, h = s.h * pr.k, dy = y + s.oy * pr.k;
-    if (pr.flip) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(s.img, s.sx, s.sy, s.w, s.h, s.ox * pr.k, dy, w, h); ctx.restore(); }
+    if (pr.rampart) {
+      const section = s.h * 0.2, cut = s.h - section * 2, destY = dy + cut * pr.k;
+      ctx.save();
+      if (pr.flip) { ctx.translate(x, 0); ctx.scale(-1, 1); }
+      const dx = pr.flip ? s.ox * pr.k : x + s.ox * pr.k;
+      ctx.drawImage(s.img, s.sx, s.sy, s.w, section, dx, destY, w, section * pr.k);
+      ctx.drawImage(s.img, s.sx, s.sy + s.h - section, s.w, section, dx, destY + section * pr.k, w, section * pr.k);
+      ctx.restore();
+    } else if (pr.flip) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(s.img, s.sx, s.sy, s.w, s.h, s.ox * pr.k, dy, w, h); ctx.restore(); }
     else ctx.drawImage(s.img, s.sx, s.sy, s.w, s.h, x + s.ox * pr.k, dy, w, h);
   } else if (pr.sprite) {
     const img = pr._img || (pr._img = pixelSprite(pr.sprite, pr.pal || {}, 4));
@@ -1715,12 +1723,14 @@ export function renderWorld(ctx, world) {
           drawProp(ctx, o, Math.min(ra, hides([rx, ry, s.w * o.k, s.h * o.k], it.d) ? 0.32 : 1));
           break;
         }
+        if (world.phobosExpedition && o.spr) a = cutaway(propRect(o, isoX(o.x, o.y), isoY(o.x, o.y)), it.d);
         drawProp(ctx, o, a);
         break;
       }
       case 5: {
         const [x, y, w, h] = buildingRect(o);
-        const a = hides([x + w * 0.15, y, w * 0.7, h * 0.85], o.depth) ? 0.4 : 1;
+        const bounds = world.phobosExpedition ? [x, y, w, h] : [x + w * 0.15, y, w * 0.7, h * 0.85];
+        const a = world.phobosExpedition ? cutaway(bounds, o.depth) : hides(bounds, o.depth) ? 0.4 : 1;
         drawBuilding(ctx, o, a);
         break;
       }

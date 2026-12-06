@@ -77,10 +77,10 @@ export function heresySpawns(spawns, ids) {
   return out;
 }
 /** Which Heresies a level is built with: set before its monsters are made (BOSS ROOM bosses read it), none in rifts and Unbound. */
-export function heresyBegin(world, c = G.char, { accountWide = false } = {}) {
+export function heresyBegin(world, c = G.char, { accountWide = false, idsOverride = null } = {}) {
   if (!world || world.kind !== 'dungeon' || world.unbound || world.unboundExploration) { if (world) world.heresy = null; return []; }
-  let ids = heresiesOf(c);
-  if (accountWide) {
+  let ids = Array.isArray(idsOverride) ? idsOverride.filter((id) => HERESY_BY_ID[id]) : heresiesOf(c);
+  if (accountWide && !Array.isArray(idsOverride)) {
     if (!campaignVictoryRecorded()) ids = [];
     else if (ids.length) {
       // Older character saves predate the account-wide default. Seed it once from
@@ -252,6 +252,7 @@ export function heresyMonster(m, ids) {
 /** Every so often (happeningsTick): mark the enemies that appeared, and open the Legion's hellgate when it is time. */
 export function heresyTick(world, dt) {
   const H = world.heresy, p = world.player;
+  if (world.phobosExpedition?.status === 'grace') return;
   if (!H || !H.rank || !p) return;
   const applyNew = (world.heresyT = (world.heresyT || 0) - dt) <= 0;
   if (applyNew) world.heresyT = 0.4;

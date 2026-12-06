@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { A } from '../../src/core/assets.js';
 import { PHOBOS_EXPEDITION_BIOME, biomesForDepth, BIOME_BY_ID } from '../../src/data/biomes.js';
 import { DISTRICTS } from '../../src/data/phobos.js';
-import { PHOBOS_SEED, PW, PH, generatePhobos } from '../../src/world/phobos.js';
+import { PHOBOS_SEED, PW, PH, generatePhobos, toMap } from '../../src/world/phobos.js';
+import { phobosPathMapColor } from '../../src/gfx/mapcolors.js';
 import { buildPhobosCity } from '../../src/game/regions/phobos_expedition.js';
 
 const root = new URL('../../', import.meta.url);
@@ -42,6 +43,33 @@ assert.ok(city.props.length >= 1500, `city dressing count ${city.props.length}`)
 assert.ok(city.chests.length >= 10, `yard treasure count ${city.chests.length}`);
 assert.equal(city.phobosChestDensity.generated, city.phobosChestDensity.target, 'expedition chest density reaches the threefold target');
 assert.ok(city.map.movementCanReach(city.start, city.exit, 0.24), 'Castle Approach exit is reachable');
+assert.ok(city.map.phobosPath instanceof Uint8Array, 'the entrance route has an explored-terrain map mask');
+assert.ok(city.map.phobosPath.includes(1) && city.map.phobosPath.includes(2), 'the route has recognizable cobbled core and stone shoulder classes');
+assert.notEqual(phobosPathMapColor(undefined, 1), phobosPathMapColor(undefined, 2), 'route and road edge are distinct on the TAB map and minimap');
+for (const x of [20, 34, 50, 64, 78, 88, 105, 125]) {
+  const [mx, my] = toMap(x + 0.5, x >= 44 && x < 84 ? 102 + 13 * Math.sin(((x - 44) / 40) * Math.PI * 3) + 0.5 : 102.5);
+  const tile = city.map.tileIdx(mx, my);
+  assert.equal(city.map.phobosPath[tile], 1, `entrance route is mapped continuously at plan x=${x}`);
+  assert.equal(city.map.block[tile], 0, `entrance route remains walkable at plan x=${x}`);
+}
+const roadStart = city.map.tileIdx(...city.start), roadGoal = city.map.tileIdx(...city.exit), roadSeen = new Uint8Array(city.map.w * city.map.h), roadQueue = [roadStart];
+roadSeen[roadStart] = 1;
+for (let head = 0; head < roadQueue.length && !roadSeen[roadGoal]; head++) {
+  const i = roadQueue[head], x = i % city.map.w;
+  const y = Math.floor(i / city.map.w);
+  const nextTiles = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) {
+    const nx = x + dx, ny = y + dy;
+    if (nx >= 0 && nx < city.map.w && ny >= 0 && ny < city.map.h) nextTiles.push(ny * city.map.w + nx);
+  }
+  for (const next of nextTiles) {
+    if (next >= 0 && next < roadSeen.length && !roadSeen[next] && city.map.phobosPath[next] === 1) { roadSeen[next] = 1; roadQueue.push(next); }
+  }
+}
+assert.ok(roadSeen[roadGoal], "paved route connects the entry portal to the Castle Gate along the mapped King's Mile");
+for (let i = 0; i < city.map.phobosPath.length; i++) if (city.map.phobosPath[i]) {
+  assert.equal(city.map.block[i], 0, 'mapped entrance road never overlays an impassable tile');
+}
 const reachable = city.map.movementReachable(city.start, 0.24);
 for (const chest of city.chests) assert.ok(city.map.movementCanReach(city.start, [chest.x, chest.y], 0.24, reachable), 'yard chest is reachable');
 for (const spawn of city.spawns) assert.ok(city.map.movementCanReach(city.start, [spawn.x, spawn.y], 0.24, reachable), `${spawn.name} encounter is reachable`);

@@ -1017,7 +1017,9 @@ export const HUD = {
       timer.classList.toggle('hidden', !expedition);
       if (expedition) {
         const left = Math.max(0, Number(expedition.remainingMs) || 0);
-        clock.textContent = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+        clock.textContent = expedition.status === 'grace'
+          ? `RETURN IN ${Math.max(1, Math.ceil((Number(expedition.graceRemainingMs) || 0) / 1000))}`
+          : `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
         timer.classList.toggle('urgent', left <= 60_000 || expedition.status === 'grace');
       }
     });

@@ -4,12 +4,12 @@ import { equipmentTierAtDepth } from '../../src/data/items.js';
 import {
   PHOBOS_EXPEDITION, expeditionDurationMs, expeditionProgressionDepth,
   createPhobosExpeditionState, normalizePhobosExpeditionState, tickPhobosExpedition,
-  capturePhobosExpeditionWorld,
+  capturePhobosExpeditionWorld, failPhobosExpedition,
 } from '../../src/data/phobos-expedition.mjs';
 
 test('five key commitments use the approved progressive time efficiency curve', () => {
-  assert.deepEqual(PHOBOS_EXPEDITION.keyMultipliers, [1, 2.25, 3.75, 5.5, 7.5]);
-  assert.deepEqual([1, 2, 3, 4, 5].map(expeditionDurationMs), [20, 45, 75, 110, 150].map((minutes) => minutes * 60_000));
+  assert.deepEqual(PHOBOS_EXPEDITION.durationByKeyMs, [3, 6.5, 10.5, 15, 20].map((minutes) => minutes * 60_000));
+  assert.deepEqual([1, 2, 3, 4, 5].map(expeditionDurationMs), PHOBOS_EXPEDITION.durationByKeyMs);
   assert.equal(expeditionDurationMs(0), 0);
   assert.equal(expeditionDurationMs(6), 0);
 });
@@ -22,7 +22,7 @@ test('progression snapshot uses legitimate character depth and never key count',
 
 test('expedition state validates key/depth, is resumable, and persists bounded world state', () => {
   const run = createPhobosExpeditionState({ id: 'phobos-test', seed: 123456, keyCount: 3, depth: 126, returnState: { depth: 76, nextBiome: 'catacombs' } });
-  assert.equal(run.durationMs, 75 * 60_000);
+  assert.equal(run.durationMs, 10.5 * 60_000);
   assert.equal(run.equipmentTier, equipmentTierAtDepth(126));
   assert.equal(run.returnState.depth, 76);
   assert.equal(createPhobosExpeditionState({ seed: 2, keyCount: 6, depth: 10 }), null);
@@ -32,6 +32,9 @@ test('expedition state validates key/depth, is resumable, and persists bounded w
   const restored = normalizePhobosExpeditionState(JSON.parse(JSON.stringify(run)));
   assert.equal(restored.remainingMs, 321_000);
   assert.deepEqual(restored.defeatedIds, ['boss:1']);
+  assert.deepEqual(restored.bossGroupMembers, {});
+  const legacy = normalizePhobosExpeditionState({ ...JSON.parse(JSON.stringify(run)), version: 1 });
+  assert.equal(legacy.version, PHOBOS_EXPEDITION.version, 'active prior-version saves migrate without resetting the run');
   const world = { phobosExpedition: restored, time: 18, creatures: [{ phobosExpeditionId: 'boss:1', dead: true, x: 4, y: 5, hp: 0 }],
     happen: { imps: [{ phobosExpeditionId: 'phobos-test:imp:1', impVariant: 'gold', x: 2, y: 3, hp: 8, maxHp: 10, impGoldReserve: 42, impDiscovered: true }] },
     chests: [{ phobosExpeditionChestId: 'chest:1', opened: true }], loot: [], map: { seen: Uint8Array.from([0, 1, 1]) } };
@@ -44,7 +47,7 @@ test('expedition state validates key/depth, is resumable, and persists bounded w
 });
 
 test('timer excludes paused and closed time, warns once per threshold, then observes grace', () => {
-  const run = createPhobosExpeditionState({ seed: 1, keyCount: 1, depth: 101 });
+  const run = createPhobosExpeditionState({ seed: 1, keyCount: 5, depth: 101 });
   assert.equal(tickPhobosExpedition(run, 100).changed, true); // starts only on first playable tick
   assert.equal(tickPhobosExpedition(run, 10_000, true).changed, false);
   assert.equal(run.remainingMs, 20 * 60_000);
@@ -54,4 +57,24 @@ test('timer excludes paused and closed time, warns once per threshold, then obse
   assert.equal(expire.expired, true);
   assert.equal(run.status, 'grace');
   assert.equal(tickPhobosExpedition(run, 20 * 60_000 + 20_003).graceFinished, true);
+});
+
+test('character death permanently fails the expedition and forfeits resumable world loot', () => {
+  const run = createPhobosExpeditionState({ seed: 11, keyCount: 2, depth: 228 });
+  run.remainingMs = 73_000;
+  run.stats.goldCollected = 7400;
+  run.stats.equipmentCollected = 3;
+  run.lootSnapshot = [{ kind: 'item', item: { id: 'unclaimed' } }];
+  run.enemySnapshot = [{ id: 'remaining-enemy', x: 1, y: 1 }];
+  run.treasureImpSnapshot = [{ id: 'imp', variant: 'gold', x: 1, y: 1 }];
+  const receipt = failPhobosExpedition(run, 'character-death');
+  assert.equal(run.status, 'failed');
+  assert.equal(run.failureReason, 'character-death');
+  assert.equal(run.keyCount, 2, 'spent keys remain recorded and are not refunded');
+  assert.deepEqual(run.lootSnapshot, []);
+  assert.deepEqual(run.enemySnapshot, []);
+  assert.deepEqual(run.treasureImpSnapshot, []);
+  assert.deepEqual(receipt, { status: 'failed', reason: 'character-death', keysSpent: 2, remainingMs: 73_000, depth: 228, stats: { enemiesDefeated: 0, treasureChestsOpened: 0, treasureImpsDefeated: 0, gildedCreaturesDefeated: 0, goldCollected: 7400, experienceCollected: 0, equipmentCollected: 3, gemsCollected: 0, sigilStonesCollected: 0, otherRewardsCollected: 0, tilesExplored: 0 } });
+  assert.equal(normalizePhobosExpeditionState(run), null, 'failed run data cannot be loaded as an active expedition');
+  assert.equal(failPhobosExpedition(run, 'character-death'), null, 'failure receipt cannot be replayed');
 });

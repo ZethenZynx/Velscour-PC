@@ -115,9 +115,9 @@ export function setGreed(level, c = G.char) {
 }
 
 /** Apply Greed once to reward dials, and only to infinite campaign depths (101+). */
-export function greedWorld(world, c = G.char) {
+export function greedWorld(world, c = G.char, selectedLevel = greedOf(c)) {
   if (!world || world.kind !== 'dungeon' || Number(world.depth) <= 100 || world.greedApplied) return false;
-  const level = greedOf(c), M = greedMods(level);
+  const level = clamp(Math.floor(Number(selectedLevel) || 0), 0, GREED_MAX), M = greedMods(level);
   world.greedApplied = true;
   world.greed = level;
   world.greedAffixCount = M.affixes;

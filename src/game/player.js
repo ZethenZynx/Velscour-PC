@@ -514,6 +514,8 @@ export class Player extends Creature {
     const pen = !flat && diff > 5 ? Math.max(0.1, 1 - (diff - 5) * 0.1) : 1;
     // Greed XP is an additive world bonus, including post-level-cap Mark XP.
     const gain = Math.round(n * pen * (1 + (this.st.xpPct + (this.world?.xpBonusPct || 0)) / 100));
+    const expedition = this.world?.phobosExpedition;
+    if (gain > 0 && expedition?.status === 'active' && expedition.stats) expedition.stats.experienceCollected = (expedition.stats.experienceCollected || 0) + gain;
     if (gain > 0 && c.level < MAX_LEVEL) G.ui?.event?.({ category: 'experience.gained', text: `Gained ${gain} experience.`, meta: { data: { amount: gain } } });
     if (c.level >= MAX_LEVEL) {
       if (gain > 0) G.ui?.event?.({ category: 'experience.milestone', text: `Added ${gain} shared account progress toward an Infernal Mark.`, meta: { data: { amount: gain, target: 'Infernal Mark', characterId: String(c.id || ''), classId: String(c.classId || '') } } });
@@ -915,6 +917,7 @@ export class Player extends Creature {
 
   // ------------------------------------------------------------------ death
   die(src, info = {}) {
+    if (this.world?.phobosExpedition?.status === 'grace') { this.hp = Math.max(1, this.hp || 1); return; }
     const phoenixStacks = this.st.legendary.phoenix || 0;
     if (phoenixStacks && (this.phoenixCd <= 0 || this.phoenixCharges > 0)) {
       if (this.phoenixCharges > 0) this.phoenixCharges--;
@@ -1011,6 +1014,10 @@ export class Player extends Creature {
     const canAct = this.tickStatus(dt, (k, amount, src) => {
       hit(src, this, amount, k === 'burn' ? 'fire' : k === 'poison' ? 'poison' : 'blood', { dot: true });
     });
+    if (this.world?.phobosExpedition?.status === 'grace') {
+      this.moveVec = [0, 0]; this.moveTarget = null; this.path = null; this.attackTarget = null; this.interact = null; this.moving = false;
+      if (this.channel?.movementAbility === true) { const channel = this.channel; if (channel instanceof Dash) channel.finish('phobos-expired', false); else { this.channel = null; this.z = 0; this.leaping = false; this.lunge = 0; } }
+    }
     const statusMs = profileEnd(statusStarted); profileRecord('playerStatus', statusMs); if (timing) timing.explicitMs += statusMs;
     if (this.dead) return;
     // a dash, leap or beam whose effect was swept away under him (a level section changing round him: game/caverns.js,

@@ -1,11 +1,8 @@
 export const PHOBOS_EXPEDITION = Object.freeze({
-  version: 1,
+  version: 2,
   // The source city contains 289 patrol enemies, 42 named bosses and 26 chests.
-  // A 20 minute one-key allowance supports a meaningful district expedition without
-  // making a single-key expedition trivial; higher key costs buy longer runs.
-  baseDurationMs: 20 * 60 * 1000,
-  keyMultipliers: Object.freeze([1, 2.25, 3.75, 5.5, 7.5]),
-  completionGraceMs: 10_000,
+  durationByKeyMs: Object.freeze([3 * 60_000, 6.5 * 60_000, 10.5 * 60_000, 15 * 60_000, 20 * 60_000]),
+  completionGraceMs: 5_000,
   checkpointMs: 2_000,
   warningThresholdsMs: Object.freeze([5 * 60_000, 60_000, 10_000]),
   rewardMultipliers: Object.freeze({ chests: 3, treasureImps: 3, gilded: 3, gold: 2, equipment: 2, gems: 2, sigils: 2 }),
@@ -16,8 +13,8 @@ export const PHOBOS_EXPEDITION = Object.freeze({
 
 export function expeditionDurationMs(keyCount) {
   const keys = Math.floor(Number(keyCount));
-  if (!Number.isInteger(keys) || keys < 1 || keys > PHOBOS_EXPEDITION.keyMultipliers.length) return 0;
-  return Math.round(PHOBOS_EXPEDITION.baseDurationMs * PHOBOS_EXPEDITION.keyMultipliers[keys - 1]);
+  if (!Number.isInteger(keys) || keys < 1 || keys > PHOBOS_EXPEDITION.durationByKeyMs.length) return 0;
+  return PHOBOS_EXPEDITION.durationByKeyMs[keys - 1];
 }
 
 export function expeditionProgressionDepth(character) {
@@ -28,31 +25,41 @@ export function expeditionProgressionDepth(character) {
   return Math.max(1, Math.min(1_000_000, endgame));
 }
 
-export function createPhobosExpeditionState({ id, seed, keyCount, depth, now = 0, resumed = false, returnState = null } = {}) {
+export function createPhobosExpeditionState({ id, seed, keyCount, depth, now = 0, resumed = false, returnState = null, greedLevel = 0, dungeonAffixes = [], heresyIds = [] } = {}) {
   const durationMs = expeditionDurationMs(keyCount);
   if (!durationMs || !Number.isSafeInteger(Number(seed)) || duration(Number(depth)) < 1) return null;
   return {
     version: PHOBOS_EXPEDITION.version, id: String(id || `phobos-${Number(seed).toString(36)}`), seed: Number(seed) >>> 0,
     keyCount: Math.floor(Number(keyCount)), durationMs, remainingMs: durationMs, depth: Math.floor(Number(depth)),
-    equipmentTier: equipmentTierAtDepth(depth), status: 'active', started: false, lastTickAt: Math.max(0, Number(now) || 0),
+    equipmentTier: equipmentTierAtDepth(depth), greedLevel: Math.max(0, Math.min(5, Math.floor(Number(greedLevel) || 0))),
+    dungeonAffixes: [...new Set((Array.isArray(dungeonAffixes) ? dungeonAffixes : []).filter((id) => typeof id === 'string'))],
+    heresyIds: [...new Set((Array.isArray(heresyIds) ? heresyIds : []).filter((id) => typeof id === 'string'))],
+    bossGroupMembers: {}, completedBossGroupIds: [], bossTierRollGroups: [], status: 'active', started: false, lastTickAt: Math.max(0, Number(now) || 0),
     checkpointAt: Math.max(0, Number(now) || 0), lastWarningMs: durationMs + 1,
     resumed: !!resumed, returnState: returnState && typeof returnState === 'object' ? { depth: Math.max(1, Math.floor(Number(returnState.depth) || 1)), nextBiome: typeof returnState.nextBiome === 'string' ? returnState.nextBiome : null } : null,
     graceRemainingMs: PHOBOS_EXPEDITION.completionGraceMs, defeatedIds: [], openedChestIds: [], lootSnapshot: [], enemySnapshot: [], treasureImpSnapshot: [], seenTiles: [], playerPosition: null, worldTime: 0,
     treasureImpSpawnsRemaining: PHOBOS_EXPEDITION.rewardMultipliers.treasureImps,
     treasureImpSpawnCount: 0, treasureImpSpawnTimer: 12,
     stats: { enemiesDefeated: 0, treasureChestsOpened: 0, treasureImpsDefeated: 0, gildedCreaturesDefeated: 0,
-      goldCollected: 0, equipmentCollected: 0, gemsCollected: 0, sigilStonesCollected: 0, otherRewardsCollected: 0, tilesExplored: 0 },
+      goldCollected: 0, experienceCollected: 0, equipmentCollected: 0, gemsCollected: 0, sigilStonesCollected: 0, otherRewardsCollected: 0, tilesExplored: 0 },
   };
 }
 
 export function normalizePhobosExpeditionState(value) {
-  if (!value || value.version !== PHOBOS_EXPEDITION.version || !['active', 'grace'].includes(value.status)) return null;
+  if (!value || ![1, PHOBOS_EXPEDITION.version].includes(value.version) || !['active', 'grace'].includes(value.status)) return null;
   const durationMs = expeditionDurationMs(value.keyCount);
   if (!durationMs || !Number.isSafeInteger(Number(value.seed)) || !Number.isSafeInteger(Number(value.depth)) || value.depth < 1) return null;
   const stats = Object.fromEntries(Object.keys(createPhobosExpeditionState({ ...value, now: 0 })?.stats || {}).map((key) =>
     [key, Math.max(0, Math.floor(Number(value.stats?.[key]) || 0))]));
-  return { ...value, seed: Number(value.seed) >>> 0, durationMs, remainingMs: Math.max(0, Math.min(durationMs, Number(value.remainingMs) || 0)),
+  const bossGroupMembers = value.bossGroupMembers && typeof value.bossGroupMembers === 'object' ? Object.fromEntries(Object.entries(value.bossGroupMembers)
+    .filter(([id, members]) => typeof id === 'string' && Array.isArray(members)).map(([id, members]) => [id, [...new Set(members.filter((member) => typeof member === 'string'))]])) : {};
+  return { ...value, version: PHOBOS_EXPEDITION.version, seed: Number(value.seed) >>> 0, durationMs, remainingMs: Math.max(0, Math.min(durationMs, Number(value.remainingMs) || 0)),
     keyCount: Math.floor(Number(value.keyCount)), depth: Math.floor(Number(value.depth)), status: value.status,
+    greedLevel: Math.max(0, Math.min(5, Math.floor(Number(value.greedLevel) || 0))),
+    dungeonAffixes: Array.isArray(value.dungeonAffixes) ? [...new Set(value.dungeonAffixes.filter((id) => typeof id === 'string'))] : [],
+    heresyIds: Array.isArray(value.heresyIds) ? [...new Set(value.heresyIds.filter((id) => typeof id === 'string'))] : [],
+    bossGroupMembers, completedBossGroupIds: Array.isArray(value.completedBossGroupIds) ? [...new Set(value.completedBossGroupIds.filter((id) => typeof id === 'string'))] : [],
+    bossTierRollGroups: Array.isArray(value.bossTierRollGroups) ? [...new Set(value.bossTierRollGroups.filter((id) => typeof id === 'string'))] : [],
     treasureImpSpawnsRemaining: Math.max(0, Math.min(PHOBOS_EXPEDITION.rewardMultipliers.treasureImps, Math.floor(Number(value.treasureImpSpawnsRemaining) || 0))),
     treasureImpSpawnCount: Math.max(0, Math.floor(Number(value.treasureImpSpawnCount) || 0)),
     treasureImpSpawnTimer: Math.max(0, Math.min(600, Number(value.treasureImpSpawnTimer) || 0)),
@@ -64,6 +71,25 @@ export function normalizePhobosExpeditionState(value) {
     enemySnapshot: Array.isArray(value.enemySnapshot) ? value.enemySnapshot.filter((e) => typeof e?.id === 'string' && Number.isFinite(e.x) && Number.isFinite(e.y)).slice(0, 5000) : [],
     treasureImpSnapshot: Array.isArray(value.treasureImpSnapshot) ? value.treasureImpSnapshot.filter((imp) => typeof imp?.id === 'string' && typeof imp.variant === 'string' && Number.isFinite(imp.x) && Number.isFinite(imp.y)).slice(0, 8) : [],
     seenTiles: Array.isArray(value.seenTiles) ? value.seenTiles.filter((i) => Number.isSafeInteger(i) && i >= 0).slice(0, 70_176) : [],
+  };
+}
+
+/** Turn a fatal expedition failure into a compact, non-resumable character receipt. */
+export function failPhobosExpedition(run, reason = 'character-death') {
+  if (!run || !['active', 'grace'].includes(run.status)) return null;
+  run.status = 'failed';
+  run.failureReason = String(reason || 'unknown').slice(0, 48);
+  run.graceRemainingMs = 0;
+  run.lootSnapshot = [];
+  run.enemySnapshot = [];
+  run.treasureImpSnapshot = [];
+  run.completed = false;
+  return {
+    status: 'failed', reason: run.failureReason,
+    keysSpent: Math.max(0, Math.floor(Number(run.keyCount) || 0)),
+    remainingMs: Math.max(0, Math.floor(Number(run.remainingMs) || 0)),
+    depth: Math.max(1, Math.floor(Number(run.depth) || 1)),
+    stats: Object.fromEntries(Object.keys(run.stats || {}).map((key) => [key, Math.max(0, Math.floor(Number(run.stats[key]) || 0))])),
   };
 }
 

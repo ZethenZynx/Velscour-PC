@@ -1,6 +1,11 @@
-// Snapshot of every PR merged into this fork's main branch as of 2026-12-04.
+// Snapshot of notable changes through 2026-12-06.
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
+  {
+    "date": "2026-12-06",
+    "title": "Refine Phobos expedition routes and death failure",
+    "summary": "Phobos gains a continuous, explored cobblestone route from its entry to the city gate, with matching TAB map and minimap terrain; castle walls retain only their upper and lower fifths without stretching the masonry. Character death now immediately fails the expedition, forfeits spent keys and unclaimed loot, preserves collected rewards and experience, applies normal death progression, returns the character to town and records a persistent failure summary."
+  },
   {
     "date": "2026-12-06",
     "title": "Replace Unbound Exploration with Phobos Expeditions",

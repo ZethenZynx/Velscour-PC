@@ -241,8 +241,8 @@ export function generatePhobos(biome, tileset, seed = PHOBOS_SEED) {
     for (let j = 0; j < n; j++) { const a = (j / n) * Math.PI * 2 + rng.range(-0.2, 0.2), r = s.r * rng.range(0.55, 0.85); tprop(list[j % list.length], s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); }
   }
   { const col = phobosProp('rampart'), ban = phobosProp('rampart_v'), tow = phobosProp('rampart_tower'), kk = TW / 160;
-    if (col) for (const [x, y] of curtain) { if (towers.some(([a, b]) => Math.hypot(a - x - 0.5, b - y - 0.5) < 1.2)) continue; props.push({ kind: 'scatter', ...xy(x + 0.5, y + 0.5), spr: (x * 7 + y * 13) % 11 === 0 && ban ? ban : col, k: kk, flip: (x + y) % 2 === 0, fixed: true, rampart: true }); }
-    if (tow) for (const [x, y] of towers) props.push({ kind: 'scatter', ...xy(x, y), spr: tow, k: kk, flip: false, fixed: true, rampart: true }); }
+    if (col) for (const [x, y] of curtain) { if (towers.some(([a, b]) => Math.hypot(a - x - 0.5, b - y - 0.5) < 1.2)) continue; props.push({ kind: 'scatter', ...xy(x + 0.5, y + 0.5), spr: (x * 7 + y * 13) % 11 === 0 && ban ? ban : col, k: kk, flip: (x + y) % 2 === 0, fixed: true, rampart: true, indestructible: true }); }
+    if (tow) for (const [x, y] of towers) props.push({ kind: 'scatter', ...xy(x, y), spr: tow, k: kk, flip: false, fixed: true, rampart: true, indestructible: true }); }
   // ---- his city: Velscour's V on standards along the King's Mile and round every square, lamp posts at the kerb,
   // Chainmarket's stalls in rows, a gibbet where the wards hang their dead, obelisks up the hill (tools/phobosdress.py)
   const pprop = (name, x, y, solidP = true, flip = rng.chance(0.5)) => {
@@ -306,6 +306,52 @@ export function generatePhobos(biome, tileset, seed = PHOBOS_SEED) {
     const name = rng.chance(g) ? rng.pick(pickG) : rng.pick(pickD), spr = townObject(name);
     if (spr) { props.push({ kind: 'scatter', ...xy(x, y), spr, k, flip: rng.chance(0.5) }); if (!/flower|reeds|mushroom|shrub|thorn/.test(name)) map.block[i] = 1; }
   }
+
+  // A paved route follows the existing Marches, winding Chasm, drawbridge and
+  // King's Mile. Its center is reserved before final collision/navigation data
+  // is used, and its mask is shared by both map scales under normal fog-of-war.
+  const entranceRoad = new Uint8Array(W * H);
+  const roadLane = (x0, y0, x1, y1, width = 5) => {
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 3) + 1;
+    for (let step = 0; step <= n; step++) {
+      const x = x0 + (x1 - x0) * step / n, y = y0 + (y1 - y0) * step / n;
+      for (let dy = -(width >> 1); dy <= (width >> 1); dy++) for (let dx = -(width >> 1); dx <= (width >> 1); dx++) {
+        const tx = Math.round(x + dx), ty = Math.round(y + dy);
+        if (inb(tx, ty)) entranceRoad[I(tx, ty)] = 1;
+      }
+    }
+  };
+  const entrancePoints = [[14, CY], [44, CY]];
+  for (let x = 46; x <= 84; x += 2) entrancePoints.push([x, chasmY(x)]);
+  entrancePoints.push([gateW[0] + 10, CY]);
+  for (let i = 1; i < entrancePoints.length; i++) roadLane(...entrancePoints[i - 1], ...entrancePoints[i]);
+  map.phobosPath = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) if (mile[i] && map.t[i]) { map.phobosPath[i] = 1; map.block[i] = 0; }
+  for (let i = 0; i < W * H; i++) if (entranceRoad[i]) {
+    map.t[i] = 1; map.block[i] = 0; map.phobosPath[i] = 1;
+    const [x, y] = ofI(i); map.v[i] = V('rutted_setts', x, y);
+  }
+  for (let i = 0; i < W * H; i++) if (!map.phobosPath[i] && map.t[i] && !map.block[i]) {
+    const [x, y] = ofI(i);
+    if ([i - 1, i + 1, i - MW, i + MW].some((near) => near >= 0 && near < W * H && map.phobosPath[near] === 1)) {
+      map.phobosPath[i] = 2; map.v[i] = V('walk_paving', x, y);
+    }
+  }
+  for (let i = props.length - 1; i >= 0; i--) {
+    const propIndex = map.tileIdx(props[i].x, props[i].y);
+    if (entranceRoad[propIndex] || mile[propIndex]) props.splice(i, 1);
+  }
+  const roadMarkers = [
+    [24, CY - 4.2, 'wallbanner_war'], [32, CY + 4.2, 'brazier'],
+    [49, chasmY(49) + 4.2, 'wallbanner_red'], [61, chasmY(61) - 4.2, 'brazier'],
+    [75, chasmY(75) + 4.2, 'wallbanner_war'], [89, CY - 4.2, 'brazier'],
+    [104, CY + 4.2, 'wallbanner_red'], [gateW[0] + 3, CY - 4.2, 'brazier'],
+  ];
+  for (const [x, y, name] of roadMarkers) {
+    const spr = phobosProp(name), [wx, wy] = R(x, y), tile = map.tileIdx(wx, wy);
+    if (spr && map.t[tile] && !map.block[tile]) props.push({ kind: 'scatter', x: wx, y: wy, spr, k: TW / 160, fixed: true, phobosRoadDecoration: true });
+  }
+  map.rebuildWalls();
 
   // ---- no ground ends in a saw-tooth line: gravel, moss, straw, ash and bones over every join (gfx/phobostex.js)
   const MOOD = { cinder: { gravel: 'ash', moss: 'ash', straw: 'rubble', litter: 'rubble', puddle: 'ash' }, boneyards: { gravel: 'bones', straw: 'bones', litter: 'bones', moss: 'scree' },
