@@ -107,7 +107,7 @@ export async function applyManaTexture(imageElement, src, classId) {
     imageElement.dataset.manaTintClass = classId;
     return true;
   }
-  const geometry = MANA_ART_GEOMETRY[src];
+  const geometry = MANA_ART_GEOMETRY[String(src).split(/[?#]/, 1)[0]];
   if (!geometry) return false;
   try {
     const original = await loadSource(src);

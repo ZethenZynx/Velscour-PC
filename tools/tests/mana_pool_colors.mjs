@@ -53,7 +53,7 @@ const hud = await readFile(new URL('../../src/ui/hud.js', import.meta.url), 'utf
 assert.match(hud, /set\('manaPoolColorClass', p\.classId[\s\S]*refreshManaPoolTexture\(classId\)/, 'HUD applies the selected class resource palette');
 assert.match(hud, /this\.refreshManaPoolTexture\(G\.player\.classId\)/, 'layout changes reapply tint after restoring the base sprite');
 const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
-assert.match(html, /id="mana-cover"><div class="orb-empty"><\/div><\/div>/, 'original mana-orb markup and fill overlay remain unchanged');
+assert.match(html, /id="mana-cover"><img id="mana-orb-fill" class="hud-orb-fill"[\s\S]*?<div class="orb-empty"><\/div><\/div>/, 'historical liquid artwork sits inside the clipped fill and depletion mask');
 const css = await readFile(new URL('../../css/style.css', import.meta.url), 'utf8');
 const orbCss = css.split(/\r?\n/).filter((line) => line.includes('.orb-cover') || line.includes('.orb-empty')).join('\n');
 assert.doesNotMatch(orbCss, /orb-tint|backdrop-filter|mix-blend-mode/, 'resource fills remain independent of the depletion overlay');
