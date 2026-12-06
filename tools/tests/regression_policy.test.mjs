@@ -56,7 +56,7 @@ test('action bar asset, keybinding, and HUD layout work stays on focused UI regr
 
 test('action-bar-only releases run only action bar browser and Node regressions', () => {
   const plan=selectRegressionPlan({
-    changedFiles:['css/style.css','e2e/game.spec.mjs','index.html','src/data/recent-changes.js','src/ui/actionbar-theme.mjs','src/ui/hud.js','tools/tests/actionbar_keybind_display.test.mjs','tools/tests/regression_policy.test.mjs','tools/tests/select-browser-regressions.mjs','tools/tests/ui_layout_editor_regression.mjs','tools/tests/ui_layout_grouping.mjs'],
+    changedFiles:['assets/ui/actionbar-theme/slot-interior-original.webp','css/style.css','e2e/game.spec.mjs','index.html','src/data/recent-changes.js','src/ui/actionbar-theme.mjs','src/ui/hud.js','tools/tests/actionbar_keybind_display.test.mjs','tools/tests/regression_policy.test.mjs','tools/tests/select-browser-regressions.mjs','tools/tests/ui_layout_editor_regression.mjs','tools/tests/ui_layout_grouping.mjs'],
     e2eGroups:['actionbar'],
     commitMessage:'Correct action bar display\n\nTest-Scope: actionbar',
   });

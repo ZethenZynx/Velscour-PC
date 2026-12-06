@@ -96,12 +96,13 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
     'tools/assetmanager/build.mjs',
     'tools/process_assets.py',
     'tools/tests/actionbar_keybind_display.test.mjs',
+    'tools/tests/mana_pool_colors.mjs',
     'tools/tests/ui_layout_editor_regression.mjs',
     'tools/tests/ui_layout_grouping.mjs',
   ]);
   const coveredSelectorPolicyEdit = paths.includes('tools/tests/select-browser-regressions.mjs') && paths.includes('tools/tests/regression_policy.test.mjs');
   const actionBarOnlyChange = paths.length > 0 && paths.every((path) =>
-    actionBarFocusedFiles.has(path) || path.startsWith('assets/ui/hud') || (coveredSelectorPolicyEdit && ['tools/tests/select-browser-regressions.mjs','tools/tests/regression_policy.test.mjs'].includes(path))
+    actionBarFocusedFiles.has(path) || path.startsWith('assets/ui/hud') || path.startsWith('assets/ui/actionbar-theme/') || (coveredSelectorPolicyEdit && ['tools/tests/select-browser-regressions.mjs','tools/tests/regression_policy.test.mjs'].includes(path))
   );
   if (actionBarOnlyChange && e2eGroups.every((group) => group === 'actionbar' || group === 'ui')) {
     groups.clear();
