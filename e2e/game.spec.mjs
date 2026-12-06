@@ -1224,8 +1224,17 @@ test('ranked potion artwork loads with alpha and rank-specific icons @potions @u
     if (match) requested.set(`${match[1]}:${Number(match[2])}`, request.url());
   });
   const failures = [];
+  const excludedThirdPartyFailures = [];
   page.on('pageerror', (error) => failures.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'error') failures.push(message.text()); });
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !/^Failed to load resource: the server responded with a status of \d+/.test(message.text())) failures.push(message.text());
+  });
+  page.on('response', (response) => {
+    if (response.status() < 400) return;
+    const url = new URL(response.url()), origin = new URL(page.url() || 'https://zethenzynx.github.io').origin;
+    if (url.origin === origin) failures.push(`HTTP ${response.status()} ${response.url()}`);
+    else excludedThirdPartyFailures.push(`HTTP ${response.status()} ${response.url()}`);
+  });
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   const gate = page.locator('.title-gate');
   if (await gate.isVisible().catch(() => false)) await gate.click();
@@ -1273,6 +1282,7 @@ test('ranked potion artwork loads with alpha and rank-specific icons @potions @u
   for (const [kind, icons] of Object.entries(loaded)) expect(icons[0], `${kind} rank art is distinct`).not.toBe(icons[1]);
   expect(rendered['hp:20'].name).toContain('XX');
   expect(rendered['hp:20'].description).toContain('64%');
+  if (excludedThirdPartyFailures.length) console.log('Excluded third-party responses (recorded; not game asset failures):', JSON.stringify(excludedThirdPartyFailures));
   expect(failures).toEqual([]);
 });
 
@@ -1285,8 +1295,17 @@ test('orb progression uses 20 stamped shared frames with single- and split-color
     if (match) requested.set(Number(match[1]), request.url());
   });
   const failures = [];
+  const excludedThirdPartyFailures = [];
   page.on('pageerror', (error) => failures.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'error') failures.push(message.text()); });
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !/^Failed to load resource: the server responded with a status of \d+/.test(message.text())) failures.push(message.text());
+  });
+  page.on('response', (response) => {
+    if (response.status() < 400) return;
+    const url = new URL(response.url()), origin = new URL(page.url() || 'https://zethenzynx.github.io').origin;
+    if (url.origin === origin) failures.push(`HTTP ${response.status()} ${response.url()}`);
+    else excludedThirdPartyFailures.push(`HTTP ${response.status()} ${response.url()}`);
+  });
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   const gate = page.locator('.title-gate');
   if (await gate.isVisible().catch(() => false)) await gate.click();
@@ -1369,5 +1388,6 @@ test('orb progression uses 20 stamped shared frames with single- and split-color
   expect(integration.label).toContain('Rank XX'); expect(integration.description).toContain('49.25%');
   expect(integration.count).toBe(1); expect(integration.bestRank).toBe(20);
   expect(integration.rankAchievements).toEqual(['loot.orbs.health.rank.5','loot.orbs.health.rank.10','loot.orbs.health.rank.15','loot.orbs.health.rank.20']);
+  if (excludedThirdPartyFailures.length) console.log('Excluded third-party responses (recorded; not game asset failures):', JSON.stringify(excludedThirdPartyFailures));
   expect(failures).toEqual([]);
 });
