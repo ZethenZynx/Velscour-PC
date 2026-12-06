@@ -102,6 +102,11 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
   const actionBarOnlyChange = paths.length > 0 && paths.every((path) =>
     actionBarFocusedFiles.has(path) || path.startsWith('assets/ui/hud') || (coveredSelectorPolicyEdit && ['tools/tests/select-browser-regressions.mjs','tools/tests/regression_policy.test.mjs'].includes(path))
   );
+  if (actionBarOnlyChange && e2eGroups.every((group) => group === 'actionbar' || group === 'ui')) {
+    groups.clear();
+    nodeTests.clear();
+    addGroup('actionbar');
+  }
   const sharedStateChanged = paths.includes('src/state.js') && !actionBarOnlyChange;
   const full = !!forceFull || !!missingBase || isFullTestRequest(message) || testInfrastructureChanged || sharedRuntimeChanged || sharedStateChanged || (changedE2eSpecs.length > 0 && e2eGroups.length === 0);
   const runtimeGraph = full || paths.some((path) =>

@@ -48,7 +48,7 @@ test('action bar asset, keybinding, and HUD layout work stays on focused UI regr
   });
   assert.equal(actionBar.full, false);
   assert.equal(actionBar.level, 'ui');
-  assert.match(actionBar.browserGrep, /@ui/);
+  assert.equal(actionBar.browserGrep,'@actionbar');
   assert.equal(actionBar.browserGrepInvert, '@performance');
   assert.ok(actionBar.nodeTests.includes('tools/tests/actionbar_keybind_display.test.mjs'));
   assert.ok(actionBar.nodeTests.includes('tools/tests/regression_policy.test.mjs'));
