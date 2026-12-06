@@ -35,7 +35,8 @@ test('Castle callback-gap benchmark captures visible multi-second freezes @perfo
           map.findPath = findPath;
         }
       };
-      const observer = typeof PerformanceObserver === 'undefined' ? null : new PerformanceObserver((list) => longTasks.push(...list.getEntries().map((item) => ({ durationMs:+item.duration.toFixed(2), startTimeMs:+item.startTime.toFixed(2) }))));
+      const summarizeLongTask = (item) => ({ durationMs:+item.duration.toFixed(2), startTimeMs:+item.startTime.toFixed(2), attribution:(item.attribution||[]).slice(0,4).map((entry)=>({containerType:entry.containerType,containerName:entry.containerName,containerId:entry.containerId,containerSrc:entry.containerSrc})) });
+      const observer = typeof PerformanceObserver === 'undefined' ? null : new PerformanceObserver((list) => longTasks.push(...list.getEntries().map(summarizeLongTask)));
       try { observer?.observe({ type: 'longtask' }); } catch {}
       const previousBuild = game.buildDungeon;
       let buildMs = 0;
@@ -48,7 +49,7 @@ test('Castle callback-gap benchmark captures visible multi-second freezes @perfo
       await game.teleportToBiome(BIOME_BY_ID.castle, { ignoreLevelGate: true, depthOverride: 100 });
       const elapsedMs=performance.now()-started;
       await new Promise((resolve)=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-      const ended=performance.now(); stopped=true; observer?.disconnect(); longTasks.push(...(observer?.takeRecords()||[]).map((item)=>({durationMs:+item.duration.toFixed(2),startTimeMs:+item.startTime.toFixed(2)})));
+      const ended=performance.now(); stopped=true; observer?.disconnect(); longTasks.push(...(observer?.takeRecords()||[]).map(summarizeLongTask));
       game.buildDungeon=previousBuild;
       if (G.world?.map?.castleVariant !== variantId) throw new Error(`Castle variant did not load: ${variantId}`);
       gaps.sort((a,b)=>a-b);
@@ -85,7 +86,7 @@ test('Castle callback-gap benchmark captures visible multi-second freezes @perfo
   });
   await testInfo.attach('castle-subsystem-timings.json', { body: JSON.stringify(detailedProfile, null, 2), contentType:'application/json' });
   console.log(`Castle profiled subsystem timings: ${JSON.stringify(Object.fromEntries(Object.entries(detailedProfile).filter(([name])=>name.startsWith('dungeon.')||name.startsWith('castle.')).map(([name,value])=>[name,{calls:value.calls,meanMs:value.meanMs,maxMs:value.maxMs,byEnvironment:value.byEnvironment}])))}`);
-  console.log(`Castle callback gaps by variant: ${JSON.stringify(reports.map(({variant,entryMs,buildDungeonMs,maxEntryGapMs,terrainPreparation,floorWarmup,bakedWarmup,enemyArtWarmup,chestReconciliation,longTasks,inWorld})=>({variant,entryMs,buildDungeonMs,maxEntryGapMs,terrainPreparation,floorWarmupMs:floorWarmup?.totalMs,maxFloorSyncSliceMs:floorWarmup?.maxSyncSliceMs,bakedWarmup,enemyArtWarmup,chestReconciliation,longTaskMaxMs:Math.max(0,...longTasks.map(x=>x.durationMs)),longTaskStages:longTasks.filter(x=>x.kind==='raf-gap'),inWorld})))}`);
+  console.log(`Castle callback gaps by variant: ${JSON.stringify(reports.map(({variant,entryMs,buildDungeonMs,maxEntryGapMs,terrainPreparation,floorWarmup,bakedWarmup,enemyArtWarmup,chestReconciliation,longTasks,inWorld})=>({variant,entryMs,buildDungeonMs,maxEntryGapMs,terrainPreparation,floorWarmupMs:floorWarmup?.totalMs,maxFloorSyncSliceMs:floorWarmup?.maxSyncSliceMs,bakedWarmup,enemyArtWarmup,chestReconciliation,longTaskMaxMs:Math.max(0,...longTasks.map(x=>x.durationMs)),longTaskStages:longTasks.filter(x=>x.kind==='raf-gap'),observedLongTasks:longTasks.filter(x=>!x.kind),inWorld})))}`);
   expect(reports.every((report) => report.inWorld.frames > 0)).toBeTruthy();
   for (const report of reports) {
     expect(report.directPaletteGeneration, `${report.variant}: palette sprites use the pixel-readback-free generation path`).toBeTruthy();
