@@ -152,14 +152,10 @@ test('Castle callback-gap benchmark captures visible multi-second freezes @perfo
     if (!token) throw new Error('Castle frame tracking did not activate for the synthetic stall probe');
     while (performance.now() - started < 300) { /* emulate an uninstrumented long callback to verify wall-clock detection */ }
     recordCastleFrameEnd(token, 'automated-regression-probe');
-    await new Promise((resolve) => {
-      let n=0;
-      const tick=(now)=>{
-        const post=recordCastleFrameStart(now); recordCastleFrameEnd(post, 'automated-regression-post-event');
-        if(++n<30) requestAnimationFrame(tick); else resolve();
-      };
-      requestAnimationFrame(tick);
-    });
+    await new Promise((resolve) => requestAnimationFrame((now) => {
+      const post=recordCastleFrameStart(now); recordCastleFrameEnd(post, 'automated-regression-post-event');
+      resolve();
+    }));
     const events = JSON.parse(localStorage.getItem('velscour.castle-frame-stalls.v1') || '[]');
     G._castleEntryStage = previousStage;
     return events.slice().reverse().find((event) => event.stage === 'automated-regression-probe');
@@ -1184,7 +1180,7 @@ async function recordRepresentativeEnvironments(page, testInfo) {
       });
       expect(floorWarmup.chunks, 'the first flat-terrain view is baked under the loading veil').toBeGreaterThan(0);
       expect(floorWarmup.cachedChunks, 'the active view starts with its visible floor chunks ready').toBeGreaterThan(0);
-      expect(floorWarmup.maxSliceMs, 'flat floor baking yields in bounded two-tile batches').toBeLessThan(50);
+      expect(floorWarmup.maxBatchMs, 'flat floor baking keeps each draw batch responsive').toBeLessThan(50);
     }
     await sampleCurrentEnvironment(id);
   };

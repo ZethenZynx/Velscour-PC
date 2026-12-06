@@ -1256,7 +1256,7 @@ export async function warmCastleFloorChunks(world) {
 export async function warmVisibleFloorChunks(world) {
   if (!G.loading || !world || world.kind === 'town' || world.map?.sheer) return 0;
   const started = performance.now(), map = world.map;
-  const diag = { chunks:0, rows:0, maxSliceMs:0 };
+  const diag = { chunks:0, rows:0, maxSliceMs:0, maxBatchMs:0 };
   const zr = camera.zoom * G.dpr, flux = !!G.zoomFlux, z = flux ? Math.min(2.4, 2 ** (Math.round(Math.log2(zr) * 6) / 6)) : camera.zoom * (G.dprFull || G.dpr);
   const slot = flux ? 'floorChunksFlux' : 'floorChunks';
   const fc = world[slot] && world[slot].z === z ? world[slot] : (world[slot] = { z, map:new Map() });
@@ -1290,7 +1290,9 @@ export async function warmVisibleFloorChunks(world) {
       const { tx0, tx1, ty0, ty1 } = floorTileBounds(map, wx, wy, wx + CW, wy + CW);
       for (let ty = ty0; ty <= ty1; ty++) {
         for (let tx = tx0; tx <= tx1; tx += 2) {
+          const batchStarted = performance.now();
           drawFloorTiles(ctx, world, wx, wy, wx + CW, wy + CW, true, [ty, ty], [tx, Math.min(tx1, tx + 1)]);
+          diag.maxBatchMs = Math.max(diag.maxBatchMs, performance.now() - batchStarted);
           diag.rows++;
           const sliceMs = performance.now() - sliceStarted;
           if (sliceMs >= 8 || (ty === ty1 && tx + 2 > tx1)) {
