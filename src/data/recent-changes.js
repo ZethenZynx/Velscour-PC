@@ -4,7 +4,7 @@ export const RECENT_CHANGES = [
   {
     "date": "2026-12-05",
     "title": "Polish action bar slots and shortcut display",
-    "summary": "The action bar now uses complete, evenly spaced frames without the obsolete backtick slot. Potion slots are rebuilt as true empty slots with ranked artwork layered only when owned; potion shortcuts follow rebinding, and a saved setting switches between lower key panels and compact corner labels."
+    "summary": "The action bar is rebuilt from reusable dark-metal components for all 18 slots, with a continuous experience rail and a shared theme foundation. Potion slots use ranked art only when stocked, key labels follow rebinding, and standard panels or compact corner labels are selectable. Resource globe fills render independently in each class’s established color."
   },
   {
     "date": "2026-12-05",

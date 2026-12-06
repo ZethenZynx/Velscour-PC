@@ -22,7 +22,7 @@ const source = [65, 105, 225, 173];
 const colorTexel = (color) => {
   const pixels = new Uint8ClampedArray([
     12, 40, 220, 255, 65, 105, 225, 255, 0, 20, 255, 77,
-    180, 30, 40, 255, ...source, 255, 255, 255, 255, 20, 30, 40, 255,
+    220, 190, 60, 255, ...source, 255, 255, 255, 255, 20, 30, 40, 255,
     20, 30, 40, 255, 20, 30, 40, 255, 20, 30, 40, 255,
   ]);
   recolorManaPixels(pixels, 3, 3, color, { cx: 1, cy: 1, radius: 1 });
@@ -34,11 +34,13 @@ for (const [classId, color] of Object.entries(expected)) {
   assert.equal(center[3], source[3], `${classId} recoloring preserves source alpha`);
   assert.ok(Math.abs(result.light - originalLight) < 0.006, `${classId} recoloring preserves the liquid texel's lightness`);
   assert.ok(Math.abs(result.hue - target.hue) < 2 || target.saturation < 0.03, `${classId} recoloring reaches its assigned hue`);
+  const yellow = [...pixels.slice(12, 16)], yellowHue = hsl(`#${yellow.slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('')}`).hue;
+  assert.ok(Math.abs(yellowHue - target.hue) < 3 || target.saturation < 0.03, `${classId} removes a conflicting yellow hue from the same liquid region`);
   assert.deepEqual([...pixels.slice(0, 4)], [12, 40, 220, 255], `${classId} leaves art outside the orb untouched`);
   assert.deepEqual([...pixels.slice(20, 24)], [255, 255, 255, 255], `${classId} preserves white reflections`);
 }
-assert.deepEqual(MANA_ART_GEOMETRY['assets/ui/hud.webp'], { cx: 1768, cy: 144, radius: 99 });
-assert.deepEqual(MANA_ART_GEOMETRY['assets/ui/hud-orb-mana.webp'], { cx: 115, cy: 144, radius: 99 });
+assert.deepEqual(MANA_ART_GEOMETRY['assets/ui/hud.webp'], { cx: 1768, cy: 144, radius: 91 });
+assert.deepEqual(MANA_ART_GEOMETRY['assets/ui/hud-orb-mana.webp'], { cx: 115, cy: 144, radius: 91 });
 for (const color of Object.values(expected)) {
   const lowSaturationBlueRim = new Uint8ClampedArray([23, 25, 31, 255]); // blue hue, below the former saturation cutoff
   recolorManaPixels(lowSaturationBlueRim, 1, 1, color, { cx: 0, cy: 0, radius: 99 });
@@ -48,13 +50,14 @@ for (const color of Object.values(expected)) {
 }
 
 const hud = await readFile(new URL('../../src/ui/hud.js', import.meta.url), 'utf8');
-assert.match(hud, /set\('manaPoolColorClass', p\.classId[\s\S]*refreshManaPoolTexture\(classId\)/, 'HUD recolors the original image when the selected character class changes');
+assert.match(hud, /set\('manaPoolColorClass', p\.classId[\s\S]*refreshManaPoolTexture\(classId\)/, 'HUD applies the selected class resource palette');
 assert.match(hud, /this\.refreshManaPoolTexture\(G\.player\.classId\)/, 'layout changes reapply tint after restoring the base sprite');
 const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
 assert.match(html, /id="mana-cover"><div class="orb-empty"><\/div><\/div>/, 'original mana-orb markup and fill overlay remain unchanged');
 const css = await readFile(new URL('../../css/style.css', import.meta.url), 'utf8');
 const orbCss = css.split(/\r?\n/).filter((line) => line.includes('.orb-cover') || line.includes('.orb-empty')).join('\n');
-assert.doesNotMatch(orbCss, /orb-tint|orb-liquid-texture|backdrop-filter|mix-blend-mode/, 'color is applied to the original sprite pixels, without overlays or filters');
+assert.doesNotMatch(orbCss, /orb-tint|backdrop-filter|mix-blend-mode/, 'resource fills remain independent of the depletion overlay');
+assert.match(hud, /#mana-orb-fill/,'class color is rendered in a dedicated resource fill component');
 const texture = await readFile(new URL('../../src/ui/mana-pool-texture.mjs', import.meta.url), 'utf8');
 assert.match(texture, /tintedTextures = new Map/, 'recolored full-resolution artwork is cached');
 assert.match(texture, /context\.putImageData\(pixels, 0, 0\)/, 'the recoloring is written directly into the source artwork raster');

@@ -3,11 +3,10 @@ import { MANA_POOL_COLORS, manaPoolColor } from '../data/mana-pool-colors.js';
 // Orb centers/radii are taken from assets/ui/hud.json. Only blue pixels inside
 // this liquid circle are transformed; frames, labels, and adjacent HUD art stay intact.
 export const MANA_ART_GEOMETRY = Object.freeze({
-  // Include the narrow blue edge visible around the glass, while staying inside
-  // the gold bezel. The CSS orb cover and its display dimensions are unchanged.
-  'assets/ui/hud.webp': Object.freeze({ cx: 1768, cy: 144, radius: 99 }),
-  'assets/ui/hud-no-keypanels.webp': Object.freeze({ cx: 1768, cy: 144, radius: 99 }),
-  'assets/ui/hud-orb-mana.webp': Object.freeze({ cx: 115, cy: 144, radius: 99 }),
+  // Restrict raster fallback tinting to the liquid core so decorative metal is untouched.
+  'assets/ui/hud.webp': Object.freeze({ cx: 1768, cy: 144, radius: 91 }),
+  'assets/ui/hud-no-keypanels.webp': Object.freeze({ cx: 1768, cy: 144, radius: 91 }),
+  'assets/ui/hud-orb-mana.webp': Object.freeze({ cx: 115, cy: 144, radius: 91 }),
 });
 
 const SOURCE_SATURATION = 0.7273; // Royal Blue #4169E1
@@ -44,7 +43,7 @@ function toRgb(hue, saturation, light) {
   return rgb.map((value) => Math.round(Math.max(0, Math.min(1, value + offset)) * 255));
 }
 
-/** Transform blue liquid pixels in place, preserving their per-pixel lightness and alpha. */
+/** Transform every chromatic liquid pixel in place, preserving lightness and alpha. */
 export function recolorManaPixels(data, width, height, color, { cx, cy, radius }) {
   const target = hsl(color), x0 = Math.max(0, Math.floor(cx - radius)), x1 = Math.min(width - 1, Math.ceil(cx + radius));
   const y0 = Math.max(0, Math.floor(cy - radius)), y1 = Math.min(height - 1, Math.ceil(cy + radius));
@@ -55,15 +54,11 @@ export function recolorManaPixels(data, width, height, color, { cx, cy, radius }
     const r = data[index] / 255, g = data[index + 1] / 255, b = data[index + 2] / 255;
     const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
     if (d < 0.015) continue; // preserve the white glints and neutral reflections
-    let sourceHue = 0;
-    if (max === r) sourceHue = 60 * (((g - b) / d) % 6);
-    else if (max === g) sourceHue = 60 * ((b - r) / d + 2);
-    else sourceHue = 60 * ((r - g) / d + 4);
-    if (sourceHue < 0) sourceHue += 360;
     const light = (max + min) / 2, sourceSaturation = d / (1 - Math.abs(2 * light - 1));
-    // The rim is much darker and less saturated than the liquid center, so use
-    // a broader blue hue gate to catch it without touching the gold frame.
-    if (sourceHue < 170 || sourceHue > 295 || sourceSaturation < 0.035) continue;
+    // Source artwork can contain blue plus another tint in the same glass area.
+    // Recolor by the circular liquid mask, not by its starting hue, so old blue
+    // pixels cannot bleed through class-specific colors.
+    if (sourceSaturation < 0.025) continue;
     const saturation = target.saturation * Math.max(0.7, Math.min(1.15, sourceSaturation / SOURCE_SATURATION));
     const [nr, ng, nb] = toRgb(target.hue, Math.min(1, saturation), light);
     data[index] = nr; data[index + 1] = ng; data[index + 2] = nb; data[index + 3] = alpha;

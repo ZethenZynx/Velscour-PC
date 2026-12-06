@@ -1153,22 +1153,33 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
     const hp = document.querySelector('.potion-slot[data-potion="hp"]');
     const fury = document.querySelector('.potion-slot[data-potion="fury"]');
     const hpIcon = hp.querySelector('img.icon');
+    const hpPanel = document.querySelector('.actionbar-shortcut-panel-label[data-slot="hp"]');
     keybinds.setKeyBinding('healthPotion', 'KeyQ');
-    const reboundPanelKey = document.querySelector('.actionbar-potion-key-panel[data-potion="hp"]').textContent;
+    const reboundPanelKey = hpPanel.textContent;
     keybinds.setKeyBinding('healthPotion', 'KeyZ');
+    const panelLabels = [...document.querySelectorAll('.actionbar-shortcut-panel-label')].map((node) => node.textContent);
     return {
       hpRank: latestPotionRank(c, 'hp'), hpMatchesLatest: hpIcon.src === art.potionIcon('red', 64, 17).toDataURL(),
       hpDisplay: getComputedStyle(hpIcon).display, hpOpacity: getComputedStyle(hpIcon).opacity,
       furyDisplay: getComputedStyle(fury.querySelector('img.icon')).display,
       furyCount: fury.querySelector('.count').textContent, furyCountHidden: fury.querySelector('.count').hidden,
       furyOpacity: getComputedStyle(fury).opacity,
-      slotCount: HUD.slots.length,
-      reboundPanelKey, restoredPanelKey: document.querySelector('.actionbar-potion-key-panel[data-potion="hp"]').textContent,
-      potionPanels: ['hp','mp','rejuv','fury'].map((kind) => ({kind, text:document.querySelector(`.actionbar-potion-key-panel[data-potion="${kind}"]`).textContent, visible:getComputedStyle(document.querySelector(`.actionbar-potion-key-panel[data-potion="${kind}"]`)).display})),
+      slotCount: HUD.slots.length, panelLabels,
+      reboundPanelKey, restoredPanelKey: hpPanel.textContent,
+      potionPanels: ['hp','mp','rejuv','fury'].map((kind) => {const node=document.querySelector(`.actionbar-shortcut-panel-label[data-slot="${kind}"]`); return {kind, text:node.textContent, visible:getComputedStyle(node).display};}),
       emptySlots: ['mp','rejuv','fury'].map((kind) => { const slot=document.querySelector(`.potion-slot[data-potion="${kind}"]`); return { kind, icon:getComputedStyle(slot.querySelector('img.icon')).display, count:slot.querySelector('.count').textContent, countHidden:slot.querySelector('.count').hidden }; }),
+      resourceFill: document.querySelector('#mana-orb-fill').src,
+      resourceCoverFull: document.querySelector('#mana-cover .orb-empty').style.height,
     };
   });
-  expect(hud).toMatchObject({ hpRank: 17, hpMatchesLatest: true, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', slotCount: 18, reboundPanelKey:'Q', restoredPanelKey:'Z' });
+  expect(hud).toMatchObject({ hpRank: 17, hpMatchesLatest: true, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', slotCount: 18, reboundPanelKey:'Q', restoredPanelKey:'Z', resourceCoverFull:'0%' });
+  expect(hud.panelLabels).toHaveLength(18);
+  expect(hud.panelLabels[0]).toBe('LMB'); expect(hud.panelLabels[17]).toBe('RMB');
+  expect(hud.panelLabels.slice(1, 13)).toEqual(['1','2','3','4','5','6','7','8','9','0','-','=']);
+  expect(hud.panelLabels[13]).toBe('Z'); expect(hud.panelLabels[14]).toBe('X');
+  expect(hud.panelLabels[15]).toBe(hud.potionPanels[2].text); expect(hud.panelLabels[16]).toBe('V');
+  expect(decodeURIComponent(hud.resourceFill).toLowerCase()).toContain('#ffd860');
+  expect(decodeURIComponent(hud.resourceFill)).not.toMatch(/#4169e1/i);
   expect(hud.potionPanels).toEqual([{kind:'hp',text:'Z',visible:'flex'},{kind:'mp',text:'X',visible:'flex'},{kind:'rejuv',text:'R',visible:'flex'},{kind:'fury',text:'V',visible:'flex'}]);
   expect(hud.emptySlots).toEqual(['mp','rejuv','fury'].map((kind) => ({ kind, icon: 'none', count: '', countHidden: true })));
   const hudShot = await page.screenshot({ path: 'test-results/potion-belt-rendered-hud.png' });
@@ -1184,18 +1195,27 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   const compactKeys = await page.evaluate(async () => {
     const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content;
     const load = (path) => import(buildId?.startsWith('pages-') ? `${path}?v=${buildId}` : path);
-    const [{ setKeyBinding }, { HUD }] = await Promise.all([load('./src/core/input.js'), load('./src/ui/hud.js')]);
+    const [{ setKeyBinding }, { HUD }, { G }] = await Promise.all([load('./src/core/input.js'), load('./src/ui/hud.js'), load('./src/state.js')]);
     setKeyBinding('healthPotion', 'KeyQ');
     const labels = [...document.querySelectorAll('#hud-slots .actionbar-shortcut-corner')].map((node) => node.textContent);
-    const panels = [...document.querySelectorAll('.actionbar-potion-key-panel')].map((node) => getComputedStyle(node).display);
+    const panels = [...document.querySelectorAll('.actionbar-shortcut-panel-label')].map((node) => getComputedStyle(node).display);
     const bg = HUD.actionBarTextureSource;
-    const imageLoaded = document.querySelector('#hud-img').naturalWidth === 2000;
+    const imageLoaded = document.querySelector('#hud-img').complete && document.querySelector('#hud-img').naturalWidth === 2000;
+    const compactMode = document.querySelector('#hud').getBoundingClientRect().height;
+    const compactFill = document.querySelector('#mana-orb-fill').src;
+    G.player.mana = G.player.maxMana * 0.5; HUD.update(0);
+    const partial = document.querySelector('#mana-cover .orb-empty').style.height;
+    G.player.mana = 0; HUD.update(0);
+    const empty = document.querySelector('#mana-cover .orb-empty').style.height;
+    G.player.mana = G.player.maxMana; HUD.update(0);
     setKeyBinding('healthPotion', 'KeyZ');
-    return { labels, panels, bg, imageLoaded, potionEmpty: ['mp','rejuv','fury'].every((kind) => getComputedStyle(document.querySelector(`.potion-slot[data-potion="${kind}"] img.icon`)).display === 'none') };
+    return { labels, panels, bg, imageLoaded, compactMode, compactFill, partial, empty, restored: document.querySelector('#mana-cover .orb-empty').style.height, potionEmpty: ['mp','rejuv','fury'].every((kind) => getComputedStyle(document.querySelector(`.potion-slot[data-potion="${kind}"] img.icon`)).display === 'none') };
   });
   expect(compactKeys.labels).toContain('Q'); expect(compactKeys.labels).toContain('RMB');
-  expect(compactKeys.panels).toEqual(['none','none','none','none']);
-  expect(compactKeys.bg).toContain('hud-no-keypanels.webp'); expect(compactKeys.imageLoaded).toBe(true); expect(compactKeys.potionEmpty).toBe(true);
+  expect(compactKeys.panels).toHaveLength(18); expect(compactKeys.panels.every((display) => display === 'none')).toBe(true);
+  expect(compactKeys.bg).toContain('data:image/svg+xml'); expect(compactKeys.imageLoaded).toBe(true); expect(compactKeys.potionEmpty).toBe(true);
+  expect(decodeURIComponent(compactKeys.compactFill).toLowerCase()).toContain('#ffd860');
+  expect(compactKeys.partial).not.toBe(compactKeys.empty); expect(compactKeys.restored).toBe('0%');
   await page.keyboard.press('Escape');
   const compactHudShot = await page.screenshot({ path: 'test-results/actionbar-compact-key-display.png' });
   await testInfo.attach('actionbar-compact-key-display.png', { body: compactHudShot, contentType: 'image/png' });
@@ -1212,7 +1232,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   const scaledLayout = await page.evaluate(() => {
     const bar = document.querySelector('#hud-bar').getBoundingClientRect();
     const slots = [...document.querySelectorAll('#hud-slots .slot')].map((node) => node.getBoundingClientRect());
-    const panels = [...document.querySelectorAll('.actionbar-potion-key-panel')].map((node) => node.getBoundingClientRect());
+    const panels = [...document.querySelectorAll('.actionbar-shortcut-panel-label')].map((node) => node.getBoundingClientRect());
     return { bar: { left:bar.left, right:bar.right, bottom:bar.bottom }, sizes:slots.map(({width,height})=>[width,height]), panelWidths:panels.map(({width})=>width), gaps:slots.slice(1).map((slot,i)=>slot.left-slots[i].right) };
   });
   expect(scaledLayout.bar.left).toBeGreaterThanOrEqual(0); expect(scaledLayout.bar.right).toBeLessThanOrEqual(1280);

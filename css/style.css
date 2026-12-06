@@ -130,6 +130,7 @@ button { font-family: var(--font-head); }
 #hud-rail { position: absolute; left: 0; right: 0; bottom: 0; top: 29%; z-index: 1; pointer-events: auto; }
 #hud #hud-bar { pointer-events: none; }
 #hud-img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+.hud-orb-fill { position: absolute; z-index: 1; border-radius: 50%; object-fit: cover; pointer-events: none; }
 #xp-track { position: absolute; z-index: 3; background: #0d0806; left: 17.5%; width: 65%; top: 83.2%; height: 7%; overflow: hidden; pointer-events: auto; cursor: pointer; }
 #xp-fill { height: 100%; width: 0%; background: linear-gradient(#ffd36a, #c27b14 60%, #6b3a05); box-shadow: 0 0 8px #ffb43a; transition: width .25s; }
 #xp-text { position: absolute; z-index: 4; left: 17.5%; width: 65%; top: 80.5%; height: 7%; display: flex; align-items: center; justify-content: center; font: 700 9.5px/1 var(--font-head); letter-spacing: 0.8px; text-transform: uppercase; color: var(--gold-bright, #ffe2a0); text-shadow: 0 0 2px #000, 0 0 4px #000, 0 1px 2px #000; pointer-events: auto; cursor: pointer; white-space: nowrap; user-select: none; opacity: 0.95; transition: color 0.15s ease, opacity 0.15s ease, text-shadow 0.15s ease; }
@@ -147,10 +148,10 @@ button { font-family: var(--font-head); }
 .slot { position: absolute; cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 2px; }
 .slot canvas, .slot img.icon { width: 100%; height: 100%; border-radius: 2px; image-rendering: auto; }
 .potion-slot img.icon { position: relative; z-index: 1; object-fit: contain; padding: 6%; box-sizing: border-box; }
-.actionbar-potion-key-panel { position: absolute; z-index: 6; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border: 1px solid #76552c; border-top-color: #bd8b45; border-radius: 0 0 3px 3px; background: linear-gradient(180deg, rgba(43,29,17,.98), rgba(12,9,7,.99)); box-shadow: inset 0 1px 0 rgba(255,215,145,.18), 0 2px 3px #000; font: 700 clamp(9px, .62vw, 12px)/1 var(--font-head); letter-spacing: .04em; color: #e6c17e; text-shadow: 0 1px 2px #000; pointer-events: none; }
-.actionbar-shortcut-corner { display: none; position: absolute; z-index: 3; top: 2px; right: 3px; max-width: 80%; overflow: hidden; font: 700 clamp(8px, .62vw, 12px)/1 var(--font-head); color: #fff0c3; text-shadow: -1px -1px 1px #140c06, 1px -1px 1px #140c06, -1px 1px 1px #140c06, 1px 1px 2px #140c06, 0 0 4px #000; pointer-events: none; white-space: nowrap; }
+.actionbar-shortcut-panel-label { position: absolute; z-index: 6; display: flex; align-items: center; justify-content: center; box-sizing: border-box; font: 700 clamp(9px, .62vw, 12px)/1 var(--font-head); letter-spacing: .04em; color: #f0d18c; text-shadow: 0 1px 2px #000, 0 0 4px #000; pointer-events: none; }
+.actionbar-shortcut-corner { display: none; position: absolute; z-index: 3; top: 3px; right: 4px; max-width: 80%; overflow: hidden; padding: 2px 4px; border: 1px solid rgba(213,177,105,.5); border-radius: 3px; background: linear-gradient(180deg, rgba(9,7,5,.86), rgba(19,13,8,.76)); box-shadow: inset 0 1px rgba(255,236,186,.12), 0 1px 2px #000; font: 700 clamp(8px, .62vw, 12px)/1 var(--font-head); color: #fff0c3; text-shadow: 0 1px 2px #000; pointer-events: none; white-space: nowrap; }
+body.actionbar-keybind-panels .actionbar-shortcut-corner { display: none; }
 body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block; }
-body:not(.actionbar-keybind-panels) .actionbar-potion-key-panel { display: none; }
 .potion-slot .count, .potion-slot .cd, .potion-slot .cdtext { z-index: 2; }
 .slot .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.72); pointer-events: none; }
 .slot .cdtext { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 clamp(9px, 1.2vw, 14px) var(--font-head); color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; }

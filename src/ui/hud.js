@@ -9,6 +9,8 @@ import { UI, $, droppable } from './ui.js';
 import { skillIconURL, buffIconURL, smiteIcon, madnessIcon, ultimateIcon } from './icons.js';
 import { CLASSES } from '../data/classes.js';
 import { applyManaTexture } from './mana-pool-texture.mjs';
+import { ACTION_BAR_THEMES, actionBarLayout, actionBarSvg, resourceOrbSvg } from './actionbar-theme.mjs';
+import { manaPoolColor } from '../data/mana-pool-colors.js';
 import { potionDescription, potionName } from '../data/items.js';
 import { latestPotionRank } from '../game/potionpurchase.js';
 import { SKILLS, effLevel, manaCost, rageCost, whirlwindRageCost, cooldown, CLASS_SKILLS } from '../data/skills.js';
@@ -208,10 +210,13 @@ export const HUD = {
       });
     }
     CharacterPortrait.init($('#hud'));
-    const geo = A.hudGeo;
-    // the bar's aspect (and how much room it takes at the bottom) comes from the art's geometry
-    document.documentElement.style.setProperty('--hud-k', String(geo.h / geo.w));
-    this.initFrames(geo);
+    const sourceGeo = A.hudGeo;
+    this.initFrames(sourceGeo);
+    const sharedGeo = { ring: sourceGeo.ring, buttons: sourceGeo.buttons };
+    this.actionBarGeoStandard = { ...sourceGeo, ...actionBarLayout('standard', SLOT_MAP.length), ...sharedGeo };
+    this.actionBarGeoCompact = { ...sourceGeo, ...actionBarLayout('compact', SLOT_MAP.length), ...sharedGeo };
+    A.hudGeo = this.actionBarGeoStandard;
+    const geo = this.actionBarGeoStandard;
 
     // Render special ability procedural icons onto their canvases
     const madIcon = $('#madness-btn .special-icon');
@@ -286,14 +291,17 @@ export const HUD = {
       UI.tip(d, () => slotTip(map));
       wrap.appendChild(d);
     });
-    this.potionKeyPanels = Object.create(null);
-    for (const kind of POTIONS) {
-      const panel = el('div', 'actionbar-potion-key-panel');
-      panel.dataset.potion = kind; panel.setAttribute('aria-hidden', 'true');
-      const slot = geo.slots[SLOT_MAP.indexOf(kind)];
-      Object.assign(panel.style, { left: pct(slot.x, geo.w), top: pct(slot.y + slot.h, geo.h), width: pct(slot.w, geo.w), height: pct(42, geo.h) });
-      $('#hud-bar').appendChild(panel); this.potionKeyPanels[kind] = panel;
-    }
+    this.actionBarPanels = [];
+    geo.slots.forEach((slot, index) => {
+      const panelLabel = el('span', 'actionbar-shortcut-panel-label');
+      const map = SLOT_MAP[index];
+      panelLabel.dataset.slot = typeof map === 'string' ? map : SLOT_LABELS[map];
+      panelLabel.setAttribute('aria-hidden', 'true');
+      Object.assign(panelLabel.style, { left: pct(slot.x, geo.w), top: pct(geo.slotPanel.y, geo.h), width: pct(slot.w, geo.w), height: pct(geo.slotPanel.h, geo.h) });
+      $('#hud-bar').appendChild(panelLabel);
+      this.actionBarPanels[index] = panelLabel;
+      this.slots[index].panelLabel = panelLabel;
+    });
     const xp = geo.xp;
     if (geo.barTop) $('#hud-rail').style.top = pct(geo.barTop, geo.h);
     const xt = $('#xp-track');
@@ -302,7 +310,6 @@ export const HUD = {
     window.addEventListener('velscour:keybindings-changed', () => this.refreshActionBarKeybinds());
     window.addEventListener('velscour:actionbar-keybind-mode-changed', () => this.applyActionBarKeybindMode());
     this.layoutMobile();
-    this.applyActionBarKeybindMode();
     $('#minimap').addEventListener('click', () => { G.showAutomap = !G.showAutomap; });
     const spark = $('#hs-spark');
     // Render at the largest supported panel preset so the chart stays sharp when enlarged.
@@ -355,6 +362,10 @@ export const HUD = {
       Object.assign(text.style, { left: '50%', top: '50%', width: '100%', fontSize: '' });
     };
     place($('#life-orb-group'), lo); place($('#mana-orb-group'), mo);
+    for (const [id, orb] of [['life-orb-fill', lo], ['mana-orb-fill', mo]]) {
+      const fill = $(`#${id}`);
+      if (fill) Object.assign(fill.style, { left: pct(orb.cx - orb.r, geo.w), top: pct(orb.cy - orb.r, geo.h), width: pct(orb.r * 2, geo.w), height: pct(orb.r * 2, geo.h) });
+    }
   },
 
   layoutMobile() {
@@ -368,9 +379,14 @@ export const HUD = {
     else if (!portrait && rift.parentElement === $('#hud-top-left')) $('#boss-bar').after(rift, obj);
     const compact = false; // The PC edition always uses the desktop HUD.
     const showPanels = G.settings.showActionBarKeybindPanels !== false;
-    this.actionBarTextureSource = compact ? 'assets/ui/hud-orbs.webp' : (showPanels ? 'assets/ui/hud.webp' : 'assets/ui/hud-no-keypanels.webp');
+    this.actionBarMode = showPanels ? 'standard' : 'compact';
+    const geo = this.actionBarMode === 'standard' ? this.actionBarGeoStandard : this.actionBarGeoCompact;
+    A.hudGeo = geo;
+    document.documentElement.style.setProperty('--hud-k', String(geo.h / geo.w));
+    this.actionBarTextureSource = actionBarSvg({ mode: this.actionBarMode, slotCount: SLOT_MAP.length });
     this.manaPoolTextureSource = compact ? 'assets/ui/hud-orb-mana.webp' : this.actionBarTextureSource;
     document.body.classList.toggle('compact-mobile-hud', compact);
+    document.body.classList.toggle('actionbar-keybind-panels', showPanels);
     const hud = $('#hud'), img = $('#hud-img'), xp = $('#xp-track'), xpText = $('#xp-text'), rail = $('#hud-rail');
     hud.classList.toggle('compact-mobile', compact);
     img.src = this.actionBarTextureSource;
@@ -615,54 +631,46 @@ export const HUD = {
             width: `${(slot.w / g.w) * 100}%`,
             height: `${(slot.h / g.h) * 100}%`,
           });
+          if (s.panelLabel && g.slotPanel) {
+            Object.assign(s.panelLabel.style, { left: pct(slot.x, g.w), top: pct(g.slotPanel.y, g.h), width: pct(slot.w, g.w), height: pct(g.slotPanel.h, g.h) });
+          }
+          s.panelLabel?.classList.toggle('hidden', !showPanels || !g.slotPanel);
         }
       });
     }
+    this.refreshActionBarKeybinds();
     if (G.player?.classId) this.refreshManaPoolTexture(G.player.classId);
   },
 
   refreshManaPoolTexture(classId) {
     const compact = $('#hud').classList.contains('compact-mobile');
-    const image = compact ? this.portraitOrbFrames?.[1] : $('#hud-img');
-    const source = compact ? 'assets/ui/hud-orb-mana.webp' : (this.actionBarTextureSource || 'assets/ui/hud.webp');
-    return applyManaTexture(image, source, classId);
+    if (compact) return applyManaTexture(this.portraitOrbFrames?.[1], 'assets/ui/hud-orb-mana.webp', classId);
+    this.actionBarTextureSource = actionBarSvg({ mode: this.actionBarMode || 'standard', slotCount: SLOT_MAP.length });
+    $('#hud-img').src = this.actionBarTextureSource;
+    $('#life-orb-fill').src = resourceOrbSvg(ACTION_BAR_THEMES.velscour.health);
+    $('#mana-orb-fill').src = resourceOrbSvg(manaPoolColor(classId));
+    return true;
   },
 
   applyActionBarKeybindMode() {
     if (!A.hudGeo) return;
-    const showPanels = G.settings.showActionBarKeybindPanels !== false;
-    document.body.classList.toggle('actionbar-keybind-panels', showPanels);
-    this.actionBarTextureSource = showPanels ? 'assets/ui/hud.webp' : 'assets/ui/hud-no-keypanels.webp';
-    this.manaPoolTextureSource = this.actionBarTextureSource;
-    const img = $('#hud-img');
-    if (img && !$('#hud').classList.contains('compact-mobile')) img.src = this.actionBarTextureSource;
-    const xp = A.hudGeo.xpCompact || A.hudGeo.xp;
-    if (!showPanels && !G.touch) {
-      Object.assign($('#xp-track').style, { top: pct(xp.y, A.hudGeo.h) });
-      Object.assign($('#xp-text').style, { top: pct(xp.y, A.hudGeo.h) });
-    } else if (!G.touch) {
-      $('#xp-track').style.top = pct(A.hudGeo.xp.y, A.hudGeo.h);
-      $('#xp-text').style.top = '';
-    }
-    for (const panel of Object.values(this.potionKeyPanels || {})) panel.classList.toggle('hidden', !showPanels);
-    this.refreshActionBarKeybinds();
-    if (G.player?.classId) this.refreshManaPoolTexture(G.player.classId);
+    this.layoutMobile();
   },
 
   refreshActionBarKeybinds() {
     for (const entry of this.slots) {
-      const { map, shortcut, d } = entry;
+      const { map, shortcut, panelLabel, d } = entry;
       let code = null, label = '';
       if (typeof map === 'string') {
         const action = ({ hp: 'healthPotion', mp: 'manaPotion', rejuv: 'rejuvenationPotion', fury: 'furyPotion' })[map];
         code = getKeyBinding(action); label = code ? keyBindingLabel(code) : '';
         d.setAttribute('aria-label', `${potionSlotLabel(map)} (${label || 'Unbound'})`);
-        const panel = this.potionKeyPanels?.[map]; if (panel) panel.textContent = label;
       } else if (map === 0) label = 'LMB';
       else if (map === 13) label = 'RMB';
       else { code = getKeyBinding(`skill${map}`); label = code ? keyBindingLabel(code) : ''; }
       shortcut.textContent = label;
       shortcut.title = label ? `Shortcut: ${label}` : 'Unbound';
+      if (panelLabel) panelLabel.textContent = label;
     }
   },
 
