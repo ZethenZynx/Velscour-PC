@@ -1339,6 +1339,11 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') pageErrors.push(`console: ${message.text()}`); });
+  page.on('response', (response) => { if (response.status() >= 400 && response.url().startsWith('http://127.0.0.1:4173/')) pageErrors.push(`HTTP ${response.status()}: ${response.url()}`); });
+  // This UI test does not cover the live title-screen commit feed. Keep it deterministic and avoid exhausting
+  // GitHub's unauthenticated Actions-run API quota; Recent Changes has dedicated API and offline-fallback tests.
+  await page.route('https://api.github.com/repos/ZethenZynx/Velscour-PC/commits?*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
   try { await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 120_000 }); }
