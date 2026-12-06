@@ -89,6 +89,10 @@ export function generateCastle(depth,biome,seed,variant=null){
   if(!floors.length)throw new Error('Castle floors and moat water must load before generating the overworld.');
   const rng=new RNG(seed),N=W*H,map=new TileMap(W,H),props=[],buildings=[],trees=[],I=(x,y)=>y*W+x,
     n=noise2(seed&0xffff),inb=(x,y)=>x>=0&&y>=0&&x<W&&y<H,dist=(x,y,p)=>Math.hypot(x-p[0],y-p[1]);
+  // Spawn candidate loops can reject most points by distance before collision
+  // testing. Keep those tests allocation-free and avoid square roots.
+  const distSq=(x,y,p)=>{const dx=x-p[0],dy=y-p[1];return dx*dx+dy*dy;};
+  const spawnTooClose=(x,y,r)=>{const rr=r*r;return spawns.some(s=>{const dx=s.x-x,dy=s.y-y;return dx*dx+dy*dy<rr;});};
   const mat=new Uint8Array(N),clear=new Uint8Array(N),forest=new Uint8Array(N);   // clear: roads and yards stay free
   map.t.fill(1);map.losBlocks=true;map.castleMat=mat;
   for(const k of ['rampartDeck','rampartWall','castleRoomWalls'])map[k]=new Uint8Array(N);
@@ -99,7 +103,11 @@ export function generateCastle(depth,biome,seed,variant=null){
   const rect=(x0,y0,x1,y1,fn)=>{for(let y=Math.max(0,y0);y<=Math.min(H-1,y1);y++)for(let x=Math.max(0,x0);x<=Math.min(W-1,x1);x++)fn(x,y,I(x,y));};
   // A blob with a ragged, noise-warped rim.
   const blob=(cx,cy,rx,ry,fn,amp=.3,s=5)=>rect(Math.floor(cx-rx*1.4),Math.floor(cy-ry*1.4),Math.ceil(cx+rx*1.4),Math.ceil(cy+ry*1.4),(x,y,i)=>{
-    const d=Math.hypot((x+.5-cx)/rx,(y+.5-cy)/ry)+(n(x,y,s)-.5)*amp*2;if(d<1)fn(x,y,i,d);});
+    const dx=(x+.5-cx)/rx,dy=(y+.5-cy)/ry,d2=dx*dx+dy*dy;
+    // Noise is bounded to [0, 1], so points outside this outer radius cannot
+    // enter the blob. Reject them before hashing noise and taking a square root.
+    if(d2>(1+amp)*(1+amp))return;
+    const d=Math.sqrt(d2)+(n(x,y,s)-.5)*amp*2;if(d<1)fn(x,y,i,d);});
   // A smooth path through points (Catmull-Rom), `w` tiles wide, its edge frayed by noise.
   const trail=(pts,w,fn,fray=.6)=>{
     const P=[pts[0],...pts,pts[pts.length-1]],cm=(a,b,c,d,t)=>.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t);
@@ -560,7 +568,7 @@ export function generateCastle(depth,biome,seed,variant=null){
   // siege engines aim), spent shot and wreckage on the ground between the siege lines and the curtain, milestones
   // beside the roads, and out in the meadows and along the wood's edge only nature: stones, shrubs, flowers, logs.
   // Nothing on a road. (It used to be rubble, sandbags, headstones and apple sacks dropped anywhere.)
-  const reserved=(x,y)=>dist(x,y,ENTRY)<6;
+  const reserved=(x,y)=>distSq(x,y,ENTRY)<36;
   const wallD=new Uint8Array(N).fill(9),wq=[];   // tiles from the nearest wall or tower, up to 5
   for(let i=0;i<N;i++)if(map.rampartWall[i]){wallD[i]=0;wq.push(i);}
   for(let a=0;a<wq.length;a++){const i=wq[a];if(wallD[i]>=5)continue;for(const j of [i+1,i-1,i+W,i-W])if(j>=0&&j<N&&wallD[j]>wallD[i]+1){wallD[j]=wallD[i]+1;wq.push(j);}}
@@ -607,7 +615,7 @@ export function generateCastle(depth,biome,seed,variant=null){
     const deep=forest[i]&&Math.min(x,y,W-1-x,H-1-y)<8+n(x,y+500,18)*16,grove=!forest[i]&&!inOuter(x,y)&&n(x+90,y+40,14)>.7;
     if(!forest[i]&&!grove)continue;
     const sp=deep?2.5:forest[i]?3:3.4;
-    if(!rng.chance(deep?.5:forest[i]?.36:.18)||dist(x,y,ENTRY)<9)continue;   // a glade where the hero arrives
+    if(!rng.chance(deep?.5:forest[i]?.36:.18)||distSq(x,y,ENTRY)<81)continue;   // a glade where the hero arrives
     const px=x+.5+rng.range(-.25,.25),py=y+.5+rng.range(-.25,.25),R=Math.ceil(sp);let ok=true;
     for(let dy=-R;dy<=R&&ok;dy++)for(let dx=-R;dx<=R&&ok;dx++){const j=I(Math.min(W-1,Math.max(0,x+dx)),Math.min(H-1,Math.max(0,y+dy)));
       if(grid[j]){const t=trees[grid[j]-1];if(Math.hypot(t.x-px,t.y-py)<sp)ok=false;}}
@@ -659,7 +667,7 @@ export function generateCastle(depth,biome,seed,variant=null){
   const validGateGuardianPoint=(p)=>{
     if(!p||!Number.isFinite(p[0])||!Number.isFinite(p[1]))return false;
     const x=Math.floor(p[0]),y=Math.floor(p[1]);
-    return inb(x,y)&&reach[I(x,y)]===1&&spawnOK(p)&&dist(p[0],p[1],ENTRY)>=20
+    return inb(x,y)&&reach[I(x,y)]===1&&distSq(p[0],p[1],ENTRY)>=400&&spawnOK(p)
       &&mat[I(x,y)]!==MAT.water;
   };
   const hallC=(id)=>{const r=rooms.find(r=>r.id===id).tiles;return [(r[0]+r[2]+1)/2,(r[1]+r[3]+1)/2];};
@@ -671,13 +679,13 @@ export function generateCastle(depth,biome,seed,variant=null){
   const looks=rollLooks(castleBiome,rng.fn()),spawns=[];
   for(let k=0;k<70;k++){
     const x=rng.int(10,W-11)+.5,y=rng.int(10,H-11)+.5;
-    if(!spawnOK([x,y])||dist(x,y,ENTRY)<24||dist(x,y,bossPoint)<24||mat[I(x|0,y|0)]===MAT.hall)continue;
+    if(distSq(x,y,ENTRY)<576||distSq(x,y,bossPoint)<576||mat[I(x|0,y|0)]===MAT.hall||!spawnOK([x,y]))continue;
     const arch=rng.pick(biome.roster);spawns.push({x,y,arch,n:rng.int(2,4),rank:k%10===0?'champion':'normal',look:looks.pick(arch)});
   }
   // packs on the wall-walks and tower tops: they hold the walls, or come down the stairs at the hero
   const walkTiles=[];for(let i=0;i<N;i++)if(map.rampartDeck[i]&&reach[i]&&!map.block[i])walkTiles.push(i);
   for(let k=0,t=0;k<12&&t<600&&walkTiles.length;t++){const i=rng.pick(walkTiles),x=i%W+.5,y=((i/W)|0)+.5;
-    if(!spawnOK([x,y])||sites.some(s=>dist(x,y,s)<8)||spawns.some(s=>Math.hypot(s.x-x,s.y-y)<14))continue;
+    if(sites.some(s=>distSq(x,y,s)<64)||spawnTooClose(x,y,14)||!spawnOK([x,y]))continue;
     const arch=rng.pick(biome.roster);spawns.push({x,y,arch,n:rng.int(2,3),rank:k%4===0?'champion':'normal',look:looks.pick(arch),rampart:true,castleEnvironmental:true,castleEnvironment:'wall-defense'});k++;}
   for(const id of ['cathedral','great_hall']){const [x,y]=near(hallC(id),3),arch=rng.pick(biome.roster);spawns.push({x,y,arch,n:2,rank:'normal',look:looks.pick(arch),castleRoom:id});}
   // These two landmarks exist in every Castle variant. Keep the named objective foes on clear,
@@ -737,8 +745,8 @@ export function generateCastle(depth,biome,seed,variant=null){
   let densityPacks=0;
   for(const spacing of [9,7])for(let tries=0;tries<CASTLE_DENSITY_PACKS*250&&densityPacks<CASTLE_DENSITY_PACKS;tries++){
     const x=densityRng.int(10,W-11)+.5,y=densityRng.int(10,H-11)+.5;
-    if(!spawnOK([x,y])||dist(x,y,ENTRY)<20||dist(x,y,bossPoint)<24||mat[I(x|0,y|0)]===MAT.hall
-      ||spawns.some(s=>Math.hypot(s.x-x,s.y-y)<spacing))continue;
+    if(distSq(x,y,ENTRY)<400||distSq(x,y,bossPoint)<576||mat[I(x|0,y|0)]===MAT.hall
+      ||spawnTooClose(x,y,spacing)||!spawnOK([x,y]))continue;
     const arch=densityRng.pick(biome.roster);
     spawns.push({x,y,arch,n:densityRng.int(2,4),rank:'normal',look:densityLooks.pick(arch),castleDensityBonus:true});
     densityPacks++;
@@ -803,9 +811,9 @@ export function generateCastle(depth,biome,seed,variant=null){
     for(const spacing of [8,7])for(let attempt=0;attempt<650&&!placed;attempt++){
       const angle=environmentalRng.range(0,Math.PI*2),radius=environmentalRng.range(2.2,anchor.radius),x=anchor.point[0]+Math.cos(angle)*radius,y=anchor.point[1]+Math.sin(angle)*radius,
         i=I(Math.floor(x),Math.floor(y));
-      if(!spawnOK([x,y])||anchor.bounds&&(x<anchor.bounds[0]||y<anchor.bounds[1]||x>anchor.bounds[2]||y>anchor.bounds[3])
-        ||dist(x,y,ENTRY)<20||dist(x,y,bossPoint)<24||mat[i]===MAT.hall&&!anchor.allowHall||mat[i]===MAT.water||mat[i]===MAT.road||mat[i]===MAT.cobble
-        ||spawns.some((s)=>Math.hypot(s.x-x,s.y-y)<spacing)||(castleObjectives.some((o)=>Math.hypot(o.x-x,o.y-y)<10)))continue;
+      if(anchor.bounds&&(x<anchor.bounds[0]||y<anchor.bounds[1]||x>anchor.bounds[2]||y>anchor.bounds[3])
+        ||distSq(x,y,ENTRY)<400||distSq(x,y,bossPoint)<576||mat[i]===MAT.hall&&!anchor.allowHall||mat[i]===MAT.water||mat[i]===MAT.road||mat[i]===MAT.cobble
+        ||spawnTooClose(x,y,spacing)||castleObjectives.some(o=>{const dx=o.x-x,dy=o.y-y;return dx*dx+dy*dy<100;})||!spawnOK([x,y]))continue;
       placed=[x,y];
     }
     if(!placed)continue;

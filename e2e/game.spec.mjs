@@ -6,6 +6,11 @@ test('Castle callback-gap benchmark captures visible multi-second freezes @perfo
   await awakenTestTitle(page);
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
   await createIsolatedHero(page, `PWCAST${Date.now().toString().slice(-6)}`);
+  await page.evaluate(async () => {
+    const [{ beginDeveloperSession }, perf] = await Promise.all([import('./src/core/developer-session.js'), import('./src/core/perfdiagnostics.js')]);
+    beginDeveloperSession({ source:'Castle performance regression' });
+    perf.resetPerformanceStatistics(); perf.setPerformanceProfilerEnabled(true);
+  });
   const reports = [];
   const variants = ['ironcrown', 'blackfen', 'hexenmere', 'thornwick'];
   for (const variant of variants) {
@@ -71,6 +76,13 @@ test('Castle callback-gap benchmark captures visible multi-second freezes @perfo
     reports.push({ ...entry, inWorld: report });
   }
   await testInfo.attach('castle-frame-gap-benchmark.json', { body: JSON.stringify(reports, null, 2), contentType: 'application/json' });
+  const detailedProfile = await page.evaluate(async () => {
+    const [{ endDeveloperSession }, perf] = await Promise.all([import('./src/core/developer-session.js'), import('./src/core/perfdiagnostics.js')]);
+    const report=perf.performanceReport(); endDeveloperSession('benchmark complete'); perf.setPerformanceProfilerEnabled(false);
+    return report.externalTimingSummary;
+  });
+  await testInfo.attach('castle-subsystem-timings.json', { body: JSON.stringify(detailedProfile, null, 2), contentType:'application/json' });
+  console.log(`Castle profiled subsystem timings: ${JSON.stringify(Object.fromEntries(Object.entries(detailedProfile).filter(([name])=>name.startsWith('dungeon.')||name.startsWith('castle.')).map(([name,value])=>[name,{calls:value.calls,meanMs:value.meanMs,maxMs:value.maxMs,byEnvironment:value.byEnvironment}])))}`);
   console.log(`Castle callback gaps by variant: ${JSON.stringify(reports.map(({variant,entryMs,buildDungeonMs,maxEntryGapMs,floorWarmup,bakedWarmup,enemyArtWarmup,chestReconciliation,longTasks,inWorld})=>({variant,entryMs,buildDungeonMs,maxEntryGapMs,floorWarmupMs:floorWarmup?.totalMs,maxFloorSyncSliceMs:floorWarmup?.maxSyncSliceMs,bakedWarmup,enemyArtWarmup,chestReconciliation,longTaskMaxMs:Math.max(0,...longTasks.map(x=>x.durationMs)),longTaskStages:longTasks.filter(x=>x.kind==='raf-gap'),inWorld})))}`);
   expect(reports.every((report) => report.inWorld.frames > 0)).toBeTruthy();
   for (const report of reports) {
@@ -87,8 +99,16 @@ test('Castle callback-gap benchmark captures visible multi-second freezes @perfo
     expect(Math.max(0,...report.inWorld.longTasks.map((task)=>task.durationMs)), `${report.variant}: active Castle play has no long tasks above 500 ms`).toBeLessThan(500);
   }
   const persisted = await page.evaluate(async () => {
-    const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
-    const { recordCastleFrameEnd, recordCastleFrameStart } = await import(`./src/core/perfdiagnostics.js?v=${buildId}`);
+    // Use the same module instance as main.js so its live frame loop advances
+    // this diagnostic record after the synthetic long callback.
+    const { recordCastleFrameEnd, recordCastleFrameStart } = await import('./src/core/perfdiagnostics.js');
+    // Seed the diagnostic ring explicitly: the smoke test may enter Castle
+    // before the regular game loop has produced a complete frame history.
+    for (let index=0;index<4;index++) {
+      await new Promise((resolve)=>requestAnimationFrame(resolve));
+      const frame=recordCastleFrameStart(performance.now());
+      recordCastleFrameEnd(frame, 'automated-regression-warmup');
+    }
     const token = recordCastleFrameStart(performance.now()), started = performance.now();
     while (performance.now() - started < 300) { /* emulate an uninstrumented long callback to verify wall-clock detection */ }
     recordCastleFrameEnd(token, 'automated-regression-probe');
@@ -687,13 +707,15 @@ test('rapid Ranger, pet and projectile hits preserve frame delivery @combat @per
     const longTaskObserver = typeof PerformanceObserver === 'function'
       ? new PerformanceObserver((entries) => { for (const entry of entries.getEntries()) longTasks.push({ startTime: +entry.startTime.toFixed(2), durationMs: +entry.duration.toFixed(2), name: entry.name }); })
       : null;
-    try { longTaskObserver?.observe({ type: 'longtask', buffered: true }); } catch {}
+    // Observe only this combat sample; buffered mode incorrectly attributed
+    // title-screen and initial world-generation stalls to the first hit run.
+    try { longTaskObserver?.observe({ type: 'longtask' }); } catch {}
     const run = async (name, { numbers = true, muted = false } = {}) => {
       const previousNumbers = G.settings.dmgNumbers;
       const priorMuted = { ...(G.settings.audio?.muted || {}) };
       G.settings.dmgNumbers = numbers;
       if (G.settings.audio?.muted) { G.settings.audio.muted.weaponImpact = muted; G.settings.audio.muted.critical = muted; }
-      const frames = [], start = performance.now(), heapBefore = performance.memory?.usedJSHeapSize ?? null, longTaskStart = longTasks.length;
+      const frames = [], start = performance.now(), heapBefore = performance.memory?.usedJSHeapSize ?? null;
       let last = 0, eventIndex = 0, resolveRun;
       const complete = new Promise((resolve) => { resolveRun = resolve; });
       const tick = (now) => {
@@ -709,6 +731,7 @@ test('rapid Ranger, pet and projectile hits preserve frame delivery @combat @per
         if (now - start < 1500) requestAnimationFrame(tick); else resolveRun();
       };
       requestAnimationFrame(tick); await complete;
+      await new Promise((resolve)=>setTimeout(resolve, 0)); // flush observer delivery for this run
       G.settings.dmgNumbers = previousNumbers;
       if (G.settings.audio?.muted) Object.assign(G.settings.audio.muted, priorMuted);
       frames.sort((a, b) => a - b);
@@ -718,7 +741,7 @@ test('rapid Ranger, pet and projectile hits preserve frame delivery @combat @per
       scenarios.push({ name, events: eventIndex, frames: gaps, elapsedMs: +elapsedMs.toFixed(1), averageFps: +(gaps * 1000 / elapsedMs).toFixed(1),
         p50FrameGapMs: q(.5), p95FrameGapMs: q(.95), p99FrameGapMs: q(.99), p999FrameGapMs: q(.999), maxFrameGapMs: q(1),
         onePercentLowFps: +(1000 / Math.max(0.01, q(.99))).toFixed(1), pointOnePercentLowFps: +(1000 / Math.max(0.01, q(.999))).toFixed(1),
-        framesExceedingMs: exceed, longTasks: longTasks.slice(longTaskStart),
+        framesExceedingMs: exceed, longTasks: longTasks.filter((task)=>task.startTime >= start && task.startTime <= performance.now()),
         heapBeforeBytes: heapBefore, heapAfterBytes: performance.memory?.usedJSHeapSize ?? null,
         eventsPerSecond: +(eventIndex * 1000 / elapsedMs).toFixed(1) });
     };

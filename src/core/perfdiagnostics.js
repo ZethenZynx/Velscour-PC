@@ -34,7 +34,7 @@ const CASTLE_STALL_KEY = 'velscour.castle-frame-stalls.v1', CASTLE_STALL_LIMIT =
 let castleFrameStartMs = 0, castleFrameCursor = 0, castleFrameCount = 0, castleFrameLastEntryStage = null;
 const castleFrameGap = new Float32Array(CASTLE_FRAME_RING), castleFrameWork = new Float32Array(CASTLE_FRAME_RING),
   castleFrameUpdate = new Float32Array(CASTLE_FRAME_RING), castleFrameRender = new Float32Array(CASTLE_FRAME_RING);
-let pendingCastlePost = null;
+const pendingCastlePosts = [];
 
 export const performanceProfilerEnabled = developerRecordingActive;
 
@@ -306,10 +306,14 @@ export function recordCastleFrameEnd(token, stage = 'game') {
   castleFrameGap[at] = token.gapMs; castleFrameWork[at] = workMs;
   castleFrameUpdate[at] = token.updateMs; castleFrameRender[at] = token.renderMs;
   const frameSample = { frameGapMs:+token.gapMs.toFixed(2), callbackMs:+workMs.toFixed(2), updateMs:+token.updateMs.toFixed(2), renderMs:+token.renderMs.toFixed(2) };
-  if (pendingCastlePost) {
-    pendingCastlePost.postEventFrames.push(frameSample);
-    updateCastleStall(pendingCastlePost);
-    if (pendingCastlePost.postEventFrames.length >= 30) pendingCastlePost = null;
+  // Keep a short tail for each recent stall. Castle generation can produce
+  // several long callbacks close together; a single pending record would be
+  // overwritten before earlier stalls collected any post-event frames.
+  for (let i = pendingCastlePosts.length - 1; i >= 0; i--) {
+    const pending = pendingCastlePosts[i];
+    pending.postEventFrames.push(frameSample);
+    if (pending.postEventFrames.length === 1 || pending.postEventFrames.length % 5 === 0 || pending.postEventFrames.length >= 30) updateCastleStall(pending);
+    if (pending.postEventFrames.length >= 30) pendingCastlePosts.splice(i, 1);
   }
   const gapStalled = token.gapMs >= CASTLE_STALL_THRESHOLD_MS, callbackStalled = workMs >= CASTLE_STALL_THRESHOLD_MS;
   if (gapStalled || callbackStalled) {
@@ -332,7 +336,8 @@ export function recordCastleFrameEnd(token, stage = 'game') {
       note:'Measures JavaScript callback gaps and synchronous callback work. Browser APIs do not expose actual GPU/compositor presentation timestamps.'
     };
     storeCastleStall(stall);
-    pendingCastlePost = stall;
+    pendingCastlePosts.push(stall);
+    if (pendingCastlePosts.length > 4) pendingCastlePosts.shift();
     recordDeveloperEvent('castle-frame-stall', { ...stall, precedingFrames:undefined }, 'performance');
   }
   castleFrameCursor = (castleFrameCursor + 1) % CASTLE_FRAME_RING;

@@ -37,6 +37,13 @@
 - Do not weaken or remove meaningful regression coverage to reduce runtime. Select tests by risk and cache dependencies/browser downloads. Keep Playwright browser tests serial: a measured two-worker run of the UI regressions took 2m18s versus 1m54s serially due to rendering contention. Node test files run through Node's test runner and can execute independently.
 - Every fix for a reproducible browser bug must add or update a focused Playwright regression test that reproduces the failure and verifies the correction.
 
+## Performance engineering
+
+- Profile representative gameplay before optimizing; use wall-clock frame gaps, tail percentiles, and long callbacks alongside average FPS. Do not treat a good average as evidence that freezes are fixed.
+- In hot loops, perform cheap bounds, state, and squared-distance rejection before collision, pathfinding, rendering, or asset work. Avoid repeated full-collection scans when a local/indexed query preserves behavior.
+- Keep expensive generation, rendering preparation, and UI work bounded or incremental where practical. Reuse transient buffers/resources and keep optional diagnostics low-overhead when recording is off.
+- Re-profile the same scenario after each material performance change, and run the dedicated serial `@performance` tests. Report remaining measured spikes and profiler limitations instead of claiming a fix from FPS alone.
+
 ## Deployment
 
 - Continue using the existing uniquely stamped GitHub Pages build identifier (`pages-<commit-sha>`), and verify the live identifier and update detection after deployment.
