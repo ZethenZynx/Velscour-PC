@@ -5,7 +5,7 @@ import { equipmentProfile } from '../../src/data/equipment-progression.js';
 import { CLASS_RELIC_TYPES, CLASS_RELIC_ABILITIES, CLASS_RELIC_EFFECTS, CLASS_RELIC_EFFECT_COUNTS, rollClassRelicAbility, rollClassRelicClass, rollClassRelicEffect, classRelicEffectId } from '../../src/data/class-relics.js';
 import { EQUIPMENT_TIER_4, rollItem, fitsSlot, itemStats, legendaryPowerWeights, rollLegendaryPower, LEGENDARY } from '../../src/data/items.js';
 import { equipmentArtworkRecord, resolveEquipmentArtworkId } from '../../src/data/equipment-artwork.mjs';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { relicBonuses } from '../../src/data/relics.js';
 
 test('retired Heirloom power lookup remains safe during player stat initialization', () => {
@@ -118,11 +118,12 @@ test('Legacy cleanup removes only retired Heirloom points and their notification
 });
 
 test('all 19 Class Relic families have nine persistent registered icons with exact Tier 5-20 mapping', () => {
-  const progress = JSON.parse(readFileSync(new URL('../../assets/equipment/completion-progress.json', import.meta.url), 'utf8'));
-  const rows = progress.classRelicArtwork;
-  assert.equal(rows.filter((row) => row.status === 'complete').length, 19);
-  assert.equal(rows.reduce((sum, row) => sum + row.icons.length, 0), 171);
-  assert.ok(rows.every((row) => row.icons.length === 9 && row.sourceSheet.startsWith('assets/equipment/generated/class-relics/sources/') && existsSync(row.sourceSheet)));
+  const manifest = JSON.parse(readFileSync(new URL('../../assets/equipment/artwork-manifest.json', import.meta.url), 'utf8'));
+  const records = manifest.assets.filter((record) => record.id.startsWith('equipment:class-relic:'));
+  assert.equal(records.length, 171);
+  assert.equal(new Set(records.map((record) => record.sourceSheet)).size, 19);
+  assert.equal(readdirSync(new URL('../../assets/equipment/generated/class-relics/sources/', import.meta.url)).filter((file) => file.endsWith('.png')).length, 19);
+  for (const record of records) assert.ok(existsSync(record.path), `missing ${record.path}`);
   const expected = [1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,9];
   for (const classId of Object.keys(CLASS_RELIC_TYPES)) for (let tier = 4; tier <= 19; tier++) {
     const item = { type:'gear', slot:'classRelic', classId, equipmentTier:tier };

@@ -89,7 +89,7 @@ test('zero-capacity equipment recovers all contents and capacity increases do no
   character.id = 'socket-migration-character-b';
   delete character.equipmentSocketCapacityV1;
   fillGemBag(character);
-  const cloak = legacySocketedGear('cloak', 19, 4, [['ruby',1],['sig',2],['emerald',3],['sapphire',4]], { relic:'heir', rid:'legacy-cloak' });
+  const cloak = legacySocketedGear('cloak', 19, 4, [['ruby',1],['sig',2],['emerald',3],['sapphire',4]]);
   const chest = legacySocketedGear('body', 19, 2, [['ruby',1],['sig',2]], { sockets:2, maxSockets:2 });
   character.equip.cloak = cloak;
   character.bag[0] = chest;
