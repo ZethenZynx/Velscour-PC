@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-07",
+    "title": "Refine Configuration controls and audio levels",
+    "summary": "Keyboard bindings are grouped by purpose with compact key buttons and ordered skill slots. Audio now puts Master Volume first, separates Music and Ambience levels, and adapts its complete controls to narrow layouts; existing audio preferences and presets are retained."
+  },
+  {
+    "date": "2026-12-07",
     "title": "Organize and search Configuration settings",
     "summary": "Configuration now groups existing options into focused categories, with searchable labels, descriptions, keywords and aliases. Search results jump to and highlight the matching control; scoped resets restore shipped defaults while the all-settings reset leaves characters and progression untouched. Existing preference keys and display scaling are preserved."
   },

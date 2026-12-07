@@ -9,6 +9,18 @@ test('all volume groups appear exactly once in the collapsible settings sections
   assert.deepEqual(actual, expected);
   assert.equal(new Set(actual).size, actual.length);
   assert.ok(AUDIO_VOLUME_GROUPS.every(({ id, label }) => id && label));
+  assert.deepEqual(AUDIO_SECTIONS.map(({ label }) => label), ['Sound Levels', 'Music and Ambience']);
+  assert.equal(AUDIO_VOLUME_GROUPS.find(({ id }) => id === 'ambient').label, 'Ambience Volume');
+  assert.equal(AUDIO_SECTIONS[0].groups[0], 'master', 'Master Volume leads the sound controls');
+});
+
+test('a legacy combined music and ambience preference initializes both independent controls', () => {
+  const migrated = normalizeAudioSettings({ volumes: { musicAmbience: 42 } });
+  assert.equal(migrated.volumes.music, 42);
+  assert.equal(migrated.volumes.ambient, 42);
+  const independent = normalizeAudioSettings({ volumes: { music: 24, ambient: 71, musicAmbience: 42 } });
+  assert.equal(independent.volumes.music, 24);
+  assert.equal(independent.volumes.ambient, 71);
 });
 
 test('audio defaults and migrated values stay within the displayed 0–100 slider range', () => {

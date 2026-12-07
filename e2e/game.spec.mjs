@@ -1341,6 +1341,65 @@ test('settings categories, search, scoped reset, and saved preferences work @ui'
   await page.getByRole('button', { name: 'Configuration' }).click();
   await expect(page.locator('.settings-dialog [data-k="autoLoot"]')).toBeChecked();
   const responsiveSettings = page.locator('.settings-dialog');
+  await responsiveSettings.locator('[data-settings-category-button="controls"]').click();
+  const skillOrder = await responsiveSettings.locator('[data-keybind-group="Skill Bar Slots"] [data-keybind]').evaluateAll((buttons) => buttons.map((button) => button.dataset.keybind));
+  expect(skillOrder).toEqual(Array.from({ length: 12 }, (_, index) => `skill${index + 1}`));
+  expect(await responsiveSettings.locator('[data-keybind-group]').count()).toBeGreaterThanOrEqual(8);
+  expect(await responsiveSettings.locator('[data-reset-keybinds]').count()).toBe(0);
+  const bindingWidth = await responsiveSettings.locator('[data-keybind="moveUp"]').evaluate((button) => button.getBoundingClientRect().width);
+  expect(bindingWidth).toBeLessThanOrEqual(100);
+  await responsiveSettings.locator('[data-keybind="moveUp"]').click();
+  await page.keyboard.press('p');
+  await expect(responsiveSettings.locator('[data-keybind="moveUp"]')).toHaveText('P');
+  await responsiveSettings.locator('[data-settings-reset-category]').click();
+  await expect(responsiveSettings.locator('[data-keybind="moveUp"]')).toHaveText('W');
+
+  await responsiveSettings.locator('[data-settings-category-button="audio"]').click();
+  const audioSections = await responsiveSettings.locator('[data-settings-subcategory-button]').allTextContents();
+  expect(audioSections).toEqual(['Sound Levels', 'Music and Ambience', 'Advanced Audio']);
+  const assertAudioFits = async () => {
+    const audit = await responsiveSettings.locator('.settings-content').evaluate((content) => {
+      const bounds = content.getBoundingClientRect();
+      const controls = [...content.querySelectorAll('.audio-volume-row input,.audio-volume-row button,.audio-volume-row output,.audio-preset-row select,.audio-preset-row button,.audio-advanced-grid .settings-field > :not(label)')]
+        .filter((node) => node.getClientRects().length);
+      return {
+        overflow: content.scrollWidth > content.clientWidth + 1,
+        outside: controls.filter((node) => { const rect = node.getBoundingClientRect(); return rect.left < bounds.left - 1 || rect.right > bounds.right + 1; }).map((node) => node.outerHTML.slice(0,80)),
+      };
+    });
+    expect(audit.overflow).toBe(false);
+    expect(audit.outside).toEqual([]);
+  };
+  for (const [width, height] of [[1280,720],[1920,1080],[3440,1440],[5120,2880]]) {
+    await page.setViewportSize({ width, height });
+    await responsiveSettings.locator('[data-settings-subcategory-button="Sound Levels"]').click();
+    await expect(responsiveSettings.locator('[data-audio-row="master"]')).toBeVisible();
+    const masterBeforePreset = await responsiveSettings.evaluate((root) => root.querySelector('[data-audio-row="master"]').getBoundingClientRect().bottom <= root.querySelector('.audio-preset-row').getBoundingClientRect().top + 1);
+    expect(masterBeforePreset).toBe(true);
+    await assertAudioFits();
+    await responsiveSettings.locator('[data-settings-subcategory-button="Music and Ambience"]').click();
+    await expect(responsiveSettings.locator('[data-audio-volume="music"]')).toBeVisible();
+    await expect(responsiveSettings.locator('[data-audio-volume="ambient"]')).toBeVisible();
+    await responsiveSettings.locator('[data-audio-volume="music"]').fill('27');
+    await responsiveSettings.locator('[data-audio-volume="ambient"]').fill('68');
+    await expect.poll(() => page.evaluate(() => [window.VELSCOUR.G.settings.audio.volumes.music, window.VELSCOUR.G.settings.audio.volumes.ambient])).toEqual([27,68]);
+    await assertAudioFits();
+    await responsiveSettings.locator('[data-settings-subcategory-button="Advanced Audio"]').click();
+    await responsiveSettings.locator('[data-audio-section="advanced-audio"] summary').nth(0).click();
+    await responsiveSettings.locator('[data-audio-section="advanced-audio"] summary').nth(1).click();
+    await assertAudioFits();
+  }
+  await responsiveSettings.locator('[data-settings-subcategory-button="Sound Levels"]').click();
+  await responsiveSettings.locator('[data-audio-setting="preset"]').selectOption('Balanced Combat');
+  await expect.poll(() => page.evaluate(() => window.VELSCOUR.G.settings.audio.preset)).toBe('Balanced Combat');
+  await responsiveSettings.locator('[data-audio-reset-all]').click();
+  await expect.poll(() => page.evaluate(() => [window.VELSCOUR.G.settings.audio.preset, window.VELSCOUR.G.settings.audio.volumes.music, window.VELSCOUR.G.settings.audio.volumes.ambient])).toEqual(['Default',35,50]);
+  await responsiveSettings.locator('[data-settings-subcategory-button="Music and Ambience"]').click();
+  await responsiveSettings.locator('[data-audio-mute="music"]').click();
+  await expect(responsiveSettings.locator('[data-audio-mute="music"]')).toHaveAttribute('aria-pressed','true');
+  await responsiveSettings.locator('[data-audio-reset="music"]').click();
+  await expect(responsiveSettings.locator('[data-audio-mute="music"]')).toHaveAttribute('aria-pressed','false');
+  await expect.poll(() => page.evaluate(() => window.VELSCOUR.G.settings.audio.volumes.music)).toBe(35);
   for (const [width, height] of [[1280,720],[1920,1080],[3440,1440],[5120,2880]]) {
     await page.setViewportSize({ width, height });
     const bounds = await responsiveSettings.boundingBox();

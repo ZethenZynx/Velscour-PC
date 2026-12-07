@@ -633,9 +633,9 @@ function classifySettingsField(field, paneName) {
   if (has('[data-audio-volume],[data-audio-setting],[data-audio-mute],[data-audio-reset]')) {
     const section = controls.find((control) => control.closest('[data-audio-section]'))?.closest('[data-audio-section]');
     const sectionTitle = section?.querySelector('summary')?.textContent || '';
-    const audioSub = section?.dataset.audioSection === 'general' || controls.some((control) => control.dataset.audioSetting === 'preset') ? 'Sound Levels'
+    const audioSub = section?.dataset.audioSection === 'sound-levels' || controls.some((control) => control.dataset.audioSetting === 'preset') ? 'Sound Levels'
       : section?.dataset.audioSection === 'music-ambience' ? 'Music and Ambience'
-        : /performance/i.test(sectionTitle) || /performance/i.test(field.textContent) ? 'Audio Performance' : 'Advanced Audio';
+        : section?.dataset.audioSection === 'advanced-audio' || /performance/i.test(sectionTitle) || /performance/i.test(field.textContent) ? 'Advanced Audio' : 'Sound Levels';
     return category('audio', audioSub, 'audio');
   }
   if (paneName === 'audio') return category('audio', /preset/i.test(field.textContent) ? 'Sound Levels' : 'Advanced Audio', 'audio');
@@ -743,7 +743,11 @@ function setupSettingsNavigation(root, fields, panes) {
     id, label, fields: fields.filter((field) => field.dataset.settingsCategory === id),
   })).filter((entry) => entry.fields.length);
   const availableCategories = new Set(categories.map((entry) => entry.id));
-  const availableSubcategories = (id) => [...new Set(fields.filter((field) => field.dataset.settingsCategory === id).map((field) => field.dataset.settingsSubcategory))];
+  const availableSubcategories = (id) => {
+    const names = [...new Set(fields.filter((field) => field.dataset.settingsCategory === id).map((field) => field.dataset.settingsSubcategory))];
+    if (id === 'audio') return ['Sound Levels', 'Music and Ambience', 'Advanced Audio'].filter((name) => names.includes(name));
+    return names;
+  };
 
   const resetField = (field) => {
     for (const control of field.querySelectorAll('input,select')) {
@@ -860,7 +864,7 @@ function setupSettingsNavigation(root, fields, panes) {
       saveSettings();
       return;
     }
-    if (activeSettingsCategory === 'controls') root.querySelector('[data-reset-keybinds]')?.click();
+    if (activeSettingsCategory === 'controls') root.dispatchEvent(new CustomEvent('velscour:reset-keybindings'));
     if (activeSettingsCategory === 'interface' && activeSettingsSubcategory === 'Mouse Cursor') root.querySelector('[data-reset-cursor]')?.click();
     if (activeSettingsCategory === 'interface' && activeSettingsSubcategory === 'HUD and Action Bar') root.querySelector('[data-portrait-reset]')?.click();
     fields.filter((field) => field.dataset.settingsCategory === activeSettingsCategory && field.dataset.settingsSubcategory === activeSettingsSubcategory).forEach(resetField);
@@ -943,18 +947,18 @@ const AUDIO_PREVIEW_SOUNDS = {
 
 function audioSettingsMarkup(settings) {
   const audio = normalizeAudioSettings(settings);
-  const sections = AUDIO_SECTIONS.map((section) => `<details class="audio-settings-section" data-audio-section="${section.id}" ${section.id === 'general' || section.id === 'music-ambience' ? 'open' : ''}>
-    <summary>${section.label}</summary><div class="audio-volume-list">${section.groups.map((id) => {
+  const volumeRow = (id) => {
       const group = AUDIO_VOLUME_GROUPS.find((entry) => entry.id === id);
       const preview = ['music', 'ambient'].includes(id) ? '' : `<button type="button" class="btn small" data-audio-preview="${id}" title="Preview ${group.label}">Preview</button>`;
-      return `<div class="audio-volume-row" data-audio-row="${id}"><label for="audio-volume-${id}">${group.label}</label><input id="audio-volume-${id}" type="range" min="0" max="100" step="1" value="${audio.volumes[id]}" data-audio-volume="${id}"><output data-audio-output="${id}">${audio.volumes[id]}%</output><button type="button" class="btn small audio-mute" data-audio-mute="${id}" aria-pressed="${audio.muted[id]}">${audio.muted[id] ? 'Muted' : 'Mute'}</button>${preview}<button type="button" class="btn small" data-audio-reset="${id}" title="Reset ${group.label}">Reset</button></div>`;
-    }).join('')}</div></details>`).join('');
+      return `<div class="audio-volume-row${id === 'master' ? ' audio-master-row' : ''}" data-audio-row="${id}"><label for="audio-volume-${id}">${group.label}</label><div class="audio-volume-controls"><input id="audio-volume-${id}" type="range" min="0" max="100" step="1" value="${audio.volumes[id]}" data-audio-volume="${id}"><output data-audio-output="${id}">${audio.volumes[id]}%</output><button type="button" class="btn small audio-mute" data-audio-mute="${id}" aria-pressed="${audio.muted[id]}">${audio.muted[id] ? 'Muted' : 'Mute'}</button>${preview}<button type="button" class="btn small" data-audio-reset="${id}" title="Reset ${group.label}">Reset</button></div></div>`;
+  };
   const options = (values, current) => values.map((value) => `<option value="${value}"${String(current) === String(value) ? ' selected' : ''}>${value}</option>`).join('');
+  const presetRow = `<div class="audio-preset-row"><label for="audio-preset">Audio preset</label><select id="audio-preset" data-audio-setting="preset">${['Default', 'Immersive', 'Balanced Combat', 'Performance', 'Quiet Combat', 'Minimal', 'Custom'].map((name) => `<option value="${name}"${audio.preset === name ? ' selected' : ''}>${name}</option>`).join('')}</select><button type="button" class="btn small" data-audio-reset-all>Reset All Audio</button></div>`;
+  const sections = AUDIO_SECTIONS.map((section) => `<details class="audio-settings-section" data-audio-section="${section.id}" ${section.id === 'sound-levels' || section.id === 'music-ambience' ? 'open' : ''}>
+    <summary>${section.label}</summary><div class="audio-volume-list">${section.id === 'sound-levels' ? `${volumeRow('master')}${presetRow}${section.groups.filter((id) => id !== 'master').map(volumeRow).join('')}` : section.groups.map(volumeRow).join('')}</div>${section.id === 'sound-levels' ? '<p class="dim audio-help">Music and ambience have separate levels, and both are also affected by Master Volume.</p>' : ''}</details>`).join('');
   return `<div class="audio-settings">
-    <div class="audio-preset-row"><label for="audio-preset">Audio preset</label><select id="audio-preset" data-audio-setting="preset">${['Default', 'Immersive', 'Balanced Combat', 'Performance', 'Quiet Combat', 'Minimal', 'Custom'].map((name) => `<option value="${name}"${audio.preset === name ? ' selected' : ''}>${name}</option>`).join('')}</select><button type="button" class="btn small" data-audio-reset-all>Reset All Audio</button></div>
-    <p class="dim audio-help">Volume changes apply immediately. Category levels combine with the existing Sound Effects, Music and Ambience master controls.</p>
     ${sections}
-    <details class="audio-settings-section"><summary>Audio Performance</summary><div class="audio-advanced-grid">
+    <details class="audio-settings-section" data-audio-section="advanced-audio"><summary>Playback Performance</summary><div class="audio-advanced-grid">
       <label title="Combat sounds beyond this number are discarded immediately; they are never queued">Maximum Simultaneous Combat Sounds</label><select data-audio-setting="maxCombatSounds">${options([16, 32, 48, 64, 96], audio.maxCombatSounds)}</select>
       <label title="Limits overlapping copies of the same sound. Extra requests are discarded, not delayed">Maximum Identical Sound Instances</label><select data-audio-setting="maxIdenticalSounds">${options([1, 2, 3, 4, 5], audio.maxIdenticalSounds)}</select>
       <label title="Suppresses very rapid repeated playback of the same sound">Repetitive Sound Suppression</label><select data-audio-setting="repetitiveSuppression">${options(['Off', 'Low', 'Medium', 'High'], audio.repetitiveSuppression)}</select>
@@ -966,7 +970,7 @@ function audioSettingsMarkup(settings) {
       <label>Background Audio When Game Is Unfocused</label><input type="checkbox" data-audio-setting="backgroundAudio"${audio.backgroundAudio ? ' checked' : ''}>
       <label>Mute Audio When Game Is Unfocused</label><input type="checkbox" data-audio-setting="muteWhenUnfocused"${audio.muteWhenUnfocused ? ' checked' : ''}>
     </div></details>
-    <details class="audio-settings-section"><summary>Advanced</summary><div class="audio-advanced-grid">
+    <details class="audio-settings-section" data-audio-section="advanced-audio"><summary>Advanced Playback</summary><div class="audio-advanced-grid">
       <label title="No separate exploration/combat music tracks exist in the current soundtrack">Dynamic Combat Music</label><span class="dim">Unavailable: no separate combat music assets are registered.</span>
       <label>Music Fade Duration <output data-audio-fade-output>${audio.musicFadeSeconds.toFixed(1)} s</output></label><input type="range" min="0" max="8" step="0.5" value="${audio.musicFadeSeconds}" data-audio-setting="musicFadeSeconds">
       <label title="Temporarily lowers music and ambience during rare item and achievement notifications">Audio Ducking for Important Notifications</label><input type="checkbox" data-audio-setting="notificationDucking"${audio.notificationDucking ? ' checked' : ''}>
@@ -1052,7 +1056,6 @@ export function settingsDialog() {
   <div class="settings-tab-pane" data-pane="controls">
     <p class="dim">Click a binding, then press the key you want to use. If another action already uses that key, the two bindings swap. Press Escape to cancel.</p>
     <div class="settings-grid">
-      <label>Keyboard bindings</label><button type="button" class="btn small" data-reset-keybinds>Reset defaults</button>
       <span data-keybind-rows></span>
       <span data-macro-bindings></span>
       <label>Mouse buttons</label><span class="dim">LMB and RMB remain assigned to the action bar</span>
@@ -1368,7 +1371,22 @@ export function settingsDialog() {
   };
   refreshDeveloperControls();
   const keybindRows = d.box.querySelector("[data-keybind-rows]");
-  keybindRows.outerHTML = KEY_BINDING_ACTIONS.map((action) => '<label>' + action.label + '</label><button type="button" class="btn small" data-keybind="' + action.id + '">' + keyBindingLabel(getKeyBinding(action.id)) + '</button>').join("");
+  const keybindGroups = [
+    { title: 'Movement', ids: ['moveUp', 'moveDown', 'moveLeft', 'moveRight'] },
+    { title: 'Combat and Targeting', note: 'Primary attacks and target selection use the left and right mouse buttons.' },
+    { title: 'Skill Bar Slots', ids: Array.from({ length: 12 }, (_, index) => `skill${index + 1}`) },
+    { title: 'Special Abilities', ids: ['madness', 'smite'] },
+    { title: 'Potion Belt', ids: ['healthPotion', 'manaPotion', 'rejuvenationPotion', 'furyPotion'] },
+    { title: 'Character and Progression Windows', ids: ['character', 'skillTree', 'talents', 'questLog', 'legacy'] },
+    { title: 'Inventory and Equipment', ids: ['inventory'] },
+    { title: 'Maps and Navigation', ids: ['automap', 'hearth'] },
+    { title: 'Other Interface Controls', ids: ['velscourContact', 'help'] },
+  ];
+  keybindRows.outerHTML = `<div class="keybind-groups">${keybindGroups.map((group) => {
+    const rows = KEY_BINDING_ACTIONS.filter((action) => group.ids?.includes(action.id));
+    if (!rows.length && !group.note) return '';
+    return `<section class="keybind-group" data-keybind-group="${group.title}"><h3>${group.title}</h3>${group.note ? `<p class="dim">${group.note}</p>` : ''}<div class="keybind-group-grid">${rows.map((action) => `<div class="keybind-row"><label>${action.label}</label><button type="button" class="btn small" data-keybind="${action.id}">${keyBindingLabel(getKeyBinding(action.id))}</button></div>`).join('')}</div></section>`;
+  }).join('')}</div>`;
   const keybindButtons = [...d.box.querySelectorAll("[data-keybind]")];
   const macroRows = d.box.querySelector("[data-macro-bindings]");
   if (G.char && Array.isArray(G.char.macros)) {
@@ -1458,13 +1476,14 @@ export function settingsDialog() {
   window.addEventListener("keydown", captureKeydown, true);
   stopKeyCaptureListener = () => window.removeEventListener("keydown", captureKeydown, true);
   d.wrap.addEventListener("pointerdown", (e) => { if (e.target === d.wrap) stopKeyCaptureListener(); }, true);
-  d.box.querySelector("[data-reset-keybinds]").onclick = () => {
+  const resetBindings = () => {
     resetKeyBindings();
     stopKeyCapture("All keyboard bindings restored to their defaults.");
     refreshKeybindButtons();
     refreshMacroButtons();
     showKeyBindingConflicts();
   };
+  d.box.addEventListener('velscour:reset-keybindings', resetBindings);
   d.box.querySelector('[data-k=fpsCap]').value = String(st.fpsCap || 0);
   const gorePresetControl = d.box.querySelector('[data-gore-preset]');
   const goreCustomControl = d.box.querySelector('[data-gore-custom]');

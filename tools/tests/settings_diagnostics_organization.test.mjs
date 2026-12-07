@@ -21,3 +21,13 @@ test('Developer pane exposes one unified recorder and no duplicate report/reset 
   assert.doesNotMatch(developerPane, /data-developer-section|Export Performance Report|Export Audio Report|Reset Performance Statistics|data-export-performance|data-audio-record-/);
   for (const action of ['start', 'stop', 'clear', 'export']) assert.match(recorderMarkup, new RegExp(`data-unified-record-${action}`));
 });
+
+test('audio menu places master first, separates ambience, and groups advanced controls last', () => {
+  const masterIndex = audioMarkup.indexOf("volumeRow('master')");
+  const presetIndex = audioMarkup.indexOf('${presetRow}');
+  assert.ok(masterIndex >= 0 && masterIndex < presetIndex);
+  assert.match(audioMarkup, /data-audio-section="advanced-audio"/);
+  assert.match(audioMarkup, /Master Volume/);
+  assert.match(audioMarkup, /Music and ambience have separate levels/);
+  assert.doesNotMatch(audioMarkup, /Music & Ambience/);
+});

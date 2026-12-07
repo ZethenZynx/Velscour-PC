@@ -1034,7 +1034,7 @@ body.touch .reliquary-panel .codex-cell { width: 34px; height: 34px; }
 .settings-main-heading h3 { margin: 0; color: #f0d18e; font: 800 16px var(--font-head); letter-spacing: .5px; }
 .settings-main-heading p { margin: 3px 0 0; color: #ad9c80; font-size: 11px; }
 .settings-main-heading .btn { flex: 0 0 auto; }
-.settings-content,.settings-search-results { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 8px 12px 0; }
+.settings-content,.settings-search-results { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 8px 8px 12px 0; }
 .settings-content[hidden],.settings-search-results[hidden] { display: none; }
 .settings-tab-pane { min-height: 0; }
 .settings-tab-pane.active { display: block; }
@@ -1056,6 +1056,16 @@ body.touch .reliquary-panel .codex-cell { width: 34px; height: 34px; }
 .settings-dialog .settings-field select,.settings-dialog .settings-field input[type="number"],.settings-dialog .settings-field input[type="text"] { max-width: 100%; }
 .settings-dialog .audio-settings { max-height: none; overflow: visible; padding: 0; }
 .settings-dialog .audio-settings-section[hidden] { display: none; }
+/* Compact, row-major key binding groups use only the width required by each key label. */
+.settings-field:has(.keybind-groups) { grid-template-columns: minmax(0,1fr); padding: 4px 0; border-bottom: 0; }
+.keybind-groups { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; width: 100%; min-width: 0; grid-column: 1 / -1; }
+.keybind-group { min-width: 0; padding: 8px; border: 1px solid rgba(141,103,48,.42); border-radius: 4px; background: rgba(0,0,0,.16); }
+.keybind-group h3 { margin: 0 0 6px; color: var(--gold-bright); font: 700 12px var(--font-head); }
+.keybind-group > p { margin: 0; font-size: 11px; line-height: 1.4; }
+.keybind-group-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px 10px; min-width: 0; }
+.keybind-row { display: grid; grid-template-columns: minmax(0,1fr) max-content; gap: 6px; align-items: center; min-width: 0; padding: 3px 0; }
+.keybind-row label { min-width: 0; color: #d5c3a0; font-size: 11px; line-height: 1.25; }
+.keybind-row .btn { width: max-content; min-width: 52px; max-width: 100%; justify-self: end; padding: 3px 8px; white-space: nowrap; }
 @media (max-width: 740px) {
   .settings-toolbar { align-items: stretch; flex-direction: column; }
   .settings-workspace { grid-template-columns: minmax(125px, 33%) minmax(0,1fr); gap: 8px; height: min(68vh,760px); }
@@ -1152,27 +1162,34 @@ body.touch .reliquary-panel .codex-cell { width: 34px; height: 34px; }
 .audio-help { margin: 0 0 10px; font-size: 11px; }
 .audio-settings-section { margin: 7px 0; padding: 0 10px 9px; border: 1px solid rgba(141,103,48,.48); border-radius: 4px; background: rgba(0,0,0,.18); }
 .audio-settings-section > summary { padding: 9px 0 6px; color: var(--gold-bright); font: 700 13px var(--font-head); cursor: pointer; }
-.audio-volume-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; }
-.audio-volume-row { display: grid; grid-template-columns: minmax(125px, 1fr) minmax(75px, 1.1fr) 3.4em auto auto auto; align-items: center; gap: 5px; min-width: 0; padding: 5px 6px; border-radius: 3px; background: rgba(255,255,255,.025); }
-.audio-volume-row label { min-width: 0; color: #d9c8a6; font-size: 11px; line-height: 1.2; }
-.audio-volume-row input[type="range"], .audio-advanced-grid input[type="range"] { width: 100%; min-width: 50px; accent-color: #d5a74f; }
+.audio-volume-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; min-width: 0; }
+.audio-settings-section { min-width: 0; }
+.audio-master-row,.audio-preset-row { grid-column: 1 / -1; }
+.audio-master-row { border: 1px solid rgba(213,167,79,.36); background: rgba(110,75,24,.12); }
+.audio-preset-row { grid-template-columns: minmax(120px,.7fr) minmax(140px,1fr) auto; margin: 0; }
+.audio-preset-row select { width: 100%; }
+.audio-volume-row { display: grid; grid-template-columns: minmax(0,1fr); gap: 5px; min-width: 0; padding: 7px; border-radius: 3px; background: rgba(255,255,255,.025); }
+.audio-volume-row label { min-width: 0; color: #d9c8a6; font-size: 11px; line-height: 1.25; }
+.audio-volume-controls { display: grid; grid-template-columns: minmax(70px,1fr) 3.4em max-content max-content max-content; align-items: center; gap: 6px; min-width: 0; }
+.audio-volume-row input[type="range"], .audio-advanced-grid input[type="range"] { width: 100%; min-width: 0; accent-color: #d5a74f; }
 .audio-volume-row output, .audio-advanced-grid output { color: #e8c987; font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
 .audio-volume-row .btn { min-height: 26px; padding: 3px 6px; font-size: 10px; white-space: nowrap; }
-.audio-advanced-grid { display: grid; grid-template-columns: minmax(210px, .8fr) minmax(160px, 1fr); align-items: center; gap: 8px 14px; text-align: left; }
+.audio-advanced-grid { display: block; min-width: 0; text-align: left; }
 .audio-advanced-grid > label { font-size: 12px; }
 .audio-advanced-grid input[type="checkbox"] { justify-self: start; }
 .audio-diagnostic-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 7px 0; }
 .audio-diagnostic-controls input[type="text"] { flex: 1 1 180px; min-width: 120px; }
 .audio-diagnostic-controls button:disabled { opacity: .48; cursor: not-allowed; }
 .audio-diagnostic-summary { color: var(--text-dim); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
-@media (max-width: 900px) { .audio-volume-list { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .audio-volume-list { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 650px) {
+  .keybind-groups,.keybind-group-grid { grid-template-columns: minmax(0,1fr); }
   .audio-preset-row { grid-template-columns: 1fr auto; }
   .audio-preset-row label { grid-column: 1 / -1; }
-  .audio-volume-row { grid-template-columns: minmax(112px, 1fr) minmax(70px, 1fr) 3em auto; }
-  .audio-volume-row [data-audio-preview] { display: none; }
+  .audio-volume-controls { grid-template-columns: minmax(0,1fr) repeat(4,max-content); gap: 5px; }
+  .audio-volume-controls input[type="range"] { grid-column: 1 / -1; }
   .audio-volume-row .btn { padding-inline: 5px; }
-  .audio-advanced-grid { grid-template-columns: minmax(125px, 1fr) minmax(115px, 1fr); gap: 7px; }
+  .audio-advanced-grid .settings-field { grid-template-columns: minmax(0,1fr); gap: 4px; }
 }
 .map-opacity-control { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .map-opacity-control input[type="range"] { flex: 1; min-width: 80px; }

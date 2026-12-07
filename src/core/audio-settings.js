@@ -1,7 +1,7 @@
 export const AUDIO_VOLUME_GROUPS = [
   { id: 'master', label: 'Master Volume' },
   { id: 'music', label: 'Music Volume' },
-  { id: 'ambient', label: 'Ambient Volume' },
+  { id: 'ambient', label: 'Ambience Volume' },
   { id: 'interface', label: 'Interface Volume' },
   { id: 'playerAttack', label: 'Player Attack Sounds' },
   { id: 'playerSpell', label: 'Player Spell Sounds' },
@@ -34,13 +34,8 @@ export const AUDIO_VOLUME_GROUPS = [
 ];
 
 export const AUDIO_SECTIONS = [
-  { id: 'general', label: 'General', groups: ['master', 'interface'] },
-  { id: 'music-ambience', label: 'Music & Ambience', groups: ['music', 'ambient'] },
-  { id: 'player', label: 'Player', groups: ['playerAttack', 'playerSpell', 'playerMovement', 'playerDamage', 'playerBuff'] },
-  { id: 'enemies', label: 'Enemies', groups: ['enemyAttack', 'enemySpell', 'enemyMovement', 'enemyDamage', 'enemyDeath', 'boss'] },
-  { id: 'combat', label: 'Combat', groups: ['weaponImpact', 'critical', 'damageOverTime', 'persistentSpell', 'explosions', 'combatWarnings'] },
-  { id: 'world', label: 'World & Environment', groups: ['environment', 'npc', 'portal', 'shrine', 'chest'] },
-  { id: 'loot', label: 'Loot & Notifications', groups: ['itemDrop', 'itemPickup', 'currency', 'rareItem', 'questAchievement', 'legacy'] },
+  { id: 'sound-levels', label: 'Sound Levels', groups: ['master', 'interface', 'playerAttack', 'playerSpell', 'playerMovement', 'playerDamage', 'playerBuff', 'enemyAttack', 'enemySpell', 'enemyMovement', 'enemyDamage', 'enemyDeath', 'boss', 'weaponImpact', 'critical', 'damageOverTime', 'persistentSpell', 'explosions', 'combatWarnings', 'environment', 'npc', 'portal', 'shrine', 'chest', 'itemDrop', 'itemPickup', 'currency', 'rareItem', 'questAchievement', 'legacy'] },
+  { id: 'music-ambience', label: 'Music and Ambience', groups: ['music', 'ambient'] },
 ];
 
 const GROUP_IDS = AUDIO_VOLUME_GROUPS.map(({ id }) => id);
@@ -85,6 +80,11 @@ const LEGACY_SOUND_GROUPS = {
 export function normalizeAudioSettings(saved = {}) {
   const source = saved && typeof saved === 'object' ? saved : {};
   const volumes = { ...DEFAULT_VOLUMES(), ...(source.volumes || {}) };
+  const combinedMusicAmbience = source.volumes?.musicAmbience ?? source.volumes?.musicAndAmbience ?? source.volumes?.musicAmbient ?? source.volumes?.musicAndAmbient ?? source.musicAmbienceVolume ?? source.musicAndAmbience;
+  if (Number.isFinite(Number(combinedMusicAmbience)) && !Object.hasOwn(source.volumes || {}, 'music') && !Object.hasOwn(source.volumes || {}, 'ambient')) {
+    volumes.music = Number(combinedMusicAmbience);
+    volumes.ambient = Number(combinedMusicAmbience);
+  }
   const muted = { ...ALL_UNMUTED(), ...(source.muted || {}) };
   for (const id of GROUP_IDS) {
     const value = Number(volumes[id]);
