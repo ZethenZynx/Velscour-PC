@@ -237,8 +237,10 @@ test('Forbidden Sanctum portal is reachable and clickable on elevated cv085 @gam
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
   const result = await page.evaluate(async () => {
+    const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'';
+    const load=(path)=>import(stamp.startsWith('pages-')?`${path}?v=${stamp}`:path);
     const [{ G }, { generateSpires }, { spawnHeresyEncounters }, { selectInteractableByPointer }] = await Promise.all([
-      import('./src/state.js'), import('./src/world/castlespires.js'), import('./src/game/heresies.js'), import('./src/core/interactable-hit.js'),
+      load('./src/state.js'), load('./src/world/castlespires.js'), load('./src/game/heresies.js'), load('./src/core/interactable-hit.js'),
     ]);
     const gen = generateSpires(85, { name:'cv085' }, { sheer:{ id:'sheer_spires' } }, null, 0x850085,
       { looks:{ pickArt:() => ({ arch:'knight', id:'test' }) } });
