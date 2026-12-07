@@ -1310,7 +1310,9 @@ test('Customize UI keeps the Barbarian resource visible through zoom, transforms
     window.dispatchEvent(new Event('resize'));
   });
   await page.evaluate(async () => {
-    const { UILayoutCustomizer } = await import('./src/ui/layoutcustomizer.js');
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const modulePath = stamp.startsWith('pages-') ? `./src/ui/layoutcustomizer.js?v=${stamp}` : './src/ui/layoutcustomizer.js';
+    const { UILayoutCustomizer } = await import(modulePath);
     UILayoutCustomizer.open();
     Object.assign(UILayoutCustomizer.toolbox.style, { left: '12px', top: '12px', right: 'auto', transform: 'none' });
   });
@@ -1360,7 +1362,7 @@ test('Customize UI keeps the Barbarian resource visible through zoom, transforms
       const editor = document.querySelector('[data-layout-id="class-resource"]').getBoundingClientRect();
       return Math.max(Math.abs(actual.left-editor.left), Math.abs(actual.top-editor.top), Math.abs(actual.width-editor.width), Math.abs(actual.height-editor.height));
     });
-    expect(alignmentError).toBeLessThan(1);
+    expect(alignmentError, `${width}x${height} outline alignment`).toBeLessThan(1);
   }
   await page.locator('.ui-layout-toolbox [data-editor-action="save"]').click();
   await expect(page.getByRole('heading', { name: 'Layout Saved' })).toBeVisible();
