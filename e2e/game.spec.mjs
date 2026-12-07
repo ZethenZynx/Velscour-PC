@@ -605,6 +605,57 @@ test('armor progression stays monotonic across equipment tiers and capped item l
   expect(issues).toEqual([]);
 });
 
+test('Class Relic slot, class restriction, artwork, tooltip and Reliquary collection render @equipment @ui', async ({ page }) => {
+  const issues = watchBrowser(page);
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWRELIC${Date.now().toString().slice(-6)}`, 'paladin');
+  const generated = await page.evaluate(async () => {
+    const { G } = window.VELSCOUR;
+    const { rollItem, fitsSlot } = await import('./src/data/items.js');
+    const item = rollItem(101, { slot:'classRelic', equipmentTier:4, classId:'paladin', relicClassId:'paladin' });
+    item.req = 1; // isolated level-one test hero is checking slot integration, not level gates
+    G.char.bag[0] = item; G.game.autosave(); G.ui.refresh();
+    return { slot:item.slot, classId:item.classId, artId:item.artId, rejectsOtherClass:!fitsSlot(item, 'classRelic', 'ranger') };
+  });
+  expect(generated).toMatchObject({ slot:'classRelic', classId:'paladin', artId:'equipment:class-relic:paladin:v1', rejectsOtherClass:true });
+  await page.locator('#hud-buttons [data-act="inventory"]').click({ force:true });
+  const item = page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="0"]');
+  await expect(item.locator('img')).toBeVisible();
+  await expect.poll(() => item.locator('img').evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
+  await item.hover();
+  await expect(page.locator('#tooltip')).toContainText('Requires Paladin');
+  await expect(page.locator('#tooltip')).toContainText('Named ability');
+  await item.click({ button:'right', force:true });
+  await expect(page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="0"] img')).toHaveCount(0);
+  await page.locator('#hud-buttons [data-act="character"]').click({ force:true });
+  await expect.poll(() => page.locator('.panel[data-panel="character"] .eslot img').evaluateAll((images) => images.some((img) => img.src.includes('/class_relic_v1.png')))).toBe(true);
+  const equipped = await page.evaluate(async () => {
+    const { G } = window.VELSCOUR;
+    const [{ CLASS_SKILLS, cooldown }, { effectiveSkillCooldown }] = await Promise.all([import('./src/data/skills.js'), import('./src/game/player.js')]);
+    const skill = CLASS_SKILLS.paladin.find((entry) => entry.capabilities?.damage && entry.m && cooldown(entry) > 0);
+    const relic = G.char.equip.classRelic;
+    relic.abilityId = skill.id;
+    relic.legendary = `classrelic_${skill.id.replaceAll('.', '_')}_quickening`;
+    const before = effectiveSkillCooldown(G.player, skill);
+    G.player.recompute();
+    return { item:relic, before, after:effectiveSkillCooldown(G.player, skill), bonus:G.player.st.skillCooldown[skill.id] };
+  });
+  expect(equipped.item?.legendary).toMatch(/^classrelic_/);
+  expect(equipped.bonus).toBeGreaterThan(0);
+  expect(equipped.after).toBeLessThan(equipped.before);
+  await page.evaluate(() => window.VELSCOUR.G.ui.reliquary.open());
+  const vault = page.locator('.panel[data-panel="reliquary"]');
+  await expect(vault).toBeVisible();
+  await vault.getByRole('button', { name:'Codex' }).click();
+  await expect(vault).toContainText('Class Relics');
+  await expect(vault.locator('[data-class-relic-grid="true"]')).toBeVisible();
+  await expect(vault.getByPlaceholder('Search Class Relic ability')).toBeVisible();
+  await expect(vault.locator('select')).toBeVisible();
+  expect(issues).toEqual([]);
+});
+
 test('right-click ring equip fills an empty slot, chooses the best full-loadout replacement, and rejects a downgrade @inventory @gameplay', async ({ page }) => {
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });

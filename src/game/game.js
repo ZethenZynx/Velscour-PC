@@ -3022,8 +3022,8 @@ export const game = {
         const x = 3 + Math.random() * (map.w - 6), y = 3 + Math.random() * (map.h - 6);
         if (map.walkable(x, y) && map.findPath(gen.start[0], gen.start[1], x, y, 9000)) spots.push([x, y]);
       }
-      const savedHeirloom = c.wandererBounties?.[`${biome.id}:${depth}`]?.kind === 'relic' && c.wandererBounties[`${biome.id}:${depth}`].state === 'active';
-      if ((spots.length >= 2 || savedHeirloom) && !biome.beta && !biome.tower && !castle) {
+      const savedKeepsake = c.wandererBounties?.[`${biome.id}:${depth}`]?.kind === 'relic' && c.wandererBounties[`${biome.id}:${depth}`].state === 'active';
+      if ((spots.length >= 2 || savedKeepsake) && !biome.beta && !biome.tower && !castle) {
         addWanderers(world, spots.length ? spots : [gen.start], forest ? 4 : 5);
       }
       const look = gen.variant?.look || {};   // a castle variant has its own odds of rain and of night

@@ -42,6 +42,7 @@ export const EQUIPMENT_SOCKET_CAPACITY = Object.freeze(Object.fromEntries(Object
   necklace:  [1,1,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,5,5,5],
   ring:      [0,0,1,1,2,2,3,3,3,3,3,3,3,3,3,4,4,4,4,4],
   trinket:   Array(20).fill(0),
+  classRelic:Array(20).fill(0),
 }).map(([slot, capacities]) => [slot, Object.freeze(capacities)])));
 
 export function equipmentSocketCapacity(slot, tierId) {
@@ -62,7 +63,7 @@ export const EQUIPMENT_PROFILES = Object.freeze({
   minor: Object.freeze(['shoulders','bracers','hands','belt','feet']),
   cloak: Object.freeze(['cloak']),
   jewelry: Object.freeze(['necklace','ring']),
-  trinket: Object.freeze(['trinket']),
+  trinket: Object.freeze(['trinket','classRelic']),
 });
 
 export const EQUIPMENT_CORE_STATS = Object.freeze({

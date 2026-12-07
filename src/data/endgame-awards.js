@@ -30,7 +30,7 @@ const familyRows = [
   ['time','Time','cooldownEfficiency',['Moment','Second','Minute','Hour','Epoch','Aeon','Timeless','Infinity','Eternity']],
   ['trees','Trees','exploration',['Willow','Birch','Maple','Ash','Oak','Ironwood','Elderwood','Worldroot','World Tree']],
   ['fortune','Fortune','goldCollected',['Penny','Purse','Pouch','Strongbox','Treasure Chest','Hoard','Fortune',"King's Ransom",'Boundless Wealth']],
-  ['relics','Relics','treasureDiscoveries',['Fragment','Trinket','Curio','Keepsake','Artifact','Heirloom','Sacred Relic','Divine Relic','Primordial Relic']],
+  ['relics','Relics','treasureDiscoveries',['Fragment','Trinket','Curio','Keepsake','Artifact','Class Relic','Sacred Relic','Divine Relic','Primordial Relic']],
 ];
 
 // Rank thresholds are normalized 0..1. A metric returns a normalized score and

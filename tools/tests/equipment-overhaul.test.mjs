@@ -12,6 +12,7 @@ import { CLASSES } from '../../src/data/classes.js';
 import { CLASS_SKILLS } from '../../src/data/skills.js';
 import { bestItem } from '../../src/game/deathgift.js';
 import { COVENANTS, makeCovenant } from '../../src/data/relics.js';
+import { CLASS_RELIC_ABILITIES, CLASS_RELIC_EFFECTS, CLASS_RELIC_TYPES } from '../../src/data/class-relics.js';
 
 function inspectRgbaPng(file) {
   const bytes=fs.readFileSync(file);
@@ -67,7 +68,7 @@ test('all 20 equipment tier rows retain their finalized affix and power progress
   }
 });
 
-test('authoritative socket table exactly matches all 280 approved slot and tier capacities', () => {
+test('authoritative socket table exactly matches all 300 approved slot and tier capacities', () => {
   const expected = {
     weapon:[1,2,3,3,4,4,5,5,5,6,6,6,6,7,7,7,7,8,8,8],
     head:[1,2,3,3,4,4,5,5,5,5,5,6,6,6,6,6,7,7,7,7],
@@ -83,6 +84,7 @@ test('authoritative socket table exactly matches all 280 approved slot and tier 
     necklace:[1,1,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,5,5,5],
     ring:[0,0,1,1,2,2,3,3,3,3,3,3,3,3,3,4,4,4,4,4],
     trinket:Array(20).fill(0),
+    classRelic:Array(20).fill(0),
   };
   assert.deepEqual(Object.keys(EQUIPMENT_SOCKET_CAPACITY).sort(), Object.keys(expected).sort());
   for (const [slot, tiers] of Object.entries(expected)) {
@@ -362,7 +364,7 @@ test('all perk pools can satisfy every category budget and all tier power bonuse
   }
 });
 
-test('all 280 category and tier combinations keep exact budgets over varied random seeds', () => {
+test('all 300 category and tier combinations keep exact budgets over varied random seeds', () => {
   const ordinary=['weapon','offhand','head','shoulders','body','bracers','hands','belt','cloak','legs','feet','necklace','ring'];
   const initial=Math.random;
   try{
@@ -476,20 +478,20 @@ test('equipment artwork identifiers persist and expose registry facets without e
 });
 
 test('every standard and deferred equipment category has a valid registry facet and functional fallback renderer', () => {
-  const slots = ['weapon','offhand','head','shoulders','body','bracers','hands','belt','cloak','legs','feet','necklace','ring','trinket'];
+  const slots = ['weapon','offhand','head','shoulders','body','bracers','hands','belt','cloak','legs','feet','necklace','ring','trinket','classRelic'];
   for (const slot of slots) {
-    const item = rollItem(200, { slot, equipmentTier:slot==='trinket'?8:4, generic:true, classId:'ranger' });
+    const item = rollItem(200, { slot, equipmentTier:slot==='trinket'||slot==='classRelic'?8:4, generic:true, classId:'ranger', relicClassId:'ranger' });
     const fallback = equipmentArtworkFallback(item.artId);
     assert.ok(fallback, `${slot} art ID is understood by the centralized registry`);
     assert.ok(['slot-art','ring-band','necklace-pendant','trinket-medallion','class-catalog-art'].includes(fallback.renderer), `${slot} has a renderer fallback`);
   }
 });
 
-test('the paper doll exposes the approved 18-slot order with only two inert holes', () => {
-  assert.deepEqual(EQUIPMENT_SLOT_GRID, ['shoulders','head',null,'necklace','weapon','body','offhand','ring1','bracers','belt','cloak','ring2','hands','legs','trinket1','ring3',null,'feet','trinket2','ring4']);
+test('the paper doll exposes the approved 19-slot order with one inert hole', () => {
+  assert.deepEqual(EQUIPMENT_SLOT_GRID, ['shoulders','head',null,'necklace','weapon','body','offhand','ring1','bracers','belt','cloak','ring2','hands','legs','trinket1','ring3','classRelic','feet','trinket2','ring4']);
   assert.deepEqual(SLOTS, EQUIPMENT_SLOT_GRID.filter(Boolean));
-  assert.equal(SLOTS.length, 18);
-  assert.equal(new Set(SLOTS).size, 18);
+  assert.equal(SLOTS.length, 19);
+  assert.equal(new Set(SLOTS).size, 19);
 });
 
 test('all released equipment artwork is registered and remains lazy-loadable', () => {
@@ -530,30 +532,31 @@ test('each legendary power has a distinct name and tooltip-ready affected and st
   }
 });
 
-test('legendary catalogue covers every class with real class and spell powers', () => {
+test('Class Relic catalogue covers all class abilities while every Trinket effect stays universal', () => {
   const classIds = Object.keys(CLASSES);
   assert.equal(classIds.length, 19);
   for (const classId of classIds) {
-    const classPower = LEGENDARY[`class_${classId}`];
-    const spellPower = LEGENDARY[`spell_${classId}`];
-    assert.equal(classPower.classId, classId);
-    assert.equal(spellPower.classId, classId);
-    assert.ok(spellPower.skillId && spellPower.affected);
-    assert.deepEqual(legendaryPowerWeights(classId), { class:65, universal:25, other:10 });
+    assert.ok(CLASS_RELIC_TYPES[classId]);
+    assert.ok(CLASS_RELIC_ABILITIES[classId].length > 0);
+    for (const skill of CLASS_RELIC_ABILITIES[classId]) {
+      const effects = Object.entries(CLASS_RELIC_EFFECTS).filter(([, effect]) => effect.classId === classId && effect.abilityId === skill.id);
+      assert.ok(effects.length >= 1);
+      assert.ok(effects.every(([, effect]) => effect.category === 'classRelic' && effect.affected && effect.stacking));
+    }
+    const weights = legendaryPowerWeights(classId);
+    assert.ok(Object.keys(weights).every((id) => LEGENDARY[id]?.category === 'universal'));
   }
-  const weights = legendaryPowerWeights(null);
-  assert.deepEqual(weights, { class:0, universal:100, other:0 });
+  assert.ok(Object.keys(CLASS_RELIC_EFFECTS).length >= Object.values(CLASS_RELIC_ABILITIES).flat().length);
+  assert.ok(Object.values(LEGENDARY).filter((power) => power.category === 'universal').length >= 60);
 });
 
-test('legendary roll honors category-level weighting across a large class sample', () => {
-  const draws = 100000, tally = { class:0, universal:0, other:0 };
-  for (let i = 0; i < draws; i++) {
-    const power = LEGENDARY[rollLegendaryPower('ranger')];
-    tally[power.classId === 'ranger' ? 'class' : power.classId ? 'other' : 'universal']++;
-  }
-  for (const [category, target] of Object.entries({ class:0.65, universal:0.25, other:0.10 })) {
-    assert.ok(Math.abs(tally[category] / draws - target) < 0.008, `${category} generated ${(tally[category] / draws * 100).toFixed(2)}%`);
-  }
+test('Trinket thematic weights are slight, universal and never zero', () => {
+  const weights = legendaryPowerWeights('paladin');
+  assert.equal(weights.holy_judgment, 1.25);
+  assert.equal(weights.ember_bond, 1);
+  assert.equal(weights.vital_reserve, 1.1);
+  assert.ok(Object.values(weights).every((weight) => weight > 0));
+  assert.ok(Object.keys(legendaryPowerWeights(null)).every((id) => LEGENDARY[id]?.category === 'universal'));
 });
 
 test('Tier 20 reaches the approved fully equipped property totals', () => {
@@ -562,7 +565,8 @@ test('Tier 20 reaches the approved fully equipped property totals', () => {
   items.push(rollItem(500, { slot:'cloak', equipmentTier:19, generic:true }));
   for (let i=0;i<5;i++) items.push(rollItem(500, { slot:i===0?'necklace':'ring', equipmentTier:19, generic:true }));
   items.push(rollItem(500, { slot:'trinket', equipmentTier:19, generic:true }), rollItem(500, { slot:'trinket', equipmentTier:19, generic:true }));
-  assert.equal(items.length, 18);
+  items.push(rollItem(500, { slot:'classRelic', equipmentTier:19, classId:'paladin', relicClassId:'paladin' }));
+  assert.equal(items.length, 19);
   assert.equal(items.reduce((sum,item)=>sum+item.affixes.filter((line)=>line.core && !line.implicit).length,0),22);
   assert.equal(items.reduce((sum,item)=>sum+item.affixes.filter((line)=>line.regular && line.perk).length,0),34);
   assert.equal(items.filter((item)=>item.slot==='trinket').length,2);
@@ -574,7 +578,7 @@ test('Tier 20 reaches the approved fully equipped property totals', () => {
 });
 
 test('full-loadout totals exactly match each finalized tier row', () => {
-  const slots=['weapon','offhand','head','shoulders','body','bracers','hands','belt','cloak','legs','feet','necklace','ring','ring','ring','ring','trinket','trinket'];
+  const slots=['weapon','offhand','head','shoulders','body','bracers','hands','belt','cloak','legs','feet','necklace','ring','ring','ring','ring','trinket','trinket','classRelic'];
   const expectedPerks=[0,0,0,0,0,0,10,10,10,10,10,10,10,10,10,26,26,26,34,34];
   const expectedSockets=[11,21,36,36,51,51,65,65,65,67,68,71,71,73,78,82,85,88,88,88];
   for(let tier=0;tier<20;tier++){
@@ -582,7 +586,7 @@ test('full-loadout totals exactly match each finalized tier row', () => {
     assert.equal(profiles.reduce((n,p)=>n+p.coreStats,0),22,`tier ${tier+1} natural cores`);
     assert.equal(profiles.reduce((n,p)=>n+p.regularAffixes,0),expectedPerks[tier],`tier ${tier+1} perks`);
     assert.equal(profiles.reduce((n,p)=>n+p.socketCapacity,0),expectedSockets[tier],`tier ${tier+1} socket capacity`);
-    assert.equal(profiles.reduce((n,p)=>n+p.legendaryPowers,0),tier<4?0:2,`tier ${tier+1} legendary powers`);
+    assert.equal(profiles.reduce((n,p)=>n+p.legendaryPowers,0),tier<4?0:3,`tier ${tier+1} legendary powers`);
     assert.equal(profiles.reduce((n,p)=>n+p.skillAugments,0),5,`tier ${tier+1} augments`);
     assert.equal(profiles.reduce((n,p)=>n+p.enchanterStats,0),11,`tier ${tier+1} enchanter slots`);
   }

@@ -92,7 +92,7 @@ test('account-wide Reliquary equipment receives stable artwork IDs after an exac
   delete accountGear.artId;
   const tabs=Array.from({length:6},()=>Array(96).fill(null));
   tabs[0][0]=accountGear;
-  const raw=JSON.stringify({tabs,codex:{},lines:0,gold:0,heirloomCodexMigrationV1:true});
+  const raw=JSON.stringify({tabs,codex:{},lines:0,gold:0,heirloomCodexMigrationV1:true,heirloomRemovalMigrationV1:true});
   const hero=newCharData('ranger','Account Artwork Migration');
   data.set('velscour_reliquary_v1',raw);
   data.delete('velscour_reliquary_equipment_identity_backup_v1');

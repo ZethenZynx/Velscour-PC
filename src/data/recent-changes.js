@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-06",
+    "title": "Retire Heirlooms and add Class Relics",
+    "summary": "Heirloom equipment and its Reliquary collection have been retired with a one-time save cleanup that removes old items and discoveries without replacements. Trinkets are now universal, while all 19 classes can find named-ability Class Relics from Tier 5 onward; the Reliquary keeps its tab position as a class and ability-filterable collection. Nineteen original 3×3 sheets provide 171 tier-mapped Class Relic icons."
+  },
+  {
+    "date": "2026-12-06",
     "title": "Refine Phobos expedition routes and death failure",
     "summary": "Phobos gains a continuous, explored cobblestone route from its entry to the city gate, with matching TAB map and minimap terrain; castle walls retain only their upper and lower fifths without stretching the masonry. Character death now immediately fails the expedition, forfeits spent keys and unclaimed loot, preserves collected rewards and experience, applies normal death progression, returns the character to town and records a persistent failure summary."
   },

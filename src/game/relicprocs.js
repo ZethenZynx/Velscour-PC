@@ -1,4 +1,4 @@
-// The powers of Heirlooms, Covenant sets and Glyphwords that fire on an event (data/relics.js POWERS procs):
+// The powers of Covenant sets and Glyphwords that fire on an event (data/relics.js POWERS procs):
 // on: 'hit' (the hero's own hits), 'kill', 'cast', 'hurt' (the hero is struck). Proc hits carry o.proc so they never
 // trigger procs (or ring augments) themselves. Damage is a share of the triggering hit, or of the hero's recent hits
 // (p.relicDmg, a running average) for kills, casts and hurts.
@@ -76,33 +76,7 @@ function fire(p, pr, tgt, base) {
       addEffect(new Ring(t.x, t.y, 0.2, pr.r || 2.2, 0.5, '#a040ff', 5)); burst(t.x, t.y, 24, el, 14, 2);
       explode(w, p, t.x, t.y, pr.r || 2.2, amt, el, { ...PROC, sound: false }, 'eruption');
       sfx('arcane', 0.5); return; }
-    case 'demon': pitDemon(p); return;
   }
-}
-
-// The Crown of the Demon Lord: one Pit Demon of the Legion at the hero's side while the Crown is worn (a permanent
-// summon, carried from level to level; it leaves when the Crown does, and climbs out again 20 s after it falls).
-const PIT_DEMON = { name: 'Pit Demon of the Legion', look: { art: 'carmine_gorehorn', sprite: 'demon', pal: { a: '#7a1810', c: '#c03018', e: '#ffcc30' }, px: 2.8 }, ai: 'melee', hp: 0.8, dmg: 0.6, spd: 3.4, el: 'fire', atk: { type: 'melee', cd: 1 } };
-export const crownWorn = (p) => Object.values(p.char.equip || {}).some((it) => it && it.relic === 'heir' && it.rid === 'crown_demon');
-function pitDemon(p) {
-  const w = p.world, d = p.pitDemon, sp = 1 + (p.st.summonPct || 0) / 100, dmg = Math.max(1, (p.relicDmg || 0) * PIT_DEMON.dmg * sp);
-  if (d && !d.dead && d.world === w) {
-    d.affixBaseDamage = dmg;
-    const colossus = p.summonColossusBonus ? p.summonColossusBonus(null) : { damage: 0 };
-    d.dmg = dmg * (1 + colossus.damage);
-    return; // its blows follow the hero's (a share of the recent hit), then receive Colossus once
-  }
-  if (w.kind === 'town' || (p.pitDemonT || 0) > w.time) return;
-  p.pitDemonT = w.time + 20;
-  const [x, y] = w.map.randomNear(p.x, p.y, 1.8);
-  const m = buildSummon(p, PIT_DEMON, 'pit_demon', x, y, dmg, Math.max(20, p.maxHp * PIT_DEMON.hp * sp), 0);
-  m.aura = '#ff4010';
-  const up = m.update.bind(m);
-  m.update = (dt) => { if (!crownWorn(p)) { m.dead = true; smoke(m.x, m.y, 0, '#200808', 5, 9); return; } return up(dt); };
-  w.add(m); p.pitDemon = m;
-  addEffect(new Telegraph({ kind: 'circle', x, y, r: 1.4, dur: 0.6, color: '#ff4010' }), 'ground');
-  addEffect(new Ring(x, y, 0.2, 1.8, 0.6, '#ff3010', 4)); smoke(x, y, 0, '#200808', 5, 9);
-  sfx('summon', 0.6);
 }
 
 function nearest(p, r) {

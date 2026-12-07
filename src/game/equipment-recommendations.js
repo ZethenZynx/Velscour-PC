@@ -41,9 +41,9 @@ function weaponDps(item) {
   return ((damage[0] + damage[1]) / 2) * speed * (1 + attackSpeed / 100);
 }
 
-function isAccessory(item) { return item?.slot === 'ring' || item?.slot === 'necklace' || item?.slot === 'trinket'; }
+function isAccessory(item) { return item?.slot === 'ring' || item?.slot === 'necklace' || item?.slot === 'trinket' || item?.slot === 'classRelic'; }
 
-function equipmentGroup(slot) { return RING_SLOTS.includes(slot) ? 'rings' : JEWELRY_SLOTS.includes(slot) ? 'necklace' : TRINKET_SLOTS.includes(slot) ? 'trinkets' : slot; }
+function equipmentGroup(slot) { return RING_SLOTS.includes(slot) ? 'rings' : JEWELRY_SLOTS.includes(slot) ? 'necklace' : TRINKET_SLOTS.includes(slot) ? 'trinkets' : slot === 'classRelic' ? 'classRelics' : slot; }
 function equipmentTier(item) { return equipmentTierOf(item); }
 
 // Accessory value is a marginal utility over the character's actual equipped
@@ -113,8 +113,9 @@ function accessoryUtility(character, replacementSlot, replacementItem) {
   const weapon = replacementSlot === 'weapon' ? replacementItem : character.equip?.weapon;
   const weaponFlatPct = weapon ? ((values.flatDmg || 0) * (Number(WEAPONS[weapon.base]?.spd) || 1) / Math.max(1, weaponDps(weapon))) * 100 : 0;
   add('damage', (values.dmgPct || 0) * 0.35 + (elementKey ? (values[elementKey] || 0) * 0.25 : (values.physPct || 0) * 0.25) + weaponFlatPct, 1.15, 100);
-  const learnedSpellPower = learnedSkills.reduce((best, skill) => Math.max(best, Number(values[`skillDamage:${skill.id}`]) || 0), 0);
-  score += learnedSpellPower / 100 * 0.35; // Spell-bound trinkets matter only for skills the character has learned.
+  const learnedAbilityPower = learnedSkills.reduce((best, skill) => Math.max(best,
+    (Number(values[`skillDamage:${skill.id}`]) || 0) + (Number(values[`skillCooldown:${skill.id}`]) || 0)), 0);
+  score += learnedAbilityPower / 100 * 0.35; // Class Relics matter only for abilities the character has learned.
   add('critical', crit + ((values.critDmg || 0) + critOverflow) * 0.35, 0.8, 100);
   add('attackSpeed', attackSpeed, 0.85, 100);
   add('castSpeed', castSpeed, learned.length ? 0.9 : 0.25, 100);
@@ -269,7 +270,7 @@ function skillSynergy(character, item) {
   try { stats = itemStats(item, character.classId); } catch { /* tolerate legacy partial inventory records */ }
   for (const [stat, rawValue] of stats) {
     const value = Number(rawValue) || 0;
-    const skillId = String(stat).startsWith('skillDamage:') ? String(stat).slice('skillDamage:'.length) : null;
+    const skillId = /^(?:skillDamage|skillCooldown):/.test(String(stat)) ? String(stat).slice(String(stat).indexOf(':') + 1) : null;
     if (skillId && learnedForClass.some(([id]) => id === skillId)) {
       targets.add(skillId);
       modifierStrength += Math.max(0, value);

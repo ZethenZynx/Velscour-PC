@@ -64,6 +64,7 @@ export async function ensureOmniIndex() {
       talentsMod,
       bestiaryMod,
       relicsMod,
+      classRelicMod,
       itemsMod,
       potionsMod,
       biomesMod,
@@ -82,6 +83,7 @@ export async function ensureOmniIndex() {
       import('../data/talents.js'),
       import('../data/bestiary.js'),
       import('../data/relics.js'),
+      import('../data/class-relics.js'),
       import('../data/items.js'),
       import('../data/potions.mjs'),
       import('../data/biomes.js'),
@@ -141,16 +143,16 @@ export async function ensureOmniIndex() {
       });
     }
 
-    // 4. Relics: Heirlooms, Covenants, Glyphwords & Sigils
-    for (const h of relicsMod.HEIRLOOMS) {
-      const P = relicsMod.POWERS[h.power];
+    // 4. Current relics and their data-driven class abilities
+    for (const [classId, abilities] of Object.entries(classRelicMod.CLASS_RELIC_ABILITIES)) for (const ability of abilities) {
+      const power = classRelicMod.CLASS_RELIC_EFFECTS[classRelicMod.classRelicEffectId(ability.id)];
       entries.push({
         cat: 'Gear & Relics',
-        badge: h.unbound ? 'Unbound Heirloom' : 'Heirloom',
-        title: h.name,
-        sub: `${h.slot.toUpperCase()}${h.base ? ' (' + h.base + ')' : ''} · ${P ? P.name : ''}`,
-        keywords: `${h.name} ${h.slot} ${h.base || ''} ${P ? P.name + ' ' + P.desc : ''} heirloom relic`.toLowerCase(),
-        href: `gear.html?tab=heirlooms&q=${encodeURIComponent(h.name)}`,
+        badge: classRelicMod.CLASS_RELIC_TYPES[classId].name,
+        title: `${ability.name} Relic`,
+        sub: `${classesMod.CLASSES[classId]?.name || classId} · ${power?.desc?.replace('{0}', '25') || ''}`,
+        keywords: `${ability.name} ${classesMod.CLASSES[classId]?.name || classId} ${power?.name || ''} ${power?.desc || ''} class relic`.toLowerCase(),
+        href: `gear.html?tab=class-relics&class=${encodeURIComponent(classId)}&q=${encodeURIComponent(ability.name)}`,
       });
     }
 
@@ -383,7 +385,7 @@ export async function searchWikiIndex(rawQuery, limit = 18) {
     else if (titleLow.includes(q)) score += 35;
     if (item.badge === 'Class') score += 15;
     else if (item.badge === 'Skill' || item.badge === 'Keystone' || item.badge === 'Skill Morph') score += 8;
-    else if (item.badge.includes('Heirloom') || item.badge === 'Covenant Set' || item.badge === 'Glyphword') score += 8;
+    else if (item.badge.includes('Class Relic') || item.badge === 'Covenant Set' || item.badge === 'Glyphword') score += 8;
 
     scored.push({ item, score });
   }

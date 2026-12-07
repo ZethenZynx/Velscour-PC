@@ -19,6 +19,7 @@ import { stashRaw, listRaw } from './herobackup.js';
 import { jewelBoxMigrationComplete } from './jewelboxstorage.mjs';
 import { setPotionCounts } from './potionpurchase.js';
 import { normalizeDeathTauntHistory } from './deathtaunts.js';
+import { migrateRetiredHeirloomItems } from '../data/equipment-migrations.mjs';
 import { resolveEquipmentArtworkId } from '../data/equipment-artwork.mjs';
 import { TOWN_REWARD_MAX_DEPTH } from './defiance.js';
 import { normalizePhobosExpeditionState } from '../data/phobos-expedition.mjs';
@@ -357,7 +358,11 @@ export async function unreadableSaves() {
 
 export function listSaves() {
   if (!applyCampaignOverhaulReset()) return [];
-  return readAll().sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0));
+  const saves = readAll();
+  let changed = false;
+  for (const character of saves) if (migrateRetiredHeirloomItems(character)) changed = true;
+  if (changed && !unreadable) writeAll(saves);
+  return saves.sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0));
 }
 // The autosave (every 30 s) used to parse and re-encode every hero on the device to change one: with full stashes on
 // all classes that was 1.5 MB of JSON and a 100-200 ms freeze on a phone. What this tab last wrote is kept as one JSON
@@ -1351,6 +1356,7 @@ function rescaleFlatDmg(it, a) {
 
 /** Fill in fields added by later versions. */
 export function migrate(c) {
+  migrateRetiredHeirloomItems(c);
   normalizeDeathTauntHistory(c);
   const rangerRepair = prepareAffectedRangerRepair(c);
   const canMigrateEquipmentIdentity = c.equipmentIdentityMigrationV1 || backupEquipmentIdentityMigration(c);

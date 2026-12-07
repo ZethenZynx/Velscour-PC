@@ -13,7 +13,7 @@ import { finishOf, gearFxOf } from '../core/gearart.js';
 import { readSheet, sheetTempo } from '../data/tabs.js';
 import { keyName } from '../data/melodies.js';
 import { RELIC_COLORS, RELIC_NAMES, SIGILS, SIGIL_MAX, sigilStats, sigilCap, sigilMinDepth } from '../data/items.js';
-import { HEIRLOOM_BY_ID, COVENANT_BY_ID, PIECE_BY_ID, POWERS, GLYPHWORDS, glyphOf, wornSets, relicBonuses, powerText, lineValue, TUNE } from '../data/relics.js';
+import { COVENANT_BY_ID, PIECE_BY_ID, POWERS, GLYPHWORDS, glyphOf, wornSets, relicBonuses, powerText, lineValue, TUNE } from '../data/relics.js';
 import { bestRingReplacement } from '../game/equipment-recommendations.js';
 
 // weapon figures (an item's Damage, flat weapon damage) on the weapon scale of the hero's depth (data/depth.js); thorns
@@ -116,6 +116,7 @@ export function itemTooltip(item, opts = {}) {
         ? `<span title="Tier-scaled strength used by this legendary power; trinkets receive no generic equipment power bonus">Legendary scale ${legendaryPowerLevel(item)}</span>`
         : `<span title="Item level plus its equipment tier's power contribution">Power ${powerLevel(item.ilvl, equipmentTierOf(item))}</span>`;
       h += `<div class="tt-base">${escapeHtml(itemBaseLine(item))} · ${qualityLabel} ${SLOT_NAMES[item.slot]} · iLvl ${item.ilvl} · ${powerLabel}</div>`;
+      if (item.slot === 'classRelic') h += `<div class="dim">Class Relic · Requires ${escapeHtml(CLASSES[item.classId]?.name || 'its bound class')} · Named ability: ${escapeHtml(LEGENDARY[item.legendary]?.affected || 'unknown')}</div>`;
       if (!item.relic && !item.cset && !item.setId && !gw) {
         const budget = equipmentProfile(item.slot, equipmentTierOf(item));
         h += `<div class="dim">Natural core ${budget.coreStats} · Perks ${budget.regularAffixes} · Socket capacity ${budget.socketCapacity} · Enchanter ${budget.enchanterStats} · Skill augment ${budget.skillAugments} · Legendary powers ${budget.legendaryPowers}</div>`;
@@ -255,17 +256,11 @@ function cmp(other, item, kind) {
 
 export { itemStats };
 
-/** Heirloom power and flavour, Covenant set list and bonuses, Glyphword lines and power (data/relics.js). */
+/** Covenant set list and bonuses, Glyphword lines and power (data/relics.js). */
 function relicLines(item, trees) {
   let h = '';
   const pl = powerLevel(item.ilvl, 5);
-  if (item.relic === 'heir') {
-    const H = HEIRLOOM_BY_ID[item.rid];
-    if (!H) return '';
-    const P = POWERS[H.power];
-    h += `<div class="tt-leg" style="color:${RELIC_COLORS.heir}"><b>${P.name}:</b> ${escapeHtml(powerText(P, pl))}</div>`;
-    h += `<div class="dim" style="font-style:italic;margin-top:4px">"${escapeHtml(H.flavor)}"</div>`;
-  } else if (item.relic === 'cov') {
+  if (item.relic === 'cov') {
     const C = COVENANT_BY_ID[item.cset];
     if (!C) return '';
     const eq = G.char ? G.char.equip : {};

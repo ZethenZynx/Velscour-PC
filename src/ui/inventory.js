@@ -35,7 +35,7 @@ import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_C
 import { recordLegacyEvent, recordLegacyEquipmentState } from '../game/legacy.mjs';
 import { potionStockSummary } from '../game/potionpurchase.js';
 
-export const DOLL = { shoulders:[1,1], head:[2,1], necklace:[4,1], weapon:[1,2], body:[2,2], offhand:[3,2], ring1:[4,2], bracers:[1,3], belt:[2,3], cloak:[3,3], ring2:[4,3], hands:[1,4], legs:[2,4], trinket1:[3,4], ring3:[4,4], feet:[2,5], trinket2:[3,5], ring4:[4,5] };
+export const DOLL = { shoulders:[1,1], head:[2,1], necklace:[4,1], weapon:[1,2], body:[2,2], offhand:[3,2], ring1:[4,2], bracers:[1,3], belt:[2,3], cloak:[3,3], ring2:[4,3], hands:[1,4], legs:[2,4], trinket1:[3,4], ring3:[4,4], classRelic:[1,5], feet:[2,5], trinket2:[3,5], ring4:[4,5] };
 let activeEquipmentRecommendations = new Map();
 
 export function getItem(ref) {
@@ -257,7 +257,6 @@ function handleDropOnBag(idx, data) {
   if (data.type === 'stash') return G.ui.stash && G.ui.stash.take(data.idx);
   if (data.type === 'jewelbox') return G.ui.jewelBox && G.ui.jewelBox.take(data.idx);
   if (data.type === 'vault') return G.ui.reliquary && G.ui.reliquary.take(data.idx, data.tab);
-  if (data.type === 'codex-heirloom') return G.ui.reliquary && G.ui.reliquary.withdrawHeirloom(data.id, idx);
   if (data.type !== 'item') return false;
   if (data.where === 'gemBag') {
     const a = c.gemBag ? c.gemBag[data.idx] : null;
@@ -402,7 +401,7 @@ function bagSlot(idx) {
     onRight: () => quickUse(idx, 'bag'),
     onDropWorld: (data) => (data.where === 'bag' ? dropFromBag(data.idx, 'bag') : false),
   });
-  droppable(d, (data) => handleDropOnBag(idx, data), (data) => data.type === 'item' || data.type === 'shop' || data.type === 'stash' || data.type === 'vault' || data.type === 'jewelbox' || data.type === 'codex-heirloom');
+  droppable(d, (data) => handleDropOnBag(idx, data), (data) => data.type === 'item' || data.type === 'shop' || data.type === 'stash' || data.type === 'vault' || data.type === 'jewelbox');
   if (it) UI.tip(d, () => bagTip(idx), { key: 'bag:' + idx, identity: () => c.bag[idx] || null });
   return d;
 }
@@ -459,7 +458,7 @@ function bagTip(idx) {
                   : '';
   return {
     ...itemGearTip(it, {
-      price: G.ui.vendor && G.ui.vendor.active && it.relic !== 'heir' ? itemVendorSellPrice(it, { sellBonusPct:G.player?.st?.markSell, buyDiscountPct:G.player?.st?.markDiscount }) : 0,
+      price: G.ui.vendor && G.ui.vendor.active ? itemVendorSellPrice(it, { sellBonusPct:G.player?.st?.markSell, buyDiscountPct:G.player?.st?.markDiscount }) : 0,
       priceLabel: 'Sells for',
       hint: [normalHint, recommendationHint].filter(Boolean).join('<br>'),
       actions: acts,
@@ -586,6 +585,7 @@ const EMPTY_EQUIPMENT_SILHOUETTES = {
   necklace: '<path d="M10 12q14 27 28 0"/><path d="M24 26l6 6-6 9-6-9z"/><circle cx="24" cy="32" r="2"/>',
   trinket1: '<circle cx="24" cy="25" r="14"/><circle cx="24" cy="25" r="9"/><path d="M24 17l2.5 6 6 2-6 2.5-2.5 6-2.5-6-6-2.5 6-2z"/>',
   trinket2: '<path d="M24 9l4 8 9 1-6.5 6.5 1.5 9L24 29l-8 4.5 1.5-9L11 18l9-1z"/><circle cx="24" cy="23" r="4"/>',
+  classRelic: '<path d="M13 9h18l5 5v23H13z"/><path d="M18 18h13M18 23h13M18 28h9"/><path d="M31 9v6h5"/>',
 };
 
 function equipSlot(slot) {
@@ -723,7 +723,7 @@ function getBagActions(idx, where = 'bag') {
   if (it.type === 'sheet') {
     sheetButtons((lbl, fn, cls) => acts.push({ label: lbl, fn, cls }), { where: 'bag', idx }, it);
   }
-  if (G.ui.vendor && G.ui.vendor.active && !(it.type === 'gear' && it.relic === 'heir')) {
+  if (G.ui.vendor && G.ui.vendor.active) {
     acts.push({ label: `Sell (${fmtInt(itemVendorSellPrice(it, { sellBonusPct:G.player?.st?.markSell, buyDiscountPct:G.player?.st?.markDiscount }))}g)`, fn: () => G.ui.vendor.sell({ where: 'bag', idx }) });
   }
   if (G.ui.stash && G.ui.stash.active) {
@@ -1218,7 +1218,7 @@ export function renderInventory(body, panel) {
   if (G.ui.vendor && G.ui.vendor.active) {
     const sellAllBtn = el('button', 'btn small', 'Sell all');
     sellAllBtn.title = 'Sell every unlocked, eligible piece of gear in your bag (gems are kept). Asks once.';
-    sellAllBtn.disabled = !c.bag.some((b) => b && b.type === 'gear' && !b.locked && b.relic !== 'heir');
+    sellAllBtn.disabled = !c.bag.some((b) => b && b.type === 'gear' && !b.locked);
     sellAllBtn.onclick = () => { sfx('ui'); G.ui.vendor.sellAll(); };
     actions.appendChild(sellAllBtn);
   }
@@ -1373,7 +1373,7 @@ function gemBagRowButton(c) {
 
 const INVENTORY_EQUIPMENT_SLOT_ORDER = Object.freeze({
   weapon: 0, offhand: 1, head: 2, shoulders: 3, body: 4, bracers: 5,
-  hands: 6, belt: 7, legs: 8, feet: 9, cloak: 10, necklace: 11, ring: 12, trinket: 13,
+  hands: 6, belt: 7, legs: 8, feet: 9, cloak: 10, necklace: 11, ring: 12, trinket: 13, classRelic: 14,
 });
 const INVENTORY_TYPE_ORDER = Object.freeze({ gear: 0, sigil: 1, gem: 2, potion: 3, consumable: 4, miscellaneous: 5 });
 

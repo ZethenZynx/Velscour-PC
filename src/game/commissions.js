@@ -3,7 +3,7 @@
 // portal opens on that biome (the three-portal choice favours it), its objective joins the Quest Log for that depth.
 // kinds: relic (find and use n objects placed in the level), elite (slay n champions, uniques or bosses there),
 // raid (defeat a BOSS ROOM's lord), clear (clear a depth of that biome: towers, airships, overworlds).
-// Rewards: gold, Sigil Stones and often a Covenant piece per chapter; a Heirloom and progress toward the Reliquary's
+// Rewards: gold, Sigil Stones and often a Covenant piece per chapter; a Class Relic discovery and progress toward the Reliquary's
 // vaults (game/reliquary.js) for a finished line. State: G.char.comm = {open: [{id, ch, n}], done: [ids]}.
 import { G } from '../state.js';
 import { rand, chance, pick, escapeHtml, fmtInt } from '../core/util.js';
@@ -16,7 +16,7 @@ import { depthLevel, FINAL_DEPTH } from '../data/depth.js';
 import { BIOME_BY_ID } from '../data/biomes.js';
 import { rollGroundSigil } from './loot.js';
 import { addToBag } from './player.js';
-import { noteLineDone, makeAccountHeirloom } from './reliquary.js';
+import { noteLineDone } from './reliquary.js';
 import { GroundItem } from './loot.js';
 
 export const LINES = [
@@ -178,8 +178,6 @@ function progress(e, k, what) {
   e.ch++; e.n = 0;
   const last = e.ch >= L.chapters.length;
   if (last) {
-    const h = makeAccountHeirloom(gearLvl + 2) || makeCovenant(gearLvl + 2, { maxEquipmentTier: equipmentTierAtDepth(depth) });
-    if (h) gifts.push(h);
     const s = commState(c);
     s.open = s.open.filter((x) => x !== e);
     s.done.push(e.id);
@@ -211,7 +209,7 @@ export function commissionsHtml(c, w, step) {
     const count = (ch.n || 1) > 1 || ch.kind === 'relic' ? ` (${e.n}/${ch.n || 1})` : '';
     h += step(false, on ? `<b style="color:#8fe0ff">This depth:</b> ${escapeHtml(ch.text)}${count}.` : where ? `Waiting for <b>${escapeHtml(where)}</b>: ${escapeHtml(ch.text)}${count}. Added to your log when a portal opens there.` : `At any depth: ${escapeHtml(ch.text)}${count}.`);
   }
-  h += `<div class="dim q-note">${s.open.length} of ${LINES.length} lines open · ${s.done.length} finished. Chapters pay gold, Sigil Stones and Covenant pieces; a finished line pays a Heirloom.</div></div>`;
+  h += `<div class="dim q-note">${s.open.length} of ${LINES.length} lines open · ${s.done.length} finished. Chapters pay gold, Sigil Stones and Covenant pieces; a finished line advances the Reliquary.</div></div>`;
   return h;
 }
 export { pick };

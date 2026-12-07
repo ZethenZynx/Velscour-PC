@@ -26,7 +26,6 @@ import { makeMonster, Monster, lookFor } from './monster.js';
 import { UI } from '../ui/ui.js';
 import { GroundItem, groundRewardSigilDepth, rollGroundSigil } from './loot.js';
 import { makeCovenant } from '../data/relics.js';
-import { makeAccountHeirloom } from './reliquary.js';
 import { makeGem, sigilCap, equipmentTierAtDepth } from '../data/items.js';
 import { setupUnbound, unboundTick, courtBegin, courtGate, unboundSpoils, UNBOUND } from './unbound.js';
 import { legionGate } from './heresies.js';
@@ -521,9 +520,9 @@ class VelscourFight {
     if (this.practice || !w.player) return;
     const lvl = Math.min(m.level + 2, G.char?.level ?? m.level + 2), drop = (it) => it && w.addLoot(new GroundItem(m.x + rand(-1, 1), m.y + rand(-1, 1), 'item', { item: it }));
     const sigilDepth = groundRewardSigilDepth(w, w.depth || 100);
-    drop(makeAccountHeirloom(lvl)); drop(makeCovenant(lvl, { maxEquipmentTier: equipmentTierAtDepth(w.depth || 100) }));
+    drop(makeCovenant(lvl, { maxEquipmentTier: equipmentTierAtDepth(w.depth || 100) }));
     drop(makeGem('sig', sigilCap(sigilDepth))); drop(rollGroundSigil(w, sigilDepth, 2));
-    if (this.unbound) unboundSpoils(this, lvl, drop); // an Unbound Heirloom, maybe the Crown (game/unbound.js)
+    if (this.unbound) unboundSpoils(this, lvl, drop);
   }
   /** The boss's own AI pauses while he hovers, hides or is bound (game/monster.js bossUpdate). */
   holdBoss() { const m = this.m; if (!this.hold && !this.seated) return false; m.moving = false; return true; }

@@ -9,7 +9,7 @@ import { floatText, addEffect, Column, Ring, Sigil, SigilFlames, SkyBolts, spark
 import { Creature } from './creature.js';
 import { CLASSES, DMG_TUNE, DMG_TUNE_AT } from '../data/classes.js';
 import { SKILLS, CLASS_SKILLS, effLevel, skillBaseDamage, manaCost, rageCost, whirlwindRageCost, cooldown, useTime, weaponCoef, skillRange } from '../data/skills.js';
-import { SLOTS, RING_SLOTS, itemStats, itemDmg, itemArmor, GEMS, shownEquip, DUAL_WIELD, potionDescription, potionEffects, equipmentTierOf } from '../data/items.js';
+import { SLOTS, RING_SLOTS, itemStats, itemDmg, itemArmor, GEMS, shownEquip, DUAL_WIELD, potionDescription, potionEffects, equipmentTierOf, LEGENDARY, legendaryPowerScale, legendaryPowerLevel } from '../data/items.js';
 import { augHits, augmentable } from '../data/rings.js';
 import { allocateMultiplicity, colossusDamagePercent, colossusSizePercent, isEchoCompatible } from '../data/skill-capabilities.mjs';
 import { depthLevel, fortitude, logCurve, MAX_LEVEL } from '../data/depth.js';
@@ -59,7 +59,8 @@ export function effectiveSkillCooldown(player, sk, morph = skillMorphFor(player,
   const quick = quickOverride ?? (aug && aug.haste ? 1 - Math.min(0.6, 0.25 * aug.haste) : 1);
   const morphMul = morph?.cdPct ? 1 - morph.cdPct / 100 : 1;
   const dungeonMul = player?.world?.dungeonAffixes?.includes('spell_fatigue') ? 1.25 : 1;
-  return cooldown(sk) * (1 - (Number(player?.st?.cdr) || 0) / 100) * quick * morphMul * dungeonMul * heresyCooldownMul(player?.char, player?.world);
+  const relicMul = 1 - clamp(Number(player?.st?.skillCooldown?.[sk.id]) || 0, 0, 20) / 100;
+  return cooldown(sk) * (1 - (Number(player?.st?.cdr) || 0) / 100) * quick * morphMul * dungeonMul * relicMul * heresyCooldownMul(player?.char, player?.world);
 }
 
 // XP for the next level across the Level 1-100 progression curve.
@@ -127,7 +128,10 @@ export class Player extends Creature {
     let itemArmorSum = 0;
     let weapon = null;
     const legendary = {};
+    const legendaryProcs = [];
+    const procPowerIds = new Set();
     const skillDamage = {};
+    const skillCooldown = {};
     const equipmentBySlot = {};
     const equipmentStats = {};
     const equipmentSets = {};
@@ -139,6 +143,7 @@ export class Player extends Creature {
       const source = equipmentBySlot[slot] = { stats: {}, armor: itemArmor(it), weapon: null, name: it.uname || it.rname || it.baseName || it.slot, legendary: it.legendary || null, augments: (Array.isArray(it.aug) ? it.aug : []).map((a, sourceIndex) => ({ ...a, sourceSlot: slot, sourceIndex, sourceKey: `${slot}:${sourceIndex}`, itemLevel: Math.max(1, Number(it.ilvl) || 1) })) };
       for (const [k, v] of itemStats(it, this.classId)) {
         if (k.startsWith('skillDamage:')) skillDamage[k.slice('skillDamage:'.length)] = (skillDamage[k.slice('skillDamage:'.length)] || 0) + v;
+        else if (k.startsWith('skillCooldown:')) skillCooldown[k.slice('skillCooldown:'.length)] = (skillCooldown[k.slice('skillCooldown:'.length)] || 0) + v;
         else put(k, v);
         addEquipment(source.stats, k, v); addEquipment(equipmentStats, k, v);
       }
@@ -146,9 +151,19 @@ export class Player extends Creature {
       if (source.armor) { addEquipment(source.stats, 'baseArmor', source.armor); addEquipment(equipmentStats, 'baseArmor', source.armor); }
       if (it.slot === 'weapon' && it.dmg) source.weapon = itemDmg(it);
       if (slot === 'weapon') weapon = it;
-      if (it.legendary) legendary[it.legendary] = (legendary[it.legendary] || 0) + 1;
+      if (it.legendary) {
+        legendary[it.legendary] = (legendary[it.legendary] || 0) + 1;
+        const power = LEGENDARY[it.legendary];
+        // Identical proc powers share one proc stream across Trinket slots;
+        // passive stat effects retain their documented stacking behavior.
+        if (power?.procs?.length && !procPowerIds.has(it.legendary)) {
+          procPowerIds.add(it.legendary);
+          const scale = legendaryPowerScale(power, legendaryPowerLevel(it));
+          for (const proc of power.procs) legendaryProcs.push({ ...proc, mult:Number.isFinite(proc.mult) ? proc.mult * scale : proc.mult, name:power.name, legendaryId:it.legendary });
+        }
+      }
     }
-    // Heirloom, Covenant and Glyphword powers and set bonuses (data/relics.js)
+    // Covenant and Glyphword powers and set bonuses (data/relics.js)
     const rb = relicBonuses(c.equip);
     for (const [k, v] of rb.stats) { put(k, v); addEquipment(equipmentSets, k, v); addEquipment(equipmentStats, k, v); }
     Object.assign(legendary, rb.legs);
@@ -216,7 +231,7 @@ export class Player extends Creature {
     const rawReduce = (add.reduce || 0) + buffReduce + mk.reduce;
     const rawCdr = (add.cdr || 0) + buffCdr / 2 + mk.cdr;
     const st = {
-      str, dex, vit, int, legendary, skillDamage, procs: rb.procs,
+      str, dex, vit, int, legendary, skillDamage, skillCooldown, procs: [...rb.procs, ...legendaryProcs],
       armor: Math.round((itemArmorSum + (add.armor || 0) + str + (c.level - 1) * 1.5) * (1 + ((add.armorPct || 0) + buffArmor) / 100) * hh.armorMul),
       res: {
         fire: (add.resFire || 0) + (add.resAll || 0) + buffRes + Math.round((c.level - 1) * 0.2) - hh.resPenalty,

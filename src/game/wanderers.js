@@ -26,14 +26,14 @@ const LINES = {
 const BOUNTIES = [
   { kind: 'kills', text: (n) => `Thin out the beasts on this road — slay ${n} of them.`, n: () => 12 + Math.floor(rand(0, 10)) },
   { kind: 'elite', text: () => 'A champion pack hounds us. Put down its leader.', n: () => 1 },
-  { kind: 'relic', text: () => 'I dropped my family heirloom out there. Fetch it?', n: () => 1 },
+  { kind: 'relic', text: () => 'I dropped my family keepsake out there. Fetch it?', n: () => 1 },
 ];
 
 const bountyAreaKey = (world) => `${world.biome?.id || 'overworld'}:${Math.max(1, world.depth | 0)}`;
 const bountyStore = (c) => c && (c.wandererBounties ||= {});
-const hasUnpaidHeirloomBounty = (c) => Object.values(c?.wandererBounties || {}).some((b) => b?.kind === 'relic' && b.state !== 'paid');
+const hasUnpaidKeepsakeBounty = (c) => Object.values(c?.wandererBounties || {}).some((b) => b?.kind === 'relic' && b.state !== 'paid');
 
-function saveHeirloomBounty(world, n, b) {
+function saveKeepsakeBounty(world, n, b) {
   if (b.kind !== 'relic') return;
   const c = G.char;
   if (!c) return;
@@ -47,17 +47,17 @@ function saveHeirloomBounty(world, n, b) {
   G.game?.autosave?.();
 }
 
-function makeHeirloomObject(world, n, b, x, y) {
-  const relic = { x, y, type: 'objective', active: true, color: '#ffe080', reach: 1.4, label: 'Heirloom',
+function makeKeepsakeObject(world, n, b, x, y) {
+  const relic = { x, y, type: 'objective', active: true, color: '#ffe080', reach: 1.4, label: 'Keepsake',
     use: () => {
       if (b.state !== 'active' || b.found) return;
       b.found = true;
       const index = world.portals.indexOf(relic);
       if (index >= 0) world.portals.splice(index, 1);
-      saveHeirloomBounty(world, n, b);
+      saveKeepsakeBounty(world, n, b);
       sparkle(relic.x, relic.y, 30, '#ffe080', 30, 0.6);
       sfx('gold');
-      UI.log(`You recovered ${n.name}'s heirloom. Return it to its owner.`, '#ffe080');
+      UI.log(`You recovered ${n.name}'s keepsake. Return it to its owner.`, '#ffe080');
       UI.refresh();
     } };
   b.relic = relic;
@@ -65,7 +65,7 @@ function makeHeirloomObject(world, n, b, x, y) {
   return relic;
 }
 
-function reachableHeirloomSpot(world, n, preferred = null) {
+function reachableKeepsakeSpot(world, n, preferred = null) {
   const map = world.map, player = world.player || G.player;
   const origin = world.startPos || (player ? [player.x, player.y] : null);
   const reachable = (x, y) => Number.isFinite(x) && Number.isFinite(y) && map.walkable(x, y) &&
@@ -85,14 +85,14 @@ export function addWanderers(world, spots, n = 5) {
   const picked = [];
   for (let i = 0; i < n; i++) picked.push(pick(folk));
   const saved = G.char?.wandererBounties?.[bountyAreaKey(world)];
-  const restoreHeirloom = saved?.kind === 'relic' && ['active', 'paid'].includes(saved.state);
-  if (restoreHeirloom && saved.giver?.spriteId) {
+  const restoreKeepsake = saved?.kind === 'relic' && ['active', 'paid'].includes(saved.state);
+  if (restoreKeepsake && saved.giver?.spriteId) {
     const original = folk.find((v) => v.spriteId === saved.giver.spriteId);
     if (original && picked.length) picked[0] = original;
   }
-  const anotherHeirloomActive = !!(saved?.kind === 'relic' || hasUnpaidHeirloomBounty(G.char));
+  const anotherKeepsakeActive = !!(saved?.kind === 'relic' || hasUnpaidKeepsakeBounty(G.char));
   const rollBounty = () => {
-    const pool = anotherHeirloomActive ? BOUNTIES.filter((b) => b.kind !== 'relic') : BOUNTIES;
+    const pool = anotherKeepsakeActive ? BOUNTIES.filter((b) => b.kind !== 'relic') : BOUNTIES;
     return { ...pick(pool), state: 'offer' };
   };
   void preloadTownSheets(picked.map((v) => v.spriteId));
@@ -100,11 +100,11 @@ export function addWanderers(world, spots, n = 5) {
   picked.forEach((v, i) => {
     let [sx, sy] = map.randomNear(...pick(spots), 2.5);
     const origin = world.startPos || [world.player?.x ?? sx, world.player?.y ?? sy];
-    if (i === 0 && restoreHeirloom && Number.isFinite(saved.giver?.x) && Number.isFinite(saved.giver?.y) &&
+    if (i === 0 && restoreKeepsake && Number.isFinite(saved.giver?.x) && Number.isFinite(saved.giver?.y) &&
         map.walkable(saved.giver.x, saved.giver.y) && map.findPath(origin[0], origin[1], saved.giver.x, saved.giver.y, 20000)) {
       [sx, sy] = [saved.giver.x, saved.giver.y];
     }
-    const bounty = i === 0 && restoreHeirloom
+    const bounty = i === 0 && restoreKeepsake
       ? { kind: 'relic', state: saved.state, need: 1, found: !!saved.recovered, relic: null }
       : i < givers ? rollBounty() : null;
     const w = {
@@ -119,17 +119,17 @@ export function addWanderers(world, spots, n = 5) {
         if (!b || b.state === 'paid') { this.say(pick(LINES.idle), 3, true); return; }
         if (b.state === 'offer') startBounty(world, this);
         else if (b.kind === 'relic' && b.found) payBounty(world, this);
-        else this.say(b.kind === 'relic' ? 'The heirloom lies where the beacon shines.' : `Still ${Math.max(0, b.need - progress(world, b))} to go!`, 3, true);
+        else this.say(b.kind === 'relic' ? 'The keepsake lies where the beacon shines.' : `Still ${Math.max(0, b.need - progress(world, b))} to go!`, 3, true);
       },
       update(dt) { wanderTick(world, this, spots, dt); },
     };
     world.npcs.push(w);
-    if (i === 0 && restoreHeirloom && bounty.state === 'active' && !bounty.found) {
-      const spot = reachableHeirloomSpot(world, w, saved.relic);
-      if (spot) makeHeirloomObject(world, w, bounty, spot[0], spot[1]);
-      else w.say('I still need my heirloom. Please help me find it.', 5, true);
+    if (i === 0 && restoreKeepsake && bounty.state === 'active' && !bounty.found) {
+      const spot = reachableKeepsakeSpot(world, w, saved.relic);
+      if (spot) makeKeepsakeObject(world, w, bounty, spot[0], spot[1]);
+      else w.say('I still need my keepsake. Please help me find it.', 5, true);
     }
-    if (i === 0 && restoreHeirloom && saved.giver?.name) w.name = saved.giver.name;
+    if (i === 0 && restoreKeepsake && saved.giver?.name) w.name = saved.giver.name;
   });
 }
 
@@ -153,11 +153,11 @@ function startBounty(world, n) {
     if (!best) b.kind = 'kills', b.need = 8;
   }
   if (b.kind === 'relic') {
-    const spot = reachableHeirloomSpot(world, n);
+    const spot = reachableKeepsakeSpot(world, n);
     if (!spot) { b.kind = 'kills'; b.need = 10; }
     else {
-      makeHeirloomObject(world, n, b, spot[0], spot[1]);
-      saveHeirloomBounty(world, n, b);
+      makeKeepsakeObject(world, n, b, spot[0], spot[1]);
+      saveKeepsakeBounty(world, n, b);
     }
   }
   UI.log(`<b>Bounty</b> from ${n.name}: ${b.text(b.need)}`, '#ffe2a0');
@@ -169,17 +169,17 @@ function payBounty(world, n) {
   const b = n.bounty, lvl = depthLevel(world.depth), p = world.player;
   if (b.state === 'paid' || (b.kind === 'relic' && !b.found)) return;
   b.state = 'paid';
-  if (b.kind === 'relic') saveHeirloomBounty(world, n, b);
+  if (b.kind === 'relic') saveKeepsakeBounty(world, n, b);
   const at = p || n;
   const add = (kind, data) => world.addLoot(new GroundItem(at.x + rand(-0.5, 0.5), at.y + rand(-0.5, 0.5), kind, data));
   add('item', { item: rollGroundItem(lvl + 2, { world, mf: p ? p.st.magicFind : 0, bonus: 1 }) });
   if (chance(0.5)) add('item', { item: rollGroundGem(lvl + 4, world) });
   add('gold', { amount: Math.round((40 + lvl * 9) * goldScale(lvl) * rand(0.8, 1.3)) });
   if (p && G.char) { p.gainXp && p.gainXp(Math.round(120 * Math.pow(lvl, 1.5))); } // ~30 kills' worth (monsterBase xp); 60 * 1.11^lvl was hundreds of levels deep down
-  n.say(b.kind === 'relic' ? 'You brought my heirloom home. I cannot thank you enough!' : pick(LINES.cheer), 4, true);
+  n.say(b.kind === 'relic' ? 'You brought my keepsake home. I cannot thank you enough!' : pick(LINES.cheer), 4, true);
   addEffect(new Ring(at.x, at.y, 0.3, 2.5, 0.6, '#ffe080', 4));
   floatText(at.x, at.y, 80, 'BOUNTY COMPLETE', '#ffe080', 15, { life: 2 });
-  UI.log(b.kind === 'relic' ? `<b>Heirloom returned!</b> ${n.name} thanks you and pays up.` : `<b>Bounty complete!</b> ${n.name} pays up.`, '#ffe080');
+  UI.log(b.kind === 'relic' ? `<b>Keepsake returned!</b> ${n.name} thanks you and pays up.` : `<b>Bounty complete!</b> ${n.name} pays up.`, '#ffe080');
   UI.refresh();
   sfx('gold'); sfx('levelup', 0.5);
 }
@@ -237,8 +237,8 @@ export function bountyGoal(world) {
     const b = n.wanderer && n.bounty;
     if (!b) continue;
     if (b.state === 'offer') return { x: n.x, y: n.y, reach: 1.8, use: () => n.use(), what: `Talking to ${n.name}` };
-    if (b.state === 'active' && b.kind === 'relic' && b.found) return { x: n.x, y: n.y, reach: n.reach, use: () => n.use(), what: 'Returning the heirloom to its owner' };
-    if (b.state === 'active' && b.kind === 'relic' && b.relic && !b.found) return { x: b.relic.x, y: b.relic.y, reach: 1.2, use: b.relic.use, what: 'Fetching the heirloom' };
+    if (b.state === 'active' && b.kind === 'relic' && b.found) return { x: n.x, y: n.y, reach: n.reach, use: () => n.use(), what: 'Returning the keepsake to its owner' };
+    if (b.state === 'active' && b.kind === 'relic' && b.relic && !b.found) return { x: b.relic.x, y: b.relic.y, reach: 1.2, use: b.relic.use, what: 'Fetching the keepsake' };
     if (b.state === 'active' && b.kind === 'elite' && b.target && !b.target.dead) return { x: b.target.x, y: b.target.y, reach: 4, what: 'Hunting the bounty mark', target: b.target };
   }
   return null;

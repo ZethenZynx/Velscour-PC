@@ -1,5 +1,5 @@
 // The Reliquary panel (town, beside the storage chest): six vault tabs shared by every hero, and the Codex of every
-// Heirloom, Covenant piece, Glyphword and Sigil ever found (game/reliquary.js holds the data).
+// Class Relic, Covenant piece, Glyphword and Sigil collection (game/reliquary.js holds the data).
 import { G } from '../state.js';
 import { el, escapeHtml, fmtInt } from '../core/util.js';
 import { sfx } from '../core/audio.js';
@@ -10,19 +10,21 @@ import { addToBag } from '../game/player.js';
 import { reliquary, saveReliquary, openTabs, codexProgress, codexEntries, MILESTONES, VAULT_TABS, codexTitle, noteFind, MAX_RELIQUARY_GOLD, transferReliquaryGold } from '../game/reliquary.js';
 import { writeSave } from '../game/save.js';
 import { RELIC_COLORS, SIGILS, SLOT_NAMES, makeGem, itemName, sigilMinDepth, equipmentTierOf } from '../data/items.js';
-import { COVENANT_BY_ID, makeHeirloom, makeCovenant, heirloomPreview, GLYPHWORDS } from '../data/relics.js';
+import { COVENANT_BY_ID, makeCovenant, GLYPHWORDS } from '../data/relics.js';
+import { CLASS_RELIC_TYPES, CLASS_RELIC_EFFECTS } from '../data/class-relics.js';
+import { CLASSES } from '../data/classes.js';
 import { itemIconURL } from './icons.js';
 import { reliquaryTabRows, nextReliquaryRowCost, canBuyReliquaryRow, buyReliquaryRow, storageExpansionUnlocked, RELIQUARY_MAX_ROWS } from '../data/bag.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
-const KIND = { h: ['Heirlooms', RELIC_COLORS.heir], c: ['Covenant pieces', RELIC_COLORS.cov], g: ['Glyphwords', RELIC_COLORS.glyph], s: ['Sigil Stones', '#ffd88a'] };
+const KIND = { h: ['Class Relics', '#d9b45a'], c: ['Covenant pieces', RELIC_COLORS.cov], g: ['Glyphwords', RELIC_COLORS.glyph], s: ['Sigil Stones', '#ffd88a'] };
 const UNLOCK = ['', '', 'Opens at 25% of the Codex', 'Opens when a Town Commission line is finished', 'Opens when three Town Commission lines are finished', 'Opens at 80% of the Codex'];
 // Codex pictures: one sample item per entry (built once; the real finds are wherever the heroes keep them)
 const icons = new Map();
 function entryIcon(e) {
   let u = icons.get(e.key);
   if (u) return u;
-  const it = e.kind === 'h' ? heirloomPreview(e.key.slice(2)) : e.kind === 'c' ? makeCovenant(100, { pieceId: e.key.slice(2), preview: true }) : e.kind === 's' ? makeGem('sig', e.rank) : null;
+  const it = e.kind === 'h' ? { type:'gear', slot:'classRelic', classId:e.classId, abilityId:e.abilityId, legendary:e.effectId, baseName:CLASS_RELIC_TYPES[e.classId]?.name || 'Relic', icon:'class-relic', equipmentTier:4, rarity:4, tier:4, ilvl:101 } : e.kind === 'c' ? makeCovenant(100, { pieceId: e.key.slice(2), preview: true }) : e.kind === 's' ? makeGem('sig', e.rank) : null;
   u = it ? itemIconURL(it) : null;
   icons.set(e.key, u);
   return u;
@@ -47,6 +49,7 @@ export const Reliquary = {
   tab: 0,
   selected: null,
   query: '',
+  classRelicClass: 'all',
   lastScrollTop: 0,
   open() {
     UI.closeAll();
@@ -90,22 +93,6 @@ export const Reliquary = {
     r.tabs[tab][idx] = null;
     if (this.tab === tab && this.selected === idx) this.selected = null;
     saveReliquary(); sfx('pickup'); changed(); this.refresh();
-    return true;
-  },
-  /** Create an unlimited ordinary Tier 1 copy from an already discovered Codex entry. */
-  withdrawHeirloom(id, bagIndex = null) {
-    const c = G.char, key = 'h:' + id;
-    if (!c || !reliquary().codex[key]) return false;
-    const item = makeHeirloom(1, { id });
-    if (!item || item.req !== 1 || item.ilvl !== 1 || equipmentTierOf(item) !== 0) return false;
-    if (Number.isInteger(bagIndex)) {
-      if (!Array.isArray(c.bag) || c.bag[bagIndex]) return false;
-      c.bag[bagIndex] = item;
-    } else if (!addToBag(c, item)) {
-      UI.log('Inventory full.', '#ff8080'); sfx('error'); return false;
-    }
-    UI.log(`Withdrew <b style="color:${RELIC_COLORS.heir}">${itemName(item)}</b> from the Reliquary Codex.`);
-    sfx('pickup'); changed(); this.refresh();
     return true;
   },
   /** Withdraw every item from the open vault tab that fits into the current hero's inventory. */
@@ -389,27 +376,32 @@ export const Reliquary = {
     const r = reliquary();
     const title = codexTitle();
     body.appendChild(el('div', 'rel-note', `<b style="color:#ffe2a0">Codex ${prog.pct}%</b> <span class="dim">· ${prog.have} of ${prog.total} found by your heroes${title ? ` · <b style="color:#ffd700">${title}</b>` : ''}</span>`));
+    const classControls = el('div', 'row rel-header-row');
+    const classSearch = el('input', 'input'); classSearch.type = 'search'; classSearch.placeholder = 'Search Class Relic ability'; classSearch.value = this.query || '';
+    const classFilter = el('select', 'input');
+    classFilter.appendChild(new Option('All Classes', 'all'));
+    for (const [id, entry] of Object.entries(CLASSES)) classFilter.appendChild(new Option(entry.name, id));
+    classFilter.value = this.classRelicClass || 'all';
+    classControls.append(classSearch, classFilter); body.appendChild(classControls);
     const all = codexEntries();
     for (const k of ['h', 'c', 'g', 's']) {
       const [name, col] = KIND[k], list = all.filter((e) => e.kind === k);
       body.appendChild(el('div', 'rel-sec', `<b style="color:${col}">${name}</b> <span class="dim">${prog.by[k]} / ${list.length} discovered</span>`));
-      const grid = el('div', 'rel-codex');
+      const grid = el('div', 'rel-codex'); if (k === 'h') grid.dataset.classRelicGrid = 'true';
       for (const e of list) {
         const got = !!r.codex[e.key];
-        const d = el('div', 'bslot codex-cell' + (got ? ' got' : ''));
+        const d = el('div', 'bslot codex-cell' + (got ? ' got' : '')); d.dataset.name = `${e.name} ${CLASSES[e.classId]?.name || ''}`.toLowerCase(); if (e.classId) d.dataset.classId = e.classId;
         d.style.setProperty('--kc', col);
         const src = e.kind === 'g' ? null : entryIcon(e);
         if (src) { const img = new Image(); img.src = src; img.draggable = false; d.appendChild(img); }
         else d.appendChild(el('span', 'codex-glyph', escapeHtml(e.name.split(' ').map((w) => w[0]).join('').slice(0, 2))));
-        if (e.kind === 'h' && got) {
-          d.classList.add('codex-withdrawable');
-          draggable(d, { key: `codex-heirloom:${e.key.slice(2)}`, data: () => ({ type: 'codex-heirloom', id: e.key.slice(2) }), icon: () => d.querySelector('img')?.src, onClick: () => this.withdrawHeirloom(e.key.slice(2)) });
-        }
         UI.tip(d, () => codexTip(e, got));
         grid.appendChild(d);
       }
       body.appendChild(grid);
     }
+    const applyClassFilters = () => { for (const cell of body.querySelectorAll('[data-class-relic-grid="true"] .codex-cell')) cell.hidden = (!!classSearch.value && !cell.dataset.name.includes(classSearch.value.toLowerCase())) || (classFilter.value !== 'all' && cell.dataset.classId !== classFilter.value); };
+    classSearch.oninput = applyClassFilters; classFilter.onchange = applyClassFilters; applyClassFilters();
     let m = '<div class="tt-sep"></div><div style="color:#ffe2a0;font-family:var(--font-head)">Collector\'s rewards (all heroes)</div><div class="dim rel-miles">';
     m += MILESTONES.map((x) => `${prog.pct >= x.pct ? '✔' : '✗'} ${x.pct}%: ${escapeHtml(x.text)}`).join(' · ');
     body.appendChild(el('div', '', m + '</div>'));
@@ -419,7 +411,7 @@ export const Reliquary = {
 function codexTip(e, got) {
   const col = KIND[e.kind][1];
   let h = `<div class="tt-name" style="color:${got ? col : '#8a8070'}">${got ? escapeHtml(e.name) : 'Undiscovered'}</div>`;
-  if (e.kind === 'h') h += `<div class="tt-base">Heirloom · ${SLOT_NAMES[e.slot]}</div>`;
+  if (e.kind === 'h') h += `<div class="tt-base">${escapeHtml(CLASS_RELIC_TYPES[e.classId]?.name || 'Class Relic')} · ${escapeHtml(CLASSES[e.classId]?.name || e.classId)}</div><div class="dim">${escapeHtml(CLASS_RELIC_EFFECTS[e.effectId]?.desc?.replace('{0}', '25') || '')}</div>`;
   if (e.kind === 'c') h += `<div class="tt-base">Covenant · ${SLOT_NAMES[e.slot]} · ${escapeHtml(COVENANT_BY_ID[e.set].name)}</div>`;
   if (e.kind === 's') h += `<div class="tt-base">Sigil Stone · Rank ${e.rank + 1} · from Depth ${sigilMinDepth(e.rank)} onward</div>`;
   if (e.kind === 'g') {
@@ -428,7 +420,7 @@ function codexTip(e, got) {
     h += '<div class="dim">These legacy recipes require 2–6 Tier 1 sockets, while the approved Tier 1 maximum is 1. They cannot currently be crafted; the recipe progression needs a separate design decision.</div>';
   }
   if (!got && e.kind !== 'g') h += '<div class="dim">Not yet found by any of your heroes.</div>';
-  if (got && e.kind === 'h') h += '<div class="dim">Click to withdraw a free Tier 1 copy, or drag this entry onto an empty backpack slot. Copies can be withdrawn without limit.</div>';
+  if (got && e.kind === 'h') h += '<div class="dim">Discovered by acquiring this Class Relic. Relics can be stored or transferred like other equipment.</div>';
   return h;
 }
 

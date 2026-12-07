@@ -1,5 +1,4 @@
-// Heirlooms, Covenants and Glyphwords: named equipment collections.
-// - Heirlooms are account-discovered names and appearances. Copies are ordinary Tier 1 gear with no powers.
+// Covenants and Glyphwords: named equipment collections. Legacy Heirlooms are retired and removed by save migration.
 // - Covenant (COVENANTS): repeatable set pieces rolled at the drop's eligible level and quality. Wearing 2/3/4/5
 //   pieces of one set adds a line each, then the set's power. Bonuses scale with the lowest-level piece worn.
 // - Glyphword (GLYPHWORDS): Sigil Stones (data/items.js) set in the right order in a plain (Orange) item with exactly
@@ -9,11 +8,12 @@
 import { chance, pick, clamp } from '../core/util.js';
 import { rollItem, socketCapacityOf, affixValue, AFFIX_BY_STAT, GEMS, SIGILS, RELIC_HOOK, powerLevel, legendaryScale, LEGENDARY, EQUIPMENT_TIER_1, EQUIPMENT_TIER_6, WEAPONS, OFFHANDS, ARMORS, equipmentTierAtDepth, equipmentTierOf } from './items.js';
 import { G } from '../state.js';
+import { CLASS_RELIC_EFFECTS } from './class-relics.js';
 
 // ---------------------------------------------------------------- line values
 const DEFAULT_RELIC_EQUIPMENT_TIER = EQUIPMENT_TIER_6;
 /** Line strength per kind; Covenant lines use the piece's actual rarity and item-level curve. */
-export const TUNE = { heir: 0.45, cov: 0.9, set: 0.9, glyph: 0.55 };
+export const TUNE = { cov: 0.9, set: 0.9, glyph: 0.55 };
 /** A stat line of k core lines' worth at item level ilvl using the requested quality's affix curve. */
 export function lineValue(s, ilvl, k, equipmentTier = DEFAULT_RELIC_EQUIPMENT_TIER) {
   const a = AFFIX_BY_STAT[s];
@@ -64,7 +64,7 @@ export const POWERS = {
   echo: { name: 'Echo Loop', desc: '{0}% chance to Echo-cast skills.', stats: [['echoChance', 15]] },
   hollowking: { name: 'Hollow King', desc: '+{0}% damage to bosses.', stats: [['bossDmg', 30]] },
   wyrm: { name: 'Wyrmcoil', desc: '+1 projectile to all projectile skills.', stats: [['extraProj', 1]] },
-  // Unbound Heirlooms (Velscour Unbound's spoils; game/unbound.js, docs/ENDGAME.md)
+  // Historical Unbound relic powers; retained only where referenced by existing Covenant/Glyphword systems.
   demonlord: { name: 'Demon Lord', desc: '+{0} to All Skills and +{1}% damage to bosses; a Pit Demon of the Legion climbs out of a hellgate to fight beside you.', stats: [['skillsAll', 2], ['bossDmg', 25]], procs: [{ on: 'hit', chance: 1, fx: 'demon' }, { on: 'cast', chance: 1, fx: 'demon' }, { on: 'hurt', chance: 1, fx: 'demon' }] },
   abyssal_edge: { name: 'Void Rift', desc: 'Hits have a 15% chance to tear open a void rift that bursts for 200% of the hit as Shadow damage.', procs: [{ on: 'hit', chance: 0.15, fx: 'void', el: 'shadow', mult: 2, r: 2.2 }] },
   unbound_mantle: { name: 'Unbound', desc: '{0}% damage reduction; the dark of the Abyss holds no dread for you.', legs: ['dreadless'], stats: [['reduce', 12]] },
@@ -102,53 +102,9 @@ export const POWERS = {
   herald: { name: 'Herald of Ruin', desc: '+{0}% area of effect; kills explode for 35% of their life.', legs: ['bloodbath'], stats: [['areaPct', 30]] },
 };
 
-// ---------------------------------------------------------------- Heirlooms
-// Historical line/power metadata is retained for old item-name/art compatibility. New Heirloom copies do not apply it.
-// Every entry is eligible for account-first drops at any depth; Unbound still favors its themed subset.
-export const HEIRLOOMS = [
-  { id: 'verdict', name: "Grandsire's Verdict", slot: 'weapon', base: 'mace', minIlvl: 15, power: 'verdict', lines: [['dmgPct', 1], ['holyPct', 1], ['critDmg', 0.9], ['lifeSteal', 0.8], ['str', 0.8]], flavor: 'Forged in the first crusade of the High Reliquary. Its weight judges the wicked before the blow lands.' },
-  { id: 'emberwake', name: 'Emberwake', slot: 'weapon', base: 'sword', minIlvl: 15, power: 'kindled', lines: [['firePct', 1], ['dmgPct', 1], ['atkSpeed', 0.9], ['critChance', 0.8]], flavor: 'Tempered in the cinders of a fallen citadel; the steel still draws breath from the ash.' },
-  { id: 'widow', name: "Widow's Reach", slot: 'weapon', base: 'bow', minIlvl: 15, power: 'widow', lines: [['dmgPct', 1], ['poisonPct', 1], ['projSpeed', 0.8], ['atkSpeed', 0.9]], flavor: 'Carved from black yew and strung with silk steeped in nightshade.' },
-  { id: 'hush', name: 'The Long Hush', slot: 'weapon', base: 'staff', minIlvl: 35, power: 'hush', lines: [['castSpeed', 1], ['coldPct', 1], ['mana', 0.9], ['cdr', 0.8]], flavor: 'Winter does not bargain. It only waits.' },
-  { id: 'gravecaller', name: "Gravecaller's Wand", slot: 'weapon', base: 'wand', minIlvl: 35, power: 'gravecall', lines: [['shadowPct', 1], ['castSpeed', 0.8], ['mana', 0.8], ['int', 0.9]], flavor: 'Inscribed with the true names of the buried dead. Every name it speaks must answer.' },
-  { id: 'stormbrand', name: 'Stormbrand', slot: 'weapon', base: 'spear', minIlvl: 35, power: 'stormbrand', lines: [['lightPct', 1], ['dmgPct', 0.9], ['atkSpeed', 0.8], ['dex', 0.8]], flavor: 'Lightning-struck iron bound to a shaft of mountain ash.' },
-  { id: 'butcher', name: "Bloodsworn Cleaver", slot: 'weapon', base: 'axe', minIlvl: 60, power: 'butcher', lines: [['physPct', 1], ['dmgPct', 1], ['critDmg', 0.9], ['life', 0.8]], flavor: 'Notched by a hundred duels in the northern blood-pits.' },
-  { id: 'starwright', name: "Starwright's Lute", slot: 'weapon', base: 'lute', minIlvl: 60, power: 'starwright', lines: [['arcanePct', 1], ['castSpeed', 0.8], ['critChance', 0.8], ['int', 0.8]], flavor: 'Tuned to a celestial resonance that fractures stone and spirit alike.' },
-  { id: 'aegis', name: 'Aegis of the Last Dawn', slot: 'offhand', base: 'shield', minIlvl: 15, power: 'dawnward', lines: [['armorPct', 1], ['life', 1], ['resAll', 0.9], ['block', 0.8]], flavor: 'Held at the eastern breach until the sun rose over the dead.' },
-  { id: 'thornhold', name: 'Thornhold', slot: 'offhand', base: 'shield', minIlvl: 35, power: 'maiden', lines: [['armor', 1], ['thorns', 1], ['life', 0.9], ['resAll', 0.8]], flavor: 'Wrought with iron barbs that drink the blood of any blade that strikes it.' },
-  { id: 'deepeye', name: 'Eye of the Deep', slot: 'offhand', base: 'orb', minIlvl: 35, power: 'deepeye', lines: [['dmgPct', 1], ['castSpeed', 0.9], ['mana', 0.9], ['cdr', 0.8]], flavor: 'A petrified abyssal lens that gazes unblinking into the void.' },
-  { id: 'lanternheart', name: 'Lanternheart', slot: 'offhand', base: 'lantern', minIlvl: 60, power: 'lantern', lines: [['holyPct', 1], ['lifeRegen', 0.9], ['mana', 0.9], ['int', 0.8]], flavor: 'A pale soul-flame that refuses to be snuffed out by the dark.' },
-  { id: 'ninefold', name: 'The Ninefold Crown', slot: 'head', minIlvl: 60, power: 'ninefold', lines: [['int', 0.9], ['life', 0.9], ['cdr', 0.8], ['resAll', 0.8]], flavor: 'Nine sovereigns wore it into the catacombs. Nine sovereigns fell.' },
-  { id: 'wolfskull', name: 'Wolfskull Helm', slot: 'head', minIlvl: 15, power: 'packleader', lines: [['life', 1], ['critChance', 0.9], ['str', 0.9], ['lifeSteal', 0.8]], flavor: 'The pack obeys the hunger of the crown, not the mortal beneath it.' },
-  { id: 'ashveil', name: 'Veil of Ash', slot: 'head', minIlvl: 35, power: 'ashveil', lines: [['resAll', 1], ['armorPct', 0.9], ['life', 0.9], ['magicFind', 0.8]], flavor: 'Woven from the funeral shrouds of the High Pyre.' },
-  { id: 'grimward', name: 'Grimward Helm', slot: 'head', minIlvl: 15, power: 'resolve', lines: [['armor', 1], ['reduce', 0.8], ['vit', 0.9], ['life', 0.9]], flavor: 'Cold iron forged without ornament for the front line.' },
-  { id: 'martyr', name: "Martyr's Coat", slot: 'body', minIlvl: 15, power: 'martyr', lines: [['life', 1], ['lifePct', 0.9], ['resAll', 0.9], ['armorPct', 0.8]], flavor: 'Every scar in its links remembers a vow kept unto death.' },
-  { id: 'nightmantle', name: 'Nightmantle', slot: 'body', minIlvl: 35, power: 'nightmantle', lines: [['shadowPct', 1], ['dex', 1], ['critChance', 0.8], ['moveSpeed', 0.8]], flavor: 'Cut from the pitch-black velvet of the shadow court.' },
-  { id: 'psalm', name: 'The Iron Psalm', slot: 'body', minIlvl: 60, power: 'psalm', lines: [['armor', 1], ['armorPct', 1], ['reduce', 0.9], ['vit', 0.8]], flavor: 'Litanies of warding hammered into each overlapping plate.' },
-  { id: 'choir', name: 'Choirrobe', slot: 'body', minIlvl: 35, power: 'choir', lines: [['mana', 1], ['castSpeed', 0.9], ['int', 0.9], ['resAll', 0.8]], flavor: 'Silver-threaded vestments worn by the High Cantor of the spire.' },
-  { id: 'hangman', name: "Executioner's Grip", slot: 'hands', minIlvl: 35, power: 'hangman', lines: [['critDmg', 1], ['atkSpeed', 0.9], ['str', 0.9], ['lifeSteal', 0.8]], flavor: 'Reinforced gauntlets that never loosen their hold.' },
-  { id: 'spark', name: 'Stormtouched Gauntlets', slot: 'hands', minIlvl: 15, power: 'spark', lines: [['castSpeed', 1], ['lightPct', 1], ['critChance', 0.8], ['mana', 0.8]], flavor: 'Copper-filigree bracers that crackle with bottled lightning.' },
-  { id: 'gravedigger', name: "Gravewarden's Grips", slot: 'hands', minIlvl: 15, power: 'greed', lines: [['life', 1], ['armor', 0.9], ['goldFind', 0.9], ['magicFind', 0.8]], flavor: 'Worn by the keepers who sealed the ancient barrows.' },
-  { id: 'cinderclaws', name: 'Cinderclaws', slot: 'hands', minIlvl: 60, power: 'cinder', lines: [['firePct', 1], ['atkSpeed', 0.9], ['dex', 0.9], ['critChance', 0.8]], flavor: 'Blackened drake-scale gauntlets that glow like furnace coals.' },
-  { id: 'wanderer', name: "Outrider's Greaves", slot: 'legs', minIlvl: 15, power: 'wanderer', lines: [['moveSpeed', 1], ['life', 1], ['resAll', 0.9], ['vit', 0.8]], flavor: 'Built for relentless marches across blighted stone.' },
-  { id: 'stoneroot', name: 'Stoneroot Legplates', slot: 'legs', minIlvl: 35, power: 'stoneroot', lines: [['armorPct', 1], ['armor', 1], ['reduce', 0.9], ['resAll', 0.8]], flavor: 'Heavy basalt-forged cuisses that anchor the bearer like bedrock.' },
-  { id: 'bloodmarch', name: 'Bloodmarch Leggings', slot: 'legs', minIlvl: 60, power: 'bloodmarch', lines: [['life', 1], ['lifeRegen', 1], ['str', 0.9], ['lifePct', 0.8]], flavor: 'Crimson-stained war greaves that feed on the carnage of the field.' },
-  { id: 'cindersole', name: 'Cindersole', slot: 'feet', minIlvl: 15, power: 'ashveil', lines: [['moveSpeed', 1], ['resFire', 0.9], ['life', 0.9], ['dex', 0.8]], flavor: 'Iron-shod boots that leave smouldering embers in their wake.' },
-  { id: 'ghoststep', name: 'Ghoststep', slot: 'feet', minIlvl: 35, power: 'nightmantle', lines: [['moveSpeed', 1], ['dex', 1], ['resAll', 0.8], ['magicFind', 0.8]], flavor: 'Silent leather treads that pass unseen through enemy ranks.' },
-  { id: 'pilgrim', name: "Pilgrim's Sabatons", slot: 'feet', minIlvl: 15, power: 'pilgrim', lines: [['moveSpeed', 1], ['life', 1], ['lifeRegen', 0.9], ['xpPct', 0.8]], flavor: 'Worn thin on the descent into the dark.' },
-  { id: 'stormstrider', name: 'Stormstriders', slot: 'feet', minIlvl: 60, power: 'strider', lines: [['moveSpeed', 1], ['atkSpeed', 0.9], ['resLight', 1], ['dex', 0.8]], flavor: 'Each stride discharges astatic pulse across the flagstones.' },
-  { id: 'unbroken', name: 'Band of the Unbroken', slot: 'ring', minIlvl: 35, power: 'unbroken', lines: [['life', 1], ['resAll', 1], ['lifeSteal', 0.8]], flavor: 'An unyielding iron signet that refuses to let its bearer fall.' },
-  { id: 'midas', name: 'Sovereign Coil', slot: 'ring', minIlvl: 15, power: 'greed', lines: [['goldFind', 1], ['magicFind', 1], ['dmgPct', 0.8]], flavor: 'Minted from the last treasury of the sunken empire.' },
-  { id: 'echoloop', name: 'Echo Loop', slot: 'ring', minIlvl: 35, power: 'echo', lines: [['castSpeed', 1], ['dmgPct', 1], ['mana', 0.8]], flavor: 'Every incantation spoken through it resonates a second time.' },
-  { id: 'hollowking', name: 'Seal of the Hollow King', slot: 'ring', minIlvl: 60, power: 'hollowking', lines: [['dmgPct', 1], ['critChance', 1], ['critDmg', 0.8]], flavor: 'His signet outlived his throne, his dynasty, and his name.' },
-  { id: 'wyrmcoil', name: 'Wyrmcoil', slot: 'ring', minIlvl: 60, power: 'wyrm', lines: [['firePct', 1], ['coldPct', 1], ['lightPct', 0.8]], flavor: 'Three intertwined serpents of elemental fury.' },
-  { id: 'crown_demon', name: 'Crown of the Demon Lord', slot: 'head', minIlvl: 85, power: 'demonlord', unbound: true, crown: true, lines: [['life', 1], ['allAttr', 1], ['cdr', 0.9], ['resAll', 0.9], ['critChance', 0.8]], flavor: 'He wore it for a thousand years. It has not decided whether you are the next.' },
-  { id: 'abyssal_edge', name: 'The Abyssal Edge', slot: 'weapon', base: 'sword', minIlvl: 85, power: 'abyssal_edge', unbound: true, lines: [['shadowPct', 1], ['dmgPct', 1], ['critDmg', 1], ['atkSpeed', 0.9], ['lifeSteal', 0.8]], flavor: 'It does not cut. It opens.' },
-  { id: 'mantle_unbound', name: 'Mantle of the Unbound', slot: 'body', minIlvl: 85, power: 'unbound_mantle', unbound: true, lines: [['life', 1], ['lifePct', 1], ['resAll', 1], ['armorPct', 0.9], ['reduce', 0.8]], flavor: 'Stitched from the chains that held him. They hold nothing now.' },
-  { id: 'seal_of_the_pit', name: 'Seal of the Pit', slot: 'ring', minIlvl: 85, power: 'pit_seal', unbound: true, lines: [['dmgPct', 1], ['critChance', 1], ['firePct', 0.9]], flavor: 'The Legion answers to whoever wears it. For now they are only watching.' },
-  { id: 'heart_of_the_abyss', name: 'Heart of the Abyss', slot: 'offhand', base: 'orb', minIlvl: 85, power: 'abyss_heart', unbound: true, lines: [['dmgPct', 1], ['castSpeed', 1], ['shadowPct', 0.9], ['mana', 0.9], ['cdr', 0.8]], flavor: 'The shard that did not break. It still beats, slowly, out of time with yours.' },
-];
-export const HEIRLOOM_BY_ID = Object.fromEntries(HEIRLOOMS.map((h) => [h.id, h]));
+// ---------------------------------------------------------------- Legacy power compatibility
+// Historical power definitions remain only where existing set and Glyphword content references them.
+// These powers are used by Covenant and Glyphword content.
 
 // ---------------------------------------------------------------- Covenants
 // Each piece uses the ordinary rollItem profile; bonus lines unlock at 2, 3 and 4 pieces, the set power at 5.
@@ -257,7 +213,7 @@ export const GLYPH_BY_ID = Object.fromEntries(GLYPHWORDS.map((g) => [g.id, g]));
 
 /** The Glyphword an item spells right now (a plain item, sockets all filled with Sigils in a recipe's order), or null. */
 export function glyphOf(it) {
-  if (!it || it.type !== 'gear' || equipmentTierOf(it) !== EQUIPMENT_TIER_1 || it.relic === 'heir' || it.relic === 'cov' || !it.sockets || it.gems.length !== it.sockets) return null;
+  if (!it || it.type !== 'gear' || equipmentTierOf(it) !== EQUIPMENT_TIER_1 || it.relic === 'cov' || !it.sockets || it.gems.length !== it.sockets) return null;
   if (!it.gems.every((g) => GEMS[g.gem] && GEMS[g.gem].sigil)) return null;
   const key = it.gems.map((g) => g.tier).join(',');
   return GLYPHWORDS.find((w) => w.slots.includes(it.slot) && w.sig.length === it.sockets && w.sig.join(',') === key) || null;
@@ -276,26 +232,6 @@ function shapeRelic(it, kind, id, name) {
   it.gems = it.gems.slice(0, it.sockets);
   return it;
 }
-/** A static, ordinary Tier 1 copy. Discovery affects whether it can be obtained, never its stats. */
-export function makeHeirloom(ilvl, opts = {}) {
-  const pool = HEIRLOOMS.filter((h) => (opts.id ? h.id === opts.id : !opts.slot || h.slot === opts.slot));
-  if (!pool.length) return null;
-  const H = pick(pool);
-  const icon = H.slot === 'weapon' ? WEAPONS[H.base || 'sword']?.icon || 'sword' : H.slot === 'offhand' ? OFFHANDS[H.base || 'shield']?.icon || 'shield' : H.slot === 'ring' ? 'ring' : ARMORS[H.slot]?.icon || H.slot;
-  const it = rollItem(1, { slot: H.slot, equipmentTier: EQUIPMENT_TIER_1, base: H.base, generic: true });
-  it.req = 1;
-  it.tier = 0;
-  it.rarity = it.equipmentTier = EQUIPMENT_TIER_1;
-  it.icon = icon;
-  return shapeRelic(it, 'heir', H.id, H.name);
-}
-/** Stats-free Codex thumbnail data: rendering a locked/unlocked entry must not roll a physical item. */
-export function heirloomPreview(id) {
-  const H = HEIRLOOM_BY_ID[id];
-  if (!H) return null;
-  const icon = H.slot === 'weapon' ? WEAPONS[H.base || 'sword']?.icon || 'sword' : H.slot === 'offhand' ? OFFHANDS[H.base || 'shield']?.icon || 'shield' : H.slot === 'ring' ? 'ring' : ARMORS[H.slot]?.icon || H.slot;
-  return { type: 'gear', relic: 'heir', rid: H.id, uname: H.name, slot: H.slot, base: H.base || H.slot, icon, tier: 0, equipmentTier: EQUIPMENT_TIER_1, rarity: EQUIPMENT_TIER_1, sockets: 0, maxSockets: 0, gems: [], aug: [] };
-}
 /** A repeatable Covenant piece rolled at the supplied drop level and eligible rarity. */
 export function makeCovenant(ilvl, opts = {}) {
   const pool = Object.values(PIECE_BY_ID).filter((p) => (opts.pieceId ? p.id === opts.pieceId : opts.setId ? p.set === opts.setId : !COVENANT_BY_ID[p.set].castleVelscour) && (!opts.slot || p.slot === opts.slot));
@@ -311,29 +247,18 @@ export function makeCovenant(ilvl, opts = {}) {
   it.cset = P.set;
   return shapeRelic(it, 'cov', P.id, P.name);
 }
-/**
- * Maybe turn a fresh equipment drop into an account-first Heirloom or a repeatable Covenant piece. Heirlooms
- * remain level-1 copies; Covenant conversion inherits the source item's level and eligible quality.
- */
-export function maybeRelic(it, boost = 1, eligibleHeirloomIds = [], world = G.world) {
+/** Only current Covenant conversion remains; retired Heirloom drops no longer exist. */
+export function maybeRelic(it, boost = 1, world = G.world) {
   if (!it || it.type !== 'gear' || it.relic) return it;
-  const knownSet = new Set(eligibleHeirloomIds || []);
-  const heirloomAvailable = HEIRLOOMS.some((h) => knownSet.has(h.id) && h.slot === it.slot);
-  if (heirloomAvailable && chance(equipmentTierOf(it) >= 4 ? 0.25 : 0.12)) {
-    const pool = HEIRLOOMS.filter((h) => h.slot === it.slot && knownSet.has(h.id));
-    const h = pool.length ? makeHeirloom(1, { id: pick(pool).id, includeSpecial: true }) : null;
-    if (h) return h;
-  }
-  if (chance(0.04 * boost)) {
-    const tier = equipmentTierOf(it);
-    const c = makeCovenant(it.ilvl, { slot: it.slot, equipmentTier:tier, maxEquipmentTier:tier, world });
-    if (c) return c;
-  }
-  return it;
+  if (!chance(0.04 * Math.max(0, Number(boost) || 0))) return it;
+  const tier = equipmentTierOf(it);
+  return makeCovenant(it.ilvl, { slot:it.slot, equipmentTier:tier, maxEquipmentTier:tier, world }) || it;
 }
 
 // ---------------------------------------------------------------- what they add to the hero
-const POW = () => null; // Heirlooms are named ordinary gear and carry no exclusive powers.
+// No standalone Heirloom powers remain. `relicBonuses` still calls this helper
+// for each equipped item so Covenant/Glyphword compatibility stays centralized.
+const POW = () => null;
 /** Extra stats of one item (items.js itemStats calls this through RELIC_HOOK): a power's stats, a Glyphword's lines. */
 export function relicItemStats(it) {
   const out = [];
@@ -395,10 +320,10 @@ export function powerText(P, pl) {
 /** The codex key of a relic item: 'h:<id>', 'c:<pieceId>' or 'g:<glyphId>' (null for anything else). */
 export function codexKey(it) {
   if (!it || it.type !== 'gear') return null;
-  if (it.relic === 'heir') return 'h:' + it.rid;
+  if (it.slot === 'classRelic' && it.classId && it.abilityId) return `h:${it.classId}:${it.abilityId}`;
   if (it.relic === 'cov') return 'c:' + it.rid;
   const gw = glyphOf(it);
   return gw ? 'g:' + gw.id : null;
 }
-export const CODEX_TOTAL = { h: HEIRLOOMS.length, c: Object.keys(PIECE_BY_ID).length, g: GLYPHWORDS.length, s: SIGILS.length };
+export const CODEX_TOTAL = { h: Object.keys(CLASS_RELIC_EFFECTS).length, c: Object.keys(PIECE_BY_ID).length, g: GLYPHWORDS.length, s: SIGILS.length };
 export { clamp };

@@ -17552,6 +17552,4281 @@
       "modifications": "Extracted from a 3x3 sheet, alpha preserved, normalized to transparent 128x128 RGBA PNG."
     },
     {
+      "id": "equipment:class-relic:arcane_sorcerer:v1",
+      "path": "assets/equipment/generated/class-relics/arcane_sorcerer/class_relic_v1.png",
+      "sourceSheet": "class-relic:arcane_sorcerer",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        28,
+        16,
+        99,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:arcane_sorcerer:v2",
+      "path": "assets/equipment/generated/class-relics/arcane_sorcerer/class_relic_v2.png",
+      "sourceSheet": "class-relic:arcane_sorcerer",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        25,
+        16,
+        103,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:arcane_sorcerer:v3",
+      "path": "assets/equipment/generated/class-relics/arcane_sorcerer/class_relic_v3.png",
+      "sourceSheet": "class-relic:arcane_sorcerer",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        25,
+        16,
+        103,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:arcane_sorcerer:v4",
+      "path": "assets/equipment/generated/class-relics/arcane_sorcerer/class_relic_v4.png",
+      "sourceSheet": "class-relic:arcane_sorcerer",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        29,
+        16,
+        99,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:arcane_sorcerer:v5",
+      "path": "assets/equipment/generated/class-relics/arcane_sorcerer/class_relic_v5.png",
+      "sourceSheet": "class-relic:arcane_sorcerer",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        21,
+        16,
+        106,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:arcane_sorcerer:v6",
+      "path": "assets/equipment/generated/class-relics/arcane_sorcerer/class_relic_v6.png",
+      "sourceSheet": "class-relic:arcane_sorcerer",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        23,
+        16,
+        104,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:arcane_sorcerer:v7",
+      "path": "assets/equipment/generated/class-relics/arcane_sorcerer/class_relic_v7.png",
+      "sourceSheet": "class-relic:arcane_sorcerer",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        16,
+        105,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:arcane_sorcerer:v8",
+      "path": "assets/equipment/generated/class-relics/arcane_sorcerer/class_relic_v8.png",
+      "sourceSheet": "class-relic:arcane_sorcerer",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        108,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:arcane_sorcerer:v9",
+      "path": "assets/equipment/generated/class-relics/arcane_sorcerer/class_relic_v9.png",
+      "sourceSheet": "class-relic:arcane_sorcerer",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        17,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:barbarian:v1",
+      "path": "assets/equipment/generated/class-relics/barbarian/class_relic_v1.png",
+      "sourceSheet": "class-relic:barbarian",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        17,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:barbarian:v2",
+      "path": "assets/equipment/generated/class-relics/barbarian/class_relic_v2.png",
+      "sourceSheet": "class-relic:barbarian",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        18,
+        112,
+        109
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:barbarian:v3",
+      "path": "assets/equipment/generated/class-relics/barbarian/class_relic_v3.png",
+      "sourceSheet": "class-relic:barbarian",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        20,
+        112,
+        108
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:barbarian:v4",
+      "path": "assets/equipment/generated/class-relics/barbarian/class_relic_v4.png",
+      "sourceSheet": "class-relic:barbarian",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        16,
+        106,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:barbarian:v5",
+      "path": "assets/equipment/generated/class-relics/barbarian/class_relic_v5.png",
+      "sourceSheet": "class-relic:barbarian",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        21,
+        16,
+        107,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:barbarian:v6",
+      "path": "assets/equipment/generated/class-relics/barbarian/class_relic_v6.png",
+      "sourceSheet": "class-relic:barbarian",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        108,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:barbarian:v7",
+      "path": "assets/equipment/generated/class-relics/barbarian/class_relic_v7.png",
+      "sourceSheet": "class-relic:barbarian",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:barbarian:v8",
+      "path": "assets/equipment/generated/class-relics/barbarian/class_relic_v8.png",
+      "sourceSheet": "class-relic:barbarian",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        17,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:barbarian:v9",
+      "path": "assets/equipment/generated/class-relics/barbarian/class_relic_v9.png",
+      "sourceSheet": "class-relic:barbarian",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:bard:v1",
+      "path": "assets/equipment/generated/class-relics/bard/class_relic_v1.png",
+      "sourceSheet": "class-relic:bard",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        28,
+        16,
+        100,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:bard:v2",
+      "path": "assets/equipment/generated/class-relics/bard/class_relic_v2.png",
+      "sourceSheet": "class-relic:bard",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        21,
+        16,
+        107,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:bard:v3",
+      "path": "assets/equipment/generated/class-relics/bard/class_relic_v3.png",
+      "sourceSheet": "class-relic:bard",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        16,
+        105,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:bard:v4",
+      "path": "assets/equipment/generated/class-relics/bard/class_relic_v4.png",
+      "sourceSheet": "class-relic:bard",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        26,
+        16,
+        101,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:bard:v5",
+      "path": "assets/equipment/generated/class-relics/bard/class_relic_v5.png",
+      "sourceSheet": "class-relic:bard",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        24,
+        16,
+        103,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:bard:v6",
+      "path": "assets/equipment/generated/class-relics/bard/class_relic_v6.png",
+      "sourceSheet": "class-relic:bard",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        18,
+        16,
+        110,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:bard:v7",
+      "path": "assets/equipment/generated/class-relics/bard/class_relic_v7.png",
+      "sourceSheet": "class-relic:bard",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        21,
+        16,
+        106,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:bard:v8",
+      "path": "assets/equipment/generated/class-relics/bard/class_relic_v8.png",
+      "sourceSheet": "class-relic:bard",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        19,
+        16,
+        109,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:bard:v9",
+      "path": "assets/equipment/generated/class-relics/bard/class_relic_v9.png",
+      "sourceSheet": "class-relic:bard",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:boomerang_knight:v1",
+      "path": "assets/equipment/generated/class-relics/boomerang_knight/class_relic_v1.png",
+      "sourceSheet": "class-relic:boomerang_knight",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        112,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:boomerang_knight:v2",
+      "path": "assets/equipment/generated/class-relics/boomerang_knight/class_relic_v2.png",
+      "sourceSheet": "class-relic:boomerang_knight",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        112,
+        111
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:boomerang_knight:v3",
+      "path": "assets/equipment/generated/class-relics/boomerang_knight/class_relic_v3.png",
+      "sourceSheet": "class-relic:boomerang_knight",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        17,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:boomerang_knight:v4",
+      "path": "assets/equipment/generated/class-relics/boomerang_knight/class_relic_v4.png",
+      "sourceSheet": "class-relic:boomerang_knight",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:boomerang_knight:v5",
+      "path": "assets/equipment/generated/class-relics/boomerang_knight/class_relic_v5.png",
+      "sourceSheet": "class-relic:boomerang_knight",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        20,
+        112,
+        107
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:boomerang_knight:v6",
+      "path": "assets/equipment/generated/class-relics/boomerang_knight/class_relic_v6.png",
+      "sourceSheet": "class-relic:boomerang_knight",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        18,
+        112,
+        109
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:boomerang_knight:v7",
+      "path": "assets/equipment/generated/class-relics/boomerang_knight/class_relic_v7.png",
+      "sourceSheet": "class-relic:boomerang_knight",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        19,
+        112,
+        109
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:boomerang_knight:v8",
+      "path": "assets/equipment/generated/class-relics/boomerang_knight/class_relic_v8.png",
+      "sourceSheet": "class-relic:boomerang_knight",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        112,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:boomerang_knight:v9",
+      "path": "assets/equipment/generated/class-relics/boomerang_knight/class_relic_v9.png",
+      "sourceSheet": "class-relic:boomerang_knight",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        17,
+        112,
+        110
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:carrion_witch:v1",
+      "path": "assets/equipment/generated/class-relics/carrion_witch/class_relic_v1.png",
+      "sourceSheet": "class-relic:carrion_witch",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        32,
+        16,
+        95,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:carrion_witch:v2",
+      "path": "assets/equipment/generated/class-relics/carrion_witch/class_relic_v2.png",
+      "sourceSheet": "class-relic:carrion_witch",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        26,
+        16,
+        102,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:carrion_witch:v3",
+      "path": "assets/equipment/generated/class-relics/carrion_witch/class_relic_v3.png",
+      "sourceSheet": "class-relic:carrion_witch",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        19,
+        16,
+        108,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:carrion_witch:v4",
+      "path": "assets/equipment/generated/class-relics/carrion_witch/class_relic_v4.png",
+      "sourceSheet": "class-relic:carrion_witch",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        28,
+        16,
+        100,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:carrion_witch:v5",
+      "path": "assets/equipment/generated/class-relics/carrion_witch/class_relic_v5.png",
+      "sourceSheet": "class-relic:carrion_witch",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        27,
+        16,
+        101,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:carrion_witch:v6",
+      "path": "assets/equipment/generated/class-relics/carrion_witch/class_relic_v6.png",
+      "sourceSheet": "class-relic:carrion_witch",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        24,
+        16,
+        103,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:carrion_witch:v7",
+      "path": "assets/equipment/generated/class-relics/carrion_witch/class_relic_v7.png",
+      "sourceSheet": "class-relic:carrion_witch",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        108,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:carrion_witch:v8",
+      "path": "assets/equipment/generated/class-relics/carrion_witch/class_relic_v8.png",
+      "sourceSheet": "class-relic:carrion_witch",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:carrion_witch:v9",
+      "path": "assets/equipment/generated/class-relics/carrion_witch/class_relic_v9.png",
+      "sourceSheet": "class-relic:carrion_witch",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        19,
+        16,
+        108,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:death_knight:v1",
+      "path": "assets/equipment/generated/class-relics/death_knight/class_relic_v1.png",
+      "sourceSheet": "class-relic:death_knight",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        28,
+        16,
+        99,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:death_knight:v2",
+      "path": "assets/equipment/generated/class-relics/death_knight/class_relic_v2.png",
+      "sourceSheet": "class-relic:death_knight",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        27,
+        16,
+        100,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:death_knight:v3",
+      "path": "assets/equipment/generated/class-relics/death_knight/class_relic_v3.png",
+      "sourceSheet": "class-relic:death_knight",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        27,
+        16,
+        100,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:death_knight:v4",
+      "path": "assets/equipment/generated/class-relics/death_knight/class_relic_v4.png",
+      "sourceSheet": "class-relic:death_knight",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        26,
+        16,
+        102,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:death_knight:v5",
+      "path": "assets/equipment/generated/class-relics/death_knight/class_relic_v5.png",
+      "sourceSheet": "class-relic:death_knight",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        25,
+        16,
+        103,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:death_knight:v6",
+      "path": "assets/equipment/generated/class-relics/death_knight/class_relic_v6.png",
+      "sourceSheet": "class-relic:death_knight",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        26,
+        16,
+        101,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:death_knight:v7",
+      "path": "assets/equipment/generated/class-relics/death_knight/class_relic_v7.png",
+      "sourceSheet": "class-relic:death_knight",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        26,
+        16,
+        102,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:death_knight:v8",
+      "path": "assets/equipment/generated/class-relics/death_knight/class_relic_v8.png",
+      "sourceSheet": "class-relic:death_knight",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        108,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:death_knight:v9",
+      "path": "assets/equipment/generated/class-relics/death_knight/class_relic_v9.png",
+      "sourceSheet": "class-relic:death_knight",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        17,
+        16,
+        110,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragon_knight:v1",
+      "path": "assets/equipment/generated/class-relics/dragon_knight/class_relic_v1.png",
+      "sourceSheet": "class-relic:dragon_knight",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        33,
+        16,
+        94,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragon_knight:v2",
+      "path": "assets/equipment/generated/class-relics/dragon_knight/class_relic_v2.png",
+      "sourceSheet": "class-relic:dragon_knight",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        34,
+        16,
+        93,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragon_knight:v3",
+      "path": "assets/equipment/generated/class-relics/dragon_knight/class_relic_v3.png",
+      "sourceSheet": "class-relic:dragon_knight",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        32,
+        16,
+        96,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragon_knight:v4",
+      "path": "assets/equipment/generated/class-relics/dragon_knight/class_relic_v4.png",
+      "sourceSheet": "class-relic:dragon_knight",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        30,
+        16,
+        97,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragon_knight:v5",
+      "path": "assets/equipment/generated/class-relics/dragon_knight/class_relic_v5.png",
+      "sourceSheet": "class-relic:dragon_knight",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        30,
+        16,
+        97,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragon_knight:v6",
+      "path": "assets/equipment/generated/class-relics/dragon_knight/class_relic_v6.png",
+      "sourceSheet": "class-relic:dragon_knight",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        27,
+        16,
+        100,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragon_knight:v7",
+      "path": "assets/equipment/generated/class-relics/dragon_knight/class_relic_v7.png",
+      "sourceSheet": "class-relic:dragon_knight",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        107,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragon_knight:v8",
+      "path": "assets/equipment/generated/class-relics/dragon_knight/class_relic_v8.png",
+      "sourceSheet": "class-relic:dragon_knight",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        108,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragon_knight:v9",
+      "path": "assets/equipment/generated/class-relics/dragon_knight/class_relic_v9.png",
+      "sourceSheet": "class-relic:dragon_knight",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        18,
+        16,
+        110,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragoon:v1",
+      "path": "assets/equipment/generated/class-relics/dragoon/class_relic_v1.png",
+      "sourceSheet": "class-relic:dragoon",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        26,
+        16,
+        102,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragoon:v2",
+      "path": "assets/equipment/generated/class-relics/dragoon/class_relic_v2.png",
+      "sourceSheet": "class-relic:dragoon",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        25,
+        16,
+        103,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragoon:v3",
+      "path": "assets/equipment/generated/class-relics/dragoon/class_relic_v3.png",
+      "sourceSheet": "class-relic:dragoon",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        19,
+        16,
+        108,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragoon:v4",
+      "path": "assets/equipment/generated/class-relics/dragoon/class_relic_v4.png",
+      "sourceSheet": "class-relic:dragoon",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        27,
+        16,
+        100,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragoon:v5",
+      "path": "assets/equipment/generated/class-relics/dragoon/class_relic_v5.png",
+      "sourceSheet": "class-relic:dragoon",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        26,
+        16,
+        102,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragoon:v6",
+      "path": "assets/equipment/generated/class-relics/dragoon/class_relic_v6.png",
+      "sourceSheet": "class-relic:dragoon",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        21,
+        16,
+        107,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragoon:v7",
+      "path": "assets/equipment/generated/class-relics/dragoon/class_relic_v7.png",
+      "sourceSheet": "class-relic:dragoon",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        21,
+        16,
+        106,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragoon:v8",
+      "path": "assets/equipment/generated/class-relics/dragoon/class_relic_v8.png",
+      "sourceSheet": "class-relic:dragoon",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        20,
+        112,
+        107
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:dragoon:v9",
+      "path": "assets/equipment/generated/class-relics/dragoon/class_relic_v9.png",
+      "sourceSheet": "class-relic:dragoon",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:gunner:v1",
+      "path": "assets/equipment/generated/class-relics/gunner/class_relic_v1.png",
+      "sourceSheet": "class-relic:gunner",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        21,
+        112,
+        106
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:gunner:v2",
+      "path": "assets/equipment/generated/class-relics/gunner/class_relic_v2.png",
+      "sourceSheet": "class-relic:gunner",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        16,
+        106,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:gunner:v3",
+      "path": "assets/equipment/generated/class-relics/gunner/class_relic_v3.png",
+      "sourceSheet": "class-relic:gunner",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        112,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:gunner:v4",
+      "path": "assets/equipment/generated/class-relics/gunner/class_relic_v4.png",
+      "sourceSheet": "class-relic:gunner",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        19,
+        112,
+        108
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:gunner:v5",
+      "path": "assets/equipment/generated/class-relics/gunner/class_relic_v5.png",
+      "sourceSheet": "class-relic:gunner",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        25,
+        112,
+        102
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:gunner:v6",
+      "path": "assets/equipment/generated/class-relics/gunner/class_relic_v6.png",
+      "sourceSheet": "class-relic:gunner",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        107,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:gunner:v7",
+      "path": "assets/equipment/generated/class-relics/gunner/class_relic_v7.png",
+      "sourceSheet": "class-relic:gunner",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        19,
+        112,
+        109
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:gunner:v8",
+      "path": "assets/equipment/generated/class-relics/gunner/class_relic_v8.png",
+      "sourceSheet": "class-relic:gunner",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        18,
+        112,
+        109
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:gunner:v9",
+      "path": "assets/equipment/generated/class-relics/gunner/class_relic_v9.png",
+      "sourceSheet": "class-relic:gunner",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        17,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:lancer:v1",
+      "path": "assets/equipment/generated/class-relics/lancer/class_relic_v1.png",
+      "sourceSheet": "class-relic:lancer",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        50,
+        16,
+        77,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:lancer:v2",
+      "path": "assets/equipment/generated/class-relics/lancer/class_relic_v2.png",
+      "sourceSheet": "class-relic:lancer",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        41,
+        16,
+        87,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:lancer:v3",
+      "path": "assets/equipment/generated/class-relics/lancer/class_relic_v3.png",
+      "sourceSheet": "class-relic:lancer",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        41,
+        16,
+        86,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:lancer:v4",
+      "path": "assets/equipment/generated/class-relics/lancer/class_relic_v4.png",
+      "sourceSheet": "class-relic:lancer",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        42,
+        16,
+        86,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:lancer:v5",
+      "path": "assets/equipment/generated/class-relics/lancer/class_relic_v5.png",
+      "sourceSheet": "class-relic:lancer",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        41,
+        16,
+        87,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:lancer:v6",
+      "path": "assets/equipment/generated/class-relics/lancer/class_relic_v6.png",
+      "sourceSheet": "class-relic:lancer",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        35,
+        16,
+        93,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:lancer:v7",
+      "path": "assets/equipment/generated/class-relics/lancer/class_relic_v7.png",
+      "sourceSheet": "class-relic:lancer",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        39,
+        16,
+        88,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:lancer:v8",
+      "path": "assets/equipment/generated/class-relics/lancer/class_relic_v8.png",
+      "sourceSheet": "class-relic:lancer",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        36,
+        16,
+        91,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:lancer:v9",
+      "path": "assets/equipment/generated/class-relics/lancer/class_relic_v9.png",
+      "sourceSheet": "class-relic:lancer",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        26,
+        16,
+        102,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:monk:v1",
+      "path": "assets/equipment/generated/class-relics/monk/class_relic_v1.png",
+      "sourceSheet": "class-relic:monk",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        21,
+        16,
+        106,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:monk:v2",
+      "path": "assets/equipment/generated/class-relics/monk/class_relic_v2.png",
+      "sourceSheet": "class-relic:monk",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        17,
+        16,
+        110,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:monk:v3",
+      "path": "assets/equipment/generated/class-relics/monk/class_relic_v3.png",
+      "sourceSheet": "class-relic:monk",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        107,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:monk:v4",
+      "path": "assets/equipment/generated/class-relics/monk/class_relic_v4.png",
+      "sourceSheet": "class-relic:monk",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        16,
+        105,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:monk:v5",
+      "path": "assets/equipment/generated/class-relics/monk/class_relic_v5.png",
+      "sourceSheet": "class-relic:monk",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        25,
+        16,
+        103,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:monk:v6",
+      "path": "assets/equipment/generated/class-relics/monk/class_relic_v6.png",
+      "sourceSheet": "class-relic:monk",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        16,
+        106,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:monk:v7",
+      "path": "assets/equipment/generated/class-relics/monk/class_relic_v7.png",
+      "sourceSheet": "class-relic:monk",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        107,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:monk:v8",
+      "path": "assets/equipment/generated/class-relics/monk/class_relic_v8.png",
+      "sourceSheet": "class-relic:monk",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        107,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:monk:v9",
+      "path": "assets/equipment/generated/class-relics/monk/class_relic_v9.png",
+      "sourceSheet": "class-relic:monk",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        17,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:necromancer:v1",
+      "path": "assets/equipment/generated/class-relics/necromancer/class_relic_v1.png",
+      "sourceSheet": "class-relic:necromancer",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        30,
+        16,
+        97,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:necromancer:v2",
+      "path": "assets/equipment/generated/class-relics/necromancer/class_relic_v2.png",
+      "sourceSheet": "class-relic:necromancer",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        27,
+        16,
+        100,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:necromancer:v3",
+      "path": "assets/equipment/generated/class-relics/necromancer/class_relic_v3.png",
+      "sourceSheet": "class-relic:necromancer",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        112,
+        111
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:necromancer:v4",
+      "path": "assets/equipment/generated/class-relics/necromancer/class_relic_v4.png",
+      "sourceSheet": "class-relic:necromancer",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        32,
+        16,
+        95,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:necromancer:v5",
+      "path": "assets/equipment/generated/class-relics/necromancer/class_relic_v5.png",
+      "sourceSheet": "class-relic:necromancer",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        28,
+        16,
+        100,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:necromancer:v6",
+      "path": "assets/equipment/generated/class-relics/necromancer/class_relic_v6.png",
+      "sourceSheet": "class-relic:necromancer",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        34,
+        16,
+        94,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:necromancer:v7",
+      "path": "assets/equipment/generated/class-relics/necromancer/class_relic_v7.png",
+      "sourceSheet": "class-relic:necromancer",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        27,
+        16,
+        101,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:necromancer:v8",
+      "path": "assets/equipment/generated/class-relics/necromancer/class_relic_v8.png",
+      "sourceSheet": "class-relic:necromancer",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        107,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:necromancer:v9",
+      "path": "assets/equipment/generated/class-relics/necromancer/class_relic_v9.png",
+      "sourceSheet": "class-relic:necromancer",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        23,
+        16,
+        104,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ninja:v1",
+      "path": "assets/equipment/generated/class-relics/ninja/class_relic_v1.png",
+      "sourceSheet": "class-relic:ninja",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        33,
+        16,
+        94,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ninja:v2",
+      "path": "assets/equipment/generated/class-relics/ninja/class_relic_v2.png",
+      "sourceSheet": "class-relic:ninja",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        44,
+        16,
+        84,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ninja:v3",
+      "path": "assets/equipment/generated/class-relics/ninja/class_relic_v3.png",
+      "sourceSheet": "class-relic:ninja",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        26,
+        16,
+        102,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ninja:v4",
+      "path": "assets/equipment/generated/class-relics/ninja/class_relic_v4.png",
+      "sourceSheet": "class-relic:ninja",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        34,
+        16,
+        93,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ninja:v5",
+      "path": "assets/equipment/generated/class-relics/ninja/class_relic_v5.png",
+      "sourceSheet": "class-relic:ninja",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        31,
+        16,
+        96,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ninja:v6",
+      "path": "assets/equipment/generated/class-relics/ninja/class_relic_v6.png",
+      "sourceSheet": "class-relic:ninja",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        29,
+        16,
+        98,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ninja:v7",
+      "path": "assets/equipment/generated/class-relics/ninja/class_relic_v7.png",
+      "sourceSheet": "class-relic:ninja",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        30,
+        16,
+        97,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ninja:v8",
+      "path": "assets/equipment/generated/class-relics/ninja/class_relic_v8.png",
+      "sourceSheet": "class-relic:ninja",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        16,
+        106,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ninja:v9",
+      "path": "assets/equipment/generated/class-relics/ninja/class_relic_v9.png",
+      "sourceSheet": "class-relic:ninja",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        24,
+        16,
+        103,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:paladin:v1",
+      "path": "assets/equipment/generated/class-relics/paladin/class_relic_v1.png",
+      "sourceSheet": "class-relic:paladin",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        108,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:paladin:v2",
+      "path": "assets/equipment/generated/class-relics/paladin/class_relic_v2.png",
+      "sourceSheet": "class-relic:paladin",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        108,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:paladin:v3",
+      "path": "assets/equipment/generated/class-relics/paladin/class_relic_v3.png",
+      "sourceSheet": "class-relic:paladin",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        108,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:paladin:v4",
+      "path": "assets/equipment/generated/class-relics/paladin/class_relic_v4.png",
+      "sourceSheet": "class-relic:paladin",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        16,
+        105,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:paladin:v5",
+      "path": "assets/equipment/generated/class-relics/paladin/class_relic_v5.png",
+      "sourceSheet": "class-relic:paladin",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        23,
+        16,
+        104,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:paladin:v6",
+      "path": "assets/equipment/generated/class-relics/paladin/class_relic_v6.png",
+      "sourceSheet": "class-relic:paladin",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        16,
+        106,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:paladin:v7",
+      "path": "assets/equipment/generated/class-relics/paladin/class_relic_v7.png",
+      "sourceSheet": "class-relic:paladin",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        16,
+        105,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:paladin:v8",
+      "path": "assets/equipment/generated/class-relics/paladin/class_relic_v8.png",
+      "sourceSheet": "class-relic:paladin",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        23,
+        16,
+        105,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:paladin:v9",
+      "path": "assets/equipment/generated/class-relics/paladin/class_relic_v9.png",
+      "sourceSheet": "class-relic:paladin",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        107,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ranger:v1",
+      "path": "assets/equipment/generated/class-relics/ranger/class_relic_v1.png",
+      "sourceSheet": "class-relic:ranger",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        27,
+        16,
+        101,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ranger:v2",
+      "path": "assets/equipment/generated/class-relics/ranger/class_relic_v2.png",
+      "sourceSheet": "class-relic:ranger",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        29,
+        16,
+        99,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ranger:v3",
+      "path": "assets/equipment/generated/class-relics/ranger/class_relic_v3.png",
+      "sourceSheet": "class-relic:ranger",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        28,
+        16,
+        99,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ranger:v4",
+      "path": "assets/equipment/generated/class-relics/ranger/class_relic_v4.png",
+      "sourceSheet": "class-relic:ranger",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        26,
+        16,
+        102,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ranger:v5",
+      "path": "assets/equipment/generated/class-relics/ranger/class_relic_v5.png",
+      "sourceSheet": "class-relic:ranger",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        25,
+        16,
+        103,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ranger:v6",
+      "path": "assets/equipment/generated/class-relics/ranger/class_relic_v6.png",
+      "sourceSheet": "class-relic:ranger",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        26,
+        16,
+        102,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ranger:v7",
+      "path": "assets/equipment/generated/class-relics/ranger/class_relic_v7.png",
+      "sourceSheet": "class-relic:ranger",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        25,
+        16,
+        103,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ranger:v8",
+      "path": "assets/equipment/generated/class-relics/ranger/class_relic_v8.png",
+      "sourceSheet": "class-relic:ranger",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        22,
+        16,
+        106,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:ranger:v9",
+      "path": "assets/equipment/generated/class-relics/ranger/class_relic_v9.png",
+      "sourceSheet": "class-relic:ranger",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        21,
+        16,
+        107,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:rogue:v1",
+      "path": "assets/equipment/generated/class-relics/rogue/class_relic_v1.png",
+      "sourceSheet": "class-relic:rogue",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        33,
+        112,
+        94
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:rogue:v2",
+      "path": "assets/equipment/generated/class-relics/rogue/class_relic_v2.png",
+      "sourceSheet": "class-relic:rogue",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        26,
+        112,
+        102
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:rogue:v3",
+      "path": "assets/equipment/generated/class-relics/rogue/class_relic_v3.png",
+      "sourceSheet": "class-relic:rogue",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        30,
+        112,
+        98
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:rogue:v4",
+      "path": "assets/equipment/generated/class-relics/rogue/class_relic_v4.png",
+      "sourceSheet": "class-relic:rogue",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        23,
+        112,
+        105
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:rogue:v5",
+      "path": "assets/equipment/generated/class-relics/rogue/class_relic_v5.png",
+      "sourceSheet": "class-relic:rogue",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        25,
+        112,
+        103
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:rogue:v6",
+      "path": "assets/equipment/generated/class-relics/rogue/class_relic_v6.png",
+      "sourceSheet": "class-relic:rogue",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        112,
+        111
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:rogue:v7",
+      "path": "assets/equipment/generated/class-relics/rogue/class_relic_v7.png",
+      "sourceSheet": "class-relic:rogue",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        22,
+        112,
+        105
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:rogue:v8",
+      "path": "assets/equipment/generated/class-relics/rogue/class_relic_v8.png",
+      "sourceSheet": "class-relic:rogue",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        19,
+        112,
+        108
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:rogue:v9",
+      "path": "assets/equipment/generated/class-relics/rogue/class_relic_v9.png",
+      "sourceSheet": "class-relic:rogue",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        112,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:slime_lord:v1",
+      "path": "assets/equipment/generated/class-relics/slime_lord/class_relic_v1.png",
+      "sourceSheet": "class-relic:slime_lord",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        31,
+        16,
+        96,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:slime_lord:v2",
+      "path": "assets/equipment/generated/class-relics/slime_lord/class_relic_v2.png",
+      "sourceSheet": "class-relic:slime_lord",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        32,
+        16,
+        96,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:slime_lord:v3",
+      "path": "assets/equipment/generated/class-relics/slime_lord/class_relic_v3.png",
+      "sourceSheet": "class-relic:slime_lord",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        32,
+        16,
+        95,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:slime_lord:v4",
+      "path": "assets/equipment/generated/class-relics/slime_lord/class_relic_v4.png",
+      "sourceSheet": "class-relic:slime_lord",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        37,
+        16,
+        90,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:slime_lord:v5",
+      "path": "assets/equipment/generated/class-relics/slime_lord/class_relic_v5.png",
+      "sourceSheet": "class-relic:slime_lord",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        29,
+        16,
+        98,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:slime_lord:v6",
+      "path": "assets/equipment/generated/class-relics/slime_lord/class_relic_v6.png",
+      "sourceSheet": "class-relic:slime_lord",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        30,
+        16,
+        98,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:slime_lord:v7",
+      "path": "assets/equipment/generated/class-relics/slime_lord/class_relic_v7.png",
+      "sourceSheet": "class-relic:slime_lord",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        37,
+        16,
+        90,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:slime_lord:v8",
+      "path": "assets/equipment/generated/class-relics/slime_lord/class_relic_v8.png",
+      "sourceSheet": "class-relic:slime_lord",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        25,
+        16,
+        103,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:slime_lord:v9",
+      "path": "assets/equipment/generated/class-relics/slime_lord/class_relic_v9.png",
+      "sourceSheet": "class-relic:slime_lord",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        108,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:totem_master:v1",
+      "path": "assets/equipment/generated/class-relics/totem_master/class_relic_v1.png",
+      "sourceSheet": "class-relic:totem_master",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        35,
+        16,
+        92,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:totem_master:v2",
+      "path": "assets/equipment/generated/class-relics/totem_master/class_relic_v2.png",
+      "sourceSheet": "class-relic:totem_master",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        30,
+        16,
+        97,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:totem_master:v3",
+      "path": "assets/equipment/generated/class-relics/totem_master/class_relic_v3.png",
+      "sourceSheet": "class-relic:totem_master",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        30,
+        16,
+        98,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:totem_master:v4",
+      "path": "assets/equipment/generated/class-relics/totem_master/class_relic_v4.png",
+      "sourceSheet": "class-relic:totem_master",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        34,
+        16,
+        94,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:totem_master:v5",
+      "path": "assets/equipment/generated/class-relics/totem_master/class_relic_v5.png",
+      "sourceSheet": "class-relic:totem_master",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        27,
+        16,
+        101,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:totem_master:v6",
+      "path": "assets/equipment/generated/class-relics/totem_master/class_relic_v6.png",
+      "sourceSheet": "class-relic:totem_master",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        25,
+        16,
+        103,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:totem_master:v7",
+      "path": "assets/equipment/generated/class-relics/totem_master/class_relic_v7.png",
+      "sourceSheet": "class-relic:totem_master",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        27,
+        16,
+        100,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:totem_master:v8",
+      "path": "assets/equipment/generated/class-relics/totem_master/class_relic_v8.png",
+      "sourceSheet": "class-relic:totem_master",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        23,
+        16,
+        105,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:totem_master:v9",
+      "path": "assets/equipment/generated/class-relics/totem_master/class_relic_v9.png",
+      "sourceSheet": "class-relic:totem_master",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:wizard:v1",
+      "path": "assets/equipment/generated/class-relics/wizard/class_relic_v1.png",
+      "sourceSheet": "class-relic:wizard",
+      "cell": 1,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        112,
+        111
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:wizard:v2",
+      "path": "assets/equipment/generated/class-relics/wizard/class_relic_v2.png",
+      "sourceSheet": "class-relic:wizard",
+      "cell": 2,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        17,
+        112,
+        111
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:wizard:v3",
+      "path": "assets/equipment/generated/class-relics/wizard/class_relic_v3.png",
+      "sourceSheet": "class-relic:wizard",
+      "cell": 3,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        19,
+        16,
+        109,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:wizard:v4",
+      "path": "assets/equipment/generated/class-relics/wizard/class_relic_v4.png",
+      "sourceSheet": "class-relic:wizard",
+      "cell": 4,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        20,
+        16,
+        107,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:wizard:v5",
+      "path": "assets/equipment/generated/class-relics/wizard/class_relic_v5.png",
+      "sourceSheet": "class-relic:wizard",
+      "cell": 5,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        17,
+        16,
+        110,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:wizard:v6",
+      "path": "assets/equipment/generated/class-relics/wizard/class_relic_v6.png",
+      "sourceSheet": "class-relic:wizard",
+      "cell": 6,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        19,
+        16,
+        109,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:wizard:v7",
+      "path": "assets/equipment/generated/class-relics/wizard/class_relic_v7.png",
+      "sourceSheet": "class-relic:wizard",
+      "cell": 7,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        18,
+        16,
+        110,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:wizard:v8",
+      "path": "assets/equipment/generated/class-relics/wizard/class_relic_v8.png",
+      "sourceSheet": "class-relic:wizard",
+      "cell": 8,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        17,
+        16,
+        110,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
+      "id": "equipment:class-relic:wizard:v9",
+      "path": "assets/equipment/generated/class-relics/wizard/class_relic_v9.png",
+      "sourceSheet": "class-relic:wizard",
+      "cell": 9,
+      "materialGrade": null,
+      "dimensions": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "bbox": [
+        16,
+        16,
+        111,
+        112
+      ],
+      "source": "Original artwork generated for Velscour-PC; extracted from a transparent 3x3 sheet.",
+      "license": "Original image generated for this project; no third-party artwork or license.",
+      "sourceType": "original-generated-for-project",
+      "creator": "OpenAI image generation; extracted by Velscour-PC maintainers",
+      "sourceUrl": null,
+      "attribution": "None required for third-party sources.",
+      "modifications": "Cell-contained alpha extraction and centered transparent 128x128 RGBA PNG."
+    },
+    {
       "id": "equipment:cloak:universal:material-0:v1",
       "path": "assets/equipment/generated/cloaks/cloak_grade_00_v1.png",
       "sourceSheet": "cloaks:universal:1",

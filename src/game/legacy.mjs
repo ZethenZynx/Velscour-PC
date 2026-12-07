@@ -3,6 +3,7 @@ import { SKILLS as SKILL_REGISTRY, MAX_SKILL_LEVEL } from '../data/skills.js';
 import { CLASSES } from '../data/classes.js';
 import { LEGACY_ACHIEVEMENTS, LEGACY_ACHIEVEMENT_BY_ID, LEGACY_CATEGORIES, LEGACY_AWARD_IDS, LEGACY_CREATURES, LEGACY_ENVIRONMENTS } from '../data/legacy-achievements.mjs';
 import { wornSets } from '../data/relics.js';
+import { removeRetiredHeirloomLegacyProgress } from '../data/equipment-migrations.mjs';
 
 const KEY = 'velscour_legacy_v1';
 const BACKUP_KEY = 'velscour_legacy_migration_backup_v1';
@@ -53,6 +54,7 @@ function normalizeLegacy(value) {
   out.processedRuns = safeIds(value.processedRuns).slice(-2048);
   out.recent = safeIds(value.recent, new Set(out.earned)).slice(-100);
   out.notificationQueue = safeIds(value.notificationQueue, new Set(out.earned)).slice(-100);
+  removeRetiredHeirloomLegacyProgress(out);
   out.migrated = !!value.migrated;
   out.migrationSummary = value.migrationSummary && typeof value.migrationSummary === 'object' ? value.migrationSummary : null;
   return out;

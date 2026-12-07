@@ -1043,7 +1043,7 @@ function drawNpc(ctx, n) {
   if (n.icon && n.iconT > 0 && !(n.talkT > 0)) n.iconRect = drawEmote(ctx, n.icon, x + 10, spriteY + 2, n.iconAge || 0, n.iconT, G.time + (n.idleSeed || 0));
   else n.iconRect = null;
   if(n.bounty&&n.bounty.state!=='paid'){
-    // A returning arrow marks the heirloom owner after recovery; other bounties keep their offer/running markers.
+    // A returning arrow marks the keepsake owner after recovery; other bounties keep their offer/running markers.
     const offer=n.bounty.state==='offer', returning=n.bounty.kind==='relic'&&n.bounty.found, mark=offer?'!':returning?'↩':'?', by=spriteY-16+Math.sin(G.time*4)*3;
     const color=offer||returning?'#ffd040':'#c0d0ff';
     ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=0.7;ctx.drawImage(glowSprite(color),x-16,by-22,32,32);ctx.restore();
@@ -2378,8 +2378,8 @@ export function drawMinimap(world, dt, canvas, big = false) {
     else if (!ch.opened && !ch.isDungeonShrine && !ch.isDungeonEvent && seen) dot(ch.x, ch.y, ch.dot || '#ffd040', big ? 4 : 2.5);
   }
   for (const n of world.npcs) {
-    const returnedHeirloom = n.bounty?.kind === 'relic' && n.bounty.found && n.bounty.state !== 'paid';
-    dot(n.x, n.y, returnedHeirloom ? '#fff080' : '#ffe090', returnedHeirloom ? (big ? 6 : 4) : (big ? 4 : 2.5));
+    const returnedKeepsake = n.bounty?.kind === 'relic' && n.bounty.found && n.bounty.state !== 'paid';
+    dot(n.x, n.y, returnedKeepsake ? '#fff080' : '#ffe090', returnedKeepsake ? (big ? 6 : 4) : (big ? 4 : 2.5));
     if (n.depthQuest?.state === 'available' && n.depthQuest.npc === n) questGiver(n.x, n.y);
   }
   for (const quest of world.depthQuests || []) {

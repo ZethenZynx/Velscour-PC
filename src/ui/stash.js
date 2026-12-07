@@ -24,7 +24,7 @@ export function addToStash(c, item) {
   return true;
 }
 
-const TYPE_ORDER = ['weapon', 'offhand', 'head', 'shoulders', 'body', 'bracers', 'hands', 'belt', 'legs', 'feet', 'cloak', 'necklace', 'ring', 'trinket'];
+const TYPE_ORDER = ['weapon', 'offhand', 'head', 'shoulders', 'body', 'bracers', 'hands', 'belt', 'legs', 'feet', 'cloak', 'necklace', 'ring', 'trinket', 'classRelic'];
 /** Chest order: by type (weapons, off-hands, armor head to feet, rings, then gems by kind), or by equipment tier first. */
 export function sortStash(c, by = 'type') {
   if (!c) return;

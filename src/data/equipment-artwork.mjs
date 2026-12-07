@@ -18,6 +18,8 @@ export function parseEquipmentArtworkId(id) {
   if (match) return Object.freeze({ category: match[1], theme: match[2], materialGrade: Number(match[3]), variant: Number(match[4]) });
   match = /^equipment:trinket:(sacred-relics|dark-relics|magical-artifacts|martial-natural-charms):v(\d+)$/.exec(id);
   if (match) return Object.freeze({ category: 'trinket', theme: match[1], materialGrade: null, variant: Number(match[2]) });
+  match = /^equipment:class-relic:([a-z0-9_-]+):v(\d+)$/.exec(id);
+  if (match) return Object.freeze({ category: 'class-relic', theme: match[1], materialGrade: null, variant: Number(match[2]) });
   match = /^class:([a-z0-9_-]+):([a-z0-9_-]+)$/.exec(id);
   if (match) return Object.freeze({ category: 'class-catalog', theme: match[1], materialGrade: null, variant: match[2] });
   match = /^equipment:([a-z0-9_-]+):([a-z0-9_-]+):legacy-([a-zA-Z0-9_-]+)$/.exec(id);
@@ -70,6 +72,9 @@ export function validateEquipmentArtworkManifest(records) {
       expectedPath = facets.theme === 'magical-artifacts'
         ? [GENERATED_ARTWORK_ROOT, 'trinkets', file].join('/')
         : [GENERATED_ARTWORK_ROOT, 'trinkets', facets.theme, file].join('/');
+    } else if (facets.category === 'class-relic') {
+      const file = `class_relic_v${variant}.png`;
+      expectedPath = [GENERATED_ARTWORK_ROOT, 'class-relics', facets.theme, file].join('/');
     } else if (ARTWORK_FOLDERS[facets.category]) {
       const file = `${facets.category}_grade_${grade}_v${variant}.png`;
       const folder = ARTWORK_FOLDERS[facets.category];
@@ -106,7 +111,14 @@ const CLASS_ART_THEME = Object.freeze({ arcane_sorcerer: 'astronomer' });
  * universal fallback, while an already suitable class design stays stable.
  */
 export function resolveEquipmentArtworkId(item, classTheme = null) {
-  if (!item || item.type !== 'gear' || !ARTWORK_CATEGORIES.has(item.slot)) return null;
+  if (!item || item.type !== 'gear') return null;
+  if (item.slot === 'classRelic' && item.classId) {
+    const tierIndex = Math.max(4, Math.min(19, Number(item.equipmentTier ?? item.rarity) || 4));
+    const variant = tierIndex === 19 ? 9 : Math.floor((tierIndex - 2) / 2);
+    const id = `equipment:class-relic:${item.classId}:v${variant}`;
+    return assets.has(id) ? id : null;
+  }
+  if (!ARTWORK_CATEGORIES.has(item.slot)) return null;
   const category = item.slot;
   const current = parseEquipmentArtworkId(item.artId);
   const currentTheme = current?.category === category && current.theme !== 'universal' ? current.theme : '';
