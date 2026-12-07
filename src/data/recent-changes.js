@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-07",
+    "title": "Tighten the compact action bar",
+    "summary": "Compact mode moves the experience bar and action slots closer together at the bottom of the screen, aligns the special ability buttons above the first slots, and hides their key and status labels while retaining their artwork, cooldown rings, and tooltips. Standard mode and saved custom positions remain unchanged."
+  },
+  {
+    "date": "2026-12-07",
     "title": "Keep customized HUD elements on-screen",
     "summary": "Customize UI now converts saved screen positions through transformed and zoomed HUD containers, keeps oversized elements proportionally within the visible area, and aligns editor outlines with the rendered controls as screen dimensions change. Existing layout profiles and preferences are preserved."
   },

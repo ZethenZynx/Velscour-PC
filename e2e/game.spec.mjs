@@ -2271,6 +2271,18 @@ test('action bar text, numeric overlays, and F/G/H indicators remain unclipped i
   const standard=await readMetrics();
   const standardShot=await page.screenshot({path:'test-results/actionbar-corrected-standard.png'});
   await testInfo.attach('actionbar-corrected-standard.png',{body:standardShot,contentType:'image/png'});
+  // Exercise the compact default placement with the isolated test hero's layout reset;
+  // existing saved player positions remain untouched by the application change.
+  await page.evaluate(() => {
+    const G = window.VELSCOUR.G, state = G.settings.uiLayouts;
+    for (const profile of Object.values(state?.profiles || {})) {
+      delete profile.layouts?.['main-action-bar']; delete profile.layouts?.['special-actions'];
+      for (const layouts of Object.values(profile.characterOverrides || {})) {
+        delete layouts['main-action-bar']; delete layouts['special-actions'];
+      }
+    }
+    G.uiLayoutCustomizer?.applyAll();
+  });
   await page.locator('#hud-buttons [data-act="configuration"]').click();
   await expect(page.locator('.settings-dialog')).toBeVisible();
   await page.locator('.settings-dialog [data-settings-category-button="interface"]').click({force:true});
@@ -2279,6 +2291,28 @@ test('action bar text, numeric overlays, and F/G/H indicators remain unclipped i
   await expect(toggle).toBeChecked();
   await toggle.uncheck({force:true});
   await expect.poll(()=>page.locator('body').evaluate((body)=>body.classList.contains('actionbar-keybind-panels'))).toBe(false);
+  const compactLayout = await page.evaluate(async () => {
+    const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'';
+    const load=(path)=>import(stamp.startsWith('pages-')?`${path}?v=${stamp}`:path);
+    const [{HUD},{UI},{A}]=await Promise.all([load('./src/ui/hud.js'),load('./src/ui/ui.js'),load('./src/core/assets.js')]);
+    const rect = (node) => { const r=node.getBoundingClientRect(); return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}; };
+    const first = rect(document.querySelector('#hud-slots .slot'));
+    const firstThree = [...document.querySelectorAll('#hud-slots .slot')].slice(0,3).map(rect);
+    const xp = rect(document.querySelector('#xp-track'));
+    const buttons = rect(document.querySelector('#special-actions'));
+    const bar = rect(document.querySelector('#hud-bar'));
+    const hud = UI.hud || HUD, geo = A.hudGeo;
+    const special = [...document.querySelectorAll('#special-actions .special-btn')];
+    return { first, firstThree, xp, buttons, bar, mode:hud?.actionBarMode, panels:document.body.classList.contains('actionbar-keybind-panels'), preference:window.VELSCOUR.G.settings.showActionBarKeybindPanels, geo:{h:geo?.h,xp:geo?.xp,xpCompact:geo?.xpCompact,slot:geo?.slots?.[0]}, special: special.map((node)=>({button:rect(node),badge:getComputedStyle(node.querySelector('.special-badge')).display,status:getComputedStyle(node.querySelector('.special-status')).display,icon:getComputedStyle(node.querySelector('.special-icon')).display,ring:getComputedStyle(node.querySelector('.special-ring')).display})) };
+  });
+  expect(compactLayout.mode).toBe('compact');
+  expect(compactLayout.xp.bottom, JSON.stringify(compactLayout)).toBeGreaterThan(880);
+  expect(compactLayout.xp.bottom).toBeLessThanOrEqual(900);
+  expect(compactLayout.first.bottom).toBeLessThanOrEqual(compactLayout.xp.top + 1);
+  const firstThreeSlotCenter = (compactLayout.firstThree[0].left + compactLayout.firstThree[2].right) / 2;
+  expect(Math.abs((compactLayout.buttons.left + compactLayout.buttons.right) / 2 - firstThreeSlotCenter)).toBeLessThan(10);
+  expect(compactLayout.buttons.bottom).toBeLessThanOrEqual(compactLayout.first.top + 1);
+  expect(compactLayout.special.every((item)=>item.badge==='none'&&item.status==='none'&&item.icon!=='none'&&item.ring!=='none')).toBeTruthy();
   await page.keyboard.press('Escape');
   const compact=await readMetrics();
   const compactShot=await page.screenshot({path:'test-results/actionbar-corrected-compact.png'});

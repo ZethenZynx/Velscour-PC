@@ -17,6 +17,10 @@ for (const mode of ['standard', 'compact']) {
   assert.equal(layout.slotPanel !== null, mode === 'standard', `${mode} panel geometry is intentionally present or absent`);
 }
 assert.ok(actionBarLayout('compact').h < actionBarLayout('standard').h, 'compact artwork has a genuinely shorter layout');
+const compact = actionBarLayout('compact');
+assert.ok(compact.h - (compact.xp.y + compact.xp.h) <= 6, 'compact experience bar sits near the bottom edge');
+assert.equal(compact.xp.y - (compact.slots[0].y + compact.slots[0].h), 4, 'compact slots sit directly above the experience bar');
+assert.equal(compact.orbs[0].cy + compact.orbs[0].frameR, compact.h, 'compact globes retain their full size and sit on the lower edge');
 assert.equal(ACTION_BAR_THEMES.velscour.id, 'velscour', 'all classes currently share a data-driven theme');
 assert.equal(Object.keys(ACTION_BAR_THEMES).length, 1, 'future class themes do not duplicate HUD behavior');
 for (const orb of actionBarLayout('standard').orbs) assert.ok(orb.r / orb.frameR >= 0.85 && orb.r / orb.frameR <= 0.9, 'colored orb fills 85-90% of its decorative surround');
@@ -54,7 +58,9 @@ assert.match(css, /\.slot \.cdtext:empty, \.slot \.count:empty\s*\{\s*display:\s
 assert.match(css, /\.orb-cover\.hud-orb-fill|\.orb-cover \.hud-orb-fill/);
 assert.match(css, /\.orb-empty\s*\{[^}]*z-index:\s*2/);
 assert.match(css, /body:not\(\.actionbar-keybind-panels\) \.actionbar-shortcut-corner/);
+assert.match(css, /body:not\(\.actionbar-keybind-panels\) #special-actions \.special-badge[\s\S]*?#special-actions \.special-status \{ display: none !important; \}/, 'compact mode hides special labels but retains their buttons and cooldown ring');
 assert.match(css, /\.special-btn::before[\s\S]*actionbar-special-frame/);
+assert.match((await readFile(new URL('../../src/ui/layoutcustomizer.js', import.meta.url), 'utf8')), /id === 'special-actions'[\s\S]*?firstSlot\.left[\s\S]*?firstSlot\.top - rect\.height/, 'compact default places special buttons above the first slot while allowing saved positions');
 assert.equal(Object.keys(MANA_POOL_COLORS).length, 19, 'all existing class resource colors remain defined');
 
 console.log('Action-bar open background, historical textured globes, empty-overlay visibility and both layout modes passed.');

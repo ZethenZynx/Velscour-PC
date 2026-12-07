@@ -159,6 +159,8 @@ button { font-family: var(--font-head); }
 .actionbar-shortcut-corner { display: none; position: absolute; z-index: 7; top: 2px; right: 5px; max-width: calc(100% - 10px); overflow: visible; padding: 0; border: 0; background: transparent; box-shadow: none; font: 700 clamp(9px, .65vw, 10px)/1.05 var(--font-head); color: #f2d28b; text-align: right; text-shadow: 0 1px 2px #080503, 0 0 3px #000, 0 0 5px rgba(0,0,0,.95); pointer-events: none; white-space: nowrap; }
 body.actionbar-keybind-panels .actionbar-shortcut-corner { display: none; }
 body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block; }
+body:not(.actionbar-keybind-panels) #special-actions .special-badge,
+body:not(.actionbar-keybind-panels) #special-actions .special-status { display: none !important; }
 .potion-slot .count, .potion-slot .cd, .potion-slot .cdtext { z-index: 2; }
 .slot .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.72); pointer-events: none; }
 .slot .cdtext { position: absolute; z-index: 6; left: 50%; top: 46%; translate: -50% -50%; display: flex; align-items: center; justify-content: center; min-width: 2.2em; min-height: 1em; padding: 0 2px; border-radius: 3px; background: rgba(3,4,5,.82); font: 700 clamp(8px, .65vw, 10px)/1 var(--font-head); color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; white-space: nowrap; }

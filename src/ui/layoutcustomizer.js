@@ -246,6 +246,18 @@ export const UILayoutCustomizer = {
     let positioned = entry.x != null || entry.y != null;
     let anchorX = entry.x == null ? rect.left : entry.x * innerWidth;
     let anchorY = entry.y == null ? rect.top : entry.y * innerHeight;
+    // Compact mode tucks the special abilities above the first action slots by default.
+    // Explicitly saved positions still take precedence, so Customize UI remains authoritative.
+    if (id === 'special-actions' && !document.body.classList.contains('actionbar-keybind-panels') && !positioned) {
+      const slots = [...document.querySelectorAll('#hud-slots .slot')].slice(0, 3);
+      const firstSlot = slots[0]?.getBoundingClientRect(), lastSlot = slots[2]?.getBoundingClientRect();
+      if (firstSlot?.width && firstSlot?.height && lastSlot?.width) {
+        positioned = true;
+        const width = w * geometryScale.x * requestedScale;
+        anchorX = firstSlot.left + (lastSlot.right - firstSlot.left - width) / 2;
+        anchorY = Math.max(0, firstSlot.top - rect.height - 4);
+      }
+    }
     // When an existing Character Stats panel is already detached to a saved position,
     // keep the newly separate meter just beneath it until the player chooses its own spot.
     if (id === 'damage-meter' && !positioned && this.hasSavedPosition('statistics', state)) {
