@@ -1266,7 +1266,7 @@ test('display presets and custom UI scaling adapt, persist, and leave world rend
   await page.locator('#hud-buttons [data-act="configuration"]').click({ force: true });
   const settings = page.locator('.settings-dialog');
   await expect(settings).toBeVisible();
-  await settings.locator('[data-tab="graphics"]').click({ force: true });
+  await settings.locator('[data-settings-category-button="display"]').click({ force: true });
   const preset = settings.locator('[data-display-preset]');
   await expect(preset.locator('option')).toHaveCount(10);
   for (const [size, height] of [[1280,720],[1920,1080],[2560,1440],[3440,1440]]) {
@@ -1297,6 +1297,67 @@ test('display presets and custom UI scaling adapt, persist, and leave world rend
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
   const restored = await page.evaluate(() => ({ preset: document.documentElement.dataset.displayPreset, scale: getComputedStyle(document.documentElement).getPropertyValue('--interface-scale'), font: getComputedStyle(document.documentElement).getPropertyValue('--interface-font-scale') }));
   expect(restored).toEqual({ preset: 'custom', scale: '1.08', font: '1.22' });
+});
+
+test('settings categories, search, scoped reset, and saved preferences work @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWSET${Date.now().toString().slice(-6)}`);
+  await page.locator('#hud-buttons [data-act="configuration"]').click({ force: true });
+  const settings = page.locator('.settings-dialog');
+  await expect(settings).toBeVisible();
+  await expect(settings.locator('[data-settings-navigation]')).toBeVisible();
+  await expect(settings.locator('[data-settings-search]')).toBeVisible();
+  await expect(settings.locator('[data-settings-category-button]')).toHaveCount(10);
+
+  const search = settings.locator('[data-settings-search]');
+  await search.fill('FPS');
+  await expect(settings.locator('.settings-result').first()).toContainText('Frame rate cap');
+  await settings.locator('.settings-result').first().click();
+  await expect(settings.locator('[data-k="fpsCap"]')).toBeVisible();
+  await search.fill('text size');
+  await expect(settings.locator('.settings-result')).toContainText('Font size');
+  await settings.locator('.settings-result').first().click();
+  await expect(settings.locator('[data-interface-font-scale]')).toBeVisible();
+  await search.fill('term-that-does-not-exist');
+  await expect(settings.locator('[data-settings-results]')).toContainText('No settings found');
+  await settings.locator('[data-settings-search-clear]').click();
+
+  await settings.locator('[data-settings-category-button="loot"]').click();
+  await settings.locator('[data-settings-subcategory-button="Automatic Pickup"]').click();
+  const autoLoot = settings.locator('[data-k="autoLoot"]');
+  await autoLoot.check({ force: true });
+  await expect(autoLoot).toBeChecked();
+  await settings.locator('[data-settings-reset-category]').click();
+  await expect(autoLoot).not.toBeChecked();
+  await autoLoot.check({ force: true });
+  await settings.getByRole('button', { name: 'Done' }).click();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  // A title-screen update button can overlap the transparent wake layer in the
+  // software-rendered runner; dispatch the wake click directly after reload.
+  await page.evaluate(() => document.querySelector('.title-gate')?.click());
+  await page.getByRole('button', { name: 'Configuration' }).click();
+  await expect(page.locator('.settings-dialog [data-k="autoLoot"]')).toBeChecked();
+  const responsiveSettings = page.locator('.settings-dialog');
+  for (const [width, height] of [[1280,720],[1920,1080],[3440,1440],[5120,2880]]) {
+    await page.setViewportSize({ width, height });
+    const bounds = await responsiveSettings.boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
+    const columns = await responsiveSettings.locator('.settings-workspace').evaluate((node) => ({ sidebar: node.querySelector('.settings-sidebar').getBoundingClientRect().width, main: node.querySelector('.settings-main').getBoundingClientRect().width }));
+    expect(columns.sidebar).toBeGreaterThan(0);
+    expect(columns.main).toBeGreaterThan(0);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const audit = await settings.evaluate((root) => ({
+    fields: root.querySelectorAll('[data-settings-category]').length,
+    unmapped: [...root.querySelectorAll('.settings-field, .audio-volume-row')].filter((field) => !field.dataset.settingsCategory).length,
+  }));
+  expect(audit.fields).toBeGreaterThan(60);
+  expect(audit.unmapped).toBe(0);
 });
 
 test('Inventory Sort applies the class-aware hierarchy, protects locks, and persists sorted stacks @inventory @ui', async ({ page }) => {
@@ -1425,7 +1486,8 @@ test('boots, exercises an isolated character, covers Deep Rail Mines and benchma
   await page.keyboard.press('Escape');
   await page.locator('#hud-buttons [data-act="configuration"]').click({ force: true });
   await expect(page.locator('.settings-dialog')).toBeVisible();
-  await page.locator('.settings-dialog [data-tab="hud"]').click({ force: true });
+  await page.locator('.settings-dialog [data-settings-category-button="interface"]').click({ force: true });
+  await page.locator('.settings-dialog [data-settings-subcategory-button="HUD and Action Bar"]').click({ force: true });
   await expect(page.locator('.settings-dialog [data-pane="hud"]')).toBeVisible();
   await page.keyboard.press('Escape');
   const metrics = await page.evaluate(async () => {
@@ -1746,7 +1808,8 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
 
   await page.locator('#hud-buttons [data-act="configuration"]').click();
   await expect(page.locator('.settings-dialog')).toBeVisible();
-  await page.locator('.settings-dialog [data-tab="hud"]').click({ force: true });
+  await page.locator('.settings-dialog [data-settings-category-button="interface"]').click({ force: true });
+  await page.locator('.settings-dialog [data-settings-subcategory-button="HUD and Action Bar"]').click({ force: true });
   const panelToggle = page.locator('.settings-dialog [data-k="showActionBarKeybindPanels"]');
   await expect(panelToggle).toBeChecked();
   await panelToggle.uncheck({ force: true });
@@ -1791,7 +1854,8 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   await testInfo.attach('actionbar-compact-key-display.png', { body: compactHudShot, contentType: 'image/png' });
   await page.locator('#hud-buttons [data-act="configuration"]').click();
   await expect(page.locator('.settings-dialog')).toBeVisible();
-  await page.locator('.settings-dialog [data-tab="hud"]').click({ force: true });
+  await page.locator('.settings-dialog [data-settings-category-button="interface"]').click({ force: true });
+  await page.locator('.settings-dialog [data-settings-subcategory-button="HUD and Action Bar"]').click({ force: true });
   const panelToggleAgain = page.locator('.settings-dialog [data-k="showActionBarKeybindPanels"]');
   await expect(panelToggleAgain).not.toBeChecked();
   await panelToggleAgain.check({ force: true });
@@ -2073,7 +2137,8 @@ test('action bar text, numeric overlays, and F/G/H indicators remain unclipped i
   await testInfo.attach('actionbar-corrected-standard.png',{body:standardShot,contentType:'image/png'});
   await page.locator('#hud-buttons [data-act="configuration"]').click();
   await expect(page.locator('.settings-dialog')).toBeVisible();
-  await page.locator('.settings-dialog [data-tab="hud"]').click({force:true});
+  await page.locator('.settings-dialog [data-settings-category-button="interface"]').click({force:true});
+  await page.locator('.settings-dialog [data-settings-subcategory-button="HUD and Action Bar"]').click({force:true});
   const toggle=page.locator('.settings-dialog [data-k="showActionBarKeybindPanels"]');
   await expect(toggle).toBeChecked();
   await toggle.uncheck({force:true});
@@ -2084,7 +2149,8 @@ test('action bar text, numeric overlays, and F/G/H indicators remain unclipped i
   await testInfo.attach('actionbar-corrected-compact.png',{body:compactShot,contentType:'image/png'});
   await page.locator('#hud-buttons [data-act="configuration"]').click();
   await expect(page.locator('.settings-dialog')).toBeVisible();
-  await page.locator('.settings-dialog [data-tab="hud"]').click({force:true});
+  await page.locator('.settings-dialog [data-settings-category-button="interface"]').click({force:true});
+  await page.locator('.settings-dialog [data-settings-subcategory-button="HUD and Action Bar"]').click({force:true});
   await page.locator('.settings-dialog [data-k="showActionBarKeybindPanels"]').check({force:true});
   await page.keyboard.press('Escape');
   const metrics={standard,compact};

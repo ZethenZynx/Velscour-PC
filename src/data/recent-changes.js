@@ -1,6 +1,11 @@
-// Snapshot of notable changes through 2026-12-06.
+// Snapshot of notable changes through 2026-12-07.
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
+  {
+    "date": "2026-12-07",
+    "title": "Organize and search Configuration settings",
+    "summary": "Configuration now groups existing options into focused categories, with searchable labels, descriptions, keywords and aliases. Search results jump to and highlight the matching control; scoped resets restore shipped defaults while the all-settings reset leaves characters and progression untouched. Existing preference keys and display scaling are preserved."
+  },
   {
     "date": "2026-12-06",
     "title": "Add resolution-aware interface presets",

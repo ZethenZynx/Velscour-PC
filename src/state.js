@@ -80,6 +80,10 @@ export const G = {
   },
 };
 
+// Immutable baseline used by scoped Configuration resets. This snapshot is made
+// before saved preferences are loaded, so resets always use shipped defaults.
+export const DEFAULT_SETTINGS = JSON.parse(JSON.stringify(G.settings));
+
 export const SETTINGS_KEY = 'velscour_settings_v1';
 export const developerModeEnabled = () => G.settings?.developerMode === true;
 

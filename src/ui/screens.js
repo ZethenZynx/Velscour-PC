@@ -1,5 +1,5 @@
 // Full-screen menus: title, class select, hero save slots, death, victory, settings, help.
-import { G, saveSettings } from '../state.js';
+import { G, DEFAULT_SETTINGS, SETTINGS_KEY, saveSettings } from '../state.js';
 import { KEY_BINDING_ACTIONS, getKeyBinding, keyBindingLabel, keyBindingConflict, setKeyBinding, resetKeyBindings } from '../core/input.js';
 import { setMacroKey, MACRO_KEYS } from '../game/macros.js';
 import { camera } from '../core/view.js';
@@ -573,7 +573,367 @@ export function victoryScreen(onContinue) {
   show(s);
 }
 
-let activeSettingsTab = 'general';
+let activeSettingsCategory = 'gameplay';
+let activeSettingsSubcategory = '';
+
+const SETTINGS_CATEGORY_ORDER = [
+  ['gameplay', 'Gameplay'], ['combat', 'Combat'], ['controls', 'Controls and Keybindings'],
+  ['graphics', 'Graphics'], ['display', 'Display'], ['audio', 'Audio'],
+  ['interface', 'User Interface'], ['accessibility', 'Accessibility'],
+  ['loot', 'Loot and Automatic Pickup'], ['advanced', 'Advanced Settings'],
+];
+
+const SETTINGS_SEARCH_TERMS = {
+  fpsCap: 'fps frame rate frames per second limit refresh rate stutter performance',
+  interfaceScale: 'ui size resolution screen scaling layout preset 720p 1080p 4k ultrawide',
+  interfaceFontScale: 'text size font readability resolution',
+  autoLoot: 'pickup collect items automatically loot',
+  autoEquip: 'gear equipment auto equip empty slot',
+  showActionBarKeybindPanels: 'action bar hotbar ability shortcut key label compact mode',
+  dmgNumbers: 'floating damage numbers combat text hits',
+  showHeroStats: 'character stats damage meter damage per second dps',
+  showTargetBox: 'target enemy portrait health information', showTargetSprite: 'target enemy portrait artwork',
+  tickerSize: 'message ticker notification size', tkWarn: 'combat warning notifications', tkQuest: 'quest progression notifications',
+  tkLoot: 'loot notifications', tkAuto: 'automatic play notifications', tkInfo: 'general messages notifications',
+  showGoldLabels: 'gold coin labels dropped currency', hideItemNames: 'ground loot item labels names', allItemNames: 'ground loot item labels names',
+  outlines: 'character enemy pet visibility outline darkness spells', wallLines: 'wall base terrain visibility',
+  hiResHero: 'high resolution player character armor sprites', heldGear: 'held weapons off hand character graphics', heldFx: 'weapon gear sparks effects',
+  dkBlade: 'death knight sword blade weapon rendering', shake: 'screen shake combat effects', reduceFlashing: 'photosensitivity strobe flash accessibility',
+  autoSummon: 'summon minion pet totem turret recast', noSkipCine: 'cutscene playback speed', skipCutscenes: 'cutscene camera transition',
+  skipSeizureWarning: 'photosensitivity startup warning',
+  reduceFlashing: 'photosensitivity accessibility flashes strobe',
+  pauseMenus: 'pause game when menu opens',
+  zoom: 'camera view distance magnification',
+  tabMapTransparency: 'map opacity terrain transparency map readability',
+  inventoryEquipmentRecommendationGlows: 'inventory equipment highlights upgrade recommendations glow',
+  allItemNames: 'loot labels ground item names show every drop',
+  hideItemNames: 'loot labels ground item names hide',
+  ticker: 'notifications messages event announcements banner',
+  keybinds: 'keyboard shortcuts controls bindings',
+  mouseCursor: 'pointer cursor appearance color trail locator',
+  developerMode: 'diagnostics profiler recording debug technical',
+};
+const SETTINGS_SEARCH_LABELS = { fpsCap: 'Frame rate cap', interfaceScale: 'Overall interface scale', interfaceFontScale: 'Font size', autoLoot: 'Auto-pickup items', autoEquip: 'Auto-equip gear', showActionBarKeybindPanels: 'Show Action Bar Keybind Panels', dmgNumbers: 'Damage numbers', ticker: 'Message ticker', zoom: 'Camera zoom', tabMapTransparency: 'TAB Map Transparency' };
+
+function settingsControlId(control) {
+  return control?.dataset.k || control?.dataset.cursor || control?.dataset.portrait || control?.dataset.audioSetting || control?.dataset.audioVolume || control?.dataset.displayPreset || control?.dataset.gorePreset
+    || (control?.matches('[data-interface-scale]') ? 'interfaceScale' : control?.matches('[data-interface-font-scale]') ? 'interfaceFontScale' : '');
+}
+
+function classifySettingsField(field, paneName) {
+  const controls = [...field.querySelectorAll('input,select,button,[data-audio-volume],[data-audio-setting]')];
+  const has = (selector) => controls.some((control) => control.matches(selector));
+  const key = controls.find((control) => control.dataset.k)?.dataset.k;
+  const category = (id, subcategory, legacyPane = paneName) => ({ id, subcategory, legacyPane });
+  if (field.matches('.update-build-info,.sanctum-recovery-note') || has('[data-ranger-act2-recovery],[data-sanctum-recovery]')) return category('advanced', 'Game Maintenance', 'general');
+  if (field.matches('.developer-settings-note,.performance-recommendation')) return category('graphics', 'Performance', 'graphics');
+  if (field.matches('.gore-performance-warning')) return category('graphics', 'Visual Effects', 'graphics');
+  if (field.matches('.display-scale-status')) return category('display', 'Interface Scaling', 'graphics');
+  if (field.matches('.cursor-live-preview')) return category('interface', 'Mouse Cursor', 'mouseCursor');
+  if (has('[data-audio-volume],[data-audio-setting],[data-audio-mute],[data-audio-reset]')) {
+    const section = controls.find((control) => control.closest('[data-audio-section]'))?.closest('[data-audio-section]');
+    const sectionTitle = section?.querySelector('summary')?.textContent || '';
+    const audioSub = section?.dataset.audioSection === 'general' || controls.some((control) => control.dataset.audioSetting === 'preset') ? 'Sound Levels'
+      : section?.dataset.audioSection === 'music-ambience' ? 'Music and Ambience'
+        : /performance/i.test(sectionTitle) || /performance/i.test(field.textContent) ? 'Audio Performance' : 'Advanced Audio';
+    return category('audio', audioSub, 'audio');
+  }
+  if (paneName === 'audio') return category('audio', /preset/i.test(field.textContent) ? 'Sound Levels' : 'Advanced Audio', 'audio');
+  if (paneName === 'controls') return category('controls', 'Keyboard Bindings', 'controls');
+  if (paneName === 'developer') return category('advanced', 'Diagnostics', 'developer');
+  if (paneName === 'mouseCursor') return category('interface', 'Mouse Cursor', 'mouseCursor');
+  if (paneName === 'general') {
+    if (has('[data-check-game-updates],[data-backups],[data-ranger-act2-recovery],[data-sanctum-recovery]')) return category('advanced', 'Game Maintenance', 'general');
+    if (key === 'autoLoot' || key === 'autoEquip' || has('[data-loot-filter]')) return category('loot', has('[data-loot-filter]') ? 'Filters and Pickup' : 'Automatic Pickup', 'general');
+    if (key === 'autoSummon') return category('gameplay', 'Character and Progression', 'general');
+    if (key === 'skipSeizureWarning') return category('accessibility', 'Visual Assistance', 'general');
+    return category('gameplay', 'General', 'general');
+  }
+  if (paneName === 'graphics') {
+    if (has('[data-display-preset],[data-interface-scale],[data-interface-font-scale],[data-reset-display-scaling]')) return category('display', 'Interface Scaling', 'graphics');
+    if (key === 'zoom') return category('display', 'Camera and View', 'graphics');
+    if (key === 'tabMapTransparency') return category('interface', 'Maps', 'graphics');
+    if (key === 'shake' || key === 'reduceFlashing') return category('accessibility', 'Visual Assistance', 'graphics');
+    if (key === 'fpsCap' || has('[data-performance-preset],[data-adaptive-performance]')) return category('graphics', 'Performance', 'graphics');
+    if (has('[data-gore-preset],[data-gore-custom],[data-gore-limit]')) return category('graphics', 'Visual Effects', 'graphics');
+    if (key === 'outlines' || key === 'wallLines') return category('graphics', 'Environment', 'graphics');
+    if (key === 'hiResHero' || key === 'heldGear' || key === 'heldFx' || key === 'dkBlade') return category('graphics', 'Rendering', 'graphics');
+    return category('graphics', 'Rendering', 'graphics');
+  }
+  if (paneName === 'hud') {
+    if (key === 'autoLoot' || key === 'autoEquip' || has('[data-loot-filter],[data-label-filter]')) return category('loot', 'Filters and Pickup', 'hud');
+    if (key === 'showGoldLabels' || key === 'hideItemNames' || key === 'allItemNames') return category('loot', 'Ground Labels', 'hud');
+    if (key === 'inventoryEquipmentRecommendationGlows') return category('loot', 'Item Highlighting', 'hud');
+    if (key === 'dmgNumbers' || key === 'ticker' || key?.startsWith('tk') || key === 'showTargetBox' || key === 'showTargetSprite' || key === 'minionCounts') return category('combat', key === 'showTargetBox' || key === 'showTargetSprite' ? 'Target Information' : 'Combat Feedback', 'hud');
+    if (has('[data-portrait]') || key === 'showActionBarKeybindPanels' || key === 'showHeroStats' || has('[data-health-bars-open]')) return category('interface', 'HUD and Action Bar', 'hud');
+    if (has('[data-label-filter]')) return category('loot', 'Ground Labels', 'hud');
+    return category('interface', 'HUD and Action Bar', 'hud');
+  }
+  return category('gameplay', 'General');
+}
+
+function wrapSettingsFields(root) {
+  const fields = [];
+  for (const pane of root.querySelectorAll('.settings-tab-pane')) {
+    const paneName = pane.dataset.pane;
+    for (const grid of pane.querySelectorAll('.settings-grid,.cursor-settings-grid,.audio-advanced-grid')) {
+      const children = [...grid.children];
+      for (let i = 0; i < children.length;) {
+        const first = children[i];
+        if (first.classList.contains('settings-field')) { fields.push(first); i++; continue; }
+        const pair = first.tagName === 'LABEL' && children[i + 1] && children[i + 1].tagName !== 'LABEL' ? [first, children[i + 1]] : [first];
+        const wrapper = document.createElement('div');
+        wrapper.className = 'settings-field';
+        grid.insertBefore(wrapper, first);
+        for (const node of pair) wrapper.appendChild(node);
+        fields.push(wrapper); i += pair.length;
+      }
+    }
+    const audioPreset = pane.querySelector('.audio-preset-row');
+    if (audioPreset) fields.push(audioPreset);
+    for (const row of pane.querySelectorAll('.audio-volume-row')) fields.push(row);
+    for (const section of pane.querySelectorAll('.audio-settings-section')) {
+      const summary = section.querySelector('summary')?.textContent?.trim() || 'Sound Levels';
+      section.dataset.settingsSection = summary;
+    }
+    for (const node of pane.querySelectorAll('.update-build-info,.developer-mode-card,.developer-recording-card,.cursor-live-preview,.display-scale-status,.developer-settings-note,.performance-recommendation,.gore-performance-warning')) fields.push(node);
+  }
+  const seen = new Set();
+  for (const field of fields) {
+    if (seen.has(field) || field.closest('.settings-field') && field !== field.closest('.settings-field')) continue;
+    seen.add(field);
+    const pane = field.closest('.settings-tab-pane')?.dataset.pane || 'audio';
+    const meta = classifySettingsField(field, pane);
+    field.dataset.settingsCategory = meta.id;
+    field.dataset.settingsSubcategory = meta.subcategory;
+    field.dataset.settingsPane = meta.legacyPane;
+    const label = field.querySelector(':scope > label') || field.querySelector('label');
+    const control = field.querySelector('input,select,button,[data-audio-volume],[data-audio-setting]');
+    field.dataset.settingsLabel = (label?.textContent || field.querySelector('summary')?.textContent || field.textContent || 'Setting').replace(/\s+/g, ' ').trim().slice(0, 100);
+    field.dataset.settingsDescription = control?.title || label?.title || '';
+    const ids = [...field.querySelectorAll('input,select,button,[data-audio-volume],[data-audio-setting]')].map(settingsControlId).filter(Boolean);
+    const labels = [...field.querySelectorAll('label')].map((entry) => entry.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    field.dataset.settingsLabels = labels.join(' ');
+    field.dataset.settingsAliases = ids.map((id) => SETTINGS_SEARCH_LABELS[id] || '').filter(Boolean).join(' ');
+    field.dataset.settingsKeywords = `${ids.map((id) => SETTINGS_SEARCH_TERMS[id] || '').join(' ')} ${labels.join(' ')}`.toLowerCase();
+  }
+  return [...seen].filter((field) => field.dataset.settingsCategory);
+}
+
+const SETTINGS_CATEGORY_DESCRIPTIONS = {
+  gameplay: 'Configure how Velscour plays and responds.', combat: 'Tune combat feedback and target information.',
+  controls: 'Review keyboard actions and character-specific shortcuts.', graphics: 'Adjust rendering quality, effects, and performance.',
+  display: 'Fit the interface and camera to your display.', audio: 'Balance sound levels and playback behavior.',
+  interface: 'Arrange the HUD, cursor, and map presentation.', accessibility: 'Adjust visual options that can make play more comfortable.',
+  loot: 'Control what is picked up and how drops are shown.', advanced: 'Review diagnostics and game maintenance tools.',
+};
+
+function setupSettingsNavigation(root, fields, panes) {
+  const nav = root.querySelector('[data-settings-navigation]');
+  const categoryList = root.querySelector('[data-settings-category-list]');
+  const subnav = root.querySelector('[data-settings-subnavigation]');
+  const heading = root.querySelector('[data-settings-heading]');
+  const description = root.querySelector('[data-settings-category-description]');
+  const results = root.querySelector('[data-settings-results]');
+  const content = root.querySelector('[data-settings-content]');
+  const search = root.querySelector('[data-settings-search]');
+  const clear = root.querySelector('[data-settings-search-clear]');
+  const categoryReset = root.querySelector('[data-settings-reset-category]');
+  const categories = SETTINGS_CATEGORY_ORDER.map(([id, label]) => ({
+    id, label, fields: fields.filter((field) => field.dataset.settingsCategory === id),
+  })).filter((entry) => entry.fields.length);
+  const availableCategories = new Set(categories.map((entry) => entry.id));
+  const availableSubcategories = (id) => [...new Set(fields.filter((field) => field.dataset.settingsCategory === id).map((field) => field.dataset.settingsSubcategory))];
+
+  const resetField = (field) => {
+    for (const control of field.querySelectorAll('input,select')) {
+      const key = control.dataset.k;
+      if (key) {
+        const value = DEFAULT_SETTINGS[key];
+        if (control.type === 'checkbox') control.checked = !!value;
+        else control.value = String(value ?? '');
+        (control.onchange || control.oninput)?.call(control, new Event(control.onchange ? 'change' : 'input'));
+      }
+      const cursorKey = control.dataset.cursor;
+      if (cursorKey && Object.prototype.hasOwnProperty.call(MOUSE_CURSOR_DEFAULTS, cursorKey)) {
+        const value = MOUSE_CURSOR_DEFAULTS[cursorKey];
+        if (control.type === 'checkbox') control.checked = !!value; else control.value = String(value);
+        (control.onchange || control.oninput)?.call(control, new Event(control.onchange ? 'change' : 'input'));
+      }
+      const portraitKey = control.dataset.portrait;
+      if (portraitKey) {
+        const value = DEFAULT_SETTINGS.characterPortrait?.[portraitKey];
+        if (control.type === 'checkbox') control.checked = !!value; else control.value = String(value ?? '');
+        (control.onchange || control.oninput)?.call(control, new Event(control.onchange ? 'change' : 'input'));
+      }
+      const audioKey = control.dataset.audioSetting;
+      if (audioKey && audioKey !== 'preset' && Object.prototype.hasOwnProperty.call(DEFAULT_AUDIO_SETTINGS, audioKey)) {
+        const value = DEFAULT_AUDIO_SETTINGS[audioKey];
+        if (control.type === 'checkbox') control.checked = !!value; else control.value = String(value);
+        (control.onchange || control.oninput)?.call(control, new Event(control.onchange ? 'change' : 'input'));
+      }
+      if (control.matches('[data-gore-preset]')) {
+        control.value = String(DEFAULT_SETTINGS.gore); (control.onchange || control.oninput)?.call(control, new Event('change'));
+      }
+      if (control.matches('[data-gore-custom]')) {
+        control.checked = !!DEFAULT_SETTINGS.goreCustomEnabled; (control.onchange || control.oninput)?.call(control, new Event('change'));
+      }
+      if (control.matches('[data-gore-limit]')) {
+        control.value = String(DEFAULT_SETTINGS.goreCustomLimit); (control.onchange || control.oninput)?.call(control, new Event('change'));
+      }
+      if (control.matches('[data-display-preset]')) {
+        control.value = DEFAULT_SETTINGS.displayPreset || 'automatic'; (control.onchange || control.oninput)?.call(control, new Event('change'));
+      }
+      if (control.matches('[data-performance-preset]')) {
+        control.value = DEFAULT_SETTINGS.graphicsPreset || 'standard'; (control.onchange || control.oninput)?.call(control, new Event('change'));
+      }
+      if (control.matches('[data-adaptive-performance]')) {
+        control.checked = !!DEFAULT_SETTINGS.adaptivePerformance; (control.onchange || control.oninput)?.call(control, new Event('change'));
+      }
+    }
+    if (field.querySelector('[data-audio-setting="preset"]')) field.querySelector('[data-audio-reset-all]')?.click();
+    else field.querySelector('[data-audio-reset]')?.click();
+  };
+
+  const select = (categoryId, subcategory, { scroll = false } = {}) => {
+    if (!availableCategories.has(categoryId)) return;
+    activeSettingsCategory = categoryId;
+    activeSettingsSubcategory = subcategory || availableSubcategories(categoryId)[0] || '';
+    const category = categories.find((entry) => entry.id === categoryId);
+    heading.textContent = category.label;
+    description.textContent = SETTINGS_CATEGORY_DESCRIPTIONS[categoryId] || 'Adjust this part of Configuration.';
+    nav.querySelectorAll('[data-settings-category-button]').forEach((button) => {
+      const active = button.dataset.settingsCategoryButton === categoryId;
+      button.setAttribute('aria-expanded', String(active));
+      button.classList.toggle('active', active);
+    });
+    subnav.replaceChildren();
+    for (const name of availableSubcategories(categoryId)) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'settings-subnav-btn'; button.textContent = name;
+      button.dataset.settingsSubcategoryButton = name;
+      if (name === activeSettingsSubcategory) button.classList.add('active');
+      // Preserve the stable selectors used by existing browser regressions.
+      const compatibilityTabs = {
+        'gameplay:General': 'general', 'audio:Sound Levels': 'audio',
+        'display:Interface Scaling': 'graphics', 'interface:HUD and Action Bar': 'hud',
+        'interface:Mouse Cursor': 'mouseCursor', 'controls:Keyboard Bindings': 'controls',
+        'advanced:Diagnostics': 'developer',
+      };
+      const compatibilityTab = compatibilityTabs[`${categoryId}:${name}`];
+      if (compatibilityTab) button.dataset.tab = compatibilityTab;
+      button.onclick = () => { sfx('ui'); select(categoryId, name); };
+      subnav.appendChild(button);
+    }
+    const selectedFields = fields.filter((field) => field.dataset.settingsCategory === categoryId && field.dataset.settingsSubcategory === activeSettingsSubcategory);
+    const visiblePanes = new Set(selectedFields.map((field) => field.dataset.settingsPane));
+    panes.forEach((pane) => pane.classList.toggle('active', visiblePanes.has(pane.dataset.pane)));
+    const customScaleControls = root.querySelector('[data-display-scale-controls]');
+    if (customScaleControls) customScaleControls.hidden = G.settings.displayPreset !== 'custom';
+    fields.forEach((field) => {
+      const selected = field.dataset.settingsCategory === categoryId && field.dataset.settingsSubcategory === activeSettingsSubcategory;
+      field.hidden = !selected;
+      field.classList.toggle('settings-field-visible', selected);
+    });
+    for (const section of root.querySelectorAll('.audio-settings-section')) {
+      section.hidden = ![...section.querySelectorAll('[data-settings-category]')].some((field) => !field.hidden);
+    }
+    content.hidden = false; results.hidden = true; results.replaceChildren();
+    search.value = ''; clear.hidden = true;
+    categoryReset.textContent = categoryId === 'audio' ? 'Reset Audio Settings' : `Reset ${activeSettingsSubcategory || category.label}`;
+    if (scroll) {
+      const first = selectedFields.find((field) => !field.hidden);
+      first?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  };
+
+  for (const category of categories) {
+    const group = document.createElement('section'); group.className = 'settings-nav-group';
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'settings-nav-category';
+    button.textContent = category.label; button.dataset.settingsCategoryButton = category.id; button.setAttribute('aria-expanded', 'false');
+    button.onclick = () => select(category.id, activeSettingsCategory === category.id ? activeSettingsSubcategory : availableSubcategories(category.id)[0]);
+    group.appendChild(button); categoryList.appendChild(group);
+  }
+  categoryReset.onclick = () => {
+    if (activeSettingsCategory === 'audio') {
+      root.querySelector('[data-audio-reset-all]')?.click();
+      saveSettings();
+      return;
+    }
+    if (activeSettingsCategory === 'controls') root.querySelector('[data-reset-keybinds]')?.click();
+    if (activeSettingsCategory === 'interface' && activeSettingsSubcategory === 'Mouse Cursor') root.querySelector('[data-reset-cursor]')?.click();
+    if (activeSettingsCategory === 'interface' && activeSettingsSubcategory === 'HUD and Action Bar') root.querySelector('[data-portrait-reset]')?.click();
+    fields.filter((field) => field.dataset.settingsCategory === activeSettingsCategory && field.dataset.settingsSubcategory === activeSettingsSubcategory).forEach(resetField);
+    if (activeSettingsCategory === 'display' && activeSettingsSubcategory === 'Interface Scaling') {
+      const preset = root.querySelector('[data-display-preset]');
+      if (preset) { preset.value = DEFAULT_SETTINGS.displayPreset || 'automatic'; preset.onchange?.call(preset, new Event('change')); }
+    }
+    saveSettings();
+  };
+  root.querySelector('[data-settings-reset-all]').onclick = () => UI.dialog({
+    title: 'Reset All Settings',
+    html: '<p>Restore every game setting to its shipped default? Character saves, Legacy progress, and other player data will remain untouched.</p>',
+    buttons: [{ label: 'Cancel' }, { label: 'Reset All Settings', cls: 'red', fn: () => {
+      try { localStorage.removeItem(SETTINGS_KEY); window.location.reload(); }
+      catch (error) { UI.dialog({ title: 'Settings Were Not Reset', html: `<p>${escapeHtml(error?.message || 'Browser storage is unavailable.')}</p>` }); }
+    } }],
+  });
+
+  const rankSearch = (field, query) => {
+    const label = `${field.dataset.settingsLabel} ${field.dataset.settingsLabels} ${field.dataset.settingsAliases}`.toLowerCase();
+    const descriptionText = field.dataset.settingsDescription.toLowerCase();
+    const keywords = field.dataset.settingsKeywords;
+    const categoryText = `${field.dataset.settingsCategory} ${field.dataset.settingsSubcategory}`.toLowerCase();
+    if (label === query) return 0;
+    if (label.startsWith(query)) return 1;
+    if (label.includes(query)) return 2;
+    if (keywords.includes(query)) return 3;
+    if (descriptionText.includes(query)) return 4;
+    if (categoryText.includes(query)) return 5;
+    return Infinity;
+  };
+  const runSearch = () => {
+    const query = search.value.trim().toLowerCase();
+    clear.hidden = !query;
+    if (!query) { select(activeSettingsCategory, activeSettingsSubcategory); return; }
+    const matches = fields.map((field) => ({ field, rank: rankSearch(field, query) })).filter((entry) => Number.isFinite(entry.rank))
+      .sort((a, b) => a.rank - b.rank || a.field.dataset.settingsLabel.localeCompare(b.field.dataset.settingsLabel)).slice(0, 60);
+    content.hidden = true; results.hidden = false; results.replaceChildren();
+    if (!matches.length) {
+      const empty = document.createElement('p'); empty.className = 'settings-no-results'; empty.textContent = `No settings found for “${search.value.trim()}”. Try another name or keyword.`; results.appendChild(empty); return;
+    }
+    for (const { field } of matches) {
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'settings-result';
+      const matchedAlias = Object.entries(SETTINGS_SEARCH_LABELS).find(([id, name]) => field.dataset.settingsAliases.split(' ').join(' ').toLowerCase().includes(name.toLowerCase()) && `${SETTINGS_SEARCH_TERMS[id] || ''} ${name}`.toLowerCase().includes(query));
+      const title = document.createElement('b'); title.textContent = matchedAlias?.[1] || field.dataset.settingsLabel || 'Setting';
+      const detail = document.createElement('span'); detail.textContent = field.dataset.settingsDescription || field.textContent.replace(/\s+/g, ' ').trim().slice(0, 180);
+      const path = document.createElement('small');
+      path.textContent = `${SETTINGS_CATEGORY_ORDER.find(([id]) => id === field.dataset.settingsCategory)?.[1] || 'Settings'} / ${field.dataset.settingsSubcategory}`;
+      button.append(title, detail, path);
+      button.onclick = () => {
+        select(field.dataset.settingsCategory, field.dataset.settingsSubcategory);
+        requestAnimationFrame(() => {
+          // Custom scaling controls are normally collapsed until the player
+          // chooses Custom. Searching for one reveals it without changing the
+          // current preset; editing the slider itself switches to Custom.
+          const customScale = field.querySelector('[data-display-scale-controls]');
+          if (customScale) customScale.hidden = false;
+          field.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          field.classList.add('settings-search-highlight');
+          window.setTimeout(() => field.classList.remove('settings-search-highlight'), 1400);
+        });
+      };
+      results.appendChild(button);
+    }
+  };
+  search.addEventListener('input', runSearch);
+  search.addEventListener('keydown', (event) => { event.stopPropagation(); if (event.key === 'Escape') { search.value = ''; runSearch(); search.blur(); } });
+  clear.onclick = () => { search.value = ''; runSearch(); search.focus(); };
+
+  const preferred = categories.find((entry) => entry.id === activeSettingsCategory) || categories[0];
+  const preferredSubcategory = availableSubcategories(preferred.id).includes(activeSettingsSubcategory) ? activeSettingsSubcategory : availableSubcategories(preferred.id)[0];
+  select(preferred.id, preferredSubcategory);
+}
 
 const AUDIO_PREVIEW_SOUNDS = {
   master: 'ui', music: 'ui', ambient: 'step_stone', interface: 'ui', playerAttack: 'swing', playerSpell: 'fire', playerMovement: 'step_stone', playerDamage: 'hurt', playerBuff: 'buff',
@@ -625,15 +985,16 @@ export function settingsDialog() {
   const st = G.settings;
   const sanctumRecovery = sanctumRecoveryReview(G.char);
   const rangerRecovery = rangerAct2RepairReview(G.char);
-  const html = `<div class="settings-tabs">
-    <button type="button" class="settings-tab-btn" data-tab="general">General</button>
-    <button type="button" class="settings-tab-btn" data-tab="audio">Audio</button>
-    <button type="button" class="settings-tab-btn" data-tab="graphics">Graphics</button>
-    <button type="button" class="settings-tab-btn" data-tab="hud">HUD &amp; UI</button>
-    <button type="button" class="settings-tab-btn" data-tab="mouseCursor">Mouse Cursor</button>
-    <button type="button" class="settings-tab-btn" data-tab="controls">Controls</button>
-    <button type="button" class="settings-tab-btn" data-tab="developer">⚒ Developer</button>
+  const html = `<div class="settings-toolbar">
+    <label class="settings-search-box"><span class="sr-only">Search settings</span><span aria-hidden="true">⌕</span><input type="search" data-settings-search placeholder="Search settings, e.g. FPS, text size, or loot filters" autocomplete="off"><button type="button" class="settings-search-clear" data-settings-search-clear aria-label="Clear settings search" title="Clear search">×</button></label>
+    <button type="button" class="btn small settings-reset-all" data-settings-reset-all>Reset All Settings</button>
   </div>
+  <div class="settings-workspace">
+    <nav class="settings-sidebar" data-settings-navigation aria-label="Settings categories"><div data-settings-category-list></div><div class="settings-sidebar-sections" data-settings-subnavigation aria-label="Settings sections"></div></nav>
+    <main class="settings-main">
+      <header class="settings-main-heading"><div><h3 data-settings-heading>Gameplay</h3><p data-settings-category-description>Configure how Velscour plays and responds.</p></div><button type="button" class="btn small" data-settings-reset-category>Reset section</button></header>
+      <div class="settings-search-results" data-settings-results hidden role="region" aria-label="Settings search results"></div>
+      <div class="settings-content" data-settings-content>
   <div class="settings-tab-pane" data-pane="general">
     <section class="update-build-info" aria-label="Build and update status">
       <h3>Build Information</h3>
@@ -771,6 +1132,9 @@ export function settingsDialog() {
       <label title="Off: the best drops are named first and lesser ones only close by, so a big fight's loot doesn't bury the screen; hover any item for its name">Show every item name</label><input type="checkbox" data-k="allItemNames" ${st.allItemNames ? 'checked' : ''}>
     </div>
   </div>
+      </div>
+    </main>
+  </div>
 `;
   let stopKeyCaptureListener = () => {};
   const d = UI.dialog({ title: 'Configuration', html, cls: 'settings-dialog', buttons: [{ label: 'Done', fn: () => { stopKeyCaptureListener(); camera.computeZoom(); if (UI.hud && UI.hud.applyVisibilitySettings) UI.hud.applyVisibilitySettings(); saveSettings(); } }] });
@@ -863,21 +1227,7 @@ export function settingsDialog() {
         : result.status === 'ahead' ? 'This build is newer than the current GitHub Pages deployment.' : 'Unable to check for updates.';
     if (result.status === 'available') showUpdateDialog(getCachedRecentChanges());
   };
-  const tabBtns = d.box.querySelectorAll('.settings-tab-btn');
   const tabPanes = d.box.querySelectorAll('.settings-tab-pane');
-  const setTab = (name) => {
-    activeSettingsTab = name;
-    tabBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === name));
-    tabPanes.forEach((pane) => pane.classList.toggle('active', pane.dataset.pane === name));
-  };
-  tabBtns.forEach((btn) => {
-    btn.onclick = () => {
-      sfx('ui');
-      setTab(btn.dataset.tab);
-    };
-  });
-  if (!['general', 'audio', 'graphics', 'hud', 'mouseCursor', 'controls', 'developer'].includes(activeSettingsTab)) activeSettingsTab = 'general';
-  setTab(activeSettingsTab);
   const audioState = () => (st.audio = normalizeAudioSettings(st.audio));
   const saveAudio = () => { audioState(); applyVolumes(); saveSettings(); refreshAudioDiagnostics(); };
   const refreshAudioControls = () => {
@@ -1070,6 +1420,7 @@ export function settingsDialog() {
   });
   const captureKeydown = (e) => {
     if (!d.box.isConnected) { window.removeEventListener("keydown", captureKeydown, true); return; }
+    if (e.target?.closest?.('[data-settings-search]')) return;
     if (!capturingKeybind && capturingMacro === null) return;
     e.preventDefault(); e.stopPropagation();
     if (e.code === "Escape") { stopKeyCapture("Binding cancelled."); refreshKeybindButtons(); refreshMacroButtons(); return; }
@@ -1232,6 +1583,7 @@ export function settingsDialog() {
     };
   });
   d.box.querySelector('[data-portrait-reset]').onclick = () => { CharacterPortrait.resetPosition(); };
+  setupSettingsNavigation(d.box, wrapSettingsFields(d.box), tabPanes);
 }
 
 /** Shared item type and equipment-tier controls for pickup and ground-label filters. */
