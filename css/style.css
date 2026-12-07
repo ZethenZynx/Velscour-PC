@@ -2701,3 +2701,19 @@ body.portrait #panels.vendor-trio-uniform {
     font-size: 11.5px;
   }
 }
+/* Resolution-aware scaling applies to interface surfaces only; the world canvas and camera are unaffected. */
+:root { --interface-scale: 1; --interface-font-scale: 1; }
+#panels > .panel { zoom: var(--interface-scale); font-size: calc(16px * var(--interface-font-scale)); }
+.screen > .dialog-box { zoom: var(--interface-scale); font-size: calc(16px * var(--interface-font-scale)); }
+#hud-bar { zoom: var(--interface-scale); }
+#hud-top-left, #hud-top-right, #hud-btncol, #minimap-row, #gauge-box, #target-box { zoom: var(--interface-scale); }
+#tooltip, #tooltip-compare, #center-msg, #log { zoom: var(--interface-scale); font-size: calc(16px * var(--interface-font-scale)); }
+.display-scale-controls { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(180px, 1fr) minmax(160px, 1.5fr); align-items: center; gap: 7px 14px; width: 100%; padding: 9px 11px; border: 1px solid rgba(141,103,48,.48); border-radius: 4px; background: rgba(0,0,0,.18); }
+.display-scale-controls[hidden] { display: none; }
+.display-scale-controls output { margin-left: 7px; color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+.display-scale-controls input[type="range"] { width: 100%; min-width: 100px; accent-color: #d5a74f; }
+.display-scale-controls button { grid-column: 1 / -1; justify-self: start; }
+.display-scale-status { grid-column: 1 / -1; color: var(--text-dim); font-size: 11px; }
+:root[data-display-layout="compact"] #panels > .panel .panel-head { padding: 6px 9px; }
+:root[data-display-layout="compact"] #panels > .panel .panel-body { padding: 7px; }
+:root[data-display-layout="ultrawide"] .screen { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }

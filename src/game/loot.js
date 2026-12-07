@@ -1073,8 +1073,9 @@ function drawLabel(ctx, spr, sx, sy, w, h, hover) {
 export function drawLootLabels(ctx, world, mouse) {
   const boxes = [], silent = [], cand = [], labelGrid = new Map();
   const p = world.player, S = G.settings, all = S.allItemNames && !S.hideItemNames;
-  const font = `${Math.round(12 * G.dpr)}px "Alegreya Sans", sans-serif`;
-  const h = 16;
+  const labelScale = Math.max(0.8, Math.min(1.35, (Number(S.interfaceFontScale) || 100) / 100));
+  const font = `${Math.round(12 * labelScale * G.dpr)}px "Alegreya Sans", sans-serif`;
+  const h = 16 * labelScale;
   const candidates = p && world.queryLootRect
     ? world.queryLootRect(p.x - 14, p.y - 14, p.x + 14, p.y + 14, world._labelLootBuffer || (world._labelLootBuffer = []))
     : world.loot;

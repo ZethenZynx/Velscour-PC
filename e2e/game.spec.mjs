@@ -1257,6 +1257,48 @@ test('inventory recommendation controls stay on one row in vendor panels and acr
   await openVendorAndCheck('weapons');
 });
 
+test('display presets and custom UI scaling adapt, persist, and leave world rendering unchanged @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWDS${Date.now().toString().slice(-6)}`);
+  const before = await page.evaluate(() => ({ resolution: window.VELSCOUR.G.resScale, cameraZoomPreference: window.VELSCOUR.G.settings.zoom }));
+  await page.locator('#hud-buttons [data-act="configuration"]').click({ force: true });
+  const settings = page.locator('.settings-dialog');
+  await expect(settings).toBeVisible();
+  await settings.locator('[data-tab="graphics"]').click({ force: true });
+  const preset = settings.locator('[data-display-preset]');
+  await expect(preset.locator('option')).toHaveCount(10);
+  for (const [size, height] of [[1280,720],[1920,1080],[2560,1440],[3440,1440]]) {
+    await page.setViewportSize({ width: size, height });
+    await preset.selectOption('automatic');
+    const view = await page.waitForFunction(() => {
+      const root = document.documentElement;
+      const scale = Number(getComputedStyle(root).getPropertyValue('--interface-scale'));
+      return root.dataset.displayLayout && Number.isFinite(scale) ? { layout: root.dataset.displayLayout, scale } : false;
+    });
+    const values = await view.jsonValue();
+    expect(values.scale).toBeGreaterThanOrEqual(0.78);
+    expect(values.scale).toBeLessThanOrEqual(1.16);
+    expect(values.layout).toBe(size / height >= 2.15 ? 'ultrawide' : height < 760 ? 'compact' : 'standard');
+  }
+  await preset.selectOption('4k');
+  expect(Number(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--interface-scale')))).toBe(1.16);
+  await preset.selectOption('custom');
+  const scale = settings.locator('[data-interface-scale]');
+  const font = settings.locator('[data-interface-font-scale]');
+  await expect(scale).toHaveValue('116');
+  await scale.fill('108');
+  await font.fill('122');
+  await expect.poll(() => page.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue('--interface-scale'), getComputedStyle(document.documentElement).getPropertyValue('--interface-font-scale')])).toEqual(['1.08','1.22']);
+  const after = await page.evaluate(() => ({ resolution: window.VELSCOUR.G.resScale, cameraZoomPreference: window.VELSCOUR.G.settings.zoom }));
+  expect(after).toEqual(before);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  const restored = await page.evaluate(() => ({ preset: document.documentElement.dataset.displayPreset, scale: getComputedStyle(document.documentElement).getPropertyValue('--interface-scale'), font: getComputedStyle(document.documentElement).getPropertyValue('--interface-font-scale') }));
+  expect(restored).toEqual({ preset: 'custom', scale: '1.08', font: '1.22' });
+});
+
 test('Inventory Sort applies the class-aware hierarchy, protects locks, and persists sorted stacks @inventory @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);

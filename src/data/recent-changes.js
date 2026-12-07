@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-06",
+    "title": "Add resolution-aware interface presets",
+    "summary": "Add Automatic, standard-resolution, ultrawide and Custom display presets. UI panels, dialogs, HUD surfaces, floating damage numbers and loot labels adapt to viewport layout; custom interface and font scales save immediately and leave camera and world rendering unchanged."
+  },
+  {
+    "date": "2026-12-06",
     "title": "Make elevated Forbidden Sanctum portals accessible",
     "summary": "Sanctum spawn points in the nine Castle Velscour Spires variants now require player-sized collision clearance and a walkable route. Elevated portal artwork remains selectable through the shared pointer hit testing."
   },

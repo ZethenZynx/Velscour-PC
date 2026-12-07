@@ -1342,7 +1342,7 @@ export function drawTexts(ctx) {
   ctx.textAlign = 'center';
   const dpr = G.dpr, mob = G.touch ? 0.8 : 1;
   const uiText = G.settings.uiFloatingText;
-  const uiScale = uiText ? clamp((Number(uiText.scale) || 100) / 100, 0.5, 2) : 1;
+  const uiScale = (uiText ? clamp((Number(uiText.scale) || 100) / 100, 0.5, 2) : 1) * clamp((Number(G.settings.interfaceFontScale) || 100) / 100, 0.8, 1.35);
   const uiOpacity = uiText ? clamp((Number(uiText.opacity) || 100) / 100, 0.1, 1) : 1;
   if (uiText?.visible === false) { ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true; return; }
   ctx.imageSmoothingEnabled = false;

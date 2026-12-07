@@ -26,6 +26,7 @@ import { MOUSE_CURSOR_DEFAULTS, refreshMouseCursor } from './mousecursor.js';
 import { CharacterPortrait } from './characterportrait.js';
 import { openHealthBarSettings } from './healthbar-settings.mjs';
 import { openCustomizeUI } from './layoutcustomizer.js';
+import { DISPLAY_PRESETS, normalizeDisplayScaling, resolveDisplayScaling, applyDisplayScaling } from './display-scaling.mjs';
 import { GORE_PERFORMANCE_WARNING_LIMIT, GORE_PRESET_VERSION, GORE_PRESETS, MAX_CUSTOM_GORE_LIMIT, normalizeGorePreset, goreLimit } from '../gfx/goresettings.mjs';
 import { applyGoreSettings } from '../gfx/vfx.js';
 import { setSkipSeizureWarning } from './seizurewarning.mjs';
@@ -660,6 +661,13 @@ export function settingsDialog() {
   </div>
   <div class="settings-tab-pane" data-pane="graphics">
     <div class="settings-grid">
+      <label title="Choose an interface layout reference. This does not change your display or game rendering resolution.">Display scaling</label><select data-display-preset>${DISPLAY_PRESETS.map(([id, name]) => `<option value="${id}"${(st.displayPreset || 'automatic') === id ? ' selected' : ''}>${name}</option>`).join('')}</select>
+      <div class="display-scale-controls" data-display-scale-controls${(st.displayPreset || 'automatic') === 'custom' ? '' : ' hidden'}>
+        <label>Overall interface scale <output data-interface-scale-output>${Math.round(Number(st.interfaceScale) || 100)}%</output></label><input type="range" min="75" max="135" step="1" value="${Math.max(75, Math.min(135, Number(st.interfaceScale) || 100))}" data-interface-scale>
+        <label>Font size <output data-interface-font-output>${Math.round(Number(st.interfaceFontScale) || 100)}%</output></label><input type="range" min="80" max="135" step="1" value="${Math.max(80, Math.min(135, Number(st.interfaceFontScale) || 100))}" data-interface-font-scale>
+        <button type="button" class="btn small" data-reset-display-scaling>Restore selected preset defaults</button>
+      </div>
+      <div class="display-scale-status" data-display-scale-status role="status" aria-live="polite"></div>
       <label title="Extreme Performance lowers cosmetic rendering work while keeping combat, warnings, enemy populations, and rewards unchanged">Graphics preset</label><select data-performance-preset><option value="standard">Standard</option><option value="extreme">Extreme Performance</option></select>
       <label title="Automatically sheds cosmetic particles and lighting when frame pacing stays low, then restores them gradually">Adaptive performance</label><input type="checkbox" data-adaptive-performance ${st.adaptivePerformance ? 'checked' : ''}>
       <div class="developer-settings-note">Extreme Performance uses a strict 700-particle desktop budget, removes decorative smoke/glow particles, limits low-resolution lighting, and disables the extra colored glow pass. Adaptive quality changes only after sustained slow frames. Combat logic, visible attack warnings, enemy populations, and rewards are unchanged.</div>
@@ -1177,6 +1185,43 @@ export function settingsDialog() {
       saveSettings();
     };
   });
+  const displayPreset = d.box.querySelector('[data-display-preset]');
+  const displayScaleControls = d.box.querySelector('[data-display-scale-controls]');
+  const applyDisplayPreference = () => {
+    Object.assign(st, normalizeDisplayScaling(st));
+    const result = applyDisplayScaling(st);
+    UI.layoutPanels();
+    displayScaleControls.hidden = st.displayPreset !== 'custom';
+    d.box.querySelector('[data-display-scale-status]').textContent = `${Math.round(result.scale * 100)}% interface · ${Math.round(result.fontScale * 100)}% fonts · ${result.layout} layout`;
+    d.box.querySelector('[data-interface-scale]').value = String(st.interfaceScale);
+    d.box.querySelector('[data-interface-font-scale]').value = String(st.interfaceFontScale);
+    d.box.querySelector('[data-interface-scale-output]').textContent = `${st.interfaceScale}%`;
+    d.box.querySelector('[data-interface-font-output]').textContent = `${st.interfaceFontScale}%`;
+    saveSettings();
+  };
+  displayPreset.onchange = () => {
+    const fromPreset = st.displayPreset || 'automatic';
+    st.displayPreset = displayPreset.value;
+    if (st.displayPreset === 'custom') {
+      const resolved = resolveDisplayScaling({ displayPreset: fromPreset }, { width: innerWidth, height: innerHeight, fullscreen: !!document.fullscreenElement });
+      st.interfaceScale = Math.round(resolved.scale * 100);
+      st.interfaceFontScale = 100;
+    }
+    applyDisplayPreference();
+  };
+  for (const [selector, key, output] of [
+    ['[data-interface-scale]', 'interfaceScale', '[data-interface-scale-output]'],
+    ['[data-interface-font-scale]', 'interfaceFontScale', '[data-interface-font-output]'],
+  ]) d.box.querySelector(selector).oninput = (event) => {
+    st.displayPreset = 'custom'; displayPreset.value = 'custom';
+    st[key] = Number(event.currentTarget.value);
+    d.box.querySelector(output).textContent = `${st[key]}%`;
+    applyDisplayPreference();
+  };
+  d.box.querySelector('[data-reset-display-scaling]').onclick = () => {
+    if (st.displayPreset === 'custom') { st.interfaceScale = 100; st.interfaceFontScale = 100; }
+    displayPreset.value = st.displayPreset; applyDisplayPreference();
+  };
   d.box.querySelectorAll('[data-portrait]').forEach((inp) => {
     inp.oninput = inp.onchange = () => {
       const c = (st.characterPortrait ||= { visible: true, locked: false, size: 100, position: null });

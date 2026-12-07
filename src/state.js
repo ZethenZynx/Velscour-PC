@@ -1,6 +1,7 @@
 // Global game state singleton. Modules import G and read fields at runtime.
 import { GORE_PRESET_VERSION, normalizeGorePreset } from './gfx/goresettings.mjs';
 import { DEFAULT_AUDIO_SETTINGS, normalizeAudioSettings } from './core/audio-settings.js';
+import { DISPLAY_SCALING_DEFAULTS, normalizeDisplayScaling } from './ui/display-scaling.mjs';
 
 export const G = {
   canvas: null,
@@ -34,6 +35,7 @@ export const G = {
     shake: true,
     reduceFlashing: false, // reduce full-screen flashes, flashbangs, and rapid hit strobing
     zoom: 1,
+    ...DISPLAY_SCALING_DEFAULTS,
     tabMapTransparency: 45, // percentage: map terrain opacity is the inverse; markers remain fully visible
     hideItemNames: false, // no item name labels on the ground (hover still shows one)
     allItemNames: false, // every drop nearby named, with no budget (game/loot.js drawLootLabels)
@@ -85,6 +87,7 @@ export function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
     Object.assign(G.settings, s);
+    Object.assign(G.settings, normalizeDisplayScaling(G.settings));
     const recommendationCategories = s.inventoryEquipmentRecommendationCategories && typeof s.inventoryEquipmentRecommendationCategories === 'object'
       ? s.inventoryEquipmentRecommendationCategories : G.settings.inventoryEquipmentRecommendationCategories;
     G.settings.inventoryEquipmentRecommendationCategories = Object.fromEntries(
