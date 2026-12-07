@@ -188,6 +188,21 @@ export function layoutParentScale(rect, localWidth, localHeight) {
   return { x: scale(rect?.width, localWidth), y: scale(rect?.height, localHeight) };
 }
 
+/** Resolve CSS zoom without allowing invalid computed values to poison saved HUD geometry. */
+export function layoutElementZoom(value) {
+  const zoom = Number.parseFloat(value);
+  return Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+}
+
+/** Convert a desired viewport anchor into the CSS coordinates of a scaled fixed-position context. */
+export function layoutViewportAnchorToLocal(x, y, origin = {}, scale = {}, elementZoom = 1) {
+  const factor = (axis) => Math.max(.01, Number(scale?.[axis]) || 1) * layoutElementZoom(elementZoom);
+  return {
+    x: (Number(x) - (Number(origin?.left) || 0)) / factor('x'),
+    y: (Number(y) - (Number(origin?.top) || 0)) / factor('y'),
+  };
+}
+
 /** Clamp a rendered viewport anchor without mutating the normalized coordinates saved in the profile. */
 export function clampUILayoutAnchor(x, y, width, height, scale = 1, viewport = {}) {
   const vw = Math.max(1, Number(viewport.width) || 1), vh = Math.max(1, Number(viewport.height) || 1);

@@ -73,7 +73,9 @@ assert.ok(mainSource.indexOf('loadSettings();') < mainSource.indexOf('HUD.init()
 assert.doesNotMatch(source, /\['(?:health-orb|mana-orb)'/, 'health and mana orbs are not independently registered');
 assert.doesNotMatch(source, /\['panel-[^']+'/, 'temporary interaction windows are not registered as HUD elements');
 assert.match(source, /layoutEditorRect\(node\.getBoundingClientRect\(\)\)/, 'outlines use the actual transformed viewport rectangle');
-assert.match(source, /left: `\$\{rect\.left\}px`, top: `\$\{rect\.top\}px`, width: `\$\{rect\.width\}px`, height: `\$\{rect\.height\}px`/, 'outline position and dimensions are copied exactly from the actual UI');
+assert.match(source, /layoutViewportAnchorToLocal\(rect\.left, rect\.top, geometry\.rect, geometry\.scale\)/, 'outlines convert viewport anchors into their zoomed editor coordinate system');
+assert.match(source, /width: `\$\{rect\.width \/ geometry\.scale\.x\}px`, height: `\$\{rect\.height \/ geometry\.scale\.y\}px`/, 'outline dimensions compensate for responsive editor zoom');
+assert.match(source, /this\.resizeFrame = requestAnimationFrame\(\(\) => \{[\s\S]*?this\.applyAll\(\); this\.renderAll\(\); this\.clampToolbox\(\);/, 'a final layout pass follows responsive HUD repositioning after viewport changes');
 assert.doesNotMatch(source, /innerWidth \* dx|innerHeight \* dy|present \? rect\.width : 156/, 'placeholders do not fall back to guessed coordinates or dimensions');
 assert.match(source, /this\.bind\(\); this\.applyAll\(\); this\.beginPreviews\(\); this\.applyAll\(\); this\.renderAll\(\)/, 'saved transforms and inert content previews are applied before the editor measures HUD elements');
 const uiManager = await readFile(new URL('../../src/ui/ui.js', import.meta.url), 'utf8');

@@ -4,7 +4,7 @@ import { UI } from './ui.js';
 import { setEnvironmentAffixAlignment } from './environment-affix-alignment.mjs';
 import {
   activeLayoutMap, characterLayoutId, clampUILayoutAnchor, cloneLayoutValue, createDefaultLayoutState, effectiveLayoutEntry, snapUILayoutPosition,
-  exportLayoutProfile, importLayoutProfile, layoutEditorRect, layoutParentScale, migrateEnvironmentInfoLayout, migrateGroupedHudLayout, migrateMinimapSquareBounds, migrateLegacyNotificationPosition, migrateHudSizePresets, HUD_SIZE_PRESETS, normalizeLayoutEntry, normalizeLayoutState,
+  exportLayoutProfile, importLayoutProfile, layoutEditorRect, layoutElementZoom, layoutParentScale, layoutViewportAnchorToLocal, migrateEnvironmentInfoLayout, migrateGroupedHudLayout, migrateMinimapSquareBounds, migrateLegacyNotificationPosition, migrateHudSizePresets, HUD_SIZE_PRESETS, normalizeLayoutEntry, normalizeLayoutState,
   writableLayoutEntry,
 } from './ui-layout.mjs';
 
@@ -134,8 +134,8 @@ export const UILayoutCustomizer = {
     const rect = node.getBoundingClientRect(); if (!rect || !rect.width || !rect.height) return;
     const entry = this.entry(id); entry.x = clamp(rect.left / innerWidth, 0, 1); entry.y = clamp(rect.top / innerHeight, 0, 1);
     if (includeSize) {
-      const scale = entry.scale / 100, parentScale = this.parentScale(node);
-      entry.width = rect.width / scale / parentScale.x; entry.height = rect.height / scale / parentScale.y;
+      const scale = entry.scale / 100, parentScale = this.parentScale(node), elementZoom = this.elementZoom(node);
+      entry.width = rect.width / scale / parentScale.x / elementZoom; entry.height = rect.height / scale / parentScale.y / elementZoom;
     }
     saveSettings(); this.applyElement(id, node);
   },
@@ -163,6 +163,20 @@ export const UILayoutCustomizer = {
     if (!parent) return { x: 1, y: 1 };
     return layoutParentScale(parent.getBoundingClientRect(), parent.offsetWidth, parent.offsetHeight);
   },
+  elementZoom(node) { return layoutElementZoom(node ? getComputedStyle(node).zoom : 1); },
+  fixedPositionContext(node) {
+    for (let parent = node?.parentElement; parent; parent = parent.parentElement) {
+      const style = getComputedStyle(parent);
+      const contain = style.contain.split(/\s+/);
+      const willChange = style.willChange.split(',').map((value) => value.trim());
+      const establishesContext = style.transform !== 'none' || style.translate !== 'none' || style.rotate !== 'none' || style.scale !== 'none'
+        || style.perspective !== 'none' || style.filter !== 'none' || style.backdropFilter !== 'none'
+        || contain.some((value) => ['layout', 'paint', 'strict', 'content'].includes(value))
+        || willChange.some((value) => ['transform', 'translate', 'rotate', 'scale', 'perspective', 'filter'].includes(value));
+      if (establishesContext) return parent.getBoundingClientRect();
+    }
+    return { left: 0, top: 0 };
+  },
   editorRect(node) {
     if (!node) return null;
     let rect = layoutEditorRect(node.getBoundingClientRect());
@@ -183,6 +197,11 @@ export const UILayoutCustomizer = {
     if (display.value) node.style.setProperty('display', display.value, display.priority); else node.style.removeProperty('display');
     if (visibility.value) node.style.setProperty('visibility', visibility.value, visibility.priority); else node.style.removeProperty('visibility');
     return rect;
+  },
+  stageGeometry() {
+    if (!this.stage) return null;
+    const rect = this.stage.getBoundingClientRect();
+    return { rect, scale: layoutParentScale(rect, this.stage.offsetWidth, this.stage.offsetHeight) };
   },
   applyElement(id, node = this.node(id)) {
     const state = this.state, def = DEFAULTS.get(id), entry = this.effective(id, state), configured = !!effectiveLayoutEntry(state, id, characterLayoutId(G.char));
@@ -207,16 +226,23 @@ export const UILayoutCustomizer = {
     }
     const rect = this.baseRect(node);
     if (!rect || !rect.width || !rect.height) { appliedStyleText.set(node, layoutStyleSnapshot(node)); return; }
-    const k = entry.scale / 100, parentScale = this.parentScale(node);
-    let w = Math.min(entry.width || rect.width / parentScale.x, innerWidth / (k * parentScale.x));
-    let h = Math.min(entry.height || rect.height / parentScale.y, innerHeight / (k * parentScale.y));
+    const requestedScale = entry.scale / 100, parentScale = this.parentScale(node), elementZoom = this.elementZoom(node);
+    const geometryScale = { x: parentScale.x * elementZoom, y: parentScale.y * elementZoom };
+    let w = entry.width || rect.width / geometryScale.x;
+    let h = entry.height || rect.height / geometryScale.y;
     if (id === 'main-action-bar') {
-      const ratio = (rect.width / parentScale.x) / (rect.height / parentScale.y);
+      const ratio = (rect.width / geometryScale.x) / (rect.height / geometryScale.y);
       if (entry.width && !entry.height) h = w / ratio;
       else if (entry.height && !entry.width) w = h * ratio;
       else if (entry.width && entry.height) h = w / ratio;
     }
     if (id === 'minimap') w = h = Math.max(w, h);
+    // Keep the saved preference while shrinking an oversized element proportionally
+    // for this viewport, so its complete visible area and interaction target stay reachable.
+    const fit = Math.min(1, innerWidth / Math.max(1, w * geometryScale.x * requestedScale), innerHeight / Math.max(1, h * geometryScale.y * requestedScale));
+    const k = requestedScale * fit;
+    w = Math.min(w, innerWidth / Math.max(.01, k * geometryScale.x));
+    h = Math.min(h, innerHeight / Math.max(.01, k * geometryScale.y));
     let positioned = entry.x != null || entry.y != null;
     let anchorX = entry.x == null ? rect.left : entry.x * innerWidth;
     let anchorY = entry.y == null ? rect.top : entry.y * innerHeight;
@@ -227,13 +253,14 @@ export const UILayoutCustomizer = {
       if (stats?.width && stats?.height) { positioned = true; anchorX = stats.left; anchorY = stats.bottom + 6; }
     }
     const anchor = clampUILayoutAnchor(anchorX, anchorY,
-      w * parentScale.x, h * parentScale.y, k, { width: innerWidth, height: innerHeight });
+      w * geometryScale.x, h * geometryScale.y, k, { width: innerWidth, height: innerHeight });
     const targetX = anchor.x, targetY = anchor.y;
     // A saved position is a viewport anchor. Detach it from the element's former grid/flex slot and CSS centering
     // transform so changing content, classes, sibling heights, or parent layout cannot shift that anchor.
     setManagedStyle(node, 'position', 'fixed', positioned);
-    setManagedStyle(node, 'left', positioned ? `${targetX}px` : '', positioned);
-    setManagedStyle(node, 'top', positioned ? `${targetY}px` : '', positioned);
+    const localAnchor = layoutViewportAnchorToLocal(targetX, targetY, this.fixedPositionContext(node), parentScale, elementZoom);
+    setManagedStyle(node, 'left', positioned ? `${localAnchor.x}px` : '', positioned);
+    setManagedStyle(node, 'top', positioned ? `${localAnchor.y}px` : '', positioned);
     setManagedStyle(node, 'right', 'auto', positioned);
     setManagedStyle(node, 'bottom', 'auto', positioned);
     setManagedStyle(node, 'translate', 'none', positioned);
@@ -241,7 +268,7 @@ export const UILayoutCustomizer = {
     setManagedStyle(node, 'transform-origin', positioned ? 'top left' : 'center center', positioned || entry.scale !== 100);
     setManagedStyle(node, 'margin', '0', positioned);
     setManagedStyle(node, 'box-sizing', 'border-box', positioned && !!(entry.width || entry.height));
-    setManagedStyle(node, 'scale', String(k), entry.scale !== 100);
+    setManagedStyle(node, 'scale', String(k), k !== 1);
     const preview = this.previewing && PREVIEW_ELEMENTS.has(id);
     setManagedStyle(node, 'opacity', String(entry.opacity / 100), entry.opacity !== 100 || preview);
     const sized = id === 'main-action-bar' ? !!(entry.width || entry.height) : id === 'minimap';
@@ -371,7 +398,15 @@ export const UILayoutCustomizer = {
     this.bind(); this.applyAll(); this.beginPreviews(); this.applyAll(); this.renderAll(); this.renderSelection(); this.restoreToolboxPosition();
     const escape = (e) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopImmediatePropagation(); this.cancel(); };
     d.wrap.addEventListener('keydown', escape, true); d.box.tabIndex = -1; d.box.focus(); this.escapeHandler = escape;
-    this.resizeHandler = () => { this.applyAll(); this.renderAll(); this.clampToolbox(); };
+    this.resizeHandler = () => {
+      this.applyAll(); this.renderAll(); this.clampToolbox();
+      if (this.resizeFrame != null) cancelAnimationFrame(this.resizeFrame);
+      this.resizeFrame = requestAnimationFrame(() => {
+        this.resizeFrame = null;
+        if (!this.dialog) return;
+        this.applyAll(); this.renderAll(); this.clampToolbox();
+      });
+    };
     window.addEventListener('resize', this.resizeHandler);
     this.toolboxPointerMove = (event) => this.moveToolbox(event);
     this.toolboxPointerEnd = (event) => this.endToolboxDrag(event);
@@ -385,6 +420,8 @@ export const UILayoutCustomizer = {
   close(cleanup = true) {
     if (!this.dialog) return;
     if (cleanup) {
+      if (this.resizeFrame != null) cancelAnimationFrame(this.resizeFrame);
+      this.resizeFrame = null;
       window.removeEventListener('resize', this.resizeHandler);
       this.dialog.wrap.removeEventListener('keydown', this.escapeHandler, true);
       this.stage?.removeEventListener('pointerdown', this.stageDown);
@@ -417,8 +454,8 @@ export const UILayoutCustomizer = {
       if (DEFAULTS.get(id)?.mode === 'canvas') return;
       if (this.effective(id).locked) { this.renderAll(); this.renderSelection(); return; }
       if (DEFAULTS.get(id)?.resizable !== false && event.target.closest('.ui-layout-resize')) {
-        const r = item.getBoundingClientRect(), entry = this.entry(id), scale = entry.scale / 100, parentScale = this.parentScale(this.node(id));
-        this.pointer = { id, mode: 'resize', pointerId: event.pointerId, x: event.clientX, y: event.clientY, width: r.width / scale / parentScale.x, height: r.height / scale / parentScale.y, parentScale, before: clone(this.state), changed: false };
+        const r = item.getBoundingClientRect(), entry = this.entry(id), scale = entry.scale / 100, parentScale = this.parentScale(this.node(id)), elementZoom = this.elementZoom(this.node(id));
+        this.pointer = { id, mode: 'resize', pointerId: event.pointerId, x: event.clientX, y: event.clientY, width: r.width / scale / parentScale.x / elementZoom, height: r.height / scale / parentScale.y / elementZoom, parentScale, elementZoom, before: clone(this.state), changed: false };
       } else {
         const r = item.getBoundingClientRect();
         this.pointer = { id, mode: 'move', pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: r.left, top: r.top, before: clone(this.state), changed: false };
@@ -438,8 +475,8 @@ export const UILayoutCustomizer = {
         entry.x = clamp(x / innerWidth, 0, Math.max(0, innerWidth - Math.min(width, innerWidth)) / innerWidth);
         entry.y = clamp(y / innerHeight, 0, Math.max(0, innerHeight - Math.min(height, innerHeight)) / innerHeight);
       } else {
-        let width = clamp(p.width + (event.clientX - p.x) / p.parentScale.x, 80, innerWidth / (entry.scale / 100) / p.parentScale.x);
-        let height = clamp(p.height + (event.clientY - p.y) / p.parentScale.y, 28, innerHeight / (entry.scale / 100) / p.parentScale.y);
+        let width = clamp(p.width + (event.clientX - p.x) / (p.parentScale.x * p.elementZoom), 80, innerWidth / (entry.scale / 100) / (p.parentScale.x * p.elementZoom));
+        let height = clamp(p.height + (event.clientY - p.y) / (p.parentScale.y * p.elementZoom), 28, innerHeight / (entry.scale / 100) / (p.parentScale.y * p.elementZoom));
         if (p.id === 'main-action-bar') {
           const ratio = p.width / p.height;
           if (Math.abs(event.clientX - p.x) >= Math.abs(event.clientY - p.y)) height = width / ratio;
@@ -533,7 +570,11 @@ export const UILayoutCustomizer = {
       box.innerHTML = `<span>${escapeHtml(label)}${mode === 'canvas' ? ' (world-positioned)' : present ? '' : ' (placeholder)'}</span>${entry.locked ? '<b class="ui-layout-lock-mark">LOCK</b>' : ''}${mode === 'canvas' || resizable === false ? '' : '<i class="ui-layout-resize" aria-label="Resize"></i>'}`;
       box.dataset.contentKey = contentKey;
     }
-    Object.assign(box.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, opacity: String(entry.opacity / 100) });
+    const geometry = this.stageGeometry(); if (!geometry) return box;
+    const local = layoutViewportAnchorToLocal(rect.left, rect.top, geometry.rect, geometry.scale);
+    Object.assign(box.style, {
+      left: `${local.x}px`, top: `${local.y}px`, width: `${rect.width / geometry.scale.x}px`, height: `${rect.height / geometry.scale.y}px`, opacity: String(entry.opacity / 100),
+    });
     return box;
   },
 
@@ -548,7 +589,9 @@ export const UILayoutCustomizer = {
   renderGuides() {
     if (!this.guides) return;
     const selected = this.overlayNodes.get(this.selected); if (!selected) return;
-    const r = selected.getBoundingClientRect(), xs = [r.left, r.right, r.left + r.width / 2], ys = [r.top, r.bottom, r.top + r.height / 2];
+    const r = selected.getBoundingClientRect(), geometry = this.stageGeometry(); if (!geometry) return;
+    const toX = (x) => (x - geometry.rect.left) / geometry.scale.x, toY = (y) => (y - geometry.rect.top) / geometry.scale.y;
+    const xs = [toX(r.left), toX(r.right), toX(r.left + r.width / 2)], ys = [toY(r.top), toY(r.bottom), toY(r.top + r.height / 2)];
     this.guides.innerHTML = `<i class="x" style="top:${ys[2]}px"></i><i class="y" style="left:${xs[2]}px"></i>`;
   },
 

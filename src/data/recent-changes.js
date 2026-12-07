@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-07",
+    "title": "Keep customized HUD elements on-screen",
+    "summary": "Customize UI now converts saved screen positions through transformed and zoomed HUD containers, keeps oversized elements proportionally within the visible area, and aligns editor outlines with the rendered controls as screen dimensions change. Existing layout profiles and preferences are preserved."
+  },
+  {
+    "date": "2026-12-07",
     "title": "Refine Configuration controls and audio levels",
     "summary": "Keyboard bindings are grouped by purpose with compact key buttons and ordered skill slots. Audio now puts Master Volume first, separates Music and Ambience levels, and adapts its complete controls to narrow layouts; existing audio preferences and presets are retained."
   },

@@ -1299,6 +1299,78 @@ test('display presets and custom UI scaling adapt, persist, and leave world rend
   expect(restored).toEqual({ preset: 'custom', scale: '1.08', font: '1.22' });
 });
 
+test('Customize UI keeps the Barbarian resource visible through zoom, transforms, resizing, and recovery @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWLAYOUT${Date.now().toString().slice(-6)}`, 'barbarian');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--interface-scale', '1.25');
+    window.dispatchEvent(new Event('resize'));
+  });
+  await page.evaluate(async () => {
+    const { UILayoutCustomizer } = await import('./src/ui/layoutcustomizer.js');
+    UILayoutCustomizer.open();
+    Object.assign(UILayoutCustomizer.toolbox.style, { left: '12px', top: '12px', right: 'auto', transform: 'none' });
+  });
+  const resource = page.locator('#gauge-box');
+  const outline = page.locator('[data-layout-id="class-resource"]');
+  await expect(outline).toBeVisible();
+  await page.locator('.ui-layout-toolbox [data-element]').selectOption('class-resource');
+  const original = await resource.boundingBox();
+  const start = await outline.boundingBox();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(940, 110, { steps: 5 });
+  await page.mouse.up();
+  const dragged = await resource.boundingBox();
+  expect(dragged.x).toBeGreaterThan(original.x + 100);
+  expect(dragged.x + dragged.width).toBeLessThanOrEqual(1280);
+  expect(dragged.y + dragged.height).toBeLessThanOrEqual(720);
+  const matched = await page.evaluate(() => {
+    const actual = document.querySelector('#gauge-box').getBoundingClientRect();
+    const box = document.querySelector('[data-layout-id="class-resource"]').getBoundingClientRect();
+    return Math.max(Math.abs(actual.left-box.left), Math.abs(actual.top-box.top), Math.abs(actual.width-box.width), Math.abs(actual.height-box.height));
+  });
+  expect(matched).toBeLessThan(1);
+  await page.locator('.ui-layout-toolbox [data-editor-action="undo"]').click();
+  await expect.poll(() => resource.boundingBox()).toMatchObject({ x: original.x, y: original.y });
+  await page.locator('.ui-layout-toolbox [data-editor-action="redo"]').click();
+  await expect.poll(() => resource.boundingBox()).toMatchObject({ x: dragged.x, y: dragged.y });
+
+  const recovery = await page.evaluate(() => {
+    const manager = window.VELSCOUR.G.uiLayoutCustomizer;
+    const entry = manager.entry('class-resource');
+    entry.x = .99; entry.y = .99; entry.scale = 200;
+    manager.applyElement('class-resource'); manager.renderAll();
+    return entry.scale;
+  });
+  expect(recovery).toBe(200);
+  for (const [width, height] of [[1024,600],[1920,1080],[3440,1440],[5120,2880],[1280,720]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const box = await resource.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(-1);
+    expect(box.y).toBeGreaterThanOrEqual(-1);
+    expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(height + 1);
+    const alignmentError = await page.evaluate(() => {
+      const actual = document.querySelector('#gauge-box').getBoundingClientRect();
+      const editor = document.querySelector('[data-layout-id="class-resource"]').getBoundingClientRect();
+      return Math.max(Math.abs(actual.left-editor.left), Math.abs(actual.top-editor.top), Math.abs(actual.width-editor.width), Math.abs(actual.height-editor.height));
+    });
+    expect(alignmentError).toBeLessThan(1);
+  }
+  await page.locator('.ui-layout-toolbox [data-editor-action="save"]').click();
+  await expect(page.getByRole('heading', { name: 'Layout Saved' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('velscour_settings_v1') || '{}').uiLayouts?.profiles?.default?.layouts?.['class-resource']);
+  expect(persisted).toMatchObject({ x: .99, y: .99, scale: 200 });
+});
+
 test('settings categories, search, scoped reset, and saved preferences work @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);

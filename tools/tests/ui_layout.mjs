@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  activeLayoutMap, characterLayoutId, clampUILayoutAnchor, cloneLayoutValue, createDefaultLayoutState, effectiveLayoutEntry, layoutEditorRect, layoutParentScale,
+  activeLayoutMap, characterLayoutId, clampUILayoutAnchor, cloneLayoutValue, createDefaultLayoutState, effectiveLayoutEntry, layoutEditorRect, layoutElementZoom, layoutParentScale, layoutViewportAnchorToLocal,
   exportLayoutProfile, importLayoutProfile, migrateEnvironmentInfoLayout, migrateGroupedHudLayout, migrateHudSizePresets, HUD_SIZE_PRESETS, normalizeLayoutEntry, normalizeLayoutState,
   snapUILayoutPosition, writableLayoutEntry,
 } from '../../src/ui/ui-layout.mjs';
@@ -137,6 +137,11 @@ assert.deepEqual(layoutEditorRect(actualBox), actualBox, 'editor outline uses th
 assert.equal(layoutEditorRect({ left: 0, top: 0, width: 0, height: 20 }), null, 'unmeasurable elements do not receive guessed placeholder dimensions');
 assert.deepEqual(layoutParentScale({ width: 300, height: 75 }, 200, 50), { x: 1.5, y: 1.5 }, 'nested editing converts between CSS and viewport dimensions through parent scaling');
 assert.deepEqual(layoutParentScale({ width: 300, height: 50 }, 200, 50), { x: 1.5, y: 1 }, 'nonuniform parent scaling is preserved per axis');
+assert.equal(layoutElementZoom('1.25'), 1.25, 'element CSS zoom is included independently from ancestor scaling');
+assert.equal(layoutElementZoom('auto'), 1, 'invalid CSS zoom values safely use the unscaled coordinate system');
+const localAnchor = layoutViewportAnchorToLocal(900, 700, { left: 600, top: 100 }, { x: 1.5, y: 1.25 }, 1.2);
+assert.ok(Math.abs(localAnchor.x - (300 / 1.8)) < 1e-10 && Math.abs(localAnchor.y - 400) < 1e-10, 'viewport anchors translate into a transformed containing block plus the element zoom');
+assert.ok(Math.abs((600 + localAnchor.x * 1.5 * 1.2) - 900) < 1e-8 && Math.abs((100 + localAnchor.y * 1.25 * 1.2) - 700) < 1e-8, 'screen anchors round-trip without drift across parent and element zoom');
 assert.deepEqual(clampUILayoutAnchor(950, 540, 200, 80, 1.25, { width: 1000, height: 600}), { x: 750, y: 500 }, 'rendered coordinates clamp to a resized viewport without rewriting saved coordinates');
 assert.deepEqual(clampUILayoutAnchor(240, 120, 200, 80, 1, { width: 1600, height: 900}), { x: 240, y: 120 }, 'a normalized saved position maps consistently at another screen size');
 
