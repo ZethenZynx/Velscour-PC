@@ -59,6 +59,17 @@ test('mouse release, cancellation and focus loss clear held attack input @gamepl
     const url = stamp.startsWith('pages-') ? `./src/core/input.js?v=${stamp}` : './src/core/input.js';
     const { input } = await import(url); return [input.mouse.right, input.mouse.rightPressed];
   })).toEqual([false, false]);
+
+  const quickClick = await page.evaluate(async () => {
+    const canvas = document.querySelector('#game');
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles:true, pointerType:'mouse', button:0, buttons:1, pointerId:41 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles:true, pointerType:'mouse', button:0, buttons:0, pointerId:41 }));
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const url = stamp.startsWith('pages-') ? `./src/core/input.js?v=${stamp}` : './src/core/input.js';
+    const { mouse } = (await import(url)).input;
+    return [mouse.left, mouse.leftPressed];
+  });
+  expect(quickClick).toEqual([false, true]);
 });
 
 test('Velscour hover tooltip and failed passwords use death dialogue without death effects @ui', async ({ page }) => {
@@ -669,7 +680,12 @@ test('Velscour becomes clickable and eligible for summoned creature attacks when
   await page.mouse.move(attackPoint.x, attackPoint.y);
   await page.waitForFunction(() => window.VELSCOUR.G.hover === window.VELSCOUR.G.world?.boss, null, { timeout: 3_000 });
   await page.mouse.click(attackPoint.x, attackPoint.y);
-  await page.waitForFunction(() => window.VELSCOUR.G.player.attackTarget?.target === window.VELSCOUR.G.world?.boss, null, { timeout: 5_000 });
+  // A close-range click commits the melee cast immediately; an out-of-range
+  // click commits the one-shot approach order first.
+  await page.waitForFunction(() => {
+    const { player, world } = window.VELSCOUR.G;
+    return player.attackTarget?.target === world?.boss || player.castLock > 0;
+  }, null, { timeout: 5_000 });
 
   const summonResult = await page.evaluate(async () => {
     const { G } = window.VELSCOUR, w = G.world, p = G.player, boss = w.boss, fight = w.velscour;

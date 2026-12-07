@@ -68,10 +68,9 @@ export const controls = {
   /** Tag only pending work created by this mouse action; committed casts finish normally. */
   mouseAction(button, action) {
     const p = G.player;
-    const queued = p?.queued, attackTarget = p?.attackTarget, channel = p?.channel;
+    const queued = p?.queued, channel = p?.channel;
     const result = action();
     if (p?.queued && p.queued !== queued) p.queued.inputButton = button;
-    if (p?.attackTarget && p.attackTarget !== attackTarget) p.attackTarget.inputButton = button;
     if (p?.channel && p.channel !== channel && p.channel.releaseBehavior === 'release') p.channel.inputButton = button;
     return result;
   },
@@ -80,11 +79,6 @@ export const controls = {
     const p = G.player;
     if (!p) return;
     if (p.queued?.inputButton === button) p.queued = null;
-    if (p.attackTarget?.inputButton === button) {
-      p.attackTarget = null;
-      p.moveTarget = null;
-      p.path = null;
-    }
     if (p.channel?.inputButton === button && p.channel.releaseBehavior === 'release') {
       p.channel = null;
     }

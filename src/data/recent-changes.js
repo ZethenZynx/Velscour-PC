@@ -4,7 +4,7 @@ export const RECENT_CHANGES = [
   {
     "date": "2026-12-07",
     "title": "Stop mouse attacks when their button is released",
-    "summary": "LMB and RMB releases now cancel only their own queued attacks and melee pursuits. Pointer cancellation, lost capture, UI interactions, and focus loss clear stale held-input state; already committed casts and duration-based channels finish normally."
+    "summary": "Normal LMB/RMB release preserves fast clicks while stopping held repeats and cancelling only that button’s queued casts. Pointer cancellation, lost capture, and focus loss clear stale input; committed attacks and timed channels finish normally."
   },
   {
     "date": "2026-12-07",

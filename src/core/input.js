@@ -181,8 +181,10 @@ export function initInput(canvas) {
     }
   });
   const releaseMouseButton = (button) => {
-    if (button === 0) input.mouse.left = input.mouse.leftPressed = false;
-    else if (button === 2) input.mouse.right = input.mouse.rightPressed = false;
+    // Preserve the one-frame press edge until controls.update consumes it. A
+    // fast click can complete between RAF ticks; clearing *Pressed* here drops it.
+    if (button === 0) input.mouse.left = false;
+    else if (button === 2) input.mouse.right = false;
   };
   const up = (e) => {
     if (e.pointerType && e.pointerType !== 'mouse') return;
@@ -201,8 +203,8 @@ export function initInput(canvas) {
       input.mouse.left = input.mouse.leftPressed = false;
       input.mouse.right = input.mouse.rightPressed = false;
     } else if (e.type === 'lostpointercapture' && Number.isFinite(e.buttons)) {
-      if (!(e.buttons & 1)) input.mouse.left = input.mouse.leftPressed = false;
-      if (!(e.buttons & 2)) input.mouse.right = input.mouse.rightPressed = false;
+      if (!(e.buttons & 1)) input.mouse.left = false;
+      if (!(e.buttons & 2)) input.mouse.right = false;
     } else if (e.button === 0 || e.button === 2) releaseMouseButton(e.button);
     else {
       input.mouse.left = input.mouse.leftPressed = false;

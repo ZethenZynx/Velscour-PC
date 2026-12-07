@@ -39,11 +39,12 @@ controls.lastLeftDown=true; input.mouse.left=false; input.mouse.leftPressed=fals
 controls.update(1/60);
 assert.equal(player.queued,null,'LMB release clears its pending repeated cast');
 
-// A target pursuit created by a mouse attack is cancelled; the committed cast lock remains.
-controls.mouseAction('right',()=>{ player.attackTarget={sk:{id:'melee'},target:{dead:false},inputButton:'right'}; });
+// A single click's melee approach is a committed attack order, not a repeated
+// attack queue; it continues to range while queued repeats are still cancelled.
+controls.mouseAction('right',()=>{ player.attackTarget={sk:{id:'melee'},target:{dead:false}}; });
 controls.lastRightDown=true; controls.lastLeftDown=false; input.mouse.right=false;
 player.castLock=0.37; controls.update(1/60);
-assert.equal(player.attackTarget,null,'release cancels the mouse-owned melee pursuit');
+assert.ok(player.attackTarget,'release preserves the committed one-shot melee approach');
 assert.equal(player.castLock,0.37,'release does not interrupt an already committed animation');
 
 // Opening a modal interrupts pending mouse work without clearing an unrelated button state.
