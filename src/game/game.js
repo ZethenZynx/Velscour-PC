@@ -906,36 +906,45 @@ export const game = {
     return true;
   },
 
+  finalizePhobosExpedition(run = G.char?.phobosExpedition?.active, world = G.world) {
+    const c = G.char, state = c?.phobosExpedition;
+    if (!run || !state || state.active !== run) return false;
+    const stats = run.stats || {};
+    if (run.failureReason === 'character-death' || run.status === 'failed') {
+      const receipt = state.lastRunSummary || failPhobosExpedition(run, 'character-death');
+      if (receipt) state.lastRunSummary = receipt;
+      const left = Math.max(0, Number(receipt?.remainingMs ?? run.remainingMs) || 0);
+      const clock = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+      UI.log(`<b style="color:#ff7566">Phobos Expedition Failed - Character Death.</b> Keys spent: ${receipt?.keysSpent ?? run.keyCount}; time remaining: ${clock}; rewards acquired - gold: ${fmtInt(stats.goldCollected || 0)}, experience: ${fmtInt(stats.experienceCollected || 0)}, equipment: ${stats.equipmentCollected || 0}, gems: ${stats.gemsCollected || 0}, Sigils: ${stats.sigilStonesCollected || 0}, chests opened: ${stats.treasureChestsOpened || 0}.`, '#ff9b88');
+      run.status = 'failed';
+    } else {
+      run.status = 'concluded';
+      const left = Math.max(0, Math.floor(Number(run.remainingMs) || 0));
+      state.lastRunSummary = {
+        status: run.completed ? 'complete' : 'concluded', reason: run.conclusionReason || 'concluded',
+        keysSpent: Math.max(0, Math.floor(Number(run.keyCount) || 0)), remainingMs: left,
+        stats: Object.fromEntries(Object.entries(stats).map(([key, value]) => [key, Math.max(0, Math.floor(Number(value) || 0))])),
+      };
+      if (run.completed) recordLegacyEvent('phobosExpeditionComplete', { runId: run.id, environmentId: world?.biome?.id || 'phobos_expedition', depth: run.depth });
+      UI.log(`<b style="color:#d9b7ff">Phobos Expedition ${run.conclusionReason === 'timer-expired' ? 'expired' : run.completed ? 'complete' : 'concluded'}.</b> Keys spent: ${run.keyCount}; time remaining: ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}; rewards acquired — gold: ${fmtInt(stats.goldCollected || 0)}, experience: ${fmtInt(stats.experienceCollected || 0)}, equipment: ${stats.equipmentCollected || 0}, gems: ${stats.gemsCollected || 0}, Sigils: ${stats.sigilStonesCollected || 0}; enemies defeated: ${stats.enemiesDefeated || 0}; chests opened: ${stats.treasureChestsOpened || 0}.`, '#d9b7ff');
+    }
+    state.clears += run.completed ? 1 : 0;
+    state.totalKills += stats.enemiesDefeated || 0;
+    state.totalGold += stats.goldCollected || 0;
+    state.active = null;
+    if (world?.phobosExpedition === run) world.phobosExpedition.concluding = true;
+    this.autosave();
+    return true;
+  },
+
   enterTown(login = false, { preserveHearthPortals = false, phobosConclude = false } = {}) {
-    if (G.world?.phobosExpedition && !G.world.phobosExpedition.concluding && !phobosConclude) {
+    if (G.world?.phobosExpedition && !G.world.phobosExpedition.concluding && !phobosConclude && !preserveHearthPortals) {
       UI.dialog({ title: 'Conclude Phobos Expedition?', html: '<p>Leaving now ends this expedition. Its keys are not refunded and its city cannot be entered again.</p>', buttons: [
         { label: 'Stay' }, { label: 'Conclude Expedition', cls: 'red', fn: () => this.enterTown(false, { preserveHearthPortals, phobosConclude: true }) },
       ] });
       return false;
     }
-    if (G.world?.phobosExpedition && phobosConclude) {
-      const run = G.char?.phobosExpedition?.active;
-      if (run) {
-        const stats = run.stats || {};
-        if (run.failureReason === 'character-death') {
-          const receipt = G.char.phobosExpedition.lastRunSummary || failPhobosExpedition(run, 'character-death');
-          if (receipt) G.char.phobosExpedition.lastRunSummary = receipt;
-          const left = Math.max(0, Number(receipt?.remainingMs ?? run.remainingMs) || 0);
-          const clock = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
-          UI.log(`<b style="color:#ff7566">Phobos Expedition Failed — Character Death.</b> Keys spent: ${receipt?.keysSpent ?? run.keyCount}; time remaining: ${clock}; rewards acquired — gold: ${fmtInt(stats.goldCollected || 0)}, experience: ${fmtInt(stats.experienceCollected || 0)}, equipment: ${stats.equipmentCollected || 0}, gems: ${stats.gemsCollected || 0}, Sigils: ${stats.sigilStonesCollected || 0}, chests opened: ${stats.treasureChestsOpened || 0}.`, '#ff9b88');
-          run.status = 'failed';
-        } else {
-          run.status = 'concluded';
-          if (run.completed) recordLegacyEvent('phobosExpeditionComplete', { runId: run.id, environmentId: G.world?.biome?.id, depth: run.depth });
-          UI.log(`<b style="color:#d9b7ff">Phobos Expedition ${run.completed ? 'complete' : 'concluded'}.</b> Enemies defeated: ${stats.enemiesDefeated || 0}; chests opened: ${stats.treasureChestsOpened || 0}; gold collected: ${fmtInt(stats.goldCollected || 0)}.`, '#d9b7ff');
-        }
-        G.char.phobosExpedition.clears += run.completed ? 1 : 0;
-        G.char.phobosExpedition.totalKills += stats.enemiesDefeated || 0;
-        G.char.phobosExpedition.totalGold += stats.goldCollected || 0;
-        G.char.phobosExpedition.active = null;
-      }
-      G.world.phobosExpedition.concluding = true;
-    }
+    if (phobosConclude) this.finalizePhobosExpedition(G.world?.phobosExpedition || G.char?.phobosExpedition?.active, G.world);
     this.restoreContactTravelState(G.world);
     // A temporary Heresy arena must never be interpreted as a newly cleared campaign floor.
     if (G.world?.heresyChallenge) this.restoreHeresyChallengeProgress(G.world);
@@ -4490,32 +4499,46 @@ export const game = {
       }
       if (timer.complete) this.checkEndgameCompletion(w);
     }
-    if (G.world === w && w.phobosExpedition && G.char?.phobosExpedition?.active) {
-      const run = w.phobosExpedition, now = performance.now();
+    const hearthRunWorld = G.world?.kind === 'town' ? getActiveHearth()?.dungeonWorld : null;
+    const phobosWorld = G.world === w && w.phobosExpedition ? w
+      : hearthRunWorld?.phobosExpedition && G.char?.phobosExpedition?.active === hearthRunWorld.phobosExpedition ? hearthRunWorld : null;
+    if (phobosWorld && G.char?.phobosExpedition?.active === phobosWorld.phobosExpedition) {
+      const run = phobosWorld.phobosExpedition, inTown = G.world !== phobosWorld, now = performance.now();
       const timer = tickPhobosExpedition(run, now, !!G.paused || !!G.cine);
       const root = document.getElementById('phobos-expedition-timer');
       const clock = document.getElementById('phobos-expedition-clock');
-      if (root) root.classList.toggle('hidden', !!G.paused || !!G.cine);
+      if (root) root.classList.toggle('hidden', inTown || !!G.paused || !!G.cine);
       if (clock) clock.textContent = run.status === 'grace'
         ? `RETURN IN ${Math.max(1, Math.ceil((Number(run.graceRemainingMs) || 0) / 1000))}`
         : `${Math.floor(run.remainingMs / 60000)}:${String(Math.floor(run.remainingMs / 1000) % 60).padStart(2, '0')}`;
       for (const threshold of timer.warnings) UI.log(`<b style="color:#e2c5ff">${threshold === 300000 ? 'Five minutes' : threshold === 60000 ? 'One minute' : 'Ten seconds'} remain in the Phobos Expedition.</b>`, '#d9b7ff');
       if (timer.expired) {
+        if (inTown) {
+          run.conclusionReason = 'timer-expired';
+          closeHearthPortals();
+          this.finalizePhobosExpedition(run, phobosWorld);
+          UI.centerMsg('PHOBOS EXPEDITION ENDED', 'The expedition timer expired while you were in town. Your collected rewards are preserved.', 4.5);
+        } else {
+        run.conclusionReason = 'timer-expired';
         run.graceRemainingMs = PHOBOS_EXPEDITION.completionGraceMs;
         run.expiredAt = now;
         run.gracePlayerPosition = [G.player.x, G.player.y];
-        for (const enemy of w.creatures) if (enemy.team === 'enemy' && !enemy.dead) { enemy.noLoot = true; enemy.awake = false; enemy.targetable = false; enemy.aggro = null; }
-        for (const hazard of w.hazards || []) if (hazard.team === 'enemy') hazard.dead = true;
-        for (const effect of w.effects || []) if (effect.team === 'enemy') effect.dead = true;
+        for (const enemy of phobosWorld.creatures) if (enemy.team === 'enemy' && !enemy.dead) { enemy.noLoot = true; enemy.awake = false; enemy.targetable = false; enemy.aggro = null; }
+        for (const hazard of phobosWorld.hazards || []) if (hazard.team === 'enemy') hazard.dead = true;
+        for (const effect of phobosWorld.effects || []) if (effect.team === 'enemy') effect.dead = true;
         UI.centerMsg('PHOBOS EXPEDITION ENDED', 'Returning to town in 5 seconds. Nearby eligible loot can still be recovered.', 4.9);
         UI.log('<b style="color:#ffb98f">The Phobos Expedition has ended.</b> Returning to town in 5 seconds; nearby eligible loot remains recoverable.', '#ffb98f');
+        }
       }
-      if (run.status === 'grace' && Array.isArray(run.gracePlayerPosition)) {
+      if (!inTown && run.status === 'grace' && Array.isArray(run.gracePlayerPosition)) {
         [G.player.x, G.player.y] = run.gracePlayerPosition;
         G.player.path = null; G.player.moveTarget = null; G.player.attackTarget = null;
       }
       if (now - (run.checkpointAt || 0) >= 5000) { run.checkpointAt = now; this.autosave(); }
-      if (timer.graceFinished) { run.concluding = true; w.phobosExpedition.concluding = true; this.enterTown(false, { phobosConclude: true }); }
+      if (timer.graceFinished) {
+        if (inTown) { closeHearthPortals(); this.finalizePhobosExpedition(run, phobosWorld); }
+        else { run.concluding = true; phobosWorld.phobosExpedition.concluding = true; this.enterTown(false, { phobosConclude: true }); }
+      }
     }
     if (!G.cine) camera.follow(p.x, p.y, dt);
     camera.update(dt);

@@ -142,6 +142,97 @@ test('Phobos key selector limits spending and commits keys only after entry succ
   await expect.poll(() => page.evaluate(() => window.VELSCOUR.G.char.phobosExpedition.lastRunSummary?.status)).toBe('failed');
 });
 
+test('Phobos Hearthstone town visits preserve the expedition, keep its timer running, and finalize on town expiry @gameplay', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWHSTN${Date.now().toString().slice(-6)}`);
+  await page.evaluate(async () => {
+    const { G } = window.VELSCOUR;
+    const { unlockEndgame } = await import('./src/game/endgame.js');
+    unlockEndgame();
+    G.char.depth = 229; G.char.deepest = 228; G.char.cleared[100] = true;
+    G.char.endgameHighestUnlockedDepth = 229; G.char.keys = 2; G.char.nextBiome = 'catacombs';
+    G.game.autosave();
+  });
+  await page.evaluate(() => window.VELSCOUR.game.confirmDungeon('expedition'));
+  await page.locator('.floor-pick-go').click();
+  await page.waitForFunction(() => window.VELSCOUR?.G?.world?.biome?.id === 'phobos_expedition', null, { timeout: 120_000 });
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 120_000 });
+  const start = await page.evaluate(async () => {
+    const { G } = window.VELSCOUR;
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const hearthUrl = stamp.startsWith('pages-') ? `./src/game/hearth.js?v=${stamp}` : './src/game/hearth.js';
+    const { useHearth, hearthTick } = await import(hearthUrl);
+    const run = G.world.phobosExpedition;
+    run.started = true; run.lastTickAt = performance.now(); run.defeatedIds.push('persisted-defeat');
+    run.openedChestIds.push('persisted-open'); run.stats.goldCollected += 123;
+    const departure = [G.player.x, G.player.y];
+    G.player.hearth = 1; window.__phobosHearthWorld = G.world;
+    const used = useHearth(); hearthTick(1.7);
+    return { used, keys: G.char.keys, remaining: run.remainingMs, position: departure };
+  });
+  expect(start.used).toBe(true);
+  await page.waitForFunction(() => window.VELSCOUR?.G?.world?.kind === 'town' && window.VELSCOUR?.G?.world?.portals?.some((p) => p.hearth), null, { timeout: 60_000 });
+  const townRemaining = await page.evaluate(() => window.VELSCOUR.G.char.phobosExpedition.active.remainingMs);
+  await page.waitForTimeout(1_500);
+  const ticked = await page.evaluate(() => window.VELSCOUR.G.char.phobosExpedition.active.remainingMs);
+  expect(ticked).toBeLessThan(townRemaining);
+  const returned = await page.evaluate(() => {
+    const { G } = window.VELSCOUR, portal = G.world.portals.find((entry) => entry.hearth);
+    if (!portal) return false;
+    portal.use(); return true;
+  });
+  expect(returned).toBe(true);
+  await page.waitForFunction(() => window.VELSCOUR?.G?.world?.biome?.id === 'phobos_expedition', null, { timeout: 60_000 });
+  const restored = await page.evaluate(() => ({
+    sameWorld: window.VELSCOUR.G.world === window.__phobosHearthWorld,
+    keys: window.VELSCOUR.G.char.keys,
+    position: [window.VELSCOUR.G.player.x, window.VELSCOUR.G.player.y],
+    run: window.VELSCOUR.G.world.phobosExpedition,
+  }));
+  expect(restored.sameWorld).toBe(true);
+  expect(restored.keys).toBe(start.keys);
+  expect(restored.position[0]).toBeCloseTo(start.position[0], 4);
+  expect(restored.position[1]).toBeCloseTo(start.position[1], 4);
+  expect(restored.run.defeatedIds).toContain('persisted-defeat');
+  expect(restored.run.openedChestIds).toContain('persisted-open');
+  expect(restored.run.stats.goldCollected).toBeGreaterThanOrEqual(123);
+  await page.waitForFunction(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const hearthUrl = stamp.startsWith('pages-') ? `./src/game/hearth.js?v=${stamp}` : './src/game/hearth.js';
+    const { hearthPortalActive } = await import(hearthUrl);
+    return !hearthPortalActive();
+  });
+
+  const secondTrip = await page.evaluate(async () => {
+    const { G } = window.VELSCOUR;
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const hearthUrl = stamp.startsWith('pages-') ? `./src/game/hearth.js?v=${stamp}` : './src/game/hearth.js';
+    const { useHearth, hearthTick, hearthChanneling } = await import(hearthUrl);
+    G.char.hearth = 1; G.player.hearth = 1;
+    const used = useHearth(); hearthTick(1.7);
+    return { used, channeling: hearthChanneling(), world: G.world?.kind, dead: G.player?.dead, hearth: G.char.hearth };
+  });
+  expect(secondTrip.used).toBe(true);
+  await page.waitForFunction(() => window.VELSCOUR?.G?.world?.kind === 'town' && window.VELSCOUR?.G?.world?.portals?.some((p) => p.hearth), null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    const run = window.VELSCOUR.G.char.phobosExpedition.active;
+    run.remainingMs = 1; run.lastTickAt = performance.now() - 1000;
+  });
+  await page.waitForFunction(() => window.VELSCOUR?.G?.char?.phobosExpedition?.active === null, null, { timeout: 10_000 });
+  const expired = await page.evaluate(() => ({
+    keys: window.VELSCOUR.G.char.keys,
+    portals: window.VELSCOUR.G.world.portals.filter((p) => p.hearth).length,
+    lastStatus: window.VELSCOUR.G.char.phobosExpedition.active,
+    summary: window.VELSCOUR.G.char.phobosExpedition.lastRunSummary,
+  }));
+  expect(expired.keys).toBe(start.keys);
+  expect(expired.portals).toBe(0);
+  expect(expired.lastStatus).toBeNull();
+  expect(expired.summary).toMatchObject({ status: 'concluded', reason: 'timer-expired', keysSpent: 1, remainingMs: 0 });
+});
+
 test('campaign-exclusive Spires and physical walk-only Castle Velscour crossings @gameplay', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });

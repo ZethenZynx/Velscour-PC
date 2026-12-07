@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-06",
+    "title": "Keep Phobos Hearthstone visits and depth-scaled rewards",
+    "summary": "Hearthstone now opens a temporary town visit during a Phobos Expedition, preserves the expedition world and departure point, and keeps the timer running in town; expiry closes the return portal and finalizes the run. All Phobos reward sources use the depth captured at expedition entry, including meaningful weighted current-tier equipment chances and lower eligible tiers."
+  },
+  {
+    "date": "2026-12-06",
     "title": "Retire Heirlooms and add Class Relics",
     "summary": "Heirloom equipment and its Reliquary collection have been retired with a one-time save cleanup that removes old items and discoveries without replacements. Trinkets are now universal, while all 19 classes can find named-ability Class Relics from Tier 5 onward; the Reliquary keeps its tab position as a class and ability-filterable collection. Nineteen original 3×3 sheets provide 171 tier-mapped Class Relic icons."
   },

@@ -191,7 +191,7 @@ export class World {
   addLoot(l) {
     if (this.phobosExpedition?.status === 'failed' || (this.phobosExpedition?.status === 'grace' && !l?._phobosExpeditionRestored)) return null;
     if (l?._phobosExpeditionRestored) delete l._phobosExpeditionRestored;
-    assignOrbRank(l, this.depth || 1);
+    assignOrbRank(l, this.phobosExpedition?.depth || this.depth || 1);
     // A newly generated world can receive transferred rewards before setWorld
     // attaches the hero. Use its intended entry point instead of coordinates
     // left over from the previous map.

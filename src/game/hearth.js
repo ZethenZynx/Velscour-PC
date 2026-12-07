@@ -13,6 +13,7 @@ import { keepTileSets } from '../core/assets.js';
 import { FINAL_DEPTH } from '../data/depth.js';
 import { recordDeveloperDiagnosticEvent } from '../core/developer-diagnostics.js';
 import { findReachableInteractableSpot } from '../core/interactable-hit.js';
+import { capturePhobosExpeditionWorld } from '../data/phobos-expedition.mjs';
 
 export const HEARTH_FILL = 600; // seconds in the dungeon to refill (10 minutes)
 const CHANNEL = 1.6; // seconds of swirling light before the hero is carried home
@@ -150,12 +151,6 @@ export function hearthTick(dt) {
 
 /** The button / H key: begin the trip home. */
 export function useHearth() {
-  if (G.world?.phobosExpedition) {
-    UI.dialog({ title: 'Conclude Phobos Expedition?', html: '<p>Using your Hearthstone leaves Phobos and permanently ends this expedition. Keys are not refunded.</p>', buttons: [
-      { label: 'Stay' }, { label: 'Return to Town', cls: 'red', fn: () => G.game?.enterTown?.(false, { phobosConclude: true }) },
-    ] });
-    return false;
-  }
   if (channel || finishing || !hearthReady()) {
     if (!channel && G.char && G.world?.kind === 'dungeon' && hearthOf() < 1) {
       const s = hearthSecondsLeft();
@@ -203,13 +198,18 @@ async function finish() {
   const oldTownEntry = Object.fromEntries(townEntryKeys.map((key) => [key, {
     present: Object.prototype.hasOwnProperty.call(character, key), value: character[key],
   }]));
+  if (dungeonWorld.phobosExpedition) {
+    const run = dungeonWorld.phobosExpedition;
+    capturePhobosExpeditionWorld(run, dungeonWorld, p);
+    if (character.phobosExpedition) character.phobosExpedition.active = run;
+  }
   closeHearthPortals();
   G.hearthSuspendedWorld = dungeonWorld;
   try {
     // Town transitions for Acts II–IV load asynchronously. Wait for the actual
     // town world before attaching the return portal; otherwise it is attached
     // to the departing world and a later tick has to guess which town to fix.
-    const entered = await townTransition.call(G.game, false, { preserveHearthPortals: true });
+    const entered = await townTransition.call(G.game, false, { preserveHearthPortals: true, phobosHearthstone: !!dungeonWorld.phobosExpedition });
     const townWorld = G.world;
     if (entered === false || !townWorld || townWorld.kind !== 'town' || townWorld === dungeonWorld) {
       throw new Error('The destination town did not finish loading.');

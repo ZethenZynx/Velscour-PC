@@ -35,11 +35,11 @@ export const groundDropRarityCap = groundDropEquipmentTierCap; // compatibility 
 
 /** Progression depth for a ground reward. */
 export function groundRewardDepth(world = G.world, fallbackDepth = 1) {
-  return Math.max(1, Number(world?.depth) || Number(fallbackDepth) || 1);
+  return Math.max(1, Number(world?.phobosExpedition?.depth) || Number(world?.depth) || Number(fallbackDepth) || 1);
 }
 
 export function groundRewardSigilDepth(world = G.world, fallbackDepth = world?.depth || G.char?.depth || 1) {
-  return Math.max(1, Number(fallbackDepth) || Number(world?.depth) || 1);
+  return groundRewardDepth(world, fallbackDepth);
 }
 
 /** Roll a Sigil using the owning world's effective progression depth. */
@@ -98,7 +98,7 @@ export function rollGroundItem(ilvl, opts = {}) {
   // Always use the owning world so queued rewards cannot inherit a stale depth.
   const { world = G.world, ...rollOpts } = opts;
   const level = G.char?.level;
-  const depth = world?.depth > 0 ? world.depth : G.char?.depth ?? 1;
+  const depth = groundRewardDepth(world, world?.depth > 0 ? world.depth : G.char?.depth ?? 1);
   const progressionDepth = groundRewardDepth(world, depth);
   const depthCap = groundDropEquipmentTierCap(progressionDepth);
   const requestedCap = Number.isFinite(rollOpts.maxEquipmentTier) ? rollOpts.maxEquipmentTier : Number.isFinite(rollOpts.maxRarity) ? rollOpts.maxRarity : depthCap;
@@ -106,7 +106,7 @@ export function rollGroundItem(ilvl, opts = {}) {
   const tierFloor = Math.min(tierCap, Number.isFinite(rollOpts.minEquipmentTier) ? rollOpts.minEquipmentTier : Number.isFinite(rollOpts.minRarity) ? rollOpts.minRarity : 0);
   const itemIlvl = level == null ? ilvl : Math.min(ilvl, level);
   const explicitTierRequest = Number.isFinite(rollOpts.equipmentTier) || Number.isFinite(rollOpts.rarity) || Number.isFinite(rollOpts.maxEquipmentTier) || Number.isFinite(rollOpts.minEquipmentTier) || Number.isFinite(rollOpts.maxRarity) || Number.isFinite(rollOpts.minRarity);
-  const infiniteRun = world?.kind === 'dungeon' && progressionDepth > 100 && world.endgameRun?.timed && !explicitTierRequest && !rollOpts.skipEndgameTierRebalance;
+  const infiniteRun = world?.kind === 'dungeon' && progressionDepth > 100 && (world.endgameRun?.timed || world.phobosExpedition) && !explicitTierRequest && !rollOpts.skipEndgameTierRebalance;
   let finalOpts = { ...rollOpts, maxEquipmentTier: tierCap, minEquipmentTier: tierFloor };
   if (infiniteRun) {
     // Infinite Endgame treats each of the 20 equipment tiers independently.
@@ -117,16 +117,29 @@ export function rollGroundItem(ilvl, opts = {}) {
     let eligibleCap = -1;
     for (let index = 0; index <= tierCap; index++) if (equipmentTierUnlock(index, itemIlvl) > 0) eligibleCap = index;
     if (eligibleCap >= 0) {
-      const chanceCurrent = endgameCurrentTierChance(progressionDepth, eligibleCap);
-      if (Math.random() < chanceCurrent) finalOpts = { ...finalOpts, equipmentTier:eligibleCap, maxEquipmentTier:eligibleCap };
+      if (world?.phobosExpedition) finalOpts = { ...finalOpts, ...phobosEquipmentTierRollOptions(world, eligibleCap) };
       else {
-        const proximityWeights = Array(EQUIPMENT_TIERS.length).fill(0);
-        for (let index = 0; index < eligibleCap; index++) proximityWeights[index] = Math.pow(0.62, eligibleCap - index - 1);
-        finalOpts = { ...finalOpts, maxEquipmentTier:eligibleCap - 1, minEquipmentTier:0, tierWeights:proximityWeights };
+        const chanceCurrent = endgameCurrentTierChance(progressionDepth, eligibleCap);
+        if (Math.random() < chanceCurrent) finalOpts = { ...finalOpts, equipmentTier:eligibleCap, maxEquipmentTier:eligibleCap };
+        else {
+          const proximityWeights = Array(EQUIPMENT_TIERS.length).fill(0);
+          for (let index = 0; index < eligibleCap; index++) proximityWeights[index] = Math.pow(0.62, eligibleCap - index - 1);
+          finalOpts = { ...finalOpts, maxEquipmentTier:eligibleCap - 1, minEquipmentTier:0, tierWeights:proximityWeights };
+        }
       }
     }
   }
   return rollItem(itemIlvl, finalOpts);
+}
+
+/** Phobos uses its captured character depth, with the same weighted current/lower-tier rules as Endgame. */
+export function phobosEquipmentTierRollOptions(world, currentTier, random = Math.random) {
+  if (!world?.phobosExpedition) return null;
+  const tier = Math.max(0, Math.min(EQUIPMENT_TIERS.length - 1, Math.floor(Number(currentTier) || 0)));
+  if (random() < endgameCurrentTierChance(groundRewardDepth(world), tier)) return { equipmentTier:tier, maxEquipmentTier:tier };
+  const tierWeights = Array(EQUIPMENT_TIERS.length).fill(0);
+  for (let index = 0; index < tier; index++) tierWeights[index] = endgameLowerTierWeight(tier, index);
+  return { maxEquipmentTier:tier - 1, minEquipmentTier:0, tierWeights };
 }
 
 export function endgameCurrentTierChance(depth, currentTier = equipmentTierAtDepth(depth)) {
@@ -143,7 +156,9 @@ export function endgameLowerTierWeight(currentTier, lowerTier) {
 /** Roll ground gems at a tier available to the character's current level. */
 export function rollGroundGem(ilvl, world = G.world) {
   const level = G.char?.level;
-  const progressionLevel = ilvl;
+  const progressionLevel = world?.phobosExpedition
+    ? Math.max(Number(ilvl) || 1, depthLevel(groundRewardDepth(world)))
+    : ilvl;
   return rollGem(level == null ? progressionLevel : Math.min(progressionLevel, level), G.player?.st?.markGemTier || 0);
 }
 
@@ -163,7 +178,7 @@ export function dropClutterLoot(world, x, y) {
   const p = G.player;
   if (world?.kind !== 'dungeon' || !p || typeof world.addLoot !== 'function') return [];
 
-  const level = depthLevel(world.depth || G.char?.depth || 1);
+  const level = depthLevel(groundRewardDepth(world, G.char?.depth || 1));
   const st = p.st || {};
   const dropped = [];
   const add = (kind, data = {}) => {
@@ -525,7 +540,8 @@ export function dropLoot(world, m) {
   if (!p) return;
   const st = p.st;
   const breachScale = world.breach ? 1 + (st.markBreachRewards || 0) / 100 : 1;
-  const lvl = m.level;
+  const rewardDepth = groundRewardDepth(world, world.depth || G.char?.depth || 1);
+  const lvl = world.phobosExpedition ? depthLevel(rewardDepth) : m.level;
   const rank = m.rank || 'normal';
   const R = { normal: 1, champion: 3, unique: 5, boss: 10 }[rank];
   const add = (kind, data) => {
@@ -569,11 +585,11 @@ export function dropLoot(world, m) {
     if (chance(profile.fury * probabilityScale)) add('orb_fury', {});
   }
   // potions
-  if (chance(0.035 * R)) add('potion', { item: potionItem(pick(['hp', 'hp', 'mp', 'mp', 'rejuv', 'fury']), potionRankForDrop(world.depth)) });
+  if (chance(0.035 * R)) add('potion', { item: potionItem(pick(['hp', 'hp', 'mp', 'mp', 'rejuv', 'fury']), potionRankForDrop(rewardDepth)) });
   // gear
   // Loot quantity adds extra generated rewards once; it must not also inflate the
   // underlying chance that a normal monster drops its first item.
-  const itemCount = rank === 'boss' ? randi(2, 3) + (world.depth % 10 === 0 ? 1 : 0) : rank === 'unique' ? randi(1, 2) : rank === 'champion' ? (chance(0.3) ? randi(1, 2) : 0) : (chance(0.0425 * (world.lootMul || 1)) ? 1 : 0);
+  const itemCount = rank === 'boss' ? randi(2, 3) + (rewardDepth % 10 === 0 ? 1 : 0) : rank === 'unique' ? randi(1, 2) : rank === 'champion' ? (chance(0.3) ? randi(1, 2) : 0) : (chance(0.0425 * (world.lootMul || 1)) ? 1 : 0);
   const phobosEquipmentBonus = world.phobosRewardMultipliers?.equipment || 1;
   const items = more(itemCount * (rank === 'normal' ? 1 : phobosEquipmentBonus) * breachScale);
   const bonus = rank === 'boss' ? 1.8 : rank === 'unique' ? 0.7 : rank === 'champion' ? 0.35 : 0;
@@ -586,9 +602,9 @@ export function dropLoot(world, m) {
   // Natural Sigils use the tuned 95% reduction and share a persisted one-per-generated-level
   // cap across ordinary drops, bosses, chests, and random encounters.
   const sigilBase = { normal: 0.004, champion: 0.03, unique: 0.08, boss: 0.45 }[rank];
-  if (sigilBase && world.depth && canDropNaturalSigil(world, G.char)
+  if (sigilBase && rewardDepth && canDropNaturalSigil(world, G.char)
       && chance(naturalSigilDropChance(sigilBase, world, st, { includeBreachReward: true }))) {
-    const dropped = add('item', { item: rollGroundSigil(world, world.depth, rank === 'boss' ? 1 : 0) });
+    const dropped = add('item', { item: rollGroundSigil(world, rewardDepth, rank === 'boss' ? 1 : 0) });
     if (dropped && recordNaturalSigilDrop(world, G.char)) G.game?.autosave?.();
   }
   // An Abyssal Key can drop from eligible raid bosses; only timed Infinite Endgame clears grant progression keys.
@@ -954,6 +970,7 @@ function normalizeLegacyCompletionChest(world, state) {
 }
 
 export function dropChest(world, chest, depth) {
+  depth = groundRewardDepth(world, depth);
   if(chest?.opened===true&&!chest._legacyAchievementCounted){
     chest._legacyAchievementCounted=true;
     // This per-object guard is the exact-once boundary. Coordinates and depth

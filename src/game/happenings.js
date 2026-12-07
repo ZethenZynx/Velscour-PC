@@ -449,7 +449,7 @@ function impBlessing(id, name, color, stats, seconds, extra = {}) {
   return true;
 }
 function grantImpReward(world, m, variant, options = {}) {
-  const lvl = depthLevel(world.depth), qty = (options.qty || 1) * (1 + (G.player?.st?.markImpReward || 0) / 100), p = G.player;
+  const lvl = depthLevel(groundRewardDepth(world)), qty = (options.qty || 1) * (1 + (G.player?.st?.markImpReward || 0) / 100), p = G.player;
   switch (variant.reward) {
     case 'gold':
       impDropGold(world, m, lvl, 25 + lvl * 6, 24, qty);
@@ -470,7 +470,7 @@ function grantImpReward(world, m, variant, options = {}) {
       impDropGear(world, m, lvl, 4, { mf: 2.2, bonus: 1.1 }, qty); break;
     case 'jewel': impDropGems(world, m, lvl, randi(4, 6), qty, 8); break;
     case 'alchemist':
-      for (let i = 0; i < impQuantity(randi(2, 3), qty); i++) impDrop(world, m, 'potion', { item: potionItem(pick(['hp', 'mp', 'rejuv', 'fury']), potionRankForDrop(world.depth)) });
+      for (let i = 0; i < impQuantity(randi(2, 3), qty); i++) impDrop(world, m, 'potion', { item: potionItem(pick(['hp', 'mp', 'rejuv', 'fury']), potionRankForDrop(groundRewardDepth(world))) });
       impBlessing('alchemist', 'Alchemical Renewal', variant.color, { regen: 18 }, 45); break;
     case 'vitality':
       for (let i = 0; i < impQuantity(randi(7, 10), qty); i++) impDrop(world, m, 'orb_hp');
@@ -529,7 +529,7 @@ function dropImpTrailLoot(world, m, dt) {
   if (gemOnlyTrail && !treasureImpGemTrailAllowed(m.impVariant, m.impTrailGemDrops || 0)) return;
   m.impTrailTimer = (m.impTrailTimer ?? treasureImpTrailInterval()) - dt;
   if (m.impTrailTimer > 0) return;
-  const lvl = depthLevel(world.depth);
+  const lvl = depthLevel(groundRewardDepth(world));
   if (type === 'gems') {
     if (treasureImpGemTrailAllowed(m.impVariant, m.impTrailGemDrops || 0) && impDrop(world, m, 'item', { item: rollGroundGem(lvl + 5, world) }, true)) m.impTrailGemDrops = (m.impTrailGemDrops || 0) + 1;
   } else if (type === 'highGems') {
@@ -830,7 +830,7 @@ function challengeTick(world, dt) {
     addEffect(new Column(p.x, p.y, '#ffd040', 0.9, 30, 360));
     for (let i = 0; i < 3; i++) world.addLoot(new GroundItem(p.x, p.y, 'item', { item: rollGroundItem(lvl + 2, { world, mf: p.st.magicFind, bonus: 1 }) }));
     for (let i = 0; i < 6; i++) world.addLoot(new GroundItem(p.x, p.y, 'gold', { amount: Math.round((20 + lvl * 5) * goldScale(lvl) * rand(0.7, 1.3)) }));
-    world.addLoot(new GroundItem(p.x, p.y, 'potion', { item: potionItem(pick(['rejuv', 'fury']), potionRankForDrop(world.depth)) }));
+    world.addLoot(new GroundItem(p.x, p.y, 'potion', { item: potionItem(pick(['rejuv', 'fury']), potionRankForDrop(groundRewardDepth(world))) }));
     sfx('gate');
   } else if (C.left <= 0) {
     world.happen.ch = null;

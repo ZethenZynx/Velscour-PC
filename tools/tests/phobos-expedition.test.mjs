@@ -6,6 +6,7 @@ import {
   createPhobosExpeditionState, normalizePhobosExpeditionState, tickPhobosExpedition,
   capturePhobosExpeditionWorld, failPhobosExpedition,
 } from '../../src/data/phobos-expedition.mjs';
+import { endgameCurrentTierChance, groundRewardDepth, phobosEquipmentTierRollOptions } from '../../src/game/loot.js';
 
 test('five key commitments use the approved progressive time efficiency curve', () => {
   assert.deepEqual(PHOBOS_EXPEDITION.durationByKeyMs, [3, 6.5, 10.5, 15, 20].map((minutes) => minutes * 60_000));
@@ -18,6 +19,21 @@ test('progression snapshot uses legitimate character depth and never key count',
   assert.equal(expeditionProgressionDepth({ depth: 40, deepest: 45, keys: 5 }), 46);
   assert.equal(expeditionProgressionDepth({ depth: 103, deepest: 100, cleared: { 100: true }, endgameHighestUnlockedDepth: 126 }), 126);
   assert.equal(expeditionProgressionDepth({ depth: 200, deepest: 50, cleared: { 100: false }, endgameHighestUnlockedDepth: 900 }), 200);
+});
+
+test('Phobos reward tier eligibility follows the captured depth and preserves weighted lower tiers', () => {
+  const cases = [[101, 4], [125, 4], [126, 5], [229, 9], [476, 19]];
+  for (const [depth, expectedTier] of cases) {
+    const world = { kind: 'dungeon', depth: 3, phobosExpedition: { depth } };
+    assert.equal(groundRewardDepth(world), depth, `captured depth ${depth} overrides the city floor`);
+    const current = phobosEquipmentTierRollOptions(world, equipmentTierAtDepth(depth), () => 0);
+    assert.deepEqual(current, { equipmentTier: expectedTier, maxEquipmentTier: expectedTier });
+    assert.ok(endgameCurrentTierChance(depth, expectedTier) >= 0.06, `Tier ${expectedTier + 1} has a meaningful current-tier chance`);
+    const lower = phobosEquipmentTierRollOptions(world, expectedTier, () => 1);
+    assert.equal(lower.maxEquipmentTier, expectedTier - 1, 'lower-tier roll cannot exceed the captured-depth cap');
+    assert.equal(lower.tierWeights[expectedTier], 0, 'the current tier is not guaranteed on lower-tier rolls');
+    assert.ok(lower.tierWeights[expectedTier - 1] > lower.tierWeights[0], 'lower-tier weights favor tiers closer to current progression');
+  }
 });
 
 test('expedition state validates key/depth, is resumable, and persists bounded world state', () => {

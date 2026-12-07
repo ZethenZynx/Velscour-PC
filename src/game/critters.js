@@ -18,7 +18,7 @@ import { xpToNext } from './player.js';
 import { goldPile, EQUIPMENT_TIERS } from '../data/items.js';
 import { ARCH } from '../data/enemies.js';
 import { pixelSprite } from '../gfx/pixelart.js';
-import { GroundItem, rollGroundGem, rollOrbKind } from './loot.js';
+import { GroundItem, groundRewardDepth, rollGroundGem, rollOrbKind } from './loot.js';
 import { depthLevel } from '../data/depth.js';
 import { UI } from '../ui/ui.js';
 import { updateCritterFacing, shouldFlipCritterSprite } from './critter-facing.mjs';
@@ -507,7 +507,7 @@ export function catchCritter(cr) {
   } else if (cr.reward === 'gem') {
     const count = 1 + Math.floor(cr.tier / 10);
     for (let i = 0; i < count; i++) {
-      const item = rollGroundGem(depthLevel(world.depth || 1) + cr.tier, world);
+      const item = rollGroundGem(depthLevel(groundRewardDepth(world)) + cr.tier, world);
       world.addLoot(new GroundItem(cr.x + rand(-0.25, 0.25), cr.y + rand(-0.25, 0.25), 'item', { item }));
     }
     summary = count === 1 ? 'an upgrade gem dropped nearby' : `${count} upgrade gems dropped nearby`;
