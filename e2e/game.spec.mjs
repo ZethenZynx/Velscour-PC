@@ -1,6 +1,66 @@
 import { test, expect } from '@playwright/test';
 import { MANA_POOL_COLORS } from '../src/data/mana-pool-colors.js';
 
+test('mouse release, cancellation and focus loss clear held attack input @gameplay', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  const canvas = page.locator('#game');
+  await page.evaluate(() => {
+    // This regression exercises the initialized DOM input handlers; the title
+    // cinematic and hero picker are unrelated to pointer-release semantics.
+    window.VELSCOUR.G.cine = null;
+    const canvas = document.querySelector('#game');
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles:true, pointerType:'mouse', pointerId:41, button:0, buttons:1, clientX:canvas.clientWidth/2, clientY:canvas.clientHeight/2 }));
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles:true, pointerType:'mouse', pointerId:41, button:2, buttons:3, clientX:canvas.clientWidth/2, clientY:canvas.clientHeight/2 }));
+  });
+  await expect.poll(() => page.evaluate(() => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    return import(stamp.startsWith('pages-') ? `./src/core/input.js?v=${stamp}` : './src/core/input.js').then(({ input }) => [input.mouse.left, input.mouse.right]);
+  })).toEqual([true, true]);
+
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', {
+    bubbles:true, pointerType:'mouse', button:0, buttons:2, pointerId:41,
+  })));
+  await expect.poll(() => page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const url = stamp.startsWith('pages-') ? `./src/core/input.js?v=${stamp}` : './src/core/input.js';
+    const { input } = await import(url); return [input.mouse.left, input.mouse.right];
+  })).toEqual([false, true]);
+
+  // A window/UI interaction can consume normal bubbling; the global release
+  // listener still observes the button and does not leave it repeating.
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', {
+    bubbles: true, pointerType: 'mouse', button: 2, buttons: 0, pointerId: 1,
+  })));
+  await expect.poll(() => page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const url = stamp.startsWith('pages-') ? `./src/core/input.js?v=${stamp}` : './src/core/input.js';
+    const { input } = await import(url); return [input.mouse.left, input.mouse.right];
+  })).toEqual([false, false]);
+
+  await page.evaluate(() => document.querySelector('#game').dispatchEvent(new PointerEvent('pointerdown', {
+    bubbles:true, pointerType:'mouse', button:0, buttons:1, pointerId:41,
+  })));
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointercancel', {
+    bubbles: true, pointerType: 'mouse', button: 0, buttons: 0, pointerId: 1,
+  })));
+  await expect.poll(() => page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const url = stamp.startsWith('pages-') ? `./src/core/input.js?v=${stamp}` : './src/core/input.js';
+    const { input } = await import(url); return input.mouse.left;
+  })).toBe(false);
+
+  await page.evaluate(() => document.querySelector('#game').dispatchEvent(new PointerEvent('pointerdown', {
+    bubbles:true, pointerType:'mouse', button:2, buttons:2, pointerId:41,
+  })));
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect.poll(() => page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const url = stamp.startsWith('pages-') ? `./src/core/input.js?v=${stamp}` : './src/core/input.js';
+    const { input } = await import(url); return [input.mouse.right, input.mouse.rightPressed];
+  })).toEqual([false, false]);
+});
+
 test('Velscour hover tooltip and failed passwords use death dialogue without death effects @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);

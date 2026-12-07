@@ -120,6 +120,7 @@ export const input = {
   reset() {
     this.keys.clear(); this.pressed.clear();
     this.mouse.left = this.mouse.right = false;
+    this.mouse.leftPressed = this.mouse.rightPressed = false;
   },
 };
 
@@ -154,6 +155,9 @@ export function initInput(canvas) {
     if (developerRecordingActive() && (input.keys.size || input.mouse.left || input.mouse.right)) recordDeveloperEvent('input-focus-reset', { keys: [...input.keys], leftMouse: input.mouse.left, rightMouse: input.mouse.right }, 'input');
     input.reset();
   });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') input.reset();
+  });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('contextmenu', (e) => { if (G.mode === 'game') e.preventDefault(); });
 
@@ -176,15 +180,41 @@ export function initInput(canvas) {
       recordDeveloperEvent('input-mouse-drag-sample', { x: Number(e.clientX.toFixed(1)), y: Number(e.clientY.toFixed(1)), worldTile: pointerTile(e.clientX, e.clientY), left: input.mouse.left, right: input.mouse.right, shift: input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') }, 'input');
     }
   });
+  const releaseMouseButton = (button) => {
+    if (button === 0) input.mouse.left = input.mouse.leftPressed = false;
+    else if (button === 2) input.mouse.right = input.mouse.rightPressed = false;
+  };
   const up = (e) => {
-    if (e.pointerType !== 'mouse') return;
+    if (e.pointerType && e.pointerType !== 'mouse') return;
     const wasDown = e.button === 0 ? input.mouse.left : e.button === 2 ? input.mouse.right : false;
-    if (e.button === 0) input.mouse.left = false;
-    if (e.button === 2) input.mouse.right = false;
+    releaseMouseButton(e.button);
     if (wasDown && developerRecordingActive()) recordDeveloperEvent('input-mouse-up', { button: e.button === 0 ? 'left' : 'right', x: Number(e.clientX.toFixed(1)), y: Number(e.clientY.toFixed(1)), worldTile: pointerTile(e.clientX, e.clientY), shift: !!e.shiftKey, ctrl: !!e.ctrlKey, alt: !!e.altKey }, 'input');
   };
   canvas.addEventListener('pointerup', up);
-  window.addEventListener('pointerup', up);
+  // Capture the release before UI handlers can stop propagation. Pointer capture
+  // normally routes this to the canvas, but cancellation/focus changes can end it
+  // elsewhere (or without a pointerup at all).
+  window.addEventListener('pointerup', up, true);
+  const cancel = (e) => {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    if (e.type === 'pointercancel') {
+      input.mouse.left = input.mouse.leftPressed = false;
+      input.mouse.right = input.mouse.rightPressed = false;
+    } else if (e.type === 'lostpointercapture' && Number.isFinite(e.buttons)) {
+      if (!(e.buttons & 1)) input.mouse.left = input.mouse.leftPressed = false;
+      if (!(e.buttons & 2)) input.mouse.right = input.mouse.rightPressed = false;
+    } else if (e.button === 0 || e.button === 2) releaseMouseButton(e.button);
+    else {
+      input.mouse.left = input.mouse.leftPressed = false;
+      input.mouse.right = input.mouse.rightPressed = false;
+    }
+  };
+  canvas.addEventListener('pointercancel', cancel);
+  canvas.addEventListener('lostpointercapture', cancel);
+  window.addEventListener('pointercancel', cancel, true);
+  // Compatibility release path for browsers or embedded views that deliver a
+  // mouseup without its corresponding PointerEvent.
+  window.addEventListener('mouseup', up, true);
   canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') input.mouse.inside = false; });
 
   let saveTimer = null;

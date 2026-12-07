@@ -62,6 +62,33 @@ export const controls = {
   holdLeft: 0,
   leftCombatPress: false,
   rightShiftPress: false,
+  lastLeftDown: false,
+  lastRightDown: false,
+
+  /** Tag only pending work created by this mouse action; committed casts finish normally. */
+  mouseAction(button, action) {
+    const p = G.player;
+    const queued = p?.queued, attackTarget = p?.attackTarget, channel = p?.channel;
+    const result = action();
+    if (p?.queued && p.queued !== queued) p.queued.inputButton = button;
+    if (p?.attackTarget && p.attackTarget !== attackTarget) p.attackTarget.inputButton = button;
+    if (p?.channel && p.channel !== channel && p.channel.releaseBehavior === 'release') p.channel.inputButton = button;
+    return result;
+  },
+
+  cancelMouseIntent(button) {
+    const p = G.player;
+    if (!p) return;
+    if (p.queued?.inputButton === button) p.queued = null;
+    if (p.attackTarget?.inputButton === button) {
+      p.attackTarget = null;
+      p.moveTarget = null;
+      p.path = null;
+    }
+    if (p.channel?.inputButton === button && p.channel.releaseBehavior === 'release') {
+      p.channel = null;
+    }
+  },
 
   /** Use the skill on bar slot i. */
   useSlot(i, at) {
@@ -96,7 +123,17 @@ export const controls = {
     const useMouse = input.lastPointerType === 'mouse';
     G.hover = useMouse && mouse.inside ? creatureAt(mouse.x, mouse.y) : null;
     if (G.hover && G.hover.team === 'player') G.hover = null;
-    if (p.dead || blocked) { this.leftCombatPress = false; this.rightShiftPress = false; p.moveVec = [0, 0]; p.moveTarget = null; p.path = null; p.attackTarget = null; p.interact = null; p.moving = false; input.endFrame(); return; }
+    if (this.lastLeftDown && !mouse.left) this.cancelMouseIntent('left');
+    if (this.lastRightDown && !mouse.right) this.cancelMouseIntent('right');
+    this.lastLeftDown = !!mouse.left;
+    this.lastRightDown = !!mouse.right;
+    if (p.dead || blocked) {
+      this.leftCombatPress = false; this.rightShiftPress = false;
+      // Opening a window interrupts mouse-originated queued attacks and pursuits,
+      // while keyboard/macro work and already committed animations remain intact.
+      this.cancelMouseIntent('left'); this.cancelMouseIntent('right');
+      p.moveVec = [0, 0]; p.moveTarget = null; p.path = null; p.attackTarget = null; p.interact = null; p.moving = false; input.endFrame(); return;
+    }
 
     // ---- direct movement (WASD / joystick)
     let mx = 0, my = 0;
@@ -124,6 +161,7 @@ export const controls = {
       const [tx, ty] = camera.screenToTile(mouse.x, mouse.y);
       const shift = input.down('ShiftLeft') || input.down('ShiftRight');
       if (mouse.leftPressed) {
+        this.cancelMouseIntent('left');
         this.holdLeft = 0;
         // Lock the press's intent at mouse-down. Modifier changes and loot labels
         // under the cursor must not turn an ongoing combat press into pickup.
@@ -133,8 +171,8 @@ export const controls = {
           // before choosing the primary target or firing at the cursor.
           p.lootTarget = null; p.interact = null; p.moveTarget = null; p.path = null; p.attackTarget = null;
           this.mode = 'attack';
-          if (isPlayerTargetable(G.hover)) this.attack(G.hover, tx, ty);
-          else this.useSlot(0, [tx, ty]);
+          if (isPlayerTargetable(G.hover)) this.mouseAction('left', () => this.attack(G.hover, tx, ty));
+          else this.mouseAction('left', () => this.useSlot(0, [tx, ty]));
         } else {
           const project = (x, y, z) => camera.tileToScreen(x, y, z);
           const loot = lootAt(mouse.x, mouse.y);
@@ -157,7 +195,7 @@ export const controls = {
           else if (loot) { p.lootTarget = loot; p.interact = null; p.attackTarget = null; p.setMoveTarget(loot.x, loot.y); this.mode = 'loot'; }
           // A visible hostile body owns its click even when a chest, portal, trap,
           // or decoration overlaps it. Interactables remain clickable elsewhere.
-          else if (isPlayerTargetable(G.hover)) { this.mode = 'attack'; this.leftCombatPress = true; this.attack(G.hover, tx, ty); }
+          else if (isPlayerTargetable(G.hover)) { this.mode = 'attack'; this.leftCombatPress = true; this.mouseAction('left', () => this.attack(G.hover, tx, ty)); }
           else if (it) { this.mode = 'interact'; p.attackTarget = null; p.interact = it; }
           else { this.mode = 'move'; p.attackTarget = null; p.interact = null; p.setMoveTarget(tx, ty); }
         }
@@ -167,9 +205,9 @@ export const controls = {
           if (this.mode === 'attack' && p.castLock <= 0 && !p.attackTarget) {
             const selected = SKILLS[G.char.bar[0]];
             if (isMovementSkill(selected)) {
-              if (!p.channel) this.repeatHeldAttack(tx, ty, 0);
-            } else if (isPlayerHostile(G.hover)) this.attack(G.hover, tx, ty);
-            else this.useSlot(0, [tx, ty]);
+              if (!p.channel) this.mouseAction('left', () => this.repeatHeldAttack(tx, ty, 0));
+            } else if (isPlayerHostile(G.hover)) this.mouseAction('left', () => this.attack(G.hover, tx, ty));
+            else this.mouseAction('left', () => this.useSlot(0, [tx, ty]));
           }
         } else {
           if (this.mode === 'move' && this.holdLeft > 0.12) {
@@ -178,9 +216,9 @@ export const controls = {
           } else if (this.mode === 'attack' && p.castLock <= 0 && !p.attackTarget) {
             const selected = SKILLS[G.char.bar[0]];
             if (isMovementSkill(selected)) {
-              if (!p.channel) this.repeatHeldAttack(tx, ty, 0);
-            } else if (isPlayerHostile(G.hover)) this.attack(G.hover, tx, ty);
-            else this.useSlot(0, [tx, ty]);
+              if (!p.channel) this.mouseAction('left', () => this.repeatHeldAttack(tx, ty, 0));
+            } else if (isPlayerHostile(G.hover)) this.mouseAction('left', () => this.attack(G.hover, tx, ty));
+            else this.mouseAction('left', () => this.useSlot(0, [tx, ty]));
           }
         }
       }
@@ -188,13 +226,13 @@ export const controls = {
       const sk = id && SKILLS[id];
       const repeatRight = mouse.right && p.castLock <= 0 && (!isMovementSkill(sk) || this.rightShiftPress);
       if (mouse.rightPressed || repeatRight) {
-        if (mouse.rightPressed) this.rightShiftPress = shift;
+        if (mouse.rightPressed) { this.cancelMouseIntent('right'); this.rightShiftPress = shift; }
         if (id) {
           if (this.rightShiftPress) { p.lootTarget = null; p.interact = null; p.moveTarget = null; p.path = null; p.attackTarget = null; this.mode = 'attack'; }
           p.moveTarget = null;
           if (repeatRight && this.rightShiftPress && isMovementSkill(sk)) {
-            if (!p.channel) this.repeatHeldAttack(tx, ty, RMB);
-          } else this.useSlotAt(RMB, tx, ty);
+            if (!p.channel) this.mouseAction('right', () => this.repeatHeldAttack(tx, ty, RMB));
+          } else this.mouseAction('right', () => this.useSlotAt(RMB, tx, ty));
         }
       }
     }

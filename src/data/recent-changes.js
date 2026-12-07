@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-07",
+    "title": "Stop mouse attacks when their button is released",
+    "summary": "LMB and RMB releases now cancel only their own queued attacks and melee pursuits. Pointer cancellation, lost capture, UI interactions, and focus loss clear stale held-input state; already committed casts and duration-based channels finish normally."
+  },
+  {
+    "date": "2026-12-07",
     "title": "Tighten the compact action bar",
     "summary": "Compact mode moves the experience bar and action slots closer together at the bottom of the screen, aligns the special ability buttons above the first slots, and hides their key and status labels while retaining their artwork, cooldown rings, and tooltips. Standard mode and saved custom positions remain unchanged."
   },
