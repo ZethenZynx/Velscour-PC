@@ -7,7 +7,7 @@ import { sfx, levelUpFanfare } from '../core/audio.js';
 import { CLASSES } from '../data/classes.js';
 import { CLASS_SKILLS, MAX_SKILL_LEVEL } from '../data/skills.js';
 import { EQUIPMENT_TIERS, AFFIX_BY_STAT, RING_SLOTS, TRINKET_SLOTS, MAX_GEM_TIER, rollItem, affixValue, augTarget, powerLevel, BASE_REQ_STAT, charEffectiveStat } from '../data/items.js';
-import { equipmentProfile } from '../data/equipment-progression.js';
+import { ENCHANTER_STAT_VALUE_MULTIPLIER, equipmentProfile } from '../data/equipment-progression.js';
 import { AUGMENTS, SCOPE_MUL, augPower } from '../data/rings.js';
 import { FINAL_DEPTH, MAX_LEVEL } from '../data/depth.js';
 import { MAX_MASTERY } from './augments.js';
@@ -40,13 +40,13 @@ export function bestItem(C, slot, base, ilvl, gems, classId = null) {
       // Core stats use the same category-neutral pool as rollAffixes; perk
       // eligibility remains slot-specific through the existing slot letters.
       if (!a || (perk && !a.slots.includes(letter)) || !a.perk !== !perk || (a.minPl || 0) > pl || it.affixes.some((x) => x.s === s)) continue;
-      it.affixes.push({ s, v: affixValue(a, ilvl, GIFT_EQUIPMENT_TIER, 1), ...(perk ? { perk:true, regular:true } : { core:true }) });
+      it.affixes.push({ s, v: affixValue(a, ilvl, GIFT_EQUIPMENT_TIER, 1, perk ? 1 : profile.coreStatMultiplier), ...(perk ? { perk:true, regular:true } : { core:true }) });
       n--;
     }
   };
   take(coreWish(C), profile.coreStats, false);
   take(PERK_WISH, profile.regularAffixes, true);
-  it.enchant = profile.enchanterStats ? [{ s:C.primary, v:affixValue(AFFIX_BY_STAT[C.primary], ilvl, GIFT_EQUIPMENT_TIER, 1), enchanter:true }] : [];
+  it.enchant = profile.enchanterStats ? [{ s:C.primary, v:affixValue(AFFIX_BY_STAT[C.primary], ilvl, GIFT_EQUIPMENT_TIER, 1, ENCHANTER_STAT_VALUE_MULTIPLIER), enchanter:true }] : [];
   it.upg = 10;
   it.sockets = it.maxSockets;
   it.gems = gems.slice(0, it.sockets).map((gem) => ({ gem, tier: MAX_GEM_TIER }));

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { EQUIPMENT_PROGRESSION, EQUIPMENT_SOCKET_CAPACITY, equipmentProfile, equipmentSocketCapacity } from '../../src/data/equipment-progression.js';
-import { AFFIXES, ARMORS, EQUIPMENT_TIERS, LEGENDARY, RING_SLOTS, TRINKET_SLOTS, EQUIPMENT_SLOT_GRID, SLOTS, fitsSlot, legendaryDesc, legendaryPowerLevel, legendaryPowerWeights, powerLevel, baseArmorAt, armorTierMultiplier, rollItem, rollLegendaryPower, socketCost, socketCapacityOf, canAddEquipmentSocket, slotFor, addAffix, rerollEnchanterStat } from '../../src/data/items.js';
+import { EQUIPMENT_PROGRESSION, EQUIPMENT_SOCKET_CAPACITY, EQUIPMENT_CORE_STATS, EQUIPMENT_CORE_STAT_BUDGET, ENCHANTER_ELIGIBLE_SLOTS, ENCHANTER_STAT_VALUE_MULTIPLIER, equipmentProfile, equipmentSocketCapacity } from '../../src/data/equipment-progression.js';
+import { AFFIXES, AFFIX_BY_STAT, ARMORS, EQUIPMENT_TIERS, LEGENDARY, RING_SLOTS, TRINKET_SLOTS, EQUIPMENT_SLOT_GRID, SLOTS, fitsSlot, legendaryDesc, legendaryPowerLevel, legendaryPowerWeights, powerLevel, baseArmorAt, armorTierMultiplier, rollItem, rollLegendaryPower, socketCost, socketCapacityOf, canAddEquipmentSocket, slotFor, addAffix, rerollEnchanterStat, affixValue } from '../../src/data/items.js';
 import { armorDiv } from '../../src/data/depth.js';
 import { EQUIPMENT_ARTWORK_CACHE_LIMIT, equipmentArtworkCacheStats, equipmentArtworkFallback, equipmentArtworkRecord, parseEquipmentArtworkId, registeredEquipmentArtworkIds, resolveEquipmentArtworkId } from '../../src/data/equipment-artwork.mjs';
 import { rollAugments } from '../../src/data/rings.js';
@@ -383,6 +383,19 @@ test('all 300 category and tier combinations keep exact budgets over varied rand
   }finally{Math.random=initial;}
 });
 
+test('core roll values use each category budget across progression tiers',()=>{
+  const initial=Math.random;
+  try {
+    Math.random=()=>0.371;
+    for(const slot of ['weapon','offhand','head','shoulders','body','bracers','hands','belt','cloak','legs','feet','necklace','ring']) for(const tier of [0,6,15,19]) {
+      const ilvl=EQUIPMENT_TIERS[tier].minIlvl, item=rollItem(ilvl,{slot,equipmentTier:tier,generic:true});
+      const profile=equipmentProfile(slot,tier);
+      for(const line of item.affixes.filter(line=>line.core&&!line.implicit))
+        assert.equal(line.v,affixValue(AFFIX_BY_STAT[line.s],ilvl,tier,.371,profile.coreStatMultiplier),`${slot} T${tier+1} ${line.s} uses normalized budget`);
+    }
+  }finally{Math.random=initial;}
+});
+
 test('direct Death Gift equipment generation follows the shared category budgets', () => {
   for (const [classId, C] of Object.entries(CLASSES)) {
     for (const slot of ['weapon','offhand','head','shoulders','body','bracers','hands','belt','cloak','legs','feet','necklace','ring']) {
@@ -460,6 +473,22 @@ test('Enchanter offers one separate stat and never rerolls core or jewelry prope
   const trinket = rollItem(180, { slot:'trinket', equipmentTier:8, classId:'ranger', generic:true });
   assert.equal(addAffix(trinket), false);
   assert.equal(rerollEnchanterStat(trinket), false);
+});
+
+test('newly eligible armor pieces accept budget-normalized Enchanter lines',()=>{
+  const initial=Math.random;
+  try {
+    Math.random=()=>.371;
+    for(const slot of ['shoulders','bracers','hands','belt','feet']) {
+      const item=rollItem(180,{slot,equipmentTier:8,generic:true});
+      assert.equal(addAffix(item),true,`${slot} can receive its first Enchanter stat`);
+      const line=item.enchant[0];
+      assert.equal(line.v,affixValue(AFFIX_BY_STAT[line.s],item.ilvl,item.equipmentTier,.371,ENCHANTER_STAT_VALUE_MULTIPLIER));
+      assert.equal(rerollEnchanterStat(item),true);
+      assert.equal(item.enchant.length,1);
+      assert.equal(item.affixes.filter(entry=>entry.core&&!entry.implicit).length,equipmentProfile(slot,8).coreStats);
+    }
+  }finally{Math.random=initial;}
 });
 
 test('equipment artwork identifiers persist and expose registry facets without eager loading', () => {
@@ -567,14 +596,14 @@ test('Tier 20 reaches the approved fully equipped property totals', () => {
   items.push(rollItem(500, { slot:'trinket', equipmentTier:19, generic:true }), rollItem(500, { slot:'trinket', equipmentTier:19, generic:true }));
   items.push(rollItem(500, { slot:'classRelic', equipmentTier:19, classId:'paladin', relicClassId:'paladin' }));
   assert.equal(items.length, 19);
-  assert.equal(items.reduce((sum,item)=>sum+item.affixes.filter((line)=>line.core && !line.implicit).length,0),22);
+  assert.equal(items.reduce((sum,item)=>sum+item.affixes.filter((line)=>line.core && !line.implicit).length,0),28);
   assert.equal(items.reduce((sum,item)=>sum+item.affixes.filter((line)=>line.regular && line.perk).length,0),34);
   assert.equal(items.filter((item)=>item.slot==='trinket').length,2);
   assert.equal(items.reduce((sum,item)=>sum+(item.slot==='trinket'?0:item.aug?.length||0),0),5);
   assert.equal(items.reduce((sum,item)=>sum+item.maxSockets,0),88);
   assert.ok(items.filter((item)=>item.slot==='trinket').every((item)=>item.affixes.length===0&&item.sockets===0&&(item.aug?.length||0)===0));
   for (const item of items) if (equipmentProfile(item.slot,19).enchanterStats) item.enchant=[{s:'armorPct',v:1}];
-  assert.equal(items.reduce((sum,item)=>sum+(item.enchant?.length||0),0),11);
+  assert.equal(items.reduce((sum,item)=>sum+(item.enchant?.length||0),0),16);
 });
 
 test('full-loadout totals exactly match each finalized tier row', () => {
@@ -583,13 +612,29 @@ test('full-loadout totals exactly match each finalized tier row', () => {
   const expectedSockets=[11,21,36,36,51,51,65,65,65,67,68,71,71,73,78,82,85,88,88,88];
   for(let tier=0;tier<20;tier++){
     const profiles=slots.map(slot=>equipmentProfile(slot,tier));
-    assert.equal(profiles.reduce((n,p)=>n+p.coreStats,0),22,`tier ${tier+1} natural cores`);
+    assert.equal(profiles.reduce((n,p)=>n+p.coreStats,0),28,`tier ${tier+1} natural cores`);
+    assert.equal(profiles.reduce((n,p)=>n+p.coreStatBudget,0),22,`tier ${tier+1} normalized core budget`);
     assert.equal(profiles.reduce((n,p)=>n+p.regularAffixes,0),expectedPerks[tier],`tier ${tier+1} perks`);
     assert.equal(profiles.reduce((n,p)=>n+p.socketCapacity,0),expectedSockets[tier],`tier ${tier+1} socket capacity`);
     assert.equal(profiles.reduce((n,p)=>n+p.legendaryPowers,0),tier<4?0:3,`tier ${tier+1} legendary powers`);
     assert.equal(profiles.reduce((n,p)=>n+p.skillAugments,0),5,`tier ${tier+1} augments`);
-    assert.equal(profiles.reduce((n,p)=>n+p.enchanterStats,0),11,`tier ${tier+1} enchanter slots`);
+    assert.equal(profiles.reduce((n,p)=>n+p.enchanterStats,0),16,`tier ${tier+1} enchanter slots`);
   }
+});
+
+test('stat allocations add variety without increasing category budgets and enchantment coverage is complete', () => {
+  const expected={weapon:2,offhand:2,head:2,shoulders:2,body:3,bracers:2,hands:2,belt:2,cloak:1,legs:2,feet:2,necklace:2,ring:1,trinket:0,classRelic:0};
+  assert.deepEqual(EQUIPMENT_CORE_STATS,expected);
+  assert.deepEqual(EQUIPMENT_CORE_STAT_BUDGET,{weapon:2,offhand:2,head:2,shoulders:1,body:2,bracers:1,hands:1,belt:1,cloak:1,legs:2,feet:1,necklace:2,ring:1,trinket:0,classRelic:0});
+  for(const slot of Object.keys(expected)) for(let tier=0;tier<20;tier++) {
+    const profile=equipmentProfile(slot,tier);
+    assert.equal(profile.coreStats,expected[slot]);
+    if(expected[slot]) assert.equal(profile.coreStatMultiplier*profile.coreStats,profile.coreStatBudget);
+  }
+  assert.deepEqual([...ENCHANTER_ELIGIBLE_SLOTS].sort(),['weapon','offhand','head','shoulders','body','bracers','hands','belt','cloak','legs','feet','necklace','ring'].sort());
+  assert.equal(ENCHANTER_STAT_VALUE_MULTIPLIER,11/16);
+  assert.equal(equipmentProfile('trinket',19).enchanterStats,0);
+  assert.equal(equipmentProfile('classRelic',19).enchanterStats,0);
 });
 
 test('natural sockets remain below capacity and socket upgrade costs rise at each step', () => {

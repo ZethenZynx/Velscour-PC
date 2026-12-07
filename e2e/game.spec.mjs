@@ -832,6 +832,34 @@ async function createIsolatedHero(page, name = `PW${Date.now().toString().slice(
   return name;
 }
 
+test('Enchanter service accepts the newly eligible armor categories @equipment @ui',async({page})=>{
+  const issues=watchBrowser(page);
+  await page.goto('/Velscour-PC/',{waitUntil:'domcontentloaded'});
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/,{timeout:90_000});
+  await createIsolatedHero(page,`PWENCH${Date.now().toString().slice(-6)}`);
+  const result=await page.evaluate(async()=>{
+    const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'';
+    const load=(path)=>import(stamp.startsWith('pages-')?`${path}?v=${stamp}`:path);
+    const [{G},{Vendor},{UI},{rollItem}]=await Promise.all([load('./src/state.js'),load('./src/ui/vendor.js'),load('./src/ui/ui.js'),load('./src/data/items.js')]);
+    G.char.gold=1e9;
+    Vendor.open('enchant');
+    const panel=document.querySelector('.panel[data-panel="vendor"]');
+    const passed=[];
+    for(const slot of ['shoulders','bracers','hands','belt','feet']) {
+      const item=rollItem(100,{slot,equipmentTier:5,generic:true});
+      G.char.bag[0]=item; UI.selected={where:'bag',idx:0}; Vendor.render();
+      const add=[...panel.querySelectorAll('button')].find(button=>button.textContent.includes('Add Enchanter stat'));
+      if(!add||add.disabled) { passed.push({slot,eligible:false}); continue; }
+      add.click();
+      passed.push({slot,eligible:item.enchant.length===1,coreCount:item.affixes.filter(line=>line.core&&!line.implicit).length});
+    }
+    return passed;
+  });
+  expect(result).toEqual(['shoulders','bracers','hands','belt','feet'].map(slot=>({slot,eligible:true,coreCount:2})));
+  expect(issues).toEqual([]);
+});
+
 test('source-less environmental damage and hazard ticks resolve without combat exceptions @combat @critical', async ({ page }) => {
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });

@@ -7,7 +7,7 @@ import { SHEET_PRICE } from './tabs.js';
 import { CLASS_FOCUS } from './held.js';
 import { MAX_LEVEL, weaponRef } from './depth.js';
 import { potionName, potionDescription, potionEffects, potionRankAtDepth, potionRankForCharacter, potionRankForDrop, potionRankDropDistribution, potionRankPrice, POTION_RANK_MAX } from './potions.mjs';
-import { EQUIPMENT_PROGRESSION, ENCHANTER_ELIGIBLE_SLOTS, equipmentProfile, equipmentStatWeight } from './equipment-progression.js';
+import { EQUIPMENT_PROGRESSION, ENCHANTER_ELIGIBLE_SLOTS, ENCHANTER_STAT_VALUE_MULTIPLIER, equipmentProfile, equipmentStatWeight } from './equipment-progression.js';
 import { equipmentArtworkRecord, resolveEquipmentArtworkId } from './equipment-artwork.mjs';
 import { CLASS_RELIC_TYPES, CLASS_RELIC_EFFECTS, CLASS_RELIC_ABILITIES, rollClassRelicAbility, rollClassRelicClass, rollClassRelicEffect } from './class-relics.js';
 
@@ -834,18 +834,20 @@ export function affixScale(sc, pl) {
 // weapon's average at any depth. On the gentle affix curve it read "+0.00" on deep weapons (shownWeapon).
 export const FLAT_DMG_K = 0.12;
 export const flatDmgValue = (roll, pl, perk) => Math.max(1, Math.round((1 + 3 * roll) * FLAT_DMG_K * weaponRef(pl) * (perk ? PERK_MULT : LINE_MULT)));
-export function affixValue(a, ilvl, rarity, roll = Math.random()) {
-  if (a.s === 'flatDmg') return flatDmgValue(roll, powerLevel(ilvl, rarity), a.perk);
+export function affixValue(a, ilvl, rarity, roll = Math.random(), valueMultiplier = 1) {
+  if (a.s === 'flatDmg') return Math.max(1, Math.round(flatDmgValue(roll, powerLevel(ilvl, rarity), a.perk) * valueMultiplier));
   const base = a.min + (a.max - a.min) * roll;
   const v = base * affixScale(a.sc, powerLevel(ilvl, rarity)) * (a.perk ? PERK_MULT : LINE_MULT);
-  return a.min >= 1 && a.max <= 2 && a.sc === 0 ? Math.round(base) : Math.max(1, Math.round(v));
+  return Math.max(1, Math.round((a.min >= 1 && a.max <= 2 && a.sc === 0 ? Math.round(base) : Math.round(v)) * valueMultiplier));
 }
 
 /** Roll unique core stats or exactly one ordinary jewelry affix. */
 function rollAffixes(item, count, perk = false, kind = 'core') {
   const letter = SLOT_LETTER[item.slot];
   const pl = powerLevel(item.ilvl, equipmentTierOf(item));
-  const core = kind === 'core';
+  const core = kind !== 'regular';
+  const profile = equipmentProfile(item.slot, equipmentTierOf(item));
+  const valueMultiplier = kind === 'core' ? profile.coreStatMultiplier : kind === 'enchant' ? ENCHANTER_STAT_VALUE_MULTIPLIER : 1;
   const pool = AFFIXES.filter((a) => {
     if ((a.minPl || 0) > pl || !!a.perk !== !!perk || item.affixes.some((x) => x.s === a.s)) return false;
     if (core) return !perk && (a.s !== 'flatDmg' || item.slot === 'weapon') && item.slot !== 'trinket';
@@ -854,7 +856,7 @@ function rollAffixes(item, count, perk = false, kind = 'core') {
   for (let i = 0; i < count && pool.length; i++) {
     const a = weighted(pool.map((p) => [p, (p.w ?? 1) * equipmentStatWeight(item.slot, p.s)]));
     pool.splice(pool.indexOf(a), 1);
-    item.affixes.push({ s: a.s, v: affixValue(a, item.ilvl, equipmentTierOf(item)), ...(perk ? { perk: true } : {}), ...(kind === 'core' ? { core: true } : { regular: true }) });
+    item.affixes.push({ s: a.s, v: affixValue(a, item.ilvl, equipmentTierOf(item), Math.random(), valueMultiplier), ...(perk ? { perk: true } : {}), ...(kind === 'core' ? { core: true } : kind === 'regular' ? { regular: true } : { enchant: true }) });
   }
 }
 
@@ -1233,7 +1235,7 @@ export function rerollEnchanterStat(item) {
   if (!item || item.type !== 'gear' || !ENCHANTER_ELIGIBLE_SLOTS.includes(item.slot) || !Array.isArray(item.enchant) || !item.enchant.length) return false;
   const temp = { ...item, affixes: [...(item.affixes || []), ...item.enchant.map((line) => ({ ...line }))] };
   const before = temp.affixes.length;
-  rollAffixes(temp, 1);
+  rollAffixes(temp, 1, false, 'enchant');
   if (temp.affixes.length === before) return false;
   const added = temp.affixes[temp.affixes.length - 1];
   item.enchant = [{ s: added.s, v: added.v, enchanted: true }];
@@ -1245,7 +1247,7 @@ export function addAffix(item) {
   if (item.enchant.length >= 1) return false;
   const temp = { ...item, affixes: [...(item.affixes || [])] };
   const before = temp.affixes.length;
-  rollAffixes(temp, 1);
+  rollAffixes(temp, 1, false, 'enchant');
   if (temp.affixes.length === before) return false;
   const added = temp.affixes[temp.affixes.length - 1];
   item.enchant.push({ s: added.s, v: added.v, enchanted: true });

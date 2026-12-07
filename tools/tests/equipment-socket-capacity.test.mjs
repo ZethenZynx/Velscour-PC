@@ -57,8 +57,12 @@ test('versioned character migration caps protected gear and recovers every exces
   assert.equal(relic.gems[0].marker, 'kept', 'the retained socketed gem keeps its metadata');
   assert.equal(relic.uid, 'legacy-weapon-0-' + relic.uid.split('-').at(-1), 'equipment identity is retained');
   assert.equal(relic.upg, 4);
-  assert.deepEqual(relic.affixes, [{ s:'life', v:123, core:true }]);
-  assert.deepEqual(relic.enchant, [{ s:'armorPct', v:12 }]);
+  assert.equal(relic.affixes[0].s,'life','the original core line is retained');
+  assert.equal(relic.affixes[0].v,123,'the pre-existing line value is not replaced by socket migration');
+  assert.equal(relic.affixes.filter(line=>line.core&&!line.implicit).length,2,'the new stat-budget migration fills the additional weapon core slot');
+  assert.equal(relic.enchant.length,1);
+  assert.equal(relic.enchant[0].s,'armorPct');
+  assert.ok(relic.enchant[0].v>0,'the invested Enchanter line survives budget normalization');
   assert.equal(relic.legendary, 'preserve-me');
   assert.equal(bagItem.maxSockets, 1, 'bag equipment follows the same exact capacity');
   assert.equal(bagItem.gems.length, 1);

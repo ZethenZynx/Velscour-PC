@@ -1,6 +1,7 @@
 // Authoritative ordinary equipment progression. Tiers are zero-based in saves;
 // all progression budgets and socket limits live here so every subsystem agrees.
 export const EQUIPMENT_PROGRESSION_VERSION = 3;
+export const EQUIPMENT_STAT_NORMALIZATION_VERSION = 1;
 
 export const EQUIPMENT_PROGRESSION = Object.freeze([
   { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:0 },
@@ -67,12 +68,21 @@ export const EQUIPMENT_PROFILES = Object.freeze({
 });
 
 export const EQUIPMENT_CORE_STATS = Object.freeze({
+  weapon:2, offhand:2, head:2, shoulders:2, body:3, bracers:2, hands:2,
+  belt:2, cloak:1, legs:2, feet:2, necklace:2, ring:1, trinket:0, classRelic:0,
+});
+// Preserve the former total core-stat budget per equipment piece while dividing
+// it across more lines. Slot counts add choice, not free statistical power.
+export const EQUIPMENT_CORE_STAT_BUDGET = Object.freeze({
   weapon:2, offhand:2, head:2, shoulders:1, body:2, bracers:1, hands:1,
-  belt:1, cloak:1, legs:2, feet:1, necklace:2, ring:1, trinket:0,
+  belt:1, cloak:1, legs:2, feet:1, necklace:2, ring:1, trinket:0, classRelic:0,
 });
 export const ENCHANTER_ELIGIBLE_SLOTS = Object.freeze([
-  'weapon','offhand','head','body','cloak','legs','necklace','ring',
+  'weapon','offhand','head','shoulders','body','bracers','hands','belt','cloak','legs','feet','necklace','ring',
 ]);
+// At one line per eligible equipment piece, keep the sum at the former 11-line
+// loadout budget (16 eligible pieces after opening the five missing armor slots).
+export const ENCHANTER_STAT_VALUE_MULTIPLIER = 11 / 16;
 export const EQUIPMENT_SLOT_WEIGHTS = Object.freeze({
   weapon: { dmgPct:1.5, flatDmg:1.4, atkSpeed:1.35, castSpeed:1.25, critChance:1.35, critDmg:1.3, physPct:1.2 },
   offhand: { life:1.3, lifePct:1.25, armor:1.4, armorPct:1.3, reduce:1.35, resAll:1.35, mana:1.15, block:1.3 },
@@ -100,14 +110,18 @@ export function equipmentProfile(slot, tierId) {
   else if (EQUIPMENT_PROFILES.cloak.includes(slot)) { profile = 'cloak'; regularAffixes = row.minorPerks; }
   else if (EQUIPMENT_PROFILES.jewelry.includes(slot)) { profile = 'jewelry'; regularAffixes = row.jewelryPerks; }
   else if (EQUIPMENT_PROFILES.trinket.includes(slot)) {
-    return { coreStats:0, regularAffixes:0, legendaryPowers:tier >= 4 ? 1 : 0, skillAugments:0, enchanterStats:0, socketCapacity:0, powerBonus:0, profile:'trinket' };
+    return { coreStats:0, coreStatBudget:0, coreStatMultiplier:0, regularAffixes:0, legendaryPowers:tier >= 4 ? 1 : 0, skillAugments:0, enchanterStats:0, enchanterStatMultiplier:0, socketCapacity:0, powerBonus:0, profile:'trinket' };
   }
+  const coreStats = EQUIPMENT_CORE_STATS[slot] ?? 0;
   return {
-    coreStats:EQUIPMENT_CORE_STATS[slot] ?? 0,
+    coreStats,
+    coreStatBudget:EQUIPMENT_CORE_STAT_BUDGET[slot] ?? 0,
+    coreStatMultiplier:coreStats ? (EQUIPMENT_CORE_STAT_BUDGET[slot] ?? 0) / coreStats : 0,
     regularAffixes,
     legendaryPowers:0,
     skillAugments:profile === 'jewelry' ? 1 : 0,
     enchanterStats:ENCHANTER_ELIGIBLE_SLOTS.includes(slot) ? 1 : 0,
+    enchanterStatMultiplier:ENCHANTER_ELIGIBLE_SLOTS.includes(slot) ? ENCHANTER_STAT_VALUE_MULTIPLIER : 0,
     socketCapacity,
     powerBonus:row.powerBonus,
     profile,

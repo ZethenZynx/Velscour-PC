@@ -15,8 +15,8 @@ globalThis.CustomEvent = class CustomEvent { constructor(type, detail) { this.ty
 globalThis.dispatchEvent = () => true;
 
 const { newCharData, migrate } = await import('../../src/game/save.js');
-const { ARMORS, rollItem, makeGem, baseArmorAt, powerLevel } = await import('../../src/data/items.js');
-const { equipmentSocketCapacity } = await import('../../src/data/equipment-progression.js');
+const { ARMORS, AFFIX_BY_STAT, affixValue, rollItem, makeGem, baseArmorAt, powerLevel } = await import('../../src/data/items.js');
+const { equipmentSocketCapacity, equipmentProfile, ENCHANTER_STAT_VALUE_MULTIPLIER } = await import('../../src/data/equipment-progression.js');
 const { resetReliquaryCache, reliquary } = await import('../../src/game/reliquary.js');
 const { augmentSkillEligible } = await import('../../src/data/rings.js');
 const { SKILLS } = await import('../../src/data/skills.js');
@@ -52,6 +52,7 @@ test('legacy legendary powers become one-time trinkets with verified backup and 
 test('base armor scaling migrates character and Reliquary gear once with verified backups and preserves all other item data', () => {
   const hero = newCharData('paladin','Armor Scaling Migration');
   hero.equipmentArmorScalingV1 = 0;
+  hero.equipmentStatNormalizationV1 = 1; // this test isolates armor scaling; generated gear already uses the new stat budget
   const gear = rollItem(100,{slot:'body',equipmentTier:19,generic:true});
   const tier=gear.equipmentTier, pl=powerLevel(gear.ilvl,tier), oldBase=(8+pl*2.4+0.025*pl*pl)*ARMORS.body.armor;
   gear.armor=Math.round(oldBase*1.04); gear.uid='armor-identity'; gear.sockets=2; gear.gems=[{gem:'ruby',tier:2}]; gear.upg=3;
@@ -71,7 +72,7 @@ test('base armor scaling migrates character and Reliquary gear once with verifie
   const accountPl=powerLevel(accountGear.ilvl,accountGear.equipmentTier), accountOldBase=(8+accountPl*2.4+0.025*accountPl*accountPl)*1.22;
   accountGear.armor=Math.round(accountOldBase*0.96); accountGear.uid='reliquary-armor';
   const tabs=Array.from({length:6},()=>Array(96).fill(null)); tabs[0][0]=accountGear;
-  const raw=JSON.stringify({tabs,codex:{},lines:0,gold:0,equipmentArtworkIdentityV1:1,equipmentProfileMigrationV2:1,equipmentProfileMigrationV3:3,equipmentSocketCapacityV1:1,covenantStandardStatsV1:1});
+  const raw=JSON.stringify({tabs,codex:{},lines:0,gold:0,equipmentArtworkIdentityV1:1,equipmentProfileMigrationV2:1,equipmentProfileMigrationV3:3,equipmentSocketCapacityV1:1,covenantStandardStatsV1:1,equipmentStatNormalizationV1:1});
   data.set('velscour_reliquary_v1',raw); resetReliquaryCache();
   migrate(newCharData('ranger','Reliquary Armor Migration'));
   const saved=JSON.parse(data.get('velscour_reliquary_v1'));
@@ -85,6 +86,56 @@ test('base armor scaling migrates character and Reliquary gear once with verifie
   const backedUpItem = JSON.parse(armorBackup.raw).tabs[0][0];
   assert.equal(backedUpItem.uid,'reliquary-armor','the verified pre-armor snapshot retains the original item');
   assert.equal(backedUpItem.armor,accountGear.armor,'the verified pre-armor snapshot retains the original armor value');
+});
+
+test('stat-budget migration adds the newly allocated lines once and preserves item and investment identity', () => {
+  const hero=newCharData('paladin','Stat Budget Migration');
+  const item=rollItem(80,{slot:'shoulders',equipmentTier:9,generic:true});
+  item.uid='legacy-shoulder'; item.artId=`equipment:shoulders:paladin:material-${item.tier}:v1`; item.relic='cov'; item.cset='ashen-oath';
+  item.sockets=2; item.gems=[{gem:'ruby',tier:2,uid:'invested-gem'}]; item.enchant=[{s:'life',v:affixValue(AFFIX_BY_STAT.life,item.ilvl,item.equipmentTier,.72),enchanted:true}];
+  const generatedCore=item.affixes.find(line=>line.core&&!line.implicit);
+  item.affixes=item.affixes.filter(line=>!line.core||line.implicit);
+  generatedCore.v=affixValue(AFFIX_BY_STAT[generatedCore.s],item.ilvl,item.equipmentTier,.72);
+  item.affixes.push({...generatedCore});
+  const original={uid:item.uid,artId:item.artId,relic:item.relic,cset:item.cset,ilvl:item.ilvl,tier:item.tier,equipmentTier:item.equipmentTier,gems:JSON.stringify(item.gems),sockets:item.sockets,enchantType:item.enchant[0].s};
+  hero.equip.shoulders=item;
+  migrate(hero);
+  assert.equal(item.affixes.filter(line=>line.core&&!line.implicit).length,2);
+  assert.equal(item.enchant.length,1);
+  assert.equal(item.enchant[0].s,original.enchantType);
+  assert.ok(item.enchant[0].v<affixValue(AFFIX_BY_STAT[item.enchant[0].s],item.ilvl,item.equipmentTier,.72));
+  for(const [key,value] of Object.entries(original)) {
+    const actual=key==='gems'?JSON.stringify(item.gems):key==='enchantType'?item.enchant[0].s:item[key];
+    assert.equal(actual,value,`${key} is preserved`);
+  }
+  assert.equal(hero.equipmentStatNormalizationV1,1);
+  assert.ok(hero.equipmentMigrationSummary.rescaledProperties>=2,'existing core and enchant rolls are budget-normalized');
+  const once=JSON.stringify(item);
+  migrate(hero);
+  assert.equal(JSON.stringify(item),once,'reload cannot grant more lines or reroll existing values');
+  assert.equal(item.affixes.filter(line=>line.core&&!line.implicit).length,2);
+});
+
+test('Reliquary stat-budget migration is backup-gated, deterministic and idempotent',()=>{
+  const gear=rollItem(90,{slot:'belt',equipmentTier:11,generic:true});
+  const kept=gear.affixes.find(line=>line.core&&!line.implicit);
+  gear.affixes=gear.affixes.filter(line=>!line.core||line.implicit);
+  kept.v=affixValue(AFFIX_BY_STAT[kept.s],gear.ilvl,gear.equipmentTier,.64);
+  gear.affixes.push({...kept}); gear.uid='vault-belt'; gear.sockets=3; gear.gems=[{gem:'emerald',tier:4,marker:'kept'}];
+  const tabs=Array.from({length:6},()=>Array(96).fill(null)); tabs[0][0]=gear;
+  data.set('velscour_reliquary_v1',JSON.stringify({tabs,codex:{},lines:0,gold:0,equipmentArtworkIdentityV1:1,equipmentProfileMigrationV2:1,equipmentProfileMigrationV3:3,equipmentSocketCapacityV1:1,covenantStandardStatsV1:1,equipmentArmorScalingV1:1}));
+  resetReliquaryCache();
+  migrate(newCharData('ranger','Vault Stat Budget'));
+  const saved=JSON.parse(data.get('velscour_reliquary_v1')).tabs[0][0];
+  assert.equal(saved.affixes.filter(line=>line.core&&!line.implicit).length,2);
+  assert.equal(saved.uid,'vault-belt');
+  assert.equal(saved.gems[0].marker,'kept');
+  assert.equal(JSON.parse(data.get('velscour_reliquary_v1')).equipmentStatNormalizationV1,1);
+  const once=JSON.stringify(saved);
+  migrate(newCharData('ranger','Vault Stat Budget Reload'));
+  assert.equal(JSON.stringify(reliquary().tabs[0][0]),once);
+  const backup=JSON.parse(data.get('velscour_reliquary_equipment_stat_normalization_backup_v1'));
+  assert.ok(backup.raw.includes('vault-belt'),'the exact pre-migration account save is backed up');
 });
 
 test('account-wide Reliquary equipment receives stable artwork IDs after an exact verified backup', () => {
@@ -111,6 +162,7 @@ test('account-wide Reliquary equipment receives stable artwork IDs after an exac
 
 test('class-matched category artwork migration is visual-only and idempotent', () => {
   const hero = newCharData('ranger', 'Category Artwork Migration');
+  hero.equipmentStatNormalizationV1=1;
   const shoulders = rollItem(30, { slot:'shoulders', equipmentTier:4, generic:true });
   shoulders.artId = `equipment:shoulders:ranger:material-${shoulders.tier}:v7`;
   hero.equip.shoulders = shoulders;
@@ -123,6 +175,7 @@ test('class-matched category artwork migration is visual-only and idempotent', (
   assert.equal(shoulders.artId, firstId, 'reloading does not reroll the migrated appearance');
 
   const paladinHero = newCharData('paladin', 'Paladin Appearance Migration');
+  paladinHero.equipmentStatNormalizationV1=1;
   const paladinShoulders = rollItem(30, { slot:'shoulders', equipmentTier:4, generic:true });
   paladinShoulders.artId = `equipment:shoulders:paladin:material-${paladinShoulders.tier}:v8`;
   paladinHero.equip.shoulders = paladinShoulders;
@@ -141,6 +194,7 @@ test('class-matched category artwork migration is visual-only and idempotent', (
 test('previously flagged saves repair stale placeholder art across worn, bag, stash, and recovery equipment', () => {
   const hero = newCharData('paladin', 'Stale Artwork Repair');
   hero.equipmentIdentityMigrationV1 = 1;
+  hero.equipmentStatNormalizationV1 = 1;
   hero.equipmentUniversalCategoryArtworkV1 = 1; // reproduce saves that already ran the old one-time migration
   hero.equipmentOverhaulV1 = hero.equipmentOverhaulV2 = 1;
   const cases = [
@@ -212,7 +266,7 @@ test('profile migration is backup-gated, preserves core properties, caps sockets
   cloak.sockets = 1; cloak.gems = [makeGem('ruby', 2)];
   const special = rollItem(20, { slot:'body', equipmentTier:0, generic:true });
   special.relic = 'cov';
-  const specialBefore = JSON.stringify({ affixes:special.affixes, sockets:special.sockets, gems:special.gems, relic:special.relic });
+  const specialBefore = { affixTypes:special.affixes.map(line=>line.s), sockets:special.sockets, gems:JSON.stringify(special.gems), relic:special.relic };
   hero.equip.body = body;
   hero.bag[0] = ring;
   hero.stash[0] = cloak;
@@ -222,7 +276,7 @@ test('profile migration is backup-gated, preserves core properties, caps sockets
   const backup = JSON.parse(localStorage.getItem(`velscour_saves_v1_equipment_identity_backup_v1_${encodeURIComponent(hero.id)}`));
   assert.equal(backup.character.equip.body.gems.length, 8, 'verified backup retains every pre-migration gem');
   assert.equal(body.equipmentTier, 7);
-  assert.equal(body.affixes.filter((line) => line.core && !line.implicit).length, 2);
+  assert.equal(body.affixes.filter((line) => line.core && !line.implicit).length, 3);
   const bodyCapacity = equipmentSocketCapacity('body', body.equipmentTier);
   assert.equal(body.sockets, bodyCapacity);
   assert.equal(body.maxSockets, bodyCapacity);
@@ -232,7 +286,7 @@ test('profile migration is backup-gated, preserves core properties, caps sockets
   assert.equal(cloak.maxSockets, 0);
   assert.equal(ring.affixes.filter((line) => line.regular).length, 1);
   assert.equal(ring.aug.length, 1);
-  assert.deepEqual({ affixes:special.affixes, sockets:special.sockets, gems:special.gems, relic:special.relic }, JSON.parse(specialBefore), 'special relic properties are untouched');
+  assert.deepEqual({ affixTypes:special.affixes.map(line=>line.s), sockets:special.sockets, gems:JSON.stringify(special.gems), relic:special.relic }, specialBefore, 'ordinary stat identities and all unique/set properties are preserved while values normalize');
   assert.equal(hero.equipmentMigrationSummary.recoveredGems, 8 - bodyCapacity + 1);
   assert.ok(hero.equipmentMigrationSummary.removedProperties >= 1, 'the duplicate ring augment is included in the removal summary');
   const after = JSON.stringify({ equip:hero.equip, bag:hero.bag, stash:hero.stash, gemBag:hero.gemBag, recovery:hero.equipmentRecovery });
