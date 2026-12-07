@@ -658,7 +658,13 @@ export const HUD = {
         }
       });
     }
-    if (!G.touch) this.layoutSpecialActions(bar, A.hudGeo);
+    // In compact desktop mode, Customize UI owns the compact default anchor and any
+    // saved user position. The standard-only globe-relative layout must not overwrite it.
+    const specialGroup = $('#special-actions');
+    specialGroup?.querySelectorAll('.special-badge, .special-status').forEach((label) => {
+      label.style.display = showPanels ? '' : 'none';
+    });
+    if (!G.touch && showPanels) this.layoutSpecialActions(bar, A.hudGeo);
     this.refreshActionBarKeybinds();
     if (G.player?.classId) this.refreshManaPoolTexture(G.player.classId);
   },
