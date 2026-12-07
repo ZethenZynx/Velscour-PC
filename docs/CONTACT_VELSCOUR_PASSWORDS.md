@@ -521,7 +521,6 @@ imk - Infernal Marks
 mac - Macros
 choose - Open environment chooser
 vfb - Velscour encounter
-vub - Velscour Unbound rematch
 
 ## Act Finale Bosses
 

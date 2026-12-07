@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { deathTauntEntries, DEATH_TAUNT_COUNTS, normalizeDeathTauntHistory, selectDeathTaunt } from '../../src/game/deathtaunts.js';
+import { deathTauntEntries, DEATH_TAUNT_COUNTS, normalizeDeathTauntHistory, randomDeathTaunt, selectDeathTaunt } from '../../src/game/deathtaunts.js';
 import { ARCH } from '../../src/data/enemies.js';
 
 const entries = deathTauntEntries();
+assert.equal(randomDeathTaunt(() => 0).id, entries[0].id, 'the non-persistent picker uses the shared dialogue library');
+assert.equal(randomDeathTaunt(() => 0.999999).id, entries.at(-1).id, 'the non-persistent picker samples the full shared pool');
 const byCategory = (category) => entries.filter((entry) => entry.category === category);
 assert.equal(entries.length, 1000, 'library must contain exactly 1,000 entries');
 for (const [category, expected] of Object.entries(DEATH_TAUNT_COUNTS)) {

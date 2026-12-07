@@ -22,7 +22,7 @@ assert.equal(registry.entries.length, new Map([...BIOMES, ...BETA_BIOMES, BREACH
   + Object.values(REGIONS).reduce((n, r) => n + (r.variants || []).length, 0)
   + CASTLE_VARIANTS.length + CASTLE_KEEP_LAYOUTS.length + DUNE_VARIANTS.length + CAVE_VARIANTS.length + SEA_VARIANTS.length + SKY_ALL.length + TOWER_VARIANTS.length + 101,
 'all environments, region variants, explicit variants, 100 Castle Velscour floors and Broken Spires are registered');
-assert.equal(registry.functions.length, 8, 'all retained non-environment commands use new passwords');
+assert.equal(registry.functions.length, 7, 'all retained non-environment commands use new passwords');
 assert.equal(registry.bosses.length, 4, 'only the four Act finale bosses have boss-specific passwords');
 
 for (const entry of all) {

@@ -1689,3 +1689,9 @@ export function selectDeathTaunt(character, source, info = {}, world = null, ran
 
 export function deathTauntEntries() { if (!byId.size) indexEntries(); return entries.map((entry) => ({ ...entry })); }
 
+/** Pick one authored line without touching character death history. */
+export function randomDeathTaunt(random = Math.random) {
+  if (!byId.size) indexEntries();
+  return entries[Math.min(entries.length - 1, Math.floor(random() * entries.length))] || null;
+}
+

@@ -6,6 +6,6 @@ export const MENU_BUTTONS = Object.freeze([
   { act: 'talents', label: 'Aptitude', description: 'Develop passive talents and choose your path.', shortcutAction: 'talents', icon: 'menu_aptitude.webp', alt: 'Mystical branching growth emblem', badge: 'talent-badge' },
   { act: 'quest', label: 'Journal', description: 'Review quests, objectives, and discoveries.', shortcutAction: 'questLog', icon: 'menu_journal.webp', alt: 'Ancient leather-bound journal' },
   { act: 'achievements', label: 'Legacy', description: 'Review account-wide achievements, collections, and Legacy points.', shortcutAction: 'legacy', icon: 'menu_legacy.webp', alt: 'Gilded achievement medallion', id: 'achievements-btn' },
-  { act: 'contact', label: 'Velscour', description: 'Enter a password to travel to a hidden destination.', shortcutAction: 'velscourContact', icon: 'menu_velscour.webp', alt: 'Crimson-lit Velscour skull', id: 'velscour-skull' },
+  { act: 'contact', label: 'Velscour', description: 'Contact Velscour… if you dare.', shortcutAction: 'velscourContact', icon: 'menu_velscour.webp', alt: 'Crimson-lit Velscour skull', id: 'velscour-skull' },
   { act: 'configuration', label: 'Configuration', description: 'Adjust gameplay, controls, audio, graphics, and interface options.', icon: 'menu_configuration.webp', alt: 'Aged-brass configuration cogwheel' },
 ]);

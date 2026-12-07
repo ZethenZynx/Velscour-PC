@@ -1,6 +1,48 @@
 import { test, expect } from '@playwright/test';
 import { MANA_POOL_COLORS } from '../src/data/mana-pool-colors.js';
 
+test('Velscour hover tooltip and failed passwords use death dialogue without death effects @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWCONTACT${Date.now().toString().slice(-5)}`);
+
+  const contact = page.locator('#velscour-skull');
+  await contact.hover();
+  await expect(page.locator('#tooltip')).toContainText('Contact Velscour… if you dare.');
+  await contact.click();
+  const input = page.locator('#velscour-message');
+  const feedback = page.locator('#velscour-password-feedback');
+  const expected = await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const module = stamp.startsWith('pages-') ? await import(`./src/game/deathtaunts.js?v=${stamp}`) : await import('./src/game/deathtaunts.js');
+    const messages = module.deathTauntEntries();
+    return [messages[0], messages[messages.length - 1]].map((message) => `“${message.text}”`);
+  });
+  const before = await page.evaluate(() => ({
+    deaths: window.VELSCOUR.G.char.deaths || 0,
+    history: JSON.stringify(window.VELSCOUR.G.char.deathTaunts || null),
+    gold: window.VELSCOUR.G.char.gold,
+    world: [window.VELSCOUR.G.world?.kind, window.VELSCOUR.G.world?.depth, window.VELSCOUR.G.world?.biome?.id],
+  }));
+
+  await input.fill('wrong-password');
+  await page.evaluate(() => { const random = Math.random; Math.random = () => 0; document.querySelector('.velscour-password-submit').click(); Math.random = random; });
+  await expect(feedback).toHaveText(expected[0]);
+  await page.evaluate(() => { const random = Math.random; Math.random = () => 0.999999; document.querySelector('.velscour-password-submit').click(); Math.random = random; });
+  await expect(feedback).toHaveText(expected[1]);
+  const after = await page.evaluate(() => ({
+    deaths: window.VELSCOUR.G.char.deaths || 0,
+    history: JSON.stringify(window.VELSCOUR.G.char.deathTaunts || null),
+    gold: window.VELSCOUR.G.char.gold,
+    world: [window.VELSCOUR.G.world?.kind, window.VELSCOUR.G.world?.depth, window.VELSCOUR.G.world?.biome?.id],
+  }));
+  expect(after.deaths).toBe(before.deaths);
+  expect(after.history).toBe(before.history);
+  expect(after.gold).toBe(before.gold);
+  expect(after.world).toEqual(before.world);
+});
+
 test('restored full Phobos builds in-browser and stays out of regular pools @gameplay', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });

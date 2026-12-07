@@ -184,7 +184,7 @@ import { initializeCharacterLootFilters } from './lootfilter.js';
 import { renderWorld, drawMinimap, preloadTownSheets, releaseTownSheets, propReach, warmCastleFloorChunks, warmVisibleFloorChunks } from './render.js';
 import { controls } from './controls.js';
 import { writeSave, newCharData, migrate } from './save.js';
-import { selectDeathTaunt } from './deathtaunts.js';
+import { selectDeathTaunt, randomDeathTaunt } from './deathtaunts.js';
 import { grantDeathGift } from './deathgift.js';
 import { clearVfx, floatText, sparkle, addEffect, Ring, Bolt } from '../gfx/vfx.js';
 import { Meter } from './dpsmeter.js';
@@ -1774,7 +1774,13 @@ export const game = {
           if (inputEl.dataset.submitting === 'true') return;
           const password = inputEl.value;
           const entry = resolveContactPassword(password);
-          if (!entry) { feedback.textContent = 'That password is not recognized.'; inputEl.dataset.submitting = 'false'; inputEl.focus(); return; }
+          if (!entry) {
+            // A failed password is only a thematic response; sample the shared
+            // dialogue library without recording a death or changing character history.
+            const message = randomDeathTaunt();
+            feedback.textContent = `“${message.text}”`;
+            inputEl.dataset.submitting = 'false'; inputEl.focus(); return;
+          }
           inputEl.dataset.submitting = 'true';
           close();
           const travelSnapshot = this.captureContactTravelState();
