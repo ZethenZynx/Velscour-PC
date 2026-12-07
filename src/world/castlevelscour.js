@@ -222,8 +222,7 @@ export function generateCastleFloor(floor, layoutId, biome, tileset, seed, opts 
     }
     for (let k = 0; k < 3; k++) { const a = rng.int(0, rooms.length - 1), b = rng.int(0, rooms.length - 1); if (a !== b) edges.push([a, b]); }
     for (const [a, b] of edges) lineW(rooms[a].mx, rooms[a].my, rooms[b].mx, rooms[b].my, 2);
-    // a few leap pads between towers that no bridge joins: shortcuts over the gap
-    for (let k = 0; k < 3; k++) { const a = rng.pick(rooms), b = rooms.filter((r) => r !== a).sort((p, q) => Math.hypot(p.mx - a.mx, p.my - a.my) - Math.hypot(q.mx - a.mx, q.my - a.my))[1]; if (b) padPair(a, b, k % 2 ? 'swing' : 'leap'); }
+    // The spanning bridges are the walkable routes; no launch-pad shortcuts.
   } else if (family === 'outerstair') {
     // a stair wound round the outside of a great tower: an Archimedean spiral of steps from the foot (the rim) to the
     // tower's crown (the middle), landings on the way; the drum's middle is the crown platform
@@ -236,20 +235,19 @@ export function generateCastleFloor(floor, layoutId, biome, tileset, seed, opts 
       if (i % 110 === 0) { const s = room({ x: Math.round(x - 4), y: Math.round(y - 4), w: 8, h: 8, mx: x, my: y, shape: 'disc', rr: 4 }); disc(x, y, 4.5); }
     }
     const crown = room({ x: Math.round(cx - rC), y: Math.round(cy - rC), w: rC * 2, h: rC * 2, mx: cx, my: cy, shape: 'disc', rr: rC });
-    // the foot: where the climb starts; leap pads down a turn (shortcuts) as the stair is learnt
+    // the foot: where the continuous spiral climb starts
     rooms.sort((a, b) => (a === crown ? 1 : b === crown ? -1 : 0));
-    for (let k = 1; k + 2 < rooms.length - 1; k += 3) padPair(rooms[k], rooms[k + 2], k % 2 ? 'leap' : 'swing', true);
     // the crown's bridge east to the arena / exit
     rooms.push(rooms.splice(rooms.indexOf(crown), 1)[0]);
   } else if (family === 'leaps') {
-    // broken spans: platforms in a line with gaps a body cannot walk, crossed on leap stones and swing chains;
-    // a long way round on a ruined parapet exists for the stubborn (and the monsters)
+    // Formerly broken spans used launch pads between isolated platforms. Lay
+    // down continuous stone causeways so the whole route is walkable instead.
     let x = 12, y = Hh / 2;
     const n = rng.int(9, 12);
     for (let k = 0; k < n; k++) {
       const rr = rng.int(4, 7), r = room({ x: Math.round(x - rr), y: Math.round(y - rr), w: rr * 2, h: rr * 2, mx: x, my: y, shape: 'disc', rr });
       disc(x, y, rr, 1, rr * 0.9);
-      if (k > 0) padPair(rooms[k - 1], r, rng.chance(0.4) ? 'swing' : 'leap');
+      if (k > 0) { marking = true; lineW(rooms[k - 1].mx, rooms[k - 1].my, r.mx, r.my, 3); marking = false; }
       x += rr + rng.int(9, 13) + 6; y = clamp(y + rng.int(-14, 14), 20, Hh - 20);
       if (x > W - ARENA_W - 30) break;
     }
@@ -378,14 +376,6 @@ export function generateCastleFloor(floor, layoutId, biome, tileset, seed, opts 
     rooms.sort((p, q) => (p === garths[0] ? -1 : q === garths[0] ? 1 : 0)); rooms.forEach((q, i) => (q.idx = i));
   }
 
-  /** Two pads, one each side of a gap, that fling the hero across both ways. */
-  function padPair(a, b, kind, oneWay = false) {
-    const ang = Math.atan2(b.my - a.my, b.mx - a.mx), ra = (a.rr || Math.min(a.w, a.h) / 2) - 1.5, rb = (b.rr || Math.min(b.w, b.h) / 2) - 1.5;
-    const p = [a.mx + Math.cos(ang) * ra, a.my + Math.sin(ang) * ra], q = [b.mx - Math.cos(ang) * rb, b.my - Math.sin(ang) * rb];
-    leaps.push({ x: p[0], y: p[1], tx: q[0], ty: q[1], kind, from: a.idx, to: b.idx });
-    if (!oneWay) leaps.push({ x: q[0], y: q[1], tx: p[0], ty: p[1], kind, from: b.idx, to: a.idx, back: true });
-  }
-
   // ------------------------------------------------------------------ the raid arena or the guardian's hall, east
   const last = rooms.reduce((a, b) => (b.mx > a.mx ? b : a));
   let raid = null, guardRoom = last;
@@ -449,8 +439,8 @@ export function generateCastleFloor(floor, layoutId, biome, tileset, seed, opts 
   // ------------------------------------------------------------------ who lives here
   const looks = opts.looks;
   const spot = (r) => {
-    for (let i = 0; i < 40; i++) { const x = r.x + rng.range(0.8, r.w - 0.8), y = r.y + rng.range(0.8, r.h - 0.8); if (map.walkable(x, y)) return [x, y]; }
-    return map.walkable(r.mx, r.my) ? [r.mx, r.my] : null;
+    for (let i = 0; i < 40; i++) { const x = r.x + rng.range(0.8, r.w - 0.8), y = r.y + rng.range(0.8, r.h - 0.8); if (map.circleFree(x, y, 0.24)) return [x, y]; }
+    return map.circleFree(r.mx, r.my, 0.24) ? [r.mx, r.my] : null;
   };
   const spawns = [];
   const pickFoe = () => looks.pickArt(rng);

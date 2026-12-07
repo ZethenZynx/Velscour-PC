@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BIOME_BY_ID, ENDGAME_POOL_VERSION, biomesForDepth, biomeChoices, drawBiome, takeBiome } from '../../src/data/biomes.js';
+import { BIOME_BY_ID, BONE_BLOOD_SHADOW_SPIRE_FLOORS, BONE_BLOOD_SHADOW_SPIRES_BIOME, CAMPAIGN_SPECIAL_DEPTHS, ENDGAME_POOL_VERSION, biomesForDepth, biomeChoices, drawBiome, syncSavedEndgamePool, takeBiome } from '../../src/data/biomes.js';
 import { phobosToken } from '../../src/data/phobosfamily.js';
-import { WINGS, placeLayout } from '../../src/data/phobos.js';
+import { WINGS, placeLayout, wingOf } from '../../src/data/phobos.js';
 import { REGIONS, regionOf } from '../../src/game/regions.js';
 import { castleFloorAtDepth, selectedCastleFloor } from '../../src/game/regions/castle_velscour.js';
 import { WING_RAIDS, VELSCOUR_RAIDS } from '../../src/game/phobosraids.js';
@@ -25,6 +25,19 @@ assert.ok(firstSpire >= 82 && firstSpire <= 90);
 assert.equal(selectedCastleFloor(compositeSpire, 82, spireSelection), firstSpire, 'the chosen variant is stable through load and generation');
 const secondSpire = selectedCastleFloor(compositeSpire, 94, spireSelection);
 assert.ok(secondSpire >= 82 && secondSpire <= 90 && secondSpire !== firstSpire, 'consecutive campaign appearances avoid repeating the same variant');
+assert.deepEqual(BONE_BLOOD_SHADOW_SPIRE_FLOORS, [82,83,84,85,86,87,88,89,90]);
+assert.deepEqual([82,94].map((d) => CAMPAIGN_SPECIAL_DEPTHS[d].biomeId), [BONE_BLOOD_SHADOW_SPIRES_BIOME.id, BONE_BLOOD_SHADOW_SPIRES_BIOME.id]);
+assert.equal(Array.from({ length: 100 }, (_, i) => biomesForDepth(i + 1)).flat().filter((id) => id === BONE_BLOOD_SHADOW_SPIRES_BIOME.id).length, 2,
+  'the consolidated Spires entry appears only at its two authored Act IV campaign depths');
+assert.ok(!biomesForDepth(depth).includes(BONE_BLOOD_SHADOW_SPIRES_BIOME.id));
+const originalVariantRandom = Math.random, selectedVariants = new Set();
+try {
+  for (let i = 0; i < BONE_BLOOD_SHADOW_SPIRE_FLOORS.length; i++) {
+    Math.random = () => i / BONE_BLOOD_SHADOW_SPIRE_FLOORS.length;
+    selectedVariants.add(selectedCastleFloor(compositeSpire, 82, {}));
+  }
+} finally { Math.random = originalVariantRandom; }
+assert.deepEqual([...selectedVariants].sort((a, b) => a - b), [...BONE_BLOOD_SHADOW_SPIRE_FLOORS], 'all nine Spires variants can be selected by the Act IV composite');
 assert.ok(region, 'Castle Velscour is registered in the production region registry');
 assert.equal(castleFloorAtDepth(101), 1);
 assert.equal(castleFloorAtDepth(200), 100);
@@ -33,6 +46,10 @@ assert.ok(!biomesForDepth(depth).includes(biome.id), 'the generic Castle Velscou
 assert.ok(biomesForDepth(depth).filter((id) => id.startsWith('castle_velscour_floor_')).length === 91, 'the 91 non-spire Castle floors remain individually identified in Infinite Endgame');
 assert.ok([82,83,84,85,86,87,88,89,90].every((floor) => !biomesForDepth(depth).includes(`castle_velscour_floor_${String(floor).padStart(3, '0')}`)), 'Castle floors 82–90 are removed from Infinite Endgame');
 assert.ok(!biomesForDepth(100).includes(biome.id), 'Castle Velscour is not in campaign progression');
+const staleRotation = { biomeBag: ['castle_velscour_floor_082', 'castle_velscour_floor_090', 'bone_blood_shadow_spires', 'catacombs'], biomeBagRegistryTokens: [], endgamePoolVersion: 10 };
+syncSavedEndgamePool(staleRotation, biomesForDepth(depth));
+assert.ok(!staleRotation.biomeBag.some((id) => /^(?:castle_velscour_floor_08[2-9]|castle_velscour_floor_090|bone_blood_shadow_spires)$/.test(id)),
+  'saved rotation pools cannot restore campaign-only Spires floor IDs or their composite');
 
 function reachableWithLinks(gen) {
   const map = gen.map;
@@ -72,13 +89,30 @@ for (let floor = 1; floor <= 100; floor++) {
   const bosses = gen.spawns.filter((s) => s.rank === 'boss' || s.rank === 'raid');
   assert.equal(bosses.length, 1, `floor ${floor} has one completion boss`);
   assert.equal(gen.accessibility?.validated, true, `floor ${floor} passed the runtime movement validator`);
-  assert.ok(gen.map.movementCanReach(gen.start, gen.exit, 0.24, reachableWithLinks(gen)), `floor ${floor} exit is reachable by its walk/leap routes`);
-  if (floor >= 82 && floor <= 90) {
-    assert.equal(gen.leaps.length, 0, `Spire floor ${floor} has no launch traversal triggers`);
-    assert.ok(gen.spires.bridges.every((bridge) => bridge.kind === 'bridge' && bridge.gap === 0), `Spire floor ${floor} has continuous walkable bridge crossings`);
-    assert.ok(gen.map.movementCanReach(gen.start, gen.exit, 0.24), `Spire floor ${floor} is traversable without launch links`);
-    assert.ok(gen.spawns.every((spawn) => gen.map.movementCanReach(gen.start, [spawn.x, spawn.y], 0.24)), `Spire floor ${floor} enemy routes use the continuous walking map`);
-    assert.ok(gen.chests.every((chest) => gen.map.movementCanReach(gen.start, [chest.x, chest.y], 0.24)), `Spire floor ${floor} chests remain reachable on foot`);
+  assert.equal(gen.leaps.length, 0, `Castle floor ${floor} has no launch traversal triggers`);
+  const footReach = gen.map.movementReachable(gen.start, 0.24);
+  assert.ok(gen.map.movementCanReach(gen.start, gen.exit, 0.24, footReach), `floor ${floor} exit is reachable by continuous walking`);
+  if (['spires', 'bridges', 'outerstair', 'leaps'].includes(gen.castleLayout)) {
+    const unreachableSpawns = gen.spawns.filter((spawn) => !gen.map.movementCanReach(gen.start, [spawn.x, spawn.y], 0.24, footReach));
+    const unreachableChests = gen.chests.filter((chest) => !gen.map.movementCanReach(gen.start, [chest.x, chest.y], 0.24, footReach));
+    assert.deepEqual(unreachableSpawns, [], `floor ${floor} ${gen.castleLayout} enemy routes are reachable on foot`);
+    assert.deepEqual(unreachableChests, [], `floor ${floor} ${gen.castleLayout} chests are reachable on foot`);
+  }
+  if (gen.spires) {
+    assert.ok(gen.spires.bridges.length > 0, `Spire floor ${floor} retains its bridge architecture`);
+    assert.ok(gen.spires.bridges.every((bridge) => bridge.kind === 'bridge' && bridge.gap === 0), `Spire floor ${floor} has continuous physical stone bridges`);
+    for (const bridge of gen.spires.bridges) {
+      for (let s = bridge.s0 + 1; s < bridge.s1 - 1; s += 1) {
+        const p = [gen.spires.X1 - s, gen.spires.YC];
+        assert.ok(gen.map.circleFree(...p, 0.24), `floor ${floor} bridge deck is physically walkable across s=${s}`);
+        assert.ok(Math.abs(gen.spires.rb.h(s + 1) - gen.spires.rb.h(s)) <= 0.12, `floor ${floor} bridge elevation is a gradual walkable grade`);
+      }
+    }
+    for (const stair of gen.spires.towers.filter((tower) => tower.kind === 'helix')) {
+      assert.ok(gen.map.movementCanReach(gen.start, [gen.spires.X1 - (stair.s0 + 2), gen.spires.YC], 0.24, footReach), `floor ${floor} stair foot is reachable on foot`);
+      assert.ok(gen.map.movementCanReach(gen.start, [gen.spires.X1 - (stair.s1 - 2), gen.spires.YC], 0.24, footReach), `floor ${floor} stair crown is reachable on foot`);
+      for (let s = stair.s0 + 1; s < stair.s1 - 1; s += 1) assert.ok(Math.abs(gen.spires.rb.h(s + 1) - gen.spires.rb.h(s)) <= 0.24, `floor ${floor} stair has a continuous elevation transition`);
+    }
   }
   const boss = bosses[0];
   const bossPosition = boss.rank === 'raid' ? [boss.x + 4, boss.y] : [boss.x, boss.y];
@@ -96,8 +130,17 @@ assert.equal(wings.size, 10, 'all ten Castle wings are represented');
 assert.equal(generated.filter((g) => g.spawns.some((s) => s.rank === 'raid')).length, 10, 'all ten authored raid floor slots use a raid boss');
 assert.equal(generated.filter((g) => g.spawns.some((s) => s.rank === 'boss')).length, 90, 'the other 90 floors retain a single normal guardian');
 assert.ok(layouts.size >= 20, `authored layouts retain room identity (found ${layouts.size})`);
-assert.ok(generated.some((g) => g.castleLayout === 'spires' && g.leaps.length), 'Broken Spires layouts retain traversable crossings');
+assert.equal(generated.filter((g) => g.castleFloor === 73)[0]?.castleLayout, 'spires', 'the reported Floor 73 resolves through the shared Spires layout fallback');
+assert.ok(generated.some((g) => g.castleLayout === 'spires' && g.spires.bridges.every((bridge) => bridge.gap === 0)), 'all Broken Spires layouts retain continuous physical bridges');
 assert.ok(generated.some((g) => g.raid), 'authored raid arena layouts remain represented');
+const floor73 = generated.find((g) => g.castleFloor === 73), bridge73 = floor73.spires.bridges[0];
+const walkingPlayer = { x: floor73.spires.X1 - (bridge73.s0 + bridge73.s1) / 2, y: floor73.spires.YC, z: 0, leaping: false };
+const walkingWorld = { player: walkingPlayer, map: floor73.map };
+const walkingRun = region.createRun(walkingWorld, floor73, BIOME_BY_ID.castle_velscour_floor_073, 111, () => {});
+const beforeUpdate = [walkingPlayer.x, walkingPlayer.y, walkingPlayer.z];
+walkingRun.update(1);
+assert.deepEqual([walkingPlayer.x, walkingPlayer.y, walkingPlayer.z], beforeUpdate, 'Castle Velscour runtime does not launch or reposition a player on the bridge');
+assert.equal(walkingPlayer._castleLeap, undefined, 'Castle Velscour runtime does not schedule airborne movement');
 assert.equal(Object.keys(WING_RAIDS).length, 9, 'nine wing lords have raid templates');
 assert.equal(Object.keys(VELSCOUR_RAIDS).length, 3, 'three Velscour finale variants exist');
 for (const [id, template] of Object.entries({ ...WING_RAIDS, ...VELSCOUR_RAIDS })) {
@@ -136,5 +179,5 @@ try {
   assert.ok(townHits > 0, 'Castle Velscour floors are selectable from town');
   assert.ok(exitCards > 0, 'Castle Velscour floors appear in exit destination choices');
   assert.ok(exitSelections > 0, 'Castle Velscour floors can be selected from exit destination choices');
-  console.log(`PASS: 91 eligible Castle floors, all 100 layouts generated; floors 82–90 use walkable crossings; ${wings.size} wings; ${layouts.size} authored layouts. 10,000 town draws: ${townHits}; 10,000 exit windows: ${exitCards} card appearances, ${exitSelections} selections.`);
+  console.log(`PASS: 91 eligible Castle floors, all 100 layouts generated without launch triggers; ${wings.size} wings; ${layouts.size} authored layouts. 10,000 town draws: ${townHits}; 10,000 exit windows: ${exitCards} card appearances, ${exitSelections} selections.`);
 } finally { Math.random = originalRandom; }

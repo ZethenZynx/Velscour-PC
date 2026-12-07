@@ -100,35 +100,54 @@ test('Phobos key selector limits spending and commits keys only after entry succ
   await expect.poll(() => page.evaluate(() => window.VELSCOUR.G.char.phobosExpedition.lastRunSummary?.status)).toBe('failed');
 });
 
-test('campaign variant schedule and continuous Bone, Blood and Shadow bridges @gameplay', async ({ page }) => {
+test('campaign-exclusive Spires and physical walk-only Castle Velscour crossings @gameplay', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
   const result = await page.evaluate(async () => {
-    const [{ G }, { generateSpires }, { campaignBiomeForDepth, CAMPAIGN_SPECIAL_DEPTHS, BIOME_BY_ID, ENDGAME_DUNGEON_IDS }] = await Promise.all([
-      import('./src/state.js'), import('./src/world/castlespires.js'), import('./src/data/biomes.js'),
+    const [{ G }, { generateSpires }, { wingOf, placeLayout }, { campaignBiomeForDepth, CAMPAIGN_SPECIAL_DEPTHS, BIOME_BY_ID, ENDGAME_DUNGEON_IDS, biomesForDepth, syncSavedEndgamePool }] = await Promise.all([
+      import('./src/state.js'), import('./src/world/castlespires.js'), import('./src/data/phobos.js'),
+      import('./src/data/biomes.js'),
     ]);
     G.spiresPlan = null;
     const layouts = [];
-    for (let floor = 82; floor <= 90; floor++) {
-      const gen = generateSpires(floor, { name: `Floor ${floor}` }, {}, null, 0x5a000 + floor,
-        { walkableCrossings: true, looks: { pickArt: () => ({ arch: 'knight', id: 'test' }) } });
-      layouts.push({ floor, noLaunches: gen.leaps.length === 0,
-        bridges: gen.spires.bridges.length, continuous: gen.spires.bridges.every((bridge) => bridge.kind === 'bridge' && bridge.gap === 0),
-        reachable: gen.map.movementCanReach(gen.start, gen.exit, 0.24) });
+    for (let floor = 1; floor <= 100; floor++) {
+      const wing = wingOf(floor), layout = placeLayout(floor) || wing.layouts[((floor - 1) % wing.layouts.length + wing.layouts.length) % wing.layouts.length] || 'gatehouse';
+      if (layout !== 'spires') continue;
+      const gen = generateSpires(floor, { name: `Floor ${floor}` }, { sheer: { id: 'sheer_spires' } }, null, 0x5a000 + floor,
+        { looks: { pickArt: () => ({ arch: 'knight', id: 'test' }) } });
+      const footReach = gen.map.movementReachable(gen.start, 0.24);
+      const centerWalkable = gen.spires.bridges.every((bridge) => {
+        for (let s = bridge.s0 + 1; s < bridge.s1 - 1; s += 1) {
+          if (!gen.map.circleFree(gen.spires.X1 - s, gen.spires.YC, 0.24) ||
+              Math.abs(gen.spires.rb.h(s + 1) - gen.spires.rb.h(s)) > 0.12) return false;
+        }
+        return true;
+      });
+      layouts.push({ floor, layout, noLaunches: gen.leaps.length === 0,
+        bridges: gen.spires.bridges.length, continuous: gen.spires.bridges.every((bridge) => bridge.kind === 'bridge' && bridge.gap === 0) && centerWalkable,
+        reachable: gen.map.movementCanReach(gen.start, gen.exit, 0.24, footReach) && gen.spawns.every((s) => gen.map.movementCanReach(gen.start, [s.x, s.y], 0.24, footReach)) });
     }
+    const endgamePool = biomesForDepth(111), staleRotation = { biomeBag: ['castle_velscour_floor_082', 'castle_velscour_floor_090', 'bone_blood_shadow_spires', 'catacombs'], endgamePoolVersion: 10 };
+    syncSavedEndgamePool(staleRotation, endgamePool);
     const campaign = {
       burningRiver: campaignBiomeForDepth(17) === 'endless_siege' && CAMPAIGN_SPECIAL_DEPTHS[17].regionVariantId === 'river',
       rimeglass: campaignBiomeForDepth(56) === 'serpentine_tower' && CAMPAIGN_SPECIAL_DEPTHS[56].towerVariantId === 'rimeglass',
       moonlitOnce: Array.from({ length: 25 }, (_, i) => CAMPAIGN_SPECIAL_DEPTHS[i + 51]?.duneVariantId).filter((id) => id === 'moonlit').length === 1,
       actIVTowers: [78,84,90,96].every((depth) => campaignBiomeForDepth(depth) === 'serpentine_tower'),
-      spires: [82,94].every((depth) => campaignBiomeForDepth(depth) === 'bone_blood_shadow_spires' && !!BIOME_BY_ID.bone_blood_shadow_spires),
+      spires: [82,94].every((depth) => campaignBiomeForDepth(depth) === 'bone_blood_shadow_spires' && !!BIOME_BY_ID.bone_blood_shadow_spires) &&
+        Array.from({ length: 100 }, (_, i) => i + 1).filter((depth) => campaignBiomeForDepth(depth) === 'bone_blood_shadow_spires').every((depth) => depth >= 76 && depth <= 100),
       removedFromEndgame: [82,83,84,85,86,87,88,89,90].every((floor) => !ENDGAME_DUNGEON_IDS.has(`castle_velscour_floor_${String(floor).padStart(3, '0')}`)),
+      aliasesRemoved: !endgamePool.includes('castle_velscour') && !endgamePool.includes('bone_blood_shadow_spires') &&
+        !staleRotation.biomeBag.some((id) => /^(?:castle_velscour_floor_08[2-9]|castle_velscour_floor_090|bone_blood_shadow_spires)$/.test(id)),
+      reportedFloor73: layouts.some((layout) => layout.floor === 73 && layout.layout === 'spires'),
     };
     return { layouts, campaign };
   });
-  expect(result.layouts).toHaveLength(9);
+  expect(result.layouts.some((layout) => layout.floor === 73)).toBe(true);
+  expect(result.layouts.length).toBeGreaterThan(9);
   expect(result.layouts.every((layout) => layout.noLaunches && layout.continuous && layout.reachable && layout.bridges > 0)).toBe(true);
-  expect(result.campaign).toEqual({ burningRiver: true, rimeglass: true, moonlitOnce: true, actIVTowers: true, spires: true, removedFromEndgame: true });
+  expect(result.campaign).toEqual({ burningRiver: true, rimeglass: true, moonlitOnce: true, actIVTowers: true, spires: true,
+    removedFromEndgame: true, aliasesRemoved: true, reportedFloor73: true });
 });
 
 test('Castle callback-gap benchmark captures visible multi-second freezes @performance', async ({ page }, testInfo) => {

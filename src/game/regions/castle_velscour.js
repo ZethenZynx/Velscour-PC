@@ -5,9 +5,6 @@ import { registerRegion } from '../regions.js';
 import { G } from '../../state.js';
 import { loadBiomeArt, biomeTileSet } from '../../core/assets.js';
 import { preloadSheer } from '../../gfx/sheer.js';
-import { sfx } from '../../core/audio.js';
-import { Ring, addEffect } from '../../gfx/vfx.js';
-import { bodyR } from '../../world/map.js';
 import { loadArtFor } from '../../core/enemyart.js';
 import { PHOBOS_ART, WINGS, wingOf, wingLordFor, captainFor, guardianFor, placeOf, placeLayout } from '../../data/phobos.js';
 import { SHEER_BY_ID } from '../../data/sheer.js';
@@ -149,7 +146,7 @@ registerRegion({
     const wingBiome = { ...biome, sheer };
     const atlasTileset = castleVelscourTileset(tileset || biomeTileSet(biome));
     let gen = layout === 'spires'
-      ? generateSpires(floor, { name: placeOf(floor) }, wingBiome, atlasTileset, seed, { looks, raid: floor % 10 === 0, walkableCrossings: floor >= 82 && floor <= 90 })
+      ? generateSpires(floor, { name: placeOf(floor) }, wingBiome, atlasTileset, seed, { looks, raid: floor % 10 === 0 })
       : generateCastleFloor(floor, layout, wingBiome, atlasTileset, seed, { looks, color: wing.color, raid: floor % 10 === 0 });
     // Every tenth authored configuration is a four-phase Castle raid. The three
     // Velscour themes cycle on Infinite Endgame depth; they do not unlock or gate
@@ -190,33 +187,15 @@ registerRegion({
     return gen;
   },
   createRun(world, gen, biome, depth, win) {
-    const leaps = (gen.leaps || []).map((l) => ({ ...l, cooldown: 0 }));
     const run = { id: 'castle_velscour', type: 'castle-endgame', depth, floor: gen.castleFloor, wing: gen.castleWing, layout: gen.castleLayout, completed: false, win,
       bossDefeated() {
         if (run.completed) return;
         run.completed = true;
         win();
       },
-      update(dt) {
-        const p = world.player;
-        if (!p) return;
-        if (p._castleLeap) {
-          const leap = p._castleLeap; leap.elapsed += dt;
-          const t = Math.min(1, leap.elapsed / leap.duration), ease = t * t * (3 - 2 * t);
-          p.x = leap.from[0] + (leap.to[0] - leap.from[0]) * ease; p.y = leap.from[1] + (leap.to[1] - leap.from[1]) * ease;
-          p.z = Math.sin(t * Math.PI) * 30;
-          if (t >= 1) { p.x = leap.to[0]; p.y = leap.to[1]; p.z = 0; p.leaping = false; delete p._castleLeap; world.map.rememberPosition(p); addEffect(new Ring(p.x, p.y, 0.2, 1.2, 0.45, '#d8c090', 3)); }
-          return;
-        }
-        for (const l of leaps) {
-          l.cooldown = Math.max(0, l.cooldown - dt);
-          if (l.cooldown || Math.hypot(p.x - l.x, p.y - l.y) > 0.52 || !world.map.circleFree(l.tx, l.ty, bodyR(p))) continue;
-          l.cooldown = 1.15; p._castleLeap = { from: [p.x, p.y], to: [l.tx, l.ty], elapsed: 0, duration: 0.42 };
-          p.leaping = true; p.channel = null; p.path = null; p.moveTarget = null; p.attackTarget = null;
-          addEffect(new Ring(l.x, l.y, 0.25, 1.1, 0.35, '#e0d0a8', 3)); sfx(l.kind === 'swing' ? 'swing' : 'step', 0.5);
-          break;
-        }
-      } };
+      // Castle Velscour traversal is ordinary map movement; no launch trigger
+      // or scripted airborne state is retained by the run controller.
+      update() {} };
     world.castleRun = run;
     world.castleVelscour = true;
     world.castleWingColor = gen.castleWingColor;

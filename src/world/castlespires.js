@@ -165,9 +165,10 @@ export function spirePlan(floor, rng) {
 
 export function generateSpires(floor, O, biome, tileset, seed, opts = {}) {
   const rng = new RNG(seed), plan = spirePlan(floor, rng);
-  // The Bone, Blood and Shadow Spires use continuous bridges; retain each
-  // authored tower plan and visual style, replacing only its crossing methods.
-  if (opts.walkableCrossings) plan.cross = Array.from({ length: plan.helices + 1 }, () => 'bridge');
+  // Castle Velscour's authored crossing tables once described launch puzzles.
+  // Every Castle floor using this shared route now gets a real stone bridge;
+  // the authored tower count, route, and visual style remain intact.
+  plan.cross = Array.from({ length: plan.helices + 1 }, () => 'bridge');
   let route = null;
   for (let k = 0; k < 40 && !route; k++) { try { route = planRoute(rng, plan, opts.raid); } catch (e) { if (k === 39) throw e; } }
   const { pieces, hp, towers, bridges } = route;
