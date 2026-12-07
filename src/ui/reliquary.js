@@ -7,9 +7,9 @@ import { UI, draggable, droppable } from './ui.js';
 import { itemCell, itemTooltip, itemGearTip, rarityClass } from './itemui.js';
 import { changed, renderInventory } from './inventory.js';
 import { addToBag } from '../game/player.js';
-import { reliquary, saveReliquary, openTabs, codexProgress, codexEntries, MILESTONES, VAULT_TABS, codexTitle, noteFind, MAX_RELIQUARY_GOLD, transferReliquaryGold } from '../game/reliquary.js';
+import { reliquary, saveReliquary, openTabs, codexProgress, codexEntries, MILESTONES, VAULT_TABS, codexTitle, noteFind, covenantCodexTier, MAX_RELIQUARY_GOLD, transferReliquaryGold } from '../game/reliquary.js';
 import { writeSave } from '../game/save.js';
-import { RELIC_COLORS, SIGILS, SLOT_NAMES, makeGem, itemName, sigilMinDepth, equipmentTierOf } from '../data/items.js';
+import { RELIC_COLORS, SIGILS, SLOT_NAMES, makeGem, itemName, sigilMinDepth, equipmentTierOf, EQUIPMENT_TIERS } from '../data/items.js';
 import { COVENANT_BY_ID, makeCovenant, GLYPHWORDS } from '../data/relics.js';
 import { CLASS_RELIC_TYPES, CLASS_RELIC_EFFECTS } from '../data/class-relics.js';
 import { CLASSES } from '../data/classes.js';
@@ -389,13 +389,14 @@ export const Reliquary = {
       body.appendChild(el('div', 'rel-sec', `<b style="color:${col}">${name}</b> <span class="dim">${prog.by[k]} / ${list.length} discovered</span>`));
       const grid = el('div', 'rel-codex'); if (k === 'h') grid.dataset.classRelicGrid = 'true';
       for (const e of list) {
-        const got = !!r.codex[e.key];
-        const d = el('div', 'bslot codex-cell' + (got ? ' got' : '')); d.dataset.name = `${e.name} ${CLASSES[e.classId]?.name || ''}`.toLowerCase(); if (e.classId) d.dataset.classId = e.classId;
+        const record = r.codex[e.key], got = !!record;
+        const col = e.kind === 'c' && got ? EQUIPMENT_TIERS[covenantCodexTier(record)]?.color || KIND.c[1] : KIND[k][1];
+        const d = el('div', 'bslot codex-cell' + (got ? ' got' : '')); d.dataset.key = e.key; d.dataset.name = `${e.name} ${CLASSES[e.classId]?.name || ''}`.toLowerCase(); if (e.classId) d.dataset.classId = e.classId;
         d.style.setProperty('--kc', col);
         const src = e.kind === 'g' ? null : entryIcon(e);
         if (src) { const img = new Image(); img.src = src; img.draggable = false; d.appendChild(img); }
         else d.appendChild(el('span', 'codex-glyph', escapeHtml(e.name.split(' ').map((w) => w[0]).join('').slice(0, 2))));
-        UI.tip(d, () => codexTip(e, got));
+        UI.tip(d, () => codexTip(e, record));
         grid.appendChild(d);
       }
       body.appendChild(grid);
@@ -408,11 +409,12 @@ export const Reliquary = {
   },
 };
 
-function codexTip(e, got) {
-  const col = KIND[e.kind][1];
+function codexTip(e, record) {
+  const got = !!record;
+  const col = e.kind === 'c' && got ? EQUIPMENT_TIERS[covenantCodexTier(record)]?.color || KIND.c[1] : KIND[e.kind][1];
   let h = `<div class="tt-name" style="color:${got ? col : '#8a8070'}">${got ? escapeHtml(e.name) : 'Undiscovered'}</div>`;
   if (e.kind === 'h') h += `<div class="tt-base">${escapeHtml(CLASS_RELIC_TYPES[e.classId]?.name || 'Class Relic')} · ${escapeHtml(CLASSES[e.classId]?.name || e.classId)}</div><div class="dim">${escapeHtml(CLASS_RELIC_EFFECTS[e.effectId]?.desc?.replace('{0}', '25') || '')}</div>`;
-  if (e.kind === 'c') h += `<div class="tt-base">Covenant · ${SLOT_NAMES[e.slot]} · ${escapeHtml(COVENANT_BY_ID[e.set].name)}</div>`;
+  if (e.kind === 'c') h += `<div class="tt-base"${got ? ` style="color:${col}"` : ''}>Covenant · ${SLOT_NAMES[e.slot]} · ${escapeHtml(COVENANT_BY_ID[e.set].name)}${got ? ` · ${EQUIPMENT_TIERS[covenantCodexTier(record)].name}` : ''}</div>`;
   if (e.kind === 's') h += `<div class="tt-base">Sigil Stone · Rank ${e.rank + 1} · from Depth ${sigilMinDepth(e.rank)} onward</div>`;
   if (e.kind === 'g') {
     h += `<div class="tt-base">Glyphword · ${e.slots.map((s) => SLOT_NAMES[s]).join(' or ')} · ${e.sig.length} sockets</div>`;

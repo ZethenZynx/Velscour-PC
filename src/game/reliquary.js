@@ -12,6 +12,7 @@ import { migrateRetiredReliquaryContent } from '../data/equipment-migrations.mjs
 
 const KEY = 'velscour_reliquary_v1';
 const GOLD_TRANSFER_KEY = 'velscour_reliquary_gold_tx_v1';
+const COVENANT_CODEX_BACKUP_KEY = 'velscour_reliquary_covenant_codex_backup_v1';
 export const MAX_RELIQUARY_GOLD = Number.MAX_SAFE_INTEGER;
 export const VAULT_TABS = 6, VAULT_SIZE = 96;
 export const MILESTONES = [
@@ -22,9 +23,66 @@ export const MILESTONES = [
   { pct: 100, text: 'The title "Keeper of Relics" and a golden aura', title: 'Keeper of Relics' },
 ];
 let R = null;
+let covenantCodexPendingSave = false;
 
 function blank() { return { tabs: Array.from({ length: VAULT_TABS }, () => Array(VAULT_SIZE).fill(null)), codex: {}, lines: 0, gold: 0 }; }
 function safeGold(value) { return Number.isSafeInteger(value) && value >= 0 ? value : null; }
+/** The Codex stores the zero-based equipment tier, matching equipmentTierOf(). */
+export function covenantCodexTier(record) {
+  const value = record && typeof record === 'object' ? Number(record.equipmentTier) : 0;
+  return Math.max(0, Math.min(19, Number.isFinite(value) ? Math.trunc(value) : 0));
+}
+function migrateCovenantCodex(r) {
+  if (!r || Number(r.covenantCodexTierV1) >= 1) return false;
+  const codex = r.codex ||= {};
+  try {
+    if (localStorage.getItem(COVENANT_CODEX_BACKUP_KEY) === null) {
+      localStorage.setItem(COVENANT_CODEX_BACKUP_KEY, JSON.stringify({ version:1, savedAt:Date.now(), codex }));
+      if (!JSON.parse(localStorage.getItem(COVENANT_CODEX_BACKUP_KEY) || 'null')?.codex) return false;
+    }
+  } catch { return false; }
+
+  const found = new Map();
+  const keep = (id, tier, at = 0) => {
+    if (!PIECE_BY_ID[id]) return;
+    const prior = found.get(id) || { equipmentTier:0, discoveredAt:0 };
+    found.set(id, {
+      equipmentTier:Math.max(prior.equipmentTier, Math.max(0, Math.min(19, Math.trunc(Number(tier) || 0)))),
+      discoveredAt:prior.discoveredAt && at ? Math.min(prior.discoveredAt, at) : prior.discoveredAt || at || 0,
+    });
+  };
+  const visit = (node, depth = 0) => {
+    if (!node || typeof node !== 'object' || depth > 12) return;
+    if (node.type === 'gear' && node.relic === 'cov' && PIECE_BY_ID[node.rid]) keep(node.rid, equipmentTierOf(node));
+    for (const value of Object.values(node)) if (value && typeof value === 'object') visit(value, depth + 1);
+  };
+  for (const tab of r.tabs || []) visit(tab);
+  // Recover the best tier from currently saved heroes once. Normal discovery updates
+  // happen in noteFind(), so this scan is never repeated during regular play.
+  try {
+    const saves = JSON.parse(localStorage.getItem('velscour_saves_v1') || '[]');
+    if (Array.isArray(saves)) for (const save of saves) visit(save);
+  } catch { /* Keep the Reliquary discovery records even if a save is unreadable. */ }
+
+  for (const [key, record] of Object.entries(codex)) {
+    const match = /^c:([^:]+?)(?::(tier[-_]?\d+|t\d+|\d+))?$/.exec(key);
+    if (!match || !PIECE_BY_ID[match[1]]) continue;
+    const suffix = match[2];
+    let tier = covenantCodexTier(record);
+    if (suffix) {
+      const n = Number(suffix.replace(/^(?:tier[-_]?|t)/, ''));
+      tier = /^(?:tier|t)/.test(suffix) ? n - 1 : (n === 20 ? 19 : n);
+    }
+    const at = typeof record === 'number' ? record : Number(record?.discoveredAt || record?.at) || 0;
+    keep(match[1], tier, at);
+    if (suffix) delete codex[key];
+  }
+  for (const [id, record] of found) codex[`c:${id}`] = {
+    discoveredAt:record.discoveredAt || Date.now(), equipmentTier:record.equipmentTier,
+  };
+  r.covenantCodexTierV1 = 1;
+  return true;
+}
 function readGoldTransfer() {
   try { return JSON.parse(localStorage.getItem(GOLD_TRANSFER_KEY) || 'null'); } catch { return null; }
 }
@@ -56,10 +114,16 @@ export function reliquary() {
   R.codex = R.codex || {};
   R.lines = R.lines || 0;
   const retiredMigration = migrateRetiredReliquaryContent(R);
+  const covenantCodexMigration = migrateCovenantCodex(R);
+  if (covenantCodexMigration) covenantCodexPendingSave = true;
+  // Let established account-equipment migrations capture their exact
+  // pre-change backup before persisting this metadata-only Codex migration.
   if (legacyGearChanged || goldChanged || retiredMigration) saveReliquary();
   return R;
 }
-export function saveReliquary() { try { localStorage.setItem(KEY, JSON.stringify(reliquary())); return true; } catch (e) { /* storage full or blocked: the vault lives on for this visit */ return false; } }
+export function saveReliquary() { try { localStorage.setItem(KEY, JSON.stringify(reliquary())); covenantCodexPendingSave = false; return true; } catch (e) { /* storage full or blocked: the vault lives on for this visit */ return false; } }
+/** Persist the deferred Codex migration after account equipment has taken its exact backup. */
+export function persistCovenantCodexMigration() { return covenantCodexPendingSave ? saveReliquary() : true; }
 /** Tests: forget the cached copy (the next call reads localStorage again). */
 export function resetReliquaryCache() { R = null; }
 if (typeof addEventListener === 'function') addEventListener('velscour-overhaul-reset-complete', resetReliquaryCache);
@@ -163,15 +227,23 @@ export function noteFind(it) {
   const k = findKey(it);
   if (!k) return false;
   const r = reliquary();
-  if (r.codex[k]) return false;
-  const before = codexProgress().pct, tabs = openTabs();
-  r.codex[k] = Date.now();
+  const covenant = it.type === 'gear' && it.relic === 'cov';
+  const existing = r.codex[k];
+  const isNew = !existing;
+  const tier = covenant ? equipmentTierOf(it) : -1;
+  if (existing && (!covenant || tier <= covenantCodexTier(existing))) return false;
+  const before = isNew ? codexProgress().pct : 0, tabs = isNew ? openTabs() : 0;
+  r.codex[k] = covenant
+    ? { discoveredAt:Number(existing?.discoveredAt) || Date.now(), equipmentTier:tier }
+    : Date.now();
   saveReliquary();
   const after = codexProgress();
   if (G.ui && G.ui.log) {
-    G.ui.log(`New in the Codex: <span style="color:${itemColor(it)}">${itemName(it)}</span> <span class="dim">(${after.have}/${after.total})</span>`, '#e8d8a0');
-    for (const m of MILESTONES) if (before < m.pct && after.pct >= m.pct) G.ui.log(`<b style="color:#ffe2a0">Codex ${m.pct}%:</b> ${m.text}.`, '#ffe2a0');
-    if (openTabs() > tabs) G.ui.log('A new vault opens in the Reliquary.', '#ffe2a0');
+    G.ui.log(`${isNew ? 'New in the Codex' : `Covenant Codex improved to Tier ${tier + 1}`}: <span style="color:${itemColor(it)}">${itemName(it)}</span> <span class="dim">(${after.have}/${after.total})</span>`, '#e8d8a0');
+    if (isNew) {
+      for (const m of MILESTONES) if (before < m.pct && after.pct >= m.pct) G.ui.log(`<b style="color:#ffe2a0">Codex ${m.pct}%:</b> ${m.text}.`, '#ffe2a0');
+      if (openTabs() > tabs) G.ui.log('A new vault opens in the Reliquary.', '#ffe2a0');
+    }
   }
   if (G.player && codexMf() !== (G.player.codexMf || 0)) G.player.recompute();
   return true;

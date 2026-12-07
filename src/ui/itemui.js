@@ -65,6 +65,7 @@ export function rarityClass(item) {
   if (!item) return '';
   if (item.type === 'gem') return GEMS[item.gem].sigil ? 'rsig' : ''; // Gems keep their own artwork; gear quality tiers do not tint their slots.
   if (item.type !== 'gear') return 'r0';
+  if (item.relic === 'cov') return 'r' + equipmentTierOf(item);
   if (item.relic) return 'r' + item.relic;
   return glyphOf(item) ? 'rglyph' : 'r' + equipmentTierOf(item);
 }
@@ -110,7 +111,7 @@ export function itemTooltip(item, opts = {}) {
       // hard-coded Tier 20 label made correctly scaled low-Rift pieces look like
       // max-tier drops even though their actual rarity was lower.
       const qualityLabel = item.relic === 'cov'
-        ? `<b style="color:${RELIC_COLORS.cov}">Covenant Set · ${EQUIPMENT_TIERS[equipmentTierOf(item)]?.name || 'Tier 1'}</b>`
+        ? `<b style="color:${EQUIPMENT_TIERS[equipmentTierOf(item)]?.color || '#fff'}">Covenant Set · ${EQUIPMENT_TIERS[equipmentTierOf(item)]?.name || 'Tier 1'}</b>`
         : kind ? `<b style="color:${RELIC_COLORS[kind]}">${RELIC_NAMES[kind]}</b>` : EQUIPMENT_TIERS[equipmentTierOf(item)].name;
       const powerLabel = item.slot === 'trinket'
         ? `<span title="Tier-scaled strength used by this legendary power; trinkets receive no generic equipment power bonus">Legendary scale ${legendaryPowerLevel(item)}</span>`
@@ -266,7 +267,7 @@ function relicLines(item, trees) {
     const eq = G.char ? G.char.equip : {};
     const worn = new Set(Object.values(eq).filter((x) => x && x.relic === 'cov').map((x) => x.rid));
     const w = wornSets(eq)[C.id] || { n: 0, ilvl: item.ilvl };
-    const col = RELIC_COLORS.cov;
+    const col = itemColor(item);
     h += `<div class="tt-sep"></div><div style="color:${col};font-family:var(--font-head)">${escapeHtml(C.name)} (${w.n}/${C.pieces.length})</div>`;
     for (const p of C.pieces) h += worn.has(p.id) ? `<div style="color:${col}">✔ ${escapeHtml(p.name)}</div>` : `<div class="dim">✗ ${escapeHtml(p.name)}</div>`;
     h += '<div class="tt-sep"></div>';

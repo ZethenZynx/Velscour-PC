@@ -823,6 +823,19 @@ test('Class Relic slot, class restriction, artwork, tooltip and Reliquary collec
   expect(equipped.item?.legendary).toMatch(/^classrelic_/);
   expect(equipped.bonus).toBeGreaterThan(0);
   expect(equipped.after).toBeLessThan(equipped.before);
+  const covenantTier = await page.evaluate(async () => {
+    const mainUrl = performance.getEntriesByType('resource').map((entry) => entry.name).find((url) => new URL(url).pathname.endsWith('/src/main.js'));
+    const buildStamp = mainUrl ? new URL(mainUrl).searchParams.get('v') : '';
+    const suffix = buildStamp ? `?v=${buildStamp}` : '';
+    const [{ noteFind, reliquary }, { makeCovenant }, { EQUIPMENT_TIERS }] = await Promise.all([
+      import(`./src/game/reliquary.js${suffix}`), import(`./src/data/relics.js${suffix}`), import(`./src/data/items.js${suffix}`),
+    ]);
+    const lower = makeCovenant(100, { pieceId:'templar_head', equipmentTier:4, maxEquipmentTier:4, depth:1000 });
+    const higher = makeCovenant(100, { pieceId:'templar_head', equipmentTier:14, maxEquipmentTier:14, depth:1000 });
+    noteFind(lower); noteFind(higher); noteFind(lower);
+    return { color:EQUIPMENT_TIERS[14].color, record:reliquary().codex['c:templar_head'] };
+  });
+  expect(covenantTier.record.equipmentTier).toBe(14);
   await page.evaluate(() => window.VELSCOUR.G.ui.reliquary.open());
   const vault = page.locator('.panel[data-panel="reliquary"]');
   await expect(vault).toBeVisible();
@@ -831,6 +844,11 @@ test('Class Relic slot, class restriction, artwork, tooltip and Reliquary collec
   await expect(vault.locator('[data-class-relic-grid="true"]')).toBeVisible();
   await expect(vault.getByPlaceholder('Search Class Relic ability')).toBeVisible();
   await expect(vault.locator('select')).toBeVisible();
+  const covenantCell = vault.locator('.codex-cell[data-key="c:templar_head"]');
+  await expect(covenantCell).toBeVisible();
+  await expect.poll(() => covenantCell.evaluate((cell) => getComputedStyle(cell).getPropertyValue('--kc').trim())).toBe(covenantTier.color);
+  await covenantCell.hover();
+  await expect(page.locator('#tooltip')).toContainText('Tier 15');
   expect(issues).toEqual([]);
 });
 

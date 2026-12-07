@@ -1069,6 +1069,7 @@ export function itemColor(item) {
   if (item.type === 'sheet') return item.inked ? '#ffd88a' : '#e8dcc0';
   if (item.type === 'banner_kit') return '#ffd860';
   if (item.slot === 'classRelic') return RELIC_COLORS.classRelic;
+  if (item.type === 'gear' && item.relic === 'cov') return EQUIPMENT_TIERS[equipmentTierOf(item)].color;
   if (item.relic) return RELIC_COLORS[item.relic];
   if (item.type === 'gear' && RELIC_HOOK.glyph && RELIC_HOOK.glyph(item)) return RELIC_COLORS.glyph;
   return EQUIPMENT_TIERS[equipmentTierOf(item)].color;

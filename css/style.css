@@ -738,7 +738,6 @@ body.touch .reliquary-panel .codex-cell { width: 34px; height: 34px; }
 .r18 { border-color: #ffe0f0 !important; background: rgba(255,224,240,0.28) !important; }
 .r19 { border-color: #ffd700 !important; background: rgba(255,215,0,0.28) !important; }
 .rheir { border-color: #b8923a !important; background: rgba(80,58,14,.5) !important; box-shadow: inset 0 0 12px rgba(217,180,90,.5); }
-.rcov { border-color: #1f9e82 !important; background: rgba(8,64,52,.5) !important; box-shadow: inset 0 0 12px rgba(53,224,184,.45); }
 .rglyph { border-color: #b8a878 !important; background: rgba(60,52,30,.5) !important; box-shadow: inset 0 0 12px rgba(242,226,176,.45); }
 .rsig { border-color: #8a7040 !important; background: rgba(40,30,15,.45) !important; }
 .c0 { color: var(--common); } .c1 { color: var(--uncommon); } .c2 { color: var(--rare); } .c3 { color: var(--epic); } .c4 { color: var(--legendary); } .c5 { color: var(--mythic); } .c6 { color: var(--abyssal, #20e0ff); }

@@ -12,7 +12,7 @@ import { drawBiome } from '../data/biomes.js';
 import { migrateBar, BAR_SIZE } from '../data/bar.js';
 import { TAB_SLOTS } from '../data/tabs.js';
 import { newMacros, migrateMacros } from '../data/macros.js';
-import { reliquary, saveReliquary, acknowledgeReliquaryGoldTransfer, recoverReliquaryGoldTransfer } from './reliquary.js';
+import { reliquary, saveReliquary, persistCovenantCodexMigration, acknowledgeReliquaryGoldTransfer, recoverReliquaryGoldTransfer } from './reliquary.js';
 import { refundStorageMarks, campaignVictoryRecorded } from './endgame.js';
 import { isLegacySanctumDepthCorruption, lastVerifiedCampaignClear, suggestedSanctumRecoveryDepth, restoreHeresyProgression } from './heresyprogression.mjs';
 import { stashRaw, listRaw } from './herobackup.js';
@@ -2027,5 +2027,6 @@ export function migrate(c) {
     writeSave(c);
   }
   recoverReliquaryGoldTransfer(c, writeSave);
+  persistCovenantCodexMigration();
   return c;
 }
