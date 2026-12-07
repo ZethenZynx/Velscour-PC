@@ -680,7 +680,7 @@ export function createDuneRun(world, gen, biome, onSuccess) {
     if (exit) { exit.x = x; exit.y = y; addEffect(new Column(x, y, '#40a0ff', 1.2, 40, 400)); burst(x, y, 30, 'arcane', 30, 5); }
     for (let k = 0; k < 3; k++) {
       const [cx, cy] = map.randomNear(chamber.cx + (k - 1) * 4, chamber.cy - 4, 2);
-      world.chests.push({ x: cx, y: cy, opened: false, reach: 1.3, rich: true, use() { if (this.opened) return; this.opened = true; sfx('chest'); sfx('gold'); dropChest(world, this, depth); sparkle(this.x, this.y, 20, '#ffd060', 20, 0.5); } });
+      world.chests.push({ x: cx, y: cy, opened: false, reach: 1.3, rich: true, ...(pyramidOnly ? { pyramidFinalBossReward: true } : {}), use() { if (this.opened) return; this.opened = true; sfx('chest'); sfx('gold'); dropChest(world, this, depth); sparkle(this.x, this.y, 20, '#ffd060', 20, 0.5); } });
     }
     onSuccess();
     area();

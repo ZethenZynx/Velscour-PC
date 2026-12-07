@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-07",
+    "title": "Rebalance Pyramid equipment rewards",
+    "summary": "Reduce equipment drops from ordinary and champion enemies and standard Pyramid chests. Remove duplicated extra raid-boss equipment tables there while preserving their gold and other rewards, and keep final-boss chests fully rewarding."
+  },
+  {
+    "date": "2026-12-07",
     "title": "Stop mouse attacks when their button is released",
     "summary": "Normal LMB/RMB release preserves fast clicks while stopping held repeats and cancelling only that button’s queued casts. Pointer cancellation, lost capture, and focus loss clear stale input; committed attacks and timed channels finish normally."
   },

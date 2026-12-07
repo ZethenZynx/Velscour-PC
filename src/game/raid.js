@@ -889,8 +889,14 @@ class Raid {
     if ((G.raidLog || (G.raidLog = [])).length > 50) G.raidLog.shift();
     G.raidLog.push({ boss: this.tpl.id, depth: this.depth, secs: Math.round(this.t), minHp: +(this.minHp ?? 1).toFixed(2), phases: this.phases.length, mods: this.mods.join(',') });
     for (const c of [...this.wards, ...this.minions]) if (!c.dead) { c.dead = true; burst(c.x, c.y, 30, this.tpl.el, 12, 2); }
-    // a raid boss pays out like three guardians
-    if (w.player) { dropLoot(w, m); dropLoot(w, m); }
+    // Raid bosses retain their three guardian reward budget. In the Scorpion
+    // King pyramid, the combat death hook already supplies the first table;
+    // keep the two extra non-equipment tables but avoid tripling the gear.
+    if (w.player) {
+      const equipmentScale = w.biome?.id === 'scorpion_king_pyramid' ? 0 : 1;
+      dropLoot(w, m, { equipmentScale });
+      dropLoot(w, m, { equipmentScale });
+    }
     explosionFx(m.x, m.y, 4, this.tpl.el === 'phys' ? 'fire' : this.tpl.el, 'eruption', { shake: 16 });
     G.flash = 0.6;
   }

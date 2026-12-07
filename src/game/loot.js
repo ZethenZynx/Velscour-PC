@@ -534,7 +534,21 @@ export function itemIcon(item, size = 48) {
 }
 
 // ------------------------------------------------------------------ drops
-export function dropLoot(world, m) {
+export const SCORPION_PYRAMID_EQUIPMENT_SCALES = Object.freeze({
+  ordinary: 0.7,
+  champion: 0.7,
+  unique: 1,
+  boss: 1,
+  chest: 0.4,
+});
+
+function scaledEquipmentCount(count, scale) {
+  const scaled = Math.max(0, Number(count) || 0) * Math.max(0, Math.min(1, Number(scale) || 0));
+  const whole = Math.floor(scaled);
+  return whole + (chance(scaled - whole) ? 1 : 0);
+}
+
+export function dropLoot(world, m, { equipmentScale = 1 } = {}) {
   if (m.chestMimic) return; // the disguised chest pays its own stored reward when the mimic dies
   const p = G.player;
   if (!p) return;
@@ -543,6 +557,9 @@ export function dropLoot(world, m) {
   const rewardDepth = groundRewardDepth(world, world.depth || G.char?.depth || 1);
   const lvl = world.phobosExpedition ? depthLevel(rewardDepth) : m.level;
   const rank = m.rank || 'normal';
+  const pyramid = world.biome?.id === 'scorpion_king_pyramid';
+  const sourceScale = Math.max(0, Math.min(1, equipmentScale)) *
+    (pyramid ? SCORPION_PYRAMID_EQUIPMENT_SCALES[rank] ?? 1 : 1);
   const R = { normal: 1, champion: 3, unique: 5, boss: 10 }[rank];
   const add = (kind, data) => {
     const loot = new GroundItem(m.x + rand(-0.2, 0.2), m.y + rand(-0.2, 0.2), kind, data);
@@ -589,7 +606,8 @@ export function dropLoot(world, m) {
   // gear
   // Loot quantity adds extra generated rewards once; it must not also inflate the
   // underlying chance that a normal monster drops its first item.
-  const itemCount = rank === 'boss' ? randi(2, 3) + (rewardDepth % 10 === 0 ? 1 : 0) : rank === 'unique' ? randi(1, 2) : rank === 'champion' ? (chance(0.3) ? randi(1, 2) : 0) : (chance(0.0425 * (world.lootMul || 1)) ? 1 : 0);
+  const baseItemCount = rank === 'boss' ? randi(2, 3) + (rewardDepth % 10 === 0 ? 1 : 0) : rank === 'unique' ? randi(1, 2) : rank === 'champion' ? (chance(0.3) ? randi(1, 2) : 0) : (chance(0.0425 * (world.lootMul || 1)) ? 1 : 0);
+  const itemCount = scaledEquipmentCount(baseItemCount, sourceScale);
   const phobosEquipmentBonus = world.phobosRewardMultipliers?.equipment || 1;
   const items = more(itemCount * (rank === 'normal' ? 1 : phobosEquipmentBonus) * breachScale);
   const bonus = rank === 'boss' ? 1.8 : rank === 'unique' ? 0.7 : rank === 'champion' ? 0.35 : 0;
@@ -610,7 +628,7 @@ export function dropLoot(world, m) {
   // An Abyssal Key can drop from eligible raid bosses; only timed Infinite Endgame clears grant progression keys.
   if (m.isRaid && !world.phobosExpedition && chance(keyChance(world, m))) add('key', {}); // keys never drop inside Phobos.
   // rings: a guardian usually drops one
-  if ((rank === 'boss' && chance(0.6)) || (rank === 'unique' && chance(0.2))) add('item', { item: rollGroundItem(lvl + 2, { world, slot: 'ring', mf: st.magicFind + (world.mfAdd || 0), bonus }) });
+  if ((rank === 'boss' && chance(0.6 * sourceScale)) || (rank === 'unique' && chance(0.2 * sourceScale))) add('item', { item: rollGroundItem(lvl + 2, { world, slot: 'ring', mf: st.magicFind + (world.mfAdd || 0), bonus }) });
   // gems
   const gemChance = Math.min(1, (rank === 'normal' ? 0.025 : 0.25) * (world.gemDropMul || 1) * (1 + (st.markGemChance || 0) / 100) * breachScale);
   const gems = greedMore(rank === 'boss' ? randi(1, 3) * (world.phobosRewardMultipliers?.gems || 1) : chance(gemChance) ? 1 : 0);
@@ -997,6 +1015,9 @@ export function dropChest(world, chest, depth) {
   gearCount = breachCount(gearCount);
   gearCount *= world.phobosRewardMultipliers?.equipment || 1;
   if (!goldOnly && !gemsOnly && (chest.chestType === 'explosive' || chest.chestType === 'mimic')) gearCount++;
+  if (world.biome?.id === 'scorpion_king_pyramid' && !chest.pyramidFinalBossReward) {
+    gearCount = scaledEquipmentCount(gearCount, SCORPION_PYRAMID_EQUIPMENT_SCALES.chest);
+  }
     const chestQualityBonus = chest.heretical ? 2.1 : rarity ? [0.35, 0.65, 1.2, 1.5, 1.8, 2.1][rarity.id] : chest.rare ? 1.2 : 0.35;
   for (let i = 0; i < gearCount; i++) {
     const itemDepth = depthLevel(depth) + 1;
