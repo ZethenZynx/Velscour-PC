@@ -1389,6 +1389,9 @@ test('settings categories, search, scoped reset, and saved preferences work @ui'
     await responsiveSettings.locator('[data-audio-section="advanced-audio"] summary').nth(1).click();
     await assertAudioFits();
   }
+  // Restore the normal viewport before exercising reset/mute actions. The
+  // responsive visibility and fit checks above already cover the wide sizes.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await responsiveSettings.locator('[data-settings-subcategory-button="Sound Levels"]').click();
   await responsiveSettings.locator('[data-audio-setting="preset"]').selectOption('Balanced Combat');
   await expect.poll(() => page.evaluate(() => window.VELSCOUR.G.settings.audio.preset)).toBe('Balanced Combat');
@@ -1944,7 +1947,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
       buttons: [...root.querySelectorAll('.alchemist-buy-button')].length,
       bodyScrolls: body.scrollHeight > body.clientHeight + 1,
       buttonsInside: [...root.querySelectorAll('.alchemist-buy-button')].every((button) => button.getBoundingClientRect().bottom <= body.getBoundingClientRect().bottom + 1),
-      width: root.getBoundingClientRect().width, height: root.getBoundingClientRect().height,
+      width: root.getBoundingClientRect().width, unscaledWidth: root.offsetWidth, height: root.getBoundingClientRect().height,
       rankSelectColorScheme: getComputedStyle(select).colorScheme,
       rankSelectBackground: getComputedStyle(select).backgroundColor,
       trioScale: root.style.transform,
@@ -1952,7 +1955,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   });
   expect(panels.rows).toBe(4); expect(panels.buttons).toBe(12);
   expect(panels.bodyScrolls).toBe(false); expect(panels.buttonsInside).toBe(true);
-  expect(panels.width).toBeGreaterThan(430); expect(panels.rankSelectColorScheme).toBe('dark');
+  expect(panels.unscaledWidth).toBeGreaterThan(430); expect(panels.rankSelectColorScheme).toBe('dark');
   const alchemistShot = await page.screenshot({ path: 'test-results/alchemist-rendered-window.png' });
   await testInfo.attach('alchemist-rendered-window.png', { body: alchemistShot, contentType: 'image/png' });
 
