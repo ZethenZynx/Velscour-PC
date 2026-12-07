@@ -161,7 +161,10 @@ export function spawnHeresyEncounters(world, makePortal = null) {
       if (portal?.type === 'heresy-sanctum') consumeHeresySanctumPortal(world, portal);
   }
   const roster = (world.roster || world.biome?.roster || []).filter((id) => ARCH[id]);
-  const reachable = world.map.movementReachable?.(world.startPos || [world.player?.x || 0, world.player?.y || 0], 0.24) || [];
+  // Spawn anchors must be reachable by the actual player collision footprint.
+  // The old 0.24-tile flood could choose narrow elevated Castle Velscour
+  // landings that small test bodies could reach but the hero could not.
+  const reachable = world.map.movementReachable?.(world.startPos || [world.player?.x || 0, world.player?.y || 0], 0.42) || [];
   const pts = [];
   for (let i = 0; i < reachable.length; i++) if (reachable[i]) {
     const x = i % world.map.w + 0.5, y = Math.floor(i / world.map.w) + 0.5;

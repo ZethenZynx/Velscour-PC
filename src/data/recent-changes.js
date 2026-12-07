@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-06",
+    "title": "Make elevated Forbidden Sanctum portals accessible",
+    "summary": "Sanctum spawn points in the nine Castle Velscour Spires variants now require player-sized collision clearance and a walkable route. Elevated portal artwork remains selectable through the shared pointer hit testing."
+  },
+  {
+    "date": "2026-12-06",
     "title": "Keep Phobos Hearthstone visits and depth-scaled rewards",
     "summary": "Hearthstone now opens a temporary town visit during a Phobos Expedition, preserves the expedition world and departure point, and keeps the timer running in town; expiry closes the return portal and finalizes the run. All Phobos reward sources use the depth captured at expedition entry, including meaningful weighted current-tier equipment chances and lower eligible tiers."
   },

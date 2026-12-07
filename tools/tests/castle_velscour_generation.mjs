@@ -9,6 +9,9 @@ import { WING_RAIDS, VELSCOUR_RAIDS } from '../../src/game/phobosraids.js';
 import { SIGS, SIG_NAMES, PASSIVES } from '../../src/game/raidsigs.js';
 import { ART_BY_ID } from '../../src/data/bestiary.js';
 import { MECHS } from '../../src/game/phobosbosses.js';
+import { G } from '../../src/state.js';
+import { spawnHeresyEncounters } from '../../src/game/heresies.js';
+import { selectInteractableByPointer } from '../../src/core/interactable-hit.js';
 
 const pack = JSON.parse(readFileSync(new URL('../../assets/tiles/ph_keep/pack.json', import.meta.url), 'utf8'));
 const families = Object.keys(pack.walls);
@@ -133,6 +136,37 @@ assert.ok(layouts.size >= 20, `authored layouts retain room identity (found ${la
 assert.equal(generated.filter((g) => g.castleFloor === 73)[0]?.castleLayout, 'spires', 'the reported Floor 73 resolves through the shared Spires layout fallback');
 assert.ok(generated.some((g) => g.castleLayout === 'spires' && g.spires.bridges.every((bridge) => bridge.gap === 0)), 'all Broken Spires layouts retain continuous physical bridges');
 assert.ok(generated.some((g) => g.raid), 'authored raid arena layouts remain represented');
+
+// The optional Sanctum can appear on any of the nine campaign-only spire
+// variants. Its placement must use player-sized route clearance, and the
+// actual pointer selector must hit the rendered anchor on the raised ribbon.
+const oldCharacter = G.char;
+const projected = (gen, x, y) => {
+  const q = [0, 0, 0]; gen.spires.rb.pos(gen.spires.rb.sOf(x), gen.spires.rb.uOf(y), q);
+  return [(q[0] - q[1]) * 32, (q[0] + q[1]) * 16 - q[2] * 39.19];
+};
+try {
+  G.char = { heresyRewards: { sanctumAttempts: {}, sanctumClaims: {} } };
+  for (let floor = 82; floor <= 90; floor++) {
+    const gen = generated.find((entry) => entry.castleFloor === floor);
+    assert.ok(gen?.spires, `cv${floor} retains the elevated Spires route`);
+    const world = { map: gen.map, startPos: gen.start, player: { x:gen.start[0], y:gen.start[1] },
+      portals:[], chests:gen.chests, npcs:[], environmentTraps:[], roster:[], depth:floor,
+      biome:{ id:`castle_velscour_floor_${String(floor).padStart(3,'0')}`, roster:[] },
+      heresy:{ rank:50, ids:[], encounters:{ bounty:false, hunt:false, sanctum:true, retribution:false } } };
+    spawnHeresyEncounters(world, ([x,y]) => {
+      const portal = { x,y,type:'heresy-sanctum',active:true,reach:1.7,use() { return true; } };
+      world.portals.push(portal); return portal;
+    });
+    const portal = world.portals.find((entry) => entry.type === 'heresy-sanctum');
+    assert.ok(portal, `cv${floor} creates the Sanctum portal`);
+    assert.ok(gen.map.movementCanReach(gen.start, [portal.x,portal.y], 0.42), `cv${floor} portal is reachable with player collision clearance`);
+    assert.ok(gen.map.circleFree(portal.x, portal.y, 0.45), `cv${floor} portal anchor is clear of physical collision`);
+    const [sx,sy] = projected(gen, portal.x, portal.y);
+    assert.equal(selectInteractableByPointer([{object:portal,kind:'portal'}], sx, sy - 44, 1, (x,y) => projected(gen,x,y), (x,y) => projected(gen,x,y), [portal.x,portal.y]),
+      portal, `cv${floor} portal artwork selects correctly on its elevated platform`);
+  }
+} finally { G.char = oldCharacter; }
 const floor73 = generated.find((g) => g.castleFloor === 73), bridge73 = floor73.spires.bridges[0];
 const walkingPlayer = { x: floor73.spires.X1 - (bridge73.s0 + bridge73.s1) / 2, y: floor73.spires.YC, z: 0, leaping: false };
 const walkingWorld = { player: walkingPlayer, map: floor73.map };
