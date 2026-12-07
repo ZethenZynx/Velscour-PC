@@ -236,7 +236,6 @@ test('Phobos Hearthstone town visits preserve the expedition, keep its timer run
 test('Forbidden Sanctum portal is reachable and clickable on elevated cv085 @gameplay @critical', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
-  await createIsolatedHero(page, `PWSANC${Date.now().toString().slice(-6)}`);
   const result = await page.evaluate(async () => {
     const [{ G }, { generateSpires }, { spawnHeresyEncounters }, { selectInteractableByPointer }] = await Promise.all([
       import('./src/state.js'), import('./src/world/castlespires.js'), import('./src/game/heresies.js'), import('./src/core/interactable-hit.js'),
@@ -246,7 +245,7 @@ test('Forbidden Sanctum portal is reachable and clickable on elevated cv085 @gam
     const world = { map:gen.map, startPos:gen.start, player:{x:gen.start[0],y:gen.start[1]}, portals:[], chests:gen.chests,
       npcs:[], environmentTraps:[], roster:[], biome:{id:'castle_velscour_floor_085',roster:[]}, depth:85,
       heresy:{rank:50,ids:[],encounters:{bounty:false,hunt:false,sanctum:true,retribution:false}} };
-    G.char.heresyRewards = { sanctumAttempts:{}, sanctumClaims:{} };
+    G.char = { id:'pw-cv085-sanctum', heresyRewards:{ sanctumAttempts:{}, sanctumClaims:{} } };
     spawnHeresyEncounters(world, ([x,y]) => { const portal={x,y,type:'heresy-sanctum',active:true,reach:1.7,use(){this.used=true;return true;}}; world.portals.push(portal); return portal; });
     const portal=world.portals.find((entry)=>entry.type==='heresy-sanctum');
     const q=[0,0,0], project=(x,y)=>{gen.spires.rb.pos(gen.spires.rb.sOf(x),gen.spires.rb.uOf(y),q);return[(q[0]-q[1])*32,(q[0]+q[1])*16-q[2]*39.19];};
