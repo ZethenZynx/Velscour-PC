@@ -1276,6 +1276,7 @@ export const HUD = {
     const p = G.player, w = G.world, box = $('#target-box');
     if (!box) return;
     box.classList.toggle('no-pic', G.settings.showTargetSprite === false);
+    box.classList.toggle('no-info', G.settings.showEnemyInformation === false);
     if (this.tbWorld !== w) { this.tbWorld = w; this.tb = null; if (G.lastHit && !w.creatures.includes(G.lastHit)) G.lastHit = null; }
     const live = isPlayerTargetable;
     const at = p.attackTarget && p.attackTarget.target;
@@ -1288,7 +1289,8 @@ export const HUD = {
     if (cur && !this.enemyHistoryReviewing) this.tb = cur;
     const historical = this.enemyHistoryReviewing ? this.enemyHistory[this.enemyHistoryIndex] : (!cur && !this.tb ? this.enemyHistory.at(-1) : null);
     const t = historical || this.tb;
-    const set = (key, v, fn) => { if (this.last[key] !== v) { this.last[key] = v; fn(v); } };
+    let targetContentChanged = false;
+    const set = (key, v, fn) => { if (this.last[key] !== v) { this.last[key] = v; fn(v); targetContentChanged = true; } };
     this.paintEnemyHistoryControls();
     // Reconcile visibility directly: a cached target state must not leave the old hidden class behind.
     syncTargetPanelVisibility(box, G.settings.showTargetBox, !!t);
@@ -1297,16 +1299,18 @@ export const HUD = {
     if (!t) return;
     const dead = !!t.dead || t.hp <= 0;
     const noPic = G.settings.showTargetSprite === false;
-    set('tbCls', (dead ? 'dead ' : '') + (this.tbBig ? 'big ' : '') + (noPic ? 'no-pic ' : '') + 'r-' + (t.rank || 'normal'), (v) => {
+    const noInfo = G.settings.showEnemyInformation === false;
+    set('tbCls', (dead ? 'dead ' : '') + (this.tbBig ? 'big ' : '') + (noPic ? 'no-pic ' : '') + (noInfo ? 'no-info ' : '') + 'r-' + (t.rank || 'normal'), (v) => {
       const ranks = ['r-normal', 'r-champion', 'r-unique', 'r-boss', 'r-nemesis', 'r-treasure-imp', 'r-companion'];
-      box.classList.remove('dead', 'big', 'no-pic', ...ranks);
+      box.classList.remove('dead', 'big', 'no-pic', 'no-info', ...ranks);
       for (const name of v.trim().split(/\s+/)) if (name) box.classList.add(name);
     });
     set('tbName', t.name || '???', (v) => { $('#tb-name').textContent = v; box.title = v; });
     set('tbHp', dead ? 0 : Math.ceil(clamp(t.hp / t.maxHp, 0, 1) * 100), (v) => { $('#tb-fill').style.width = v + '%'; });
     const rank = { champion: 'Champion', unique: 'Unique', boss: 'Boss' }[t.rank] || '';
-    const prefix = historical ? `Recorded · Depth ${t.depth || '—'}` : '';
-    set('tbSub', [dead ? 'Slain' : (t.level ? 'Level ' + t.level : ''), rank, prefix].filter(Boolean).join(' · '), (v) => { $('#tb-sub').textContent = v; });
+    const prefix = historical ? `Recorded · Depth ${t.depth || '\u2014'}` : '';
+    set('tbLevel', t.level ? String(t.level) : '', (v) => { $('#tb-level').textContent = v; });
+    set('tbSub', [dead ? 'Slain' : '', rank, prefix].filter(Boolean).join(' · '), (v) => { $('#tb-sub').textContent = v; });
     const statsText = [`HP ${fmtInt(Math.max(0, t.hp || 0))} / ${fmtInt(Math.max(0, t.maxHp || 0))}`, `Damage ${fmtInt(Math.max(0, t.dmg || 0))}`, t.el ? `Type ${t.el}` : '', t.speed ? `Speed ${Number(t.speed).toFixed(1)}` : '', t.area || ''].filter(Boolean).join(' · ');
     set('tbStats', statsText, (v) => { $('#tb-stats').textContent = v; });
     const eliteNames = (t.affixes || []).map((id) => ELITE_AFFIXES[id]?.name || id);
@@ -1316,6 +1320,7 @@ export const HUD = {
     const resistText = Object.entries(t.res || {}).filter(([, value]) => Number.isFinite(Number(value)) && Number(value) !== 0)
       .map(([type, value]) => `${RESISTANCE_LABELS[type] || type}: ${Math.round(Number(value) * 100)}%`).join(' · ') || 'None';
     set('tbResists', `Resistances: ${resistText}`, (v) => { $('#tb-resists').textContent = v; });
+    if (targetContentChanged) G.uiLayoutCustomizer?.refreshElement?.('current-enemy');
     if (noPic || (dead && !historical)) return; // preserve the live target's last living art; history keeps its recorded artwork
     const img = historical ? this.historyImage(historical) : t.spriteImage && t.spriteImage();
     const imageKey = historical ? historical.key : t;
@@ -1372,6 +1377,7 @@ export const HUD = {
     const box = $('#target-box');
     if (box) {
       box.classList.toggle('no-pic', G.settings.showTargetSprite === false);
+      box.classList.toggle('no-info', G.settings.showEnemyInformation === false);
       if (G.world) this.updateTarget();
     }
   },

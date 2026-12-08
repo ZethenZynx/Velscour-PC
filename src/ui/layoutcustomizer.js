@@ -598,6 +598,12 @@ export const UILayoutCustomizer = {
     this.renderGuides();
   },
 
+  refreshElement(id) {
+    if (!this.dialog || !this.stage || !this.overlayNodes.has(id)) return;
+    this.updateOverlay(id, true);
+    if (this.selected === id) this.renderGuides();
+  },
+
   renderGuides() {
     if (!this.guides) return;
     const selected = this.overlayNodes.get(this.selected); if (!selected) return;

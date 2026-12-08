@@ -1146,6 +1146,71 @@ test('Character frame shows only the portrait and applicable vital bars @ui', as
   await expect(frame.locator('[data-portrait-resource-text]')).toHaveText('Combo 2 / 5');
 });
 
+test('enemy frame mirrors the transparent character frame and hides optional details without reserved space @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWENEMY${Date.now().toString().slice(-6)}`);
+  const frame = page.locator('#target-box');
+  const build = await page.locator('meta[name="velscour-build-id"]').getAttribute('content');
+  await page.evaluate(async (stamp) => {
+    const load = (path) => import(stamp?.startsWith('pages-') ? `${path}?v=${stamp}` : path);
+    const [{ G }, { HUD }] = await Promise.all([load('./src/state.js'), load('./src/ui/hud.js')]);
+    const sprite = document.createElement('canvas'); sprite.width = sprite.height = 96;
+    const ctx = sprite.getContext('2d'); ctx.fillStyle = '#9a3424'; ctx.fillRect(20, 10, 56, 80);
+    window.__enemyFrameFixture = (rank) => {
+      const enemy = { name: `${rank} Ashen Warden with a long descriptive name`, team: 'enemy', rank, level: 42, hp: 640, maxHp: 1000, dmg: 75, speed: 1.3, el: 'physical', area: 'Castle', affixes: rank === 'normal' ? [] : ['strong'], dungeonAffixIds: [], res: { fire: .25 }, spriteImage: () => sprite };
+      G.hover = enemy; G.world.creatures.push(enemy); HUD.updateTarget();
+    };
+    G.world.creatures = [];
+    window.__enemyFrameFixture('normal');
+    G.settings.showEnemyInformation = true; HUD.applyVisibilitySettings();
+    document.body.classList.add('actionbar-keybind-panels');
+  }, build);
+  await expect(frame).toBeVisible();
+  await expect(frame).toHaveClass(/r-normal/);
+  await expect(frame.locator('#tb-level')).toHaveText('42');
+  await expect(frame.locator('#tb-sub')).not.toContainText('Level');
+  await expect(frame.locator('#tb-history-details')).toContainText('Resistances');
+  const full = await frame.evaluate((root) => {
+    const r = root.getBoundingClientRect(), health = root.querySelector('#tb-track').getBoundingClientRect(), portrait = root.querySelector('#tb-portrait-wrap').getBoundingClientRect();
+    const style = getComputedStyle(root);
+    return { height: r.height, background: style.backgroundColor, border: style.borderWidth, shadow: style.boxShadow, health: health.toJSON(), portrait: portrait.toJSON() };
+  });
+  expect(full.background).toBe('rgba(0, 0, 0, 0)');
+  expect(full.border).toBe('0px');
+  expect(full.shadow).toBe('none');
+  expect(full.health.right).toBeLessThanOrEqual(full.portrait.left);
+  expect(full.height).toBeGreaterThan(72);
+  await page.screenshot({ path: 'test-results/enemy-frame-normal-info.png' });
+  await page.evaluate(() => window.__enemyFrameFixture('champion'));
+  await expect(frame).toHaveClass(/r-champion/);
+  await page.screenshot({ path: 'test-results/enemy-frame-elite-info.png' });
+  await page.evaluate(() => window.__enemyFrameFixture('boss'));
+  await expect(frame).toHaveClass(/r-boss/);
+  await page.screenshot({ path: 'test-results/enemy-frame-boss-info.png' });
+
+  await page.locator('#hud-buttons [data-act="configuration"]').click({ force: true });
+  const settings = page.locator('.settings-dialog');
+  await expect(settings).toBeVisible();
+  await settings.locator('[data-settings-category-button="combat"]').click({ force: true });
+  await settings.locator('[data-settings-subcategory-button="Target Information"]').click({ force: true });
+  await expect(settings.locator('[data-k="showEnemyInformation"]')).toBeChecked();
+  await settings.locator('[data-k="showEnemyInformation"]').uncheck({ force: true });
+  await expect(frame).toHaveClass(/no-info/);
+  await settings.getByRole('button', { name: 'Done' }).click();
+  await expect(frame.locator('#tb-name')).toBeHidden();
+  await expect(frame.locator('#tb-history-details')).toBeHidden();
+  await expect(frame.locator('#tb-history-controls')).toBeHidden();
+  await expect(frame.locator('#tb-level')).toHaveText('42');
+  const compact = await frame.evaluate((root) => ({ height: root.getBoundingClientRect().height, health: root.querySelector('#tb-track').getBoundingClientRect().toJSON(), portrait: root.querySelector('#tb-portrait-wrap').getBoundingClientRect().toJSON() }));
+  expect(compact.height).toBeLessThanOrEqual(74);
+  expect(compact.health.right).toBeLessThanOrEqual(compact.portrait.left);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('velscour_settings_v1') || '{}').showEnemyInformation)).toBe(false);
+  await page.evaluate(() => document.body.classList.remove('actionbar-keybind-panels'));
+  await page.screenshot({ path: 'test-results/enemy-frame-no-info-compact.png' });
+});
+
 test('Legacy pages fit the responsive window and Class Mastery follows the active character @legacy @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);

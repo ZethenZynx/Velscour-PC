@@ -592,7 +592,7 @@ const SETTINGS_SEARCH_TERMS = {
   showActionBarKeybindPanels: 'action bar hotbar ability shortcut key label compact mode',
   dmgNumbers: 'floating damage numbers combat text hits',
   showHeroStats: 'character stats damage meter damage per second dps',
-  showTargetBox: 'target enemy portrait health information', showTargetSprite: 'target enemy portrait artwork',
+  showTargetBox: 'target enemy portrait health information', showTargetSprite: 'target enemy portrait artwork', showEnemyInformation: 'enemy target name rarity rank depth statistics affixes resistances',
   tickerSize: 'message ticker notification size', tkWarn: 'combat warning notifications', tkQuest: 'quest progression notifications',
   tkLoot: 'loot notifications', tkAuto: 'automatic play notifications', tkInfo: 'general messages notifications',
   showGoldLabels: 'gold coin labels dropped currency', hideItemNames: 'ground loot item labels names', allItemNames: 'ground loot item labels names',
@@ -664,7 +664,7 @@ function classifySettingsField(field, paneName) {
     if (key === 'autoLoot' || key === 'autoEquip' || has('[data-loot-filter],[data-label-filter]')) return category('loot', 'Filters and Pickup', 'hud');
     if (key === 'showGoldLabels' || key === 'hideItemNames' || key === 'allItemNames') return category('loot', 'Ground Labels', 'hud');
     if (key === 'inventoryEquipmentRecommendationGlows') return category('loot', 'Item Highlighting', 'hud');
-    if (key === 'dmgNumbers' || key === 'ticker' || key?.startsWith('tk') || key === 'showTargetBox' || key === 'showTargetSprite' || key === 'minionCounts') return category('combat', key === 'showTargetBox' || key === 'showTargetSprite' ? 'Target Information' : 'Combat Feedback', 'hud');
+    if (key === 'dmgNumbers' || key === 'ticker' || key?.startsWith('tk') || key === 'showTargetBox' || key === 'showTargetSprite' || key === 'showEnemyInformation' || key === 'minionCounts') return category('combat', key === 'showTargetBox' || key === 'showTargetSprite' || key === 'showEnemyInformation' ? 'Target Information' : 'Combat Feedback', 'hud');
     if (has('[data-portrait]') || key === 'showActionBarKeybindPanels' || key === 'showHeroStats' || has('[data-health-bars-open]')) return category('interface', 'HUD and Action Bar', 'hud');
     if (has('[data-label-filter]')) return category('loot', 'Ground Labels', 'hud');
     return category('interface', 'HUD and Action Bar', 'hud');
@@ -1126,6 +1126,7 @@ export function settingsDialog() {
       <label>Character Stats and Damage Meter</label><input type="checkbox" data-k="showHeroStats" ${st.showHeroStats !== false ? 'checked' : ''}>
       <label>Target info box</label><input type="checkbox" data-k="showTargetBox" ${st.showTargetBox !== false ? 'checked' : ''}>
       <label>Target portrait sprite</label><input type="checkbox" data-k="showTargetSprite" ${st.showTargetSprite !== false ? 'checked' : ''}>
+      <label>Show Enemy Information</label><input type="checkbox" data-k="showEnemyInformation" ${st.showEnemyInformation !== false ? 'checked' : ''}>
       <label title="Show one color-coded recommendation per enabled glow in each equipment group; this never equips or changes items">Inventory Equipment Recommendation Glows</label><input type="checkbox" data-k="inventoryEquipmentRecommendationGlows" ${st.inventoryEquipmentRecommendationGlows !== false ? 'checked' : ''}>
       <label title="An icon per summoning skill next to the buffs, with how many of its minions are out">Minion counts with the buffs</label><input type="checkbox" data-k="minionCounts" ${st.minionCounts !== false ? 'checked' : ''}>
       <label>Show gold labels</label><input type="checkbox" data-k="showGoldLabels" ${st.showGoldLabels ? 'checked' : ''}>
@@ -1547,7 +1548,7 @@ export function settingsDialog() {
       if (k === 'skipCutscenes' || k === 'zoom') camera.computeZoom();
       if (k === 'tabMapTransparency') d.box.querySelector('[data-map-opacity]').textContent = `${st[k]}%`;
       if (k === 'tickerSize') d.box.querySelector('[data-ticker-size]').textContent = `${Math.round(st[k] * 100)}%`;
-      if ((k === 'showHeroStats' || k === 'showTargetBox' || k === 'showTargetSprite') && UI.hud && UI.hud.applyVisibilitySettings) UI.hud.applyVisibilitySettings();
+      if ((k === 'showHeroStats' || k === 'showTargetBox' || k === 'showTargetSprite' || k === 'showEnemyInformation') && UI.hud && UI.hud.applyVisibilitySettings) UI.hud.applyVisibilitySettings();
       if (k === 'showActionBarKeybindPanels') UI.hud?.applyActionBarKeybindMode?.();
       if (k === 'inventoryEquipmentRecommendationGlows') UI.refresh();
       applyVolumes();
