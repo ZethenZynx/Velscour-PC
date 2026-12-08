@@ -998,6 +998,51 @@ test('right-click ring equip fills an empty slot, chooses the best full-loadout 
   expect(issues).toEqual([]);
 });
 
+test('generated ring and necklace upgrades keep recommendation, comparison tooltip, and smart equip in sync @inventory @gameplay', async ({ page }) => {
+  const issues = watchBrowser(page);
+  await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout:90_000 });
+  await createIsolatedHero(page, `JewelryPW${Date.now().toString().slice(-6)}`);
+  await page.locator('#hud-buttons [data-act="inventory"]').click({ force:true });
+  await expect(page.locator('.panel[data-panel="inventory"]')).toBeVisible();
+  await page.evaluate(async () => {
+    const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'';
+    const load=(path)=>import(stamp.startsWith('pages-')?`${path}?v=${stamp}`:path);
+    const [{G},{UI},{rollItem}]=await Promise.all([load('./src/state.js'),load('./src/ui/ui.js'),load('./src/data/items.js')]);
+    G.char.level=80;
+    const generated=(slot,tier,uid,value)=>{const item=rollItem(80,{slot,equipmentTier:tier,generic:true});item.uid=uid;item.affixes=[{s:'dmgPct',v:value}];item.enchant=[];item.gems=[];item.aug=[];item.sockets=0;return item;};
+    for(let i=1;i<=4;i++)G.char.equip[`ring${i}`]=generated('ring',0,`worn-ring-${i}`,5);
+    G.char.equip.necklace=generated('necklace',0,'worn-necklace',10);
+    G.char.bag=Array(40).fill(null);
+    for(let i=0;i<4;i++)G.char.bag[i]=generated('ring',1,`ring-upgrade-${i+1}`,6);
+    G.char.bag[4]=generated('necklace',1,'necklace-upgrade',11);
+    G.char.bag[5]=generated('necklace',0,'necklace-downgrade',1);
+    G.player.recompute(); UI.refresh();
+  });
+  for(let index=0;index<4;index++) await expect(page.locator(`.panel[data-panel="inventory"] .bslot[data-bag-index="${index}"]`)).toHaveClass(/equipment-recommendation-green/);
+  const first=page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="0"]');
+  await first.hover(); await page.keyboard.down('Shift');
+  await expect(page.locator('#tooltip-compare')).toContainText('Best replacement: Ring 1');
+  await page.keyboard.up('Shift'); await first.click({button:'right',force:true});
+  for(let index=0;index<2;index++){
+    const state=await page.evaluate((i)=>({worn:window.VELSCOUR.G.char.equip[`ring${i+1}`]?.uid,returned:window.VELSCOUR.G.char.bag[i]?.uid}),index);
+    expect(state).toEqual({worn:`ring-upgrade-${index+1}`,returned:`worn-ring-${index+1}`});
+    if(index<1)await page.locator(`.panel[data-panel="inventory"] .bslot[data-bag-index="${index+1}"]`).click({button:'right',force:true});
+  }
+  const necklace=page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="4"]');
+  await expect(necklace).toHaveClass(/equipment-recommendation-green/);
+  await necklace.hover(); await page.keyboard.down('Shift');
+  await expect(page.locator('#tooltip-compare')).toContainText('Best replacement: Necklace');
+  await page.keyboard.up('Shift'); await necklace.click({button:'right',force:true});
+  expect(await page.evaluate(()=>window.VELSCOUR.G.char.equip.necklace.uid)).toBe('necklace-upgrade');
+  const downgrade=page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="5"]');
+  await expect(downgrade).toHaveClass(/equipment-recommendation-red/);
+  await downgrade.click({button:'right',force:true});
+  expect(await page.evaluate(()=>({equipped:window.VELSCOUR.G.char.equip.necklace.uid,bag:window.VELSCOUR.G.char.bag[5]?.uid}))).toEqual({equipped:'necklace-upgrade',bag:'necklace-downgrade'});
+  expect(issues).toEqual([]);
+});
+
 test('vendors retain isolated buyback stock in-zone and support exact partial stack repurchases @inventory @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
   await awakenTestTitle(page);

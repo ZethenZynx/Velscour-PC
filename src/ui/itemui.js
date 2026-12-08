@@ -14,7 +14,7 @@ import { readSheet, sheetTempo } from '../data/tabs.js';
 import { keyName } from '../data/melodies.js';
 import { RELIC_COLORS, RELIC_NAMES, SIGILS, SIGIL_MAX, sigilStats, sigilCap, sigilMinDepth } from '../data/items.js';
 import { COVENANT_BY_ID, PIECE_BY_ID, POWERS, GLYPHWORDS, glyphOf, wornSets, relicBonuses, powerText, lineValue, TUNE } from '../data/relics.js';
-import { bestRingReplacement } from '../game/equipment-recommendations.js';
+import { bestJewelryReplacement } from '../game/equipment-recommendations.js';
 
 // weapon figures (an item's Damage, flat weapon damage) on the weapon scale of the hero's depth (data/depth.js); thorns
 // are already on the shown scale (combat.js)
@@ -189,19 +189,19 @@ export function itemGearTip(item, opts = {}) {
   const c = G.char;
   const canCompare = item.type === 'gear' && !item.unid;
   const multiSlots = item.slot === 'ring' ? RING_SLOTS : item.slot === 'trinket' ? ['trinket1', 'trinket2'] : null;
-  const ringChoice = canCompare && item.slot === 'ring' && c?.equip ? bestRingReplacement(c, item) : null;
+  const jewelryChoice = canCompare && ['ring', 'necklace'].includes(item.slot) && c?.equip ? bestJewelryReplacement(c, item) : null;
   const equippedSlot = canCompare && item.slot && c?.equip && !multiSlots ? slotFor(c.equip, item, c.classId) : null;
   const compareSlots = multiSlots && c?.equip ? multiSlots.filter((slot) => c.equip[slot]) : null;
   const equipped = item.slot === 'ring'
-    ? ringChoice?.equipped || null
+    ? jewelryChoice?.equipped || null
     : compareSlots ? compareSlots.map((slot) => c.equip[slot]) : equippedSlot ? c.equip[equippedSlot] : null;
   const compare = opts.compare !== undefined ? opts.compare : equipped;
   const tooltipOpts = { ...opts };
   delete tooltipOpts.compare;
-  if (opts.compare === undefined && item.slot === 'ring' && ringChoice?.equipped) tooltipOpts.compareSlots = [ringChoice.slot];
+  if (opts.compare === undefined && item.slot === 'ring' && jewelryChoice?.equipped) tooltipOpts.compareSlots = [jewelryChoice.slot];
   else if (opts.compare === undefined && compareSlots) tooltipOpts.compareSlots = compareSlots;
-  const compareHtml = item.slot === 'ring' && ringChoice?.equipped
-    ? ringReplacementTooltip(item, ringChoice, c)
+  const compareHtml = jewelryChoice
+    ? jewelryReplacementTooltip(item, jewelryChoice, c)
     : compare && (Array.isArray(compare) ? compare.length : compare.type === 'gear')
       ? `<div class="tt-compare-heading">Currently Equipped${Array.isArray(compare) ? ` (${compare.length} compatible items)` : ''}</div>${(Array.isArray(compare) ? compare : [compare]).filter((equippedItem) => equippedItem && equippedItem !== item).map((equippedItem, index) => { const slot = tooltipOpts.compareSlots?.[index]; const label = slot?.startsWith('ring') ? `Ring ${slot.slice(4)}` : slot?.startsWith('trinket') ? `Trinket ${slot.slice(-1)}` : item.slot === 'ring' ? `Ring ${index + 1}` : `Trinket ${index + 1}`; return `<section class="tt-compare-item"><b>${Array.isArray(compare) ? `${label} - ` : ''}${escapeHtml(itemName(equippedItem))}</b>${itemTooltip(equippedItem)}</section>`; }).join('')}`
       : '';
@@ -213,11 +213,11 @@ export function itemGearTip(item, opts = {}) {
   };
 }
 
-function ringReplacementTooltip(item, choice, character) {
+function jewelryReplacementTooltip(item, choice, character) {
   const current = choice.equipped;
   const statChanges = new Map();
   for (const [stat, value] of itemStats(item, character.classId)) statChanges.set(stat, (statChanges.get(stat) || 0) + Number(value || 0));
-  for (const [stat, value] of itemStats(current, character.classId)) statChanges.set(stat, (statChanges.get(stat) || 0) - Number(value || 0));
+  if (current) for (const [stat, value] of itemStats(current, character.classId)) statChanges.set(stat, (statChanges.get(stat) || 0) - Number(value || 0));
   const equipWith = (ring) => ({ ...character.equip, [choice.slot]: ring });
   const beforeSetStats = new Map(), afterSetStats = new Map();
   for (const [stat, value] of relicBonuses(equipWith(current)).stats) beforeSetStats.set(stat, (beforeSetStats.get(stat) || 0) + Number(value || 0));
@@ -227,9 +227,14 @@ function ringReplacementTooltip(item, choice, character) {
   const trees = CLASSES[character.classId]?.trees || null;
   const statLines = [...statChanges].filter(([, value]) => Math.abs(value) > 0.001).map(([stat, value]) => `<div>${escapeHtml(statLabel(stat, value, trees))}</div>`).join('');
   const setLines = setChanges.map(([stat, value]) => `<div>${escapeHtml(statLabel(stat, value, trees))} <span class="dim">(set bonus change)</span></div>`).join('');
-  const number = choice.slot.slice(4);
-  const delta = `${choice.delta >= 0 ? '+' : ''}${choice.delta.toFixed(2)}`;
-  return `<div class="tt-compare-heading">Best replacement: Ring ${number}</div><section class="tt-compare-item"><b>Replace ${escapeHtml(itemName(current))}</b><div class="dim">Estimated whole-loadout change: ${delta} effectiveness. This comparison includes equipped gear stats, socketed gems, learned-skill relevance, and set-bonus changes.</div><div class="dim">Tier ${equipmentTierOf(item) + 1} / iLvl ${Number(item.ilvl) || 0} replaces Tier ${equipmentTierOf(current) + 1} / iLvl ${Number(current.ilvl) || 0}.</div><div class="dim">Sockets: ${item.gems?.length || 0}/${socketCapacityOf(item)} replaces ${current.gems?.length || 0}/${socketCapacityOf(current)}.</div>${statLines ? `<div class="tt-sep"></div><b>Net item stat changes</b>${statLines}` : ''}${setLines ? `<div class="tt-sep"></div><b>Set bonus changes</b>${setLines}` : ''}<div class="dim">Socketed gem stats are included in the net stat comparison; free socket capacity breaks otherwise equal replacement choices. The equipped ring remains unchanged until you equip this one.</div></section>`;
+  const number = choice.slot.startsWith('ring') ? `Ring ${choice.slot.slice(4)}` : 'Necklace';
+  const delta = `${choice.delta >= 0 ? '+' : ''}${choice.delta.toFixed(4)}`;
+  const heading = current ? `Best replacement: ${number}` : `Fill empty ${number} slot`;
+  const currentDescription = current
+    ? `<b>Replace ${escapeHtml(itemName(current))}</b><div class="dim">Tier ${equipmentTierOf(current) + 1} / iLvl ${Number(current.ilvl) || 0}; sockets ${current.gems?.length || 0}/${socketCapacityOf(current)}.</div>`
+    : '<div class="dim">No jewelry is currently equipped in this slot.</div>';
+  const candidateDescription = `<div class="dim">Tier ${equipmentTierOf(item) + 1} / iLvl ${Number(item.ilvl) || 0}; sockets ${item.gems?.length || 0}/${socketCapacityOf(item)}.</div>`;
+  return `<div class="tt-compare-heading">${heading}</div><section class="tt-compare-item">${currentDescription}${candidateDescription}<div class="dim">Estimated whole-loadout change: ${delta} effectiveness. This comparison uses class-relevant equipped gear stats, socketed gems, learned-skill effects, and Covenant set-bonus changes.</div>${statLines ? `<div class="tt-sep"></div><b>Net item stat changes</b>${statLines}` : ''}${setLines ? `<div class="tt-sep"></div><b>Set bonus changes</b>${setLines}` : ''}<div class="dim">This is the same slot comparison used by the inventory upgrade glow and right-click equip.</div></section>`;
 }
 
 function cmp(other, item, kind) {

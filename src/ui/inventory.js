@@ -31,7 +31,7 @@ import { bagRows, nextRowCost, buyBagRow, BAG_MAX_ROWS, gemBagRows, nextGemBagRo
 import { Stash } from './stash.js';
 import { Reliquary } from './reliquary.js';
 import { keepSocket, keepUpgrade } from '../game/keep.js';
-import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_CATEGORIES, inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement } from '../game/equipment-recommendations.js';
+import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_UPGRADE_EPSILON, inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement, bestJewelryReplacement } from '../game/equipment-recommendations.js';
 import { recordLegacyEvent, recordLegacyEquipmentState } from '../game/legacy.mjs';
 import { potionStockSummary } from '../game/potionpurchase.js';
 
@@ -99,11 +99,19 @@ export function equipFromBag(idx, slot) {
     to = RING_SLOTS.find((target) => !c.equip[target] && fitsSlot(it, target, c.classId) && canEquipItem(c, it, target)) || null;
     if (!to) {
       const replacement = bestRingReplacement(c, it);
-      if (replacement?.equipped && replacement.delta > 0.000001) to = replacement.slot;
+      if (replacement?.equipped && replacement.delta > EQUIPMENT_UPGRADE_EPSILON) to = replacement.slot;
       else {
         UI.log(replacement?.equipped ? 'This ring is not a meaningful upgrade over your equipped rings.' : 'No unlocked compatible ring slot is available.', '#c8b89c');
         return false;
       }
+    }
+  } else if (!slot && it.slot === 'necklace') {
+    const replacement = bestJewelryReplacement(c, it);
+    if (!replacement) return false;
+    if (!replacement.equipped || replacement.delta > EQUIPMENT_UPGRADE_EPSILON) to = replacement.slot;
+    else {
+      UI.log('This necklace is not a meaningful upgrade over your equipped necklace.', '#c8b89c');
+      return false;
     }
   } else if (!slot) to = slotFor(c.equip, it, c.classId);
   if (!to && !slot && (it.slot === 'ring' || it.slot === 'trinket')) {

@@ -10,6 +10,7 @@ export const EQUIPMENT_RECOMMENDATION_TYPES = Object.freeze({
 const PRIORITY = ['purple', 'blue', 'green', 'yellow', 'orange', 'red'];
 export const EQUIPMENT_RECOMMENDATION_CATEGORIES = Object.freeze(['green', 'yellow', 'orange', 'blue', 'purple', 'red']);
 export const DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES = Object.freeze(Object.fromEntries(EQUIPMENT_RECOMMENDATION_CATEGORIES.map((id) => [id, true])));
+export const EQUIPMENT_UPGRADE_EPSILON = 0.000001;
 let cachedCharacter = null;
 let cachedSignature = '';
 let cachedRecommendations = new Map();
@@ -20,7 +21,7 @@ export function invalidateEquipmentRecommendations() { dirty = true; }
 function itemSnapshot(item) {
   if (!item) return null;
   return [item.type, item.slot, item.base, item.ilvl, equipmentTierOf(item), item.tier, item.req, item.upg, item.armor, item.dmg,
-    item.unid, item.cset, item.relic, item.rid, item.affixes, item.enchant, item.gems, item.aug, item.legendary, item.artId];
+    item.sockets, item.maxSockets, item.locked, item.unid, item.cset, item.relic, item.rid, item.affixes, item.enchant, item.gems, item.aug, item.legendary, item.artId];
 }
 
 function stateSignature(character, categories) {
@@ -62,19 +63,19 @@ function accessoryUtility(character, replacementSlot, replacementItem) {
     try { pairs = itemStats(item, character.classId); } catch { /* tolerate older partial item records */ }
     for (const [key, value] of pairs) values[key] = (values[key] || 0) + (Number(value) || 0);
   }
-  // Ring replacement compares the complete resulting loadout, so include a
-  // small, bounded progression value for each equipped ring. This lets a
-  // same-stat higher-tier/level ring count as an upgrade, while real stat and
-  // set-bonus gains remain much more influential than progression alone.
-  let ringProgression = 0;
-  for (const slot of RING_SLOTS) {
+  // Jewelry replacement compares the complete resulting loadout, so include a
+  // small progression value for tier, level and socket capacity. Actual stats,
+  // socketed gems, augments and set bonuses remain much more influential.
+  let jewelryProgression = 0;
+  for (const slot of ['necklace', ...RING_SLOTS]) {
     const ring = equipment[slot];
     if (!ring) continue;
-    // A progression bonus is only meaningful as a replacement comparison;
-    // granting it to a newly filled empty slot would falsely highlight rings
+    // Progression is only meaningful when comparing against an occupied slot;
+    // granting it to an empty slot would falsely promote unrelated equipment
     // with unrelated or ineligible effects as upgrades.
     if (!character.equip?.[slot]) continue;
-    ringProgression += equipmentTier(ring) * 0.0002 + Math.max(0, Math.min(100, Number(ring.ilvl) || 0)) * 0.000002;
+    jewelryProgression += equipmentTier(ring) * 0.0002 + Math.max(0, Math.min(100, Number(ring.ilvl) || 0)) * 0.000002;
+    try { jewelryProgression += Math.min(10, socketCapacityOf(ring)) * 0.00001; } catch { /* legacy jewelry can lack a tier */ }
   }
   // Set bonuses are part of the resulting loadout. Including their actual
   // stat lines prevents a ring swap from being recommended on isolated item
@@ -113,7 +114,7 @@ function accessoryUtility(character, replacementSlot, replacementItem) {
   const projectileSkills = learnedSkills.filter((skill) => ['proj', 'rain', 'beam', 'strike'].includes(skill.kind)).length;
   const areaSkills = learnedSkills.filter((skill) => ['zone', 'nova', 'rain', 'whirl', 'orbit', 'fissure'].includes(skill.kind)).length;
   let score = 0;
-  score += ringProgression;
+  score += jewelryProgression;
   const add = (key, value, weight, scale = 100, cap = Infinity) => { score += weight * clamp(value, 0, cap) / scale; };
   add('primary', primaryAttr, 1, 100); // +1% class damage per primary point
   const baseHp = Math.max(1, Number(classInfo.life || 0) + (level - 1) * (Number(classInfo.lifeLvl) || 0) + Math.round((level - 1) ** 2 * 0.45) + vit * 6 + (values.life || 0));
@@ -196,6 +197,20 @@ export function bestRingReplacement(character, item) {
   return choices[0] || null;
 }
 
+/** Ring and necklace comparisons share the same complete-loadout scoring used by highlights and smart equip. */
+export function bestJewelryReplacement(character, item) {
+  if (item?.slot === 'ring') return bestRingReplacement(character, item);
+  if (!character?.equip || !item || item.type !== 'gear' || item.slot !== 'necklace' || item.locked
+    || !fitsSlot(item, 'necklace', character.classId) || !canEquipItem(character, item, 'necklace')) return null;
+  const slot = 'necklace', equipped = character.equip[slot] || null;
+  if (equipped?.locked) return null;
+  const currentScore = accessoryUtility(character, slot, equipped);
+  const candidateScore = accessoryUtility(character, slot, item);
+  return { slot, equipped, currentScore, candidateScore, delta: candidateScore - currentScore,
+    socketDelta: Math.max(0, socketCapacityOf(item) - (item.gems?.length || 0)) - Math.max(0, socketCapacityOf(equipped) - (equipped?.gems?.length || 0)),
+    tierDelta: equipmentTier(item) - equipmentTier(equipped), levelDelta: (Number(item.ilvl) || 0) - (Number(equipped?.ilvl) || 0) };
+}
+
 function assignedAugmentSkill(character, skillId) { return (character.bar || []).includes(skillId); }
 
 function primaryValue(item) {
@@ -209,9 +224,10 @@ function slotsForItem(character, item) {
 }
 
 function bestOpportunity(character, item, slots) {
-  if (item.slot === 'ring') {
-    const ringChoice = bestRingReplacement(character, item);
-    slots = ringChoice ? [ringChoice.slot] : [];
+  let jewelryChoice = null;
+  if (item.slot === 'ring' || item.slot === 'necklace') {
+    jewelryChoice = bestJewelryReplacement(character, item);
+    slots = jewelryChoice ? [jewelryChoice.slot] : [];
   }
   let best = null;
   for (const slot of slots) {
@@ -226,29 +242,31 @@ function bestOpportunity(character, item, slots) {
     const tier = equipmentTier(item);
     const oldTier = equipmentTier(equipped);
     const accessory = isAccessory(item);
-    const current = accessory ? { kind: 'effectiveness', value: accessoryUtility(character, slot, equipped || null) } : (equipped ? primaryValue(equipped) : null);
-    const candidate = accessory ? { kind: 'effectiveness', value: accessoryUtility(character, slot, item) } : primaryValue(item);
+    const current = accessory ? { kind: 'effectiveness', value: jewelryChoice?.currentScore ?? accessoryUtility(character, slot, equipped || null) } : (equipped ? primaryValue(equipped) : null);
+    const candidate = accessory ? { kind: 'effectiveness', value: jewelryChoice?.candidateScore ?? accessoryUtility(character, slot, item) } : primaryValue(item);
     let type = null, score = 0;
+    const jewelry = item.slot === 'ring' || item.slot === 'necklace';
+    const delta = candidate && current ? candidate.value - current.value : 0;
     if (!equipped && accessory && candidate && current) {
-      const delta = candidate.value - current.value;
-      if (delta > 0) { type = 'green'; score = delta / Math.max(0.01, Math.abs(current.value)); }
+      // Filling an empty jewelry slot is always the preferred valid action.
+      type = 'green'; score = Math.max(1, delta / Math.max(0.01, Math.abs(current.value)));
     }
     else if (!equipped && candidate?.value > 0) { type = 'green'; score = candidate.value; }
     else if (equipped && candidate && current && candidate.kind === current.kind) {
-      const delta = candidate.value - current.value;
       const relativeDelta = delta / Math.max(0.01, Math.abs(current.value));
       const levelDelta = ilvl - oldIlvl, tierDelta = tier - oldTier;
-      if (delta > 0 && levelDelta >= 0 && tierDelta >= 0) { type = 'green'; score = relativeDelta; }
-      else if (delta > 0) { type = 'yellow'; score = relativeDelta - Math.max(0, -levelDelta) / Math.max(1, oldIlvl) * 0.001 - Math.max(0, -tierDelta) * 0.002; }
-      else if ((levelDelta > 0 || tierDelta > 0) && delta <= 0) {
+      if (delta > EQUIPMENT_UPGRADE_EPSILON && levelDelta >= 0 && tierDelta >= 0) { type = 'green'; score = relativeDelta; }
+      else if (delta > EQUIPMENT_UPGRADE_EPSILON) { type = 'yellow'; score = relativeDelta - Math.max(0, -levelDelta) / Math.max(1, oldIlvl) * 0.001 - Math.max(0, -tierDelta) * 0.002; }
+      else if (!jewelry && (levelDelta > 0 || tierDelta > 0) && delta <= EQUIPMENT_UPGRADE_EPSILON) {
         type = 'orange';
         const progressionGain = Math.max(0, levelDelta) / Math.max(1, oldIlvl) + Math.max(0, tierDelta) / Math.max(1, oldTier + 1) * 0.15;
         score = progressionGain - Math.max(0, -relativeDelta) * 0.001;
       }
     }
+    if (jewelry && equipped && delta <= EQUIPMENT_UPGRADE_EPSILON) type = null;
     if (type && (!best || score > best.score || (score === best.score && slot.localeCompare(best.slot) < 0))) {
-      const secondaryDelta = equipped ? accessoryUtility(character, slot, item) - accessoryUtility(character, slot, equipped) : 0;
-      best = { type, score, slot, equipped, current, candidate, ilvl, oldIlvl, tier, oldTier, secondaryDelta };
+      const secondaryDelta = equipped ? delta : 0;
+      best = { type, score, slot, equipped, current, candidate, ilvl, oldIlvl, tier, oldTier, secondaryDelta, delta };
     }
   }
   return best;
@@ -326,13 +344,14 @@ function upgradeReason(type, opportunity, character) {
   const name = opportunity.equipped?.uname || opportunity.equipped?.rname || opportunity.equipped?.baseName || opportunity.equipped?.base || 'empty slot';
   const delta = opportunity.candidate && opportunity.current ? opportunity.candidate.value - opportunity.current.value : opportunity.candidate?.value || 0;
   const statLabel = opportunity.candidate?.kind === 'damage' ? 'weapon DPS' : opportunity.candidate?.kind === 'effectiveness' ? 'overall accessory effectiveness' : 'armor';
+  const target = opportunity.slot.startsWith('ring') ? `Ring ${opportunity.slot.slice(4)}` : opportunity.slot === 'necklace' ? 'Necklace' : opportunity.slot;
   const levelDelta = opportunity.ilvl - opportunity.oldIlvl;
   const tierDelta = opportunity.tier - opportunity.oldTier;
   const progression = `${levelDelta >= 0 ? '+' : ''}${levelDelta} item level, ${tierDelta >= 0 ? '+' : ''}${tierDelta} equipment tier`;
   if (type === 'green') return opportunity.equipped
-    ? `Direct Upgrade - +${formatNumber(delta)} ${statLabel}; ${progression} vs. ${name}.`
+    ? `Direct Upgrade - best replacement is ${target}; +${formatNumber(delta)} ${statLabel}; ${progression} vs. ${name}.`
     : `Direct Upgrade - fills your empty ${opportunity.slot} slot with +${formatNumber(delta)} ${statLabel} (${progression}).`;
-  if (type === 'yellow') return `Stat Upgrade - +${formatNumber(delta)} ${statLabel}; ${progression} vs. ${name}.`;
+  if (type === 'yellow') return `Stat Upgrade - best replacement is ${target}; +${formatNumber(delta)} ${statLabel}; ${progression} vs. ${name}.`;
   if (type === 'orange') return `Progression Upgrade - ${progression}; ${formatNumber(Math.abs(delta))} lower ${statLabel} vs. ${name}.`;
   return `${EQUIPMENT_RECOMMENDATION_TYPES[type]} for ${CLASSES[character.classId]?.name || character.classId}.`;
 }
@@ -428,9 +447,10 @@ function calculate(character, categories = DEFAULT_EQUIPMENT_RECOMMENDATION_CATE
     byColor[type].sort(type === 'blue' ? compareSkillSynergyCandidates : compareCandidates);
     const usedGroups = new Set();
     for (const candidate of byColor[type]) {
-      if (selected.has(candidate.index) || usedGroups.has(candidate.group)) continue;
+      const selectionGroup = candidate.group === 'rings' ? `rings:${candidate.index}` : candidate.group;
+      if (selected.has(candidate.index) || usedGroups.has(selectionGroup)) continue;
       selected.set(candidate.index, { type, reason: candidate.reason, slot: candidate.slot, group: candidate.group, compared: candidate.equipped || null });
-      usedGroups.add(candidate.group);
+      usedGroups.add(selectionGroup);
     }
   }
   return selected;

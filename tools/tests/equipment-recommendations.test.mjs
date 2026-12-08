@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement } from '../../src/game/equipment-recommendations.js';
+import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement, bestJewelryReplacement } from '../../src/game/equipment-recommendations.js';
 import { itemGearTip } from '../../src/ui/itemui.js';
 import { equipFromBag } from '../../src/ui/inventory.js';
 import { COVENANT_BY_ID } from '../../src/data/relics.js';
 import { SKILLS } from '../../src/data/skills.js';
 import { G, loadSettings, saveSettings, SETTINGS_KEY } from '../../src/state.js';
+import { rollItem } from '../../src/data/items.js';
 
 const gear = (slot, ilvl, armor, extra = {}) => ({
   type: 'gear', slot, base: slot, ilvl, req: 1, tier: 0, equipmentTier: 0, rarity: 0, upg: 0, armor,
@@ -26,6 +27,10 @@ function character() {
     },
     bag: [],
   };
+}
+
+function fillRingSlots(c) {
+  for (const slot of ['ring1','ring2','ring3','ring4']) c.equip[slot] ||= gear('ring', 30, 0, { affixes: [{ s:'dmgPct', v:1 }] });
 }
 
 test('selects at most one item per category, prevents multi-color items, and observes priority', () => {
@@ -86,6 +91,7 @@ test('a class-specific set for another class stays on normal upgrade evaluation'
 
 test('skill synergy recognizes learned-skill modifiers and rejects unrelated skill modifiers', () => {
   const c = character();
+  fillRingSlots(c);
   c.bag = [gear('ring', 30, 0, { affixes: [{ s: 'skillDamage:paladin.0.0', v: 12 }] })];
   assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'blue');
   c.bag[0] = gear('ring', 30, 0, { affixes: [{ s: 'skillDamage:wizard.0.0', v: 12 }] });
@@ -94,6 +100,7 @@ test('skill synergy recognizes learned-skill modifiers and rejects unrelated ski
 
 test('skill synergy refreshes immediately when the character learns its affected ability', () => {
   const c = character();
+  fillRingSlots(c);
   c.skills = {};
   c.bar = [];
   c.bag = [gear('ring', 30, 0, { affixes: [{ s: 'skillDamage:paladin.0.0', v: 12 }] })];
@@ -105,6 +112,7 @@ test('skill synergy refreshes immediately when the character learns its affected
 
 test('higher-tier eligible skill synergy takes priority over lower-tier synergy in the same equipment group', () => {
   const c = character();
+  fillRingSlots(c);
   c.skills = { 'paladin.0.0': 1, 'paladin.0.1': 1 };
   c.bar = ['paladin.0.0', 'paladin.0.1'];
   c.bag = [
@@ -114,12 +122,13 @@ test('higher-tier eligible skill synergy takes priority over lower-tier synergy 
   ];
   const result = inventoryEquipmentRecommendations(c);
   assert.equal(result.get(1)?.type, 'blue', 'the higher equipment tier wins even with a lower synergy score and item level');
-  assert.notEqual(result.get(0)?.type, 'blue');
+  assert.equal(result.get(0)?.type, 'blue', 'a second ring candidate with its own learned-skill match is evaluated independently');
   assert.notEqual(result.get(2)?.type, 'blue', 'unrelated gear remains ineligible');
 });
 
 test('skill synergy requires one named learned skill belonging to the current class', () => {
   const c = character();
+  fillRingSlots(c);
   const skillId = Object.keys(SKILLS).find((id) => SKILLS[id].classId !== c.classId);
   c.bag = [gear('ring', 30, 0, { aug: [{ id: 'ignite', sk: skillId, pow: 1 }] })];
   assert.equal(inventoryEquipmentRecommendations(c).size, 0);
@@ -329,6 +338,85 @@ test('same-stat higher-tier rings upgrade all four slots in turn with matching h
     G.char = previousCharacter;
     if (previousStorage === undefined) delete globalThis.localStorage;
     else Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: previousStorage });
+    invalidateEquipmentRecommendations();
+  }
+});
+
+test('generated ring candidates are evaluated and highlighted independently, then recomputed after each exact replacement', () => {
+  const c = character();
+  const generatedJewelry = (slot, tier, uid, value) => {
+    const item = rollItem(80, { slot, equipmentTier: tier, generic: true });
+    item.uid = uid; item.affixes = [{ s: 'dmgPct', v: value }]; item.gems = []; item.enchant = []; item.aug = [];
+    return item;
+  };
+  for (const slot of ['ring1','ring2','ring3','ring4']) c.equip[slot] = generatedJewelry('ring', 0, `worn-${slot}`, 5);
+  c.bag = Array.from({ length: 4 }, (_, index) => generatedJewelry('ring', 1, `drop-${index + 1}`, 6));
+  const previousCharacter = G.char, previousStorage = globalThis.localStorage;
+  const storage = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:{ getItem:(key)=>storage.get(key) ?? null, setItem:(key,value)=>storage.set(key,String(value)), removeItem:(key)=>storage.delete(key) } });
+  try {
+    G.char = c;
+    const first = inventoryEquipmentRecommendations(c);
+    assert.equal(first.size, 4, 'each generated ring candidate gets its own recommendation instead of the ring group hiding three upgrades');
+    assert.ok([...first.values()].every((entry)=>entry.type==='green'&&entry.slot==='ring1'));
+    for (let index = 0; index < 4; index++) {
+      const candidate = c.bag[index];
+      const choice = bestRingReplacement(c, candidate);
+      assert.ok(choice?.delta > 0.000001);
+      assert.equal(choice.slot, `ring${index + 1}`, 'each successive generated ring targets the next weakest equipped slot');
+      assert.equal(inventoryEquipmentRecommendations(c).get(index)?.slot, choice.slot);
+      assert.equal(equipFromBag(index), true);
+      assert.equal(c.equip[choice.slot], candidate);
+      assert.equal(c.bag[index], choice.equipped, 'the exact replaced ring returns to the candidate backpack index');
+      if (index < 3) {
+        const refreshed = inventoryEquipmentRecommendations(c);
+        for (let remaining = index + 1; remaining < 4; remaining++) assert.equal(refreshed.get(remaining)?.slot, `ring${index + 2}`, 'the next comparison uses the newly equipped ring configuration');
+      }
+    }
+  } finally {
+    G.char = previousCharacter;
+    if (previousStorage === undefined) delete globalThis.localStorage;
+    else Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:previousStorage });
+    invalidateEquipmentRecommendations();
+  }
+});
+
+test('generated necklaces share recommendation, comparison tooltip and smart-equip evaluation', () => {
+  const c = character();
+  const generatedNecklace = (tier, uid, value) => {
+    const item = rollItem(80, { slot:'necklace', equipmentTier:tier, generic:true });
+    item.uid = uid; item.affixes = [{ s:'dmgPct', v:value }]; item.gems=[]; item.enchant=[]; item.aug=[];
+    return item;
+  };
+  const worn = generatedNecklace(0, 'necklace-tier-one', 10);
+  const candidate = generatedNecklace(1, 'necklace-tier-two', 11);
+  c.equip.necklace = worn; c.bag = [candidate];
+  const previousCharacter = G.char, previousStorage = globalThis.localStorage;
+  const storage = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:{ getItem:(key)=>storage.get(key) ?? null, setItem:(key,value)=>storage.set(key,String(value)), removeItem:(key)=>storage.delete(key) } });
+  try {
+    G.char = c;
+    const choice = bestJewelryReplacement(c, candidate);
+    assert.equal(choice.slot, 'necklace'); assert.ok(choice.delta > 0.000001);
+    assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'green');
+    assert.equal(inventoryEquipmentRecommendations(c).get(0)?.slot, choice.slot);
+    const tip = itemGearTip(candidate);
+    assert.match(tip.compareHtml, /Best replacement: Necklace/);
+    assert.match(tip.compareHtml, /Estimated whole-loadout change/);
+    assert.match(tip.compareHtml, /Net item stat changes/);
+    assert.equal(equipFromBag(0), true);
+    assert.equal(c.equip.necklace, candidate);
+    assert.equal(c.bag[0], worn);
+
+    const downgrade = generatedNecklace(0, 'necklace-downgrade', 1);
+    c.bag = [downgrade]; invalidateEquipmentRecommendations();
+    assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'red', 'a necklace that smart equip rejects is clearly marked as a downgrade, never an upgrade');
+    assert.equal(equipFromBag(0), false);
+    assert.equal(c.equip.necklace, candidate);
+  } finally {
+    G.char = previousCharacter;
+    if (previousStorage === undefined) delete globalThis.localStorage;
+    else Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:previousStorage });
     invalidateEquipmentRecommendations();
   }
 });

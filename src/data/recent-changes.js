@@ -1,6 +1,11 @@
-// Snapshot of notable changes through 2026-12-07.
+// Snapshot of notable changes through 2026-12-08.
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
+  {
+    "date": "2026-12-08",
+    "title": "Unify ring and necklace upgrade comparisons",
+    "summary": "Every unequipped ring is assessed against all four ring slots, and jewelry highlights, Shift comparison tooltips, and right-click equipping share the same whole-loadout result. Necklace upgrades now receive matching comparisons and meaningful-upgrade checks; recommendations refresh after each equipment change."
+  },
   {
     "date": "2026-12-07",
     "title": "Refine the standard action bar layout",
