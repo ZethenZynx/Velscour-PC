@@ -1211,6 +1211,66 @@ test('Legacy pages fit the responsive window and Class Mastery follows the activ
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
+test('Legacy collection tiles show only icons and names with details in the panel @legacy @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWCOLL${Date.now().toString().slice(-6)}`, 'paladin');
+  await page.locator('#hud-buttons [data-act="achievements"]').click({ force: true });
+  const legacy = page.locator('.panel[data-panel="legacy"]');
+  await expect(legacy).toBeVisible();
+  const inspect = () => legacy.locator('.legacy-entry-area').evaluate((area) => {
+    const bounds = area.getBoundingClientRect(), cards = [...area.querySelectorAll('.legacy-collection-card')];
+    const tiles = cards.map((card) => {
+      const rect = card.getBoundingClientRect(), icon = card.querySelector('.legacy-art-frame')?.getBoundingClientRect(), name = card.querySelector('b')?.getBoundingClientRect();
+      return { width: rect.width, height: rect.height, iconTop: icon?.top - rect.top, iconCenter: icon ? icon.left + icon.width / 2 - rect.left : null,
+        nameInside: !name || name.left >= rect.left && name.right <= rect.right && name.bottom <= rect.bottom };
+    });
+    return { entries: cards.length, summaries: area.querySelectorAll('.legacy-collection-card small').length,
+      fits: area.scrollHeight <= area.clientHeight + 1, noHorizontalOverflow: area.scrollWidth <= area.clientWidth + 1,
+      tiles, allNamesFit: tiles.every((tile) => tile.nameInside), withinBounds: cards.every((card) => { const rect = card.getBoundingClientRect(); return rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1; }) };
+  });
+  const recordAward = async () => page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `${path}?v=${stamp}` : path);
+    const [{ AWARD_REGISTRY }, { recordLegacyAward }, { UI }] = await Promise.all([load('./src/data/endgame-awards.js'), load('./src/game/legacy.mjs'), load('./src/ui/ui.js')]);
+    const award = AWARD_REGISTRY.find((row) => Number.isInteger(row.rank));
+    recordLegacyAward(award.id); UI.refresh(); return { id: award.id, name: award.name, rank: award.rank };
+  });
+  const recordCreature = async () => page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `${path}?v=${stamp}` : path);
+    const [{ LEGACY_CREATURES }, { recordLegacyEvent }, { UI }] = await Promise.all([load('./src/data/legacy-achievements.mjs'), load('./src/game/legacy.mjs'), load('./src/ui/ui.js')]);
+    const creature = LEGACY_CREATURES[0]; recordLegacyEvent('creatureDefeat', { artId: creature.id }); UI.refresh(); return { id: creature.id, name: creature.name };
+  });
+  await legacy.locator('[data-legacy-category="awards"]').click();
+  await expect.poll(async () => (await inspect()).entries).toBeGreaterThan(0);
+  let snapshot = await inspect();
+  expect(snapshot.summaries).toBe(0); expect(snapshot.fits).toBe(true); expect(snapshot.noHorizontalOverflow).toBe(true);
+  expect(snapshot.allNamesFit).toBe(true); expect(snapshot.withinBounds).toBe(true);
+  expect(snapshot.tiles.every((tile) => Math.abs(tile.height - snapshot.tiles[0].height) < 1 && Math.abs(tile.width - snapshot.tiles[0].width) < 1)).toBe(true);
+  expect(snapshot.tiles.every((tile) => Math.abs(tile.iconCenter - tile.width / 2) < 1 && Math.abs(tile.iconTop - snapshot.tiles[0].iconTop) < 1)).toBe(true);
+  await expect(legacy.locator('.legacy-collection-card.undiscovered').first()).toHaveText('');
+  const award = await recordAward(), awardTile = legacy.locator(`[data-collection-id="${award.id}"]`);
+  await expect(awardTile).toBeVisible(); await expect(awardTile.locator('small')).toHaveCount(0); await expect(awardTile.locator('b')).toHaveText(award.name);
+  await awardTile.click();
+  await expect(legacy.locator('.legacy-detail')).toContainText(`Rank ${award.rank}`);
+  await expect(legacy.locator('.legacy-detail')).toContainText('Legacy points');
+  await expect(legacy.locator('.legacy-detail')).toContainText('Lifetime earned');
+  await page.screenshot({ path: 'test-results/legacy-awards-collection-layout.png' });
+
+  await legacy.locator('[data-legacy-category="bestiary"]').click();
+  const creature = await recordCreature(), creatureTile = legacy.locator(`[data-collection-id="${creature.id}"]`);
+  await expect(creatureTile).toBeVisible(); await expect(creatureTile.locator('small')).toHaveCount(0); await expect(creatureTile.locator('b')).toHaveText(creature.name);
+  await creatureTile.click();
+  await expect(legacy.locator('.legacy-detail')).toContainText('defeated');
+  await expect(legacy.locator('.legacy-detail')).toContainText('Legacy points');
+  snapshot = await inspect();
+  expect(snapshot.summaries).toBe(0); expect(snapshot.fits).toBe(true); expect(snapshot.noHorizontalOverflow).toBe(true);
+  expect(snapshot.allNamesFit).toBe(true); expect(snapshot.withinBounds).toBe(true);
+  await page.screenshot({ path: 'test-results/legacy-bestiary-collection-layout.png' });
+});
+
 test('Enchanter service accepts the newly eligible armor categories @equipment @ui',async({page})=>{
   const issues=watchBrowser(page);
   await page.goto('/Velscour-PC/',{waitUntil:'domcontentloaded'});
