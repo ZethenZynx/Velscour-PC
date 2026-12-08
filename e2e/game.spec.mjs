@@ -1104,6 +1104,71 @@ async function createIsolatedHero(page, name = `PW${Date.now().toString().slice(
   return name;
 }
 
+test('Legacy pages fit the responsive window and Class Mastery follows the active character @legacy @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWLEGACY${Date.now().toString().slice(-6)}`, 'paladin');
+  await page.locator('#hud-buttons [data-act="achievements"]').click({ force: true });
+  const legacy = page.locator('.panel[data-panel="legacy"]');
+  await expect(legacy).toBeVisible();
+  await legacy.locator('[data-legacy-category="mastery"]').click();
+  await expect(legacy.locator('.legacy-content-heading h3')).toHaveText('Class Mastery');
+  const inspect = () => page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `${path}?v=${stamp}` : path);
+    const [{ G }, { UI }, { LEGACY_ACHIEVEMENTS }] = await Promise.all([
+      load('./src/state.js'), load('./src/ui/ui.js'), load('./src/data/legacy-achievements.mjs'),
+    ]);
+    const classId = G.char.classId;
+    const rendered = [...document.querySelectorAll('.legacy-entry-area [data-legacy-select]')].map((el) => el.dataset.legacySelect);
+    const otherClassIds = new Set(LEGACY_ACHIEVEMENTS.filter((row) => row.category === 'mastery' && row.classId && row.classId !== classId).map((row) => row.id));
+    const area = document.querySelector('.legacy-entry-area'), content = document.querySelector('.legacy-content');
+    return { classId, rendered, wrongClassIds: rendered.filter((id) => otherClassIds.has(id)),
+      pageText: document.querySelector('.legacy-pagination span')?.textContent,
+      fits: area.scrollHeight <= area.clientHeight + 1, noHorizontalOverflow: content.scrollWidth <= content.clientWidth + 1,
+      visibleNavigation: [...document.querySelectorAll('.legacy-pagination button')].every((button) => button.getBoundingClientRect().width > 0) };
+  });
+  await expect.poll(async () => (await inspect()).pageText).toMatch(/^Page 1 of \d+$/);
+  let snapshot = await inspect();
+  expect(snapshot.wrongClassIds).toEqual([]);
+  expect(snapshot.fits).toBe(true);
+  expect(snapshot.noHorizontalOverflow).toBe(true);
+  expect(snapshot.visibleNavigation).toBe(true);
+  const totalPages = Number(snapshot.pageText.match(/of (\d+)$/)?.[1] || 1);
+  if (totalPages > 1) {
+    await legacy.locator('[data-legacy-page="1"]').click();
+    await expect.poll(async () => (await inspect()).pageText).toMatch(/^Page 2 of \d+$/);
+    await legacy.locator('[data-legacy-page="-1"]').click();
+    await expect.poll(async () => (await inspect()).pageText).toMatch(/^Page 1 of \d+$/);
+  }
+  await page.screenshot({ path: 'test-results/legacy-mastery-layout.png' });
+
+  await legacy.locator('.legacy-search').fill('Paladin');
+  await expect.poll(async () => (await inspect()).pageText).toMatch(/^Page 1 of \d+$/);
+  await legacy.locator('.legacy-filter').selectOption('completed');
+  await expect.poll(async () => (await inspect()).pageText).toMatch(/^Page 1 of \d+$/);
+
+  await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `${path}?v=${stamp}` : path);
+    const [{ G }, { UI }] = await Promise.all([load('./src/state.js'), load('./src/ui/ui.js')]);
+    G.char.classId = 'ranger'; UI.refresh();
+  });
+  snapshot = await inspect();
+  expect(snapshot.classId).toBe('ranger');
+  expect(snapshot.wrongClassIds).toEqual([]);
+
+  await page.setViewportSize({ width: 800, height: 720 });
+  await expect.poll(async () => (await inspect()).noHorizontalOverflow).toBe(true);
+  snapshot = await inspect();
+  expect(snapshot.fits).toBe(true);
+  await page.setViewportSize({ width: 540, height: 720 });
+  await expect.poll(async () => (await inspect()).noHorizontalOverflow).toBe(true);
+  await page.screenshot({ path: 'test-results/legacy-mastery-mobile-layout.png' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+});
+
 test('Enchanter service accepts the newly eligible armor categories @equipment @ui',async({page})=>{
   const issues=watchBrowser(page);
   await page.goto('/Velscour-PC/',{waitUntil:'domcontentloaded'});

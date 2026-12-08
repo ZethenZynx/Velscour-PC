@@ -16,7 +16,10 @@ import { sharedIconAssetForText, sharedLegacyIconAsset, stampedIconAssetURL } fr
 import { legacyCelebrationPreset } from '../data/legacy-celebrations.mjs';
 import { IMP_SPRITE_PATH } from '../data/treasureimps.js';
 
-const PAGE_SIZE = 48;
+const PAGE_PROBE_LIMIT = 120;
+let pageSize = PAGE_PROBE_LIMIT;
+const legacyRenderVersions = new WeakMap();
+const legacyLayoutObservers = new WeakMap();
 const CREATURES = LEGACY_CREATURES;
 let selectedCategory = 'character', selectedFamily = '', selectedId = '', filterMode = 'all', query = '', page = 0;
 let notificationTimer = 0, notificationQueueTimer = 0, notificationBusy = false, notificationBound = false;
@@ -79,14 +82,19 @@ function currentEntries() {
       return { ...definition,collectionKind:'creature',collectionId:creature.id,creature,discovered:record.discovered,hidden:!record.discovered,lifetimeCount:record.kills,mastery:record.mastery,displayName:record.discovered?creature.name:'Undiscovered Creature' };
     }).filter((row) => (!selectedFamily || row.creature.arch === selectedFamily) && statusMatches(row) && matchesQuery(row));
   }
-  let rows=LEGACY_ACHIEVEMENTS.filter((entry) => entry.category===selectedCategory && statusMatches(entry) && matchesQuery(entry));
+  const currentClassId = G.char?.classId;
+  let rows=LEGACY_ACHIEVEMENTS.filter((entry) => entry.category===selectedCategory
+    && (selectedCategory!=='mastery' || !entry.classId || entry.classId===currentClassId)
+    && statusMatches(entry) && matchesQuery(entry));
   if(selectedFamily)rows=rows.filter((entry)=>achievementGroup(entry).id===selectedFamily);
   return rows;
 }
 function familyButtons() {
   if(selectedCategory==='secrets')return [];
   const groups=new Map();
-  for(const entry of LEGACY_ACHIEVEMENTS.filter((row)=>row.category===selectedCategory)){
+  const currentClassId = G.char?.classId;
+  for(const entry of LEGACY_ACHIEVEMENTS.filter((row)=>row.category===selectedCategory
+    && (selectedCategory!=='mastery' || !row.classId || row.classId===currentClassId))){
     const group=achievementGroup(entry),summary=groups.get(group.id)||{...group,count:0,earned:0,points:0,earnedPoints:0,visible:true};
     summary.count++;summary.points+=entry.points;
     if(legacyAchievementProgress(entry).complete){summary.earned++;summary.earnedPoints+=entry.points;}
@@ -210,26 +218,49 @@ function renderLegacy(body) {
   const summary=totalSummary();
   const recentIds=legacySnapshot().recent.slice().reverse();
   const rows=selectedCategory==='recent' ? recentIds.map(cardById).filter(Boolean).filter(matchesQuery).filter(statusMatches) : currentEntries();
-  const pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE)); page=Math.max(0,Math.min(page,pages-1));
-  const pageRows=rows.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE);
+  const pages=Math.max(1,Math.ceil(rows.length/pageSize)); page=Math.max(0,Math.min(page,pages-1));
+  const pageRows=rows.slice(page*pageSize,(page+1)*pageSize);
   const family=familyButtons();
   const familyNav=family.length?`<details class="legacy-subcategory"><summary>Subcategories <span>${family.length}</span></summary><div>${`<button class="${selectedFamily?'':'selected'}" data-legacy-family="">All entries</button>`}${family.map((entry)=>`<button class="${selectedFamily===entry.id?'selected':''}" data-legacy-family="${escapeHtml(entry.id)}"><span>${escapeHtml(entry.name)}</span><small>${entry.earned}/${entry.count} · ${entry.earnedPoints.toLocaleString()}/${entry.points.toLocaleString()} points</small><span class="legacy-progress-track"><i style="width:${entry.points?Math.round(entry.earnedPoints/entry.points*100):0}%"></i></span></button>`).join('')}</div></details>`:'';
   const recently=recentIds.slice(0,5).map(cardById).filter(Boolean).map((entry)=>entry.name).join(' · ');
   body.innerHTML=`<section class="legacy-window-summary"><div><b>${summary.percent.toFixed(2)}%</b><span>Legacy Complete</span></div><div><b>${summary.earnedPoints.toLocaleString()} / ${summary.points.toLocaleString()}</b><span>Points</span></div><div><b>${summary.earnedCount.toLocaleString()} / ${summary.count.toLocaleString()}</b><span>Accomplishments</span></div>
     <span class="legacy-progress-track"><i style="width:${summary.percent.toFixed(2)}%"></i></span></section>
     <div class="legacy-controls"><input type="search" class="legacy-search" aria-label="Search Legacy" placeholder="Search discovered Legacy entries" value="${escapeHtml(query)}"><select class="legacy-filter" aria-label="Filter accomplishments"><option value="all" ${filterMode==='all'?'selected':''}>All</option><option value="completed" ${filterMode==='completed'?'selected':''}>Completed</option><option value="incomplete" ${filterMode==='incomplete'?'selected':''}>Incomplete</option></select><label class="legacy-notification-toggle"><input type="checkbox" data-legacy-notifications ${G.settings.legacyNotifications!==false?'checked':''}> Achievement notifications</label></div>
-    <div class="legacy-main-layout"><nav class="legacy-category-nav" aria-label="Legacy categories">${categoryMenu()}</nav><section class="legacy-content"><div class="legacy-content-heading"><div><h3>${escapeHtml(selectedCategory==='recent'?'Recently Earned':LEGACY_CATEGORIES.find((item)=>item.id===selectedCategory)?.name||'Legacy')}</h3><small>${rows.length.toLocaleString()} entries · ${selectedCategory==='recent'&&recently?escapeHtml(recently):''}</small></div>${familyNav}</div><div class="legacy-entry-area ${['awards','bestiary'].includes(selectedCategory)?'collection-grid':''}">${pageRows.length?pageRows.map(renderGridRow).join(''):'<p class="legacy-no-results">No matching entries.</p>'}</div><div class="legacy-pagination"><button type="button" data-legacy-page="-1" ${page<=0?'disabled':''}>Previous</button><span>Page ${page+1} of ${pages}</span><button type="button" data-legacy-page="1" ${page>=pages-1?'disabled':''}>Next</button></div></section><aside class="legacy-detail">${detailHtml(rows.find((entry)=>entry.id===selectedId))}</aside></div>`;
+    <div class="legacy-main-layout"><nav class="legacy-category-nav" aria-label="Legacy categories">${categoryMenu()}</nav><section class="legacy-content"><div class="legacy-content-heading"><div><h3>${escapeHtml(selectedCategory==='recent'?'Recently Earned':LEGACY_CATEGORIES.find((item)=>item.id===selectedCategory)?.name||'Legacy')}</h3><small>${rows.length.toLocaleString()} entries · ${selectedCategory==='recent'&&recently?escapeHtml(recently):''}</small></div>${familyNav}</div><div class="legacy-entry-area ${['awards','bestiary'].includes(selectedCategory)?'collection-grid':''} ${selectedCategory==='mastery'?'mastery-grid':''}">${pageRows.length?pageRows.map(renderGridRow).join(''):'<p class="legacy-no-results">No matching entries.</p>'}</div><div class="legacy-pagination"><button type="button" data-legacy-page="-1" ${page<=0?'disabled':''}>Previous</button><span>Page ${page+1} of ${pages}</span><button type="button" data-legacy-page="1" ${page>=pages-1?'disabled':''}>Next</button></div></section><aside class="legacy-detail">${detailHtml(rows.find((entry)=>entry.id===selectedId))}</aside></div>`;
   bindLegacyControls(body);
   loadVisibleCreatureArt(body,pageRows).catch((error)=>console.warn('Legacy Bestiary artwork could not be loaded:',error));
+  fitLegacyPageToWindow(body);
+}
+function fitLegacyPageToWindow(body) {
+  const version=(legacyRenderVersions.get(body)||0)+1;legacyRenderVersions.set(body,version);
+  const layout=body.querySelector('.legacy-main-layout');
+  if(layout&&typeof ResizeObserver==='function'){
+    let state=legacyLayoutObservers.get(body);
+    if(!state){state={element:null,width:0,height:0,observer:null};state.observer=new ResizeObserver((entries)=>{
+      const entry=entries.find((item)=>item.target===state.element);if(!entry)return;
+      const width=Math.round(entry.contentRect.width),height=Math.round(entry.contentRect.height);
+      if(Math.abs(width-state.width)<2&&Math.abs(height-state.height)<2)return;
+      state.width=width;state.height=height;pageSize=PAGE_PROBE_LIMIT;renderLegacy(body);
+    });legacyLayoutObservers.set(body,state);}
+    if(state.element!==layout){if(state.element)state.observer.unobserve(state.element);state.element=layout;state.width=Math.round(layout.clientWidth);state.height=Math.round(layout.clientHeight);state.observer.observe(layout);}
+  }
+  requestAnimationFrame(()=>{
+    if(legacyRenderVersions.get(body)!==version||!body.isConnected)return;
+    const area=body.querySelector('.legacy-entry-area');if(!area)return;
+    const bounds=area.getBoundingClientRect();
+    const fitted=[...area.children].filter((item)=>{const rect=item.getBoundingClientRect();return rect.height>0&&rect.top>=bounds.top-1&&rect.bottom<=bounds.bottom+1;}).length;
+    const nextSize=Math.max(1,Math.min(PAGE_PROBE_LIMIT,fitted||1));
+    if(nextSize!==pageSize){pageSize=nextSize;renderLegacy(body);}
+  });
 }
 function bindLegacyControls(body) {
-  body.querySelectorAll('[data-legacy-category]').forEach((button)=>button.addEventListener('click',()=>{selectedCategory=button.dataset.legacyCategory;selectedFamily='';selectedId='';page=0;UI.refresh();}));
-  body.querySelectorAll('[data-legacy-family]').forEach((button)=>button.addEventListener('click',()=>{selectedFamily=button.dataset.legacyFamily||'';selectedId='';page=0;UI.refresh();}));
+  body.querySelectorAll('[data-legacy-category]').forEach((button)=>button.addEventListener('click',()=>{selectedCategory=button.dataset.legacyCategory;selectedFamily='';selectedId='';page=0;pageSize=PAGE_PROBE_LIMIT;UI.refresh();}));
+  body.querySelectorAll('[data-legacy-family]').forEach((button)=>button.addEventListener('click',()=>{selectedFamily=button.dataset.legacyFamily||'';selectedId='';page=0;pageSize=PAGE_PROBE_LIMIT;UI.refresh();}));
   body.querySelectorAll('[data-legacy-select]').forEach((button)=>button.addEventListener('click',()=>{if(button.disabled)return;selectedId=button.dataset.legacySelect;UI.refresh();}));
   body.querySelectorAll('[data-legacy-page]').forEach((button)=>button.addEventListener('click',()=>{page+=Number(button.dataset.legacyPage)||0;UI.refresh();}));
   const search=body.querySelector('.legacy-search');
-  search?.addEventListener('input',()=>{query=search.value;page=0;const pos=search.selectionStart;UI.refresh();const next=UI.panels.get('legacy')?.body.querySelector('.legacy-search');next?.focus();next?.setSelectionRange(pos,pos);});
-  body.querySelector('.legacy-filter')?.addEventListener('change',(event)=>{filterMode=event.target.value;page=0;UI.refresh();});
+  search?.addEventListener('input',()=>{query=search.value;page=0;pageSize=PAGE_PROBE_LIMIT;const pos=search.selectionStart;UI.refresh();const next=UI.panels.get('legacy')?.body.querySelector('.legacy-search');next?.focus();next?.setSelectionRange(pos,pos);});
+  body.querySelector('.legacy-filter')?.addEventListener('change',(event)=>{filterMode=event.target.value;page=0;pageSize=PAGE_PROBE_LIMIT;UI.refresh();});
   body.querySelector('[data-legacy-notifications]')?.addEventListener('change',(event)=>{G.settings.legacyNotifications=event.target.checked;saveSettings();});
 }
 async function loadVisibleCreatureArt(body, rows) {
@@ -273,8 +304,8 @@ async function loadVisibleCreatureArt(body, rows) {
 }
 export function openLegacy({ achievementId = '' } = {}) {
   selectedCategory=achievementId?(cardById(achievementId)?.category||'character'):'character';
-  selectedFamily='';selectedId=achievementId;page=0;query='';filterMode='all';
-  UI.openPanel('legacy','Legacy',renderLegacy,{width:'min(1240px, calc(100vw - 28px))',cls:'legacy-panel'});
+  selectedFamily='';selectedId=achievementId;page=0;pageSize=PAGE_PROBE_LIMIT;query='';filterMode='all';
+  UI.openPanel('legacy','Legacy',renderLegacy,{width:'min(1600px, calc(100vw - 28px))',cls:'legacy-panel'});
   sfx('ui');
   return true;
 }
