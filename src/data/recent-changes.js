@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-07",
+    "title": "Redesign the enemy target frame",
+    "summary": "The enemy target frame now uses a transparent portrait-and-health layout with the level on the portrait. Show Enemy Information controls names and combat details, and Customize UI keeps the visible frame bounds aligned."
+  },
+  {
+    "date": "2026-12-07",
     "title": "Rebalance Pyramid equipment rewards",
     "summary": "Reduce equipment drops from ordinary and champion enemies and standard Pyramid chests. Remove duplicated extra raid-boss equipment tables there while preserving their gold and other rewards, and keep final-boss chests fully rewarding."
   },
