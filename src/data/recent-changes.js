@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-08",
+    "title": "Preserve combat passives after creature removal",
+    "summary": "In-flight projectiles and delayed blasts now resolve Sandkit and Castlekin on-hit effects using the target's active world, even if their source creature has been removed. Damage-over-time ticks remain non-recursive and retain their intended damage behavior."
+  },
+  {
+    "date": "2026-12-08",
     "title": "Refine secondary action bar indicators",
     "summary": "Secondary buttons now sit close above primary slots. Standard mode keeps F/G/H above the buttons and moves status text inside; Compact mode places keys inside the icons and hides text labels. Available icons stay vivid, while unavailable abilities use darkened grayscale artwork and their colored perimeter progress remains visible."
   },

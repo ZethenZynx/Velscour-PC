@@ -1442,6 +1442,7 @@ test('source-less environmental damage and hazard ticks resolve without combat e
       status: {}, curses: {}, res: {}, rank: 'normal', x: w.player.x, y: w.player.y, r: 0.3, world: hazardWorld };
     const { hit } = await import('./src/game/combat.js');
     const { explode, Delayed, Area, Projectile } = await import('./src/game/hazards.js');
+    const { attachSandKit } = await import('./src/game/sandkits.js');
     const { updateWorldHazards } = await import('./src/game/world-hazard-lifecycle.mjs');
     const damageFrom = (run) => { const before = target.hp; run(); return before - target.hp; };
     const direct = damageFrom(() => hit(null, target, 25, 'phys', { noVariance: true, crit: false, silent: true }));
@@ -1458,6 +1459,33 @@ test('source-less environmental damage and hazard ticks resolve without combat e
     const areaDamage = beforeArea - target.hp;
     const projectile = new Projectile({ world: hazardWorld, src: null, team: 'enemy', x: target.x, y: target.y, ang: 0, dmg: [32, 32], el: 'phys', o: { noVariance: true, crit: false, silent: true } });
     const beforeProjectile = target.hp; projectile.onHit(target); const projectileDamage = beforeProjectile - target.hp;
+    const detachedScorchSource = () => {
+      const source = { team: 'enemy', dead: true, world: hazardWorld, x: target.x, y: target.y, dmg: 20, maxHp: 100 };
+      attachSandKit(source, { passive: ['scorch'], n: 1 });
+      source.world = null; // mirrors entity removal while its launched effects remain in flight
+      return source;
+    };
+    const detachedProjectileSource = detachedScorchSource();
+    const detachedProjectile = new Projectile({ world: hazardWorld, src: detachedProjectileSource, team: 'enemy', x: target.x, y: target.y,
+      ang: 0, dmg: [17, 17], el: 'phys', o: { noVariance: true, crit: false, silent: true } });
+    const beforeDetachedProjectile = target.hp; detachedProjectile.onHit(target);
+    const detachedProjectileDamage = beforeDetachedProjectile - target.hp;
+    const hasScorchFor = (source) => hazardWorld.hazards.some((hazard) => hazard?.src === source && hazard.r === 1 && hazard.dur === 3);
+    const projectileScorchPreserved = hasScorchFor(detachedProjectileSource);
+    const detachedDelayedSource = detachedScorchSource();
+    const detachedDelayed = new Delayed({ world: hazardWorld, src: detachedDelayedSource, team: 'enemy', x: target.x, y: target.y,
+      r: 2, delay: 0.1, fx: 'explosion', dmg: 19, el: 'phys', o: { noVariance: true, crit: false, silent: true } });
+    const beforeDetachedDelayed = target.hp; detachedDelayed.update(0.2);
+    const detachedDelayedDamage = beforeDetachedDelayed - target.hp;
+    const delayedScorchPreserved = hasScorchFor(detachedDelayedSource);
+    const detachedAreaSource = detachedScorchSource();
+    const detachedArea = new Area({ world: hazardWorld, src: detachedAreaSource, team: 'enemy', x: target.x, y: target.y,
+      r: 2, dur: 1, tick: 0.5, dmg: [23, 23], el: 'phys', fx: 'none', o: { noVariance: true, crit: false, silent: true } });
+    const beforeDetachedArea = target.hp; detachedArea.update(0.1);
+    const detachedAreaDamage = beforeDetachedArea - target.hp;
+    // Persistent area ticks are damage-over-time and intentionally do not
+    // replay an attack's on-hit passive for every tick.
+    const areaDoesNotRepeatScorch = !hasScorchFor(detachedAreaSource);
     const detachedWorld = { id: 'stale-test-world' }, beforeStale = target.hp;
     const staleWorldDamage = hit({ team: 'enemy', world: detachedWorld }, target, 50, 'phys', { noVariance: true, crit: false, silent: true });
     const liveTarget = w.creatures.find((creature) => creature.team === 'enemy' && !creature.dead && creature.rank === 'normal');
@@ -1471,10 +1499,13 @@ test('source-less environmental damage and hazard ticks resolve without combat e
     await new Promise((resolve) => setTimeout(resolve, 550));
     w.separate = originalSeparate;
     return { direct, explosion, delayedDamage, deadSourceDamage, areaDamage, projectileDamage,
+      detachedProjectileDamage, projectileScorchPreserved, detachedDelayedDamage, delayedScorchPreserved, detachedAreaDamage, areaDoesNotRepeatScorch,
       delayedRemoved: !hazardWorld.hazards.includes(delayed), staleWorldDamage, staleWorldTargetUnchanged: target.hp === beforeStale,
       liveWorldHazardAppliedDamage: liveTarget.hp < hpBeforeLiveHazard, postHazardWorldUpdates };
   });
   expect(result).toEqual({ direct: 25, explosion: 30, delayedDamage: 35, deadSourceDamage: 33, areaDamage: 80, projectileDamage: 32,
+    detachedProjectileDamage: 17, projectileScorchPreserved: true, detachedDelayedDamage: 19, delayedScorchPreserved: true,
+    detachedAreaDamage: 23, areaDoesNotRepeatScorch: true,
     delayedRemoved: true, staleWorldDamage: 0, staleWorldTargetUnchanged: true,
     liveWorldHazardAppliedDamage: true, postHazardWorldUpdates: expect.any(Number) });
   expect(result.postHazardWorldUpdates).toBeGreaterThan(0);

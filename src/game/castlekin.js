@@ -935,11 +935,11 @@ kit('squire', {
 
 kit('forgetick', {
   desc: 'swells with every bite; at four it splits in two',
-  hit(m, t, dmg, s) {
+  hit(m, t, dmg, s, world) {
     s.n = (s.n || 0) + 1; m.scale = (m.scale || 1) * 1.07; m.dmg *= 1.08;
     if (s.n < 4) return;
     s.n = 0; m.scale /= 1.07 ** 4;
-    const w = m.world;
+    const w = world || m.world;
     if ((w._forgeTicks = (w._forgeTicks || 0) + 1) > 12) return;
     const sp = spotNear(w, m.x, m.y, 0.5, 1.2, 0.3);
     if (sp) { const c = spawnKin(m, m.art, sp[0], sp[1], { hp: 0.7, xp: 0.5 }); c.swap = m.swap; say(m, 'IT SPLITS', '#ff9040', 13); burst(m.x, m.y, 20, 'fire', 10, 3); }
@@ -1352,7 +1352,7 @@ export const kitTick = (m, dt, t, d) => {
   if (!m?.kit?.tick || !t || t.dead || t.targetable === false || !m.world || t.world !== m.world) return false;
   return !!m.kit.tick(m, dt, t, d, m.ks);
 };
-export const kitHit = (m, t, dmg) => { if (m.kit && m.kit.hit && t && !t.dead) m.kit.hit(m, t, dmg, m.ks); };
+export const kitHit = (m, t, dmg, world = t?.world) => { if (m.kit && m.kit.hit && t && !t.dead) m.kit.hit(m, t, dmg, m.ks, world); };
 export const kitHurt = (m, src, dmg) => { if (m.kit && m.kit.hurt) m.kit.hurt(m, src, dmg, m.ks); };
 /** combat.hit: the share of a blow this monster takes. */
 export const kitTaken = (m, src, el, o) => (m.kit && m.kit.taken ? m.kit.taken(m, src, el, o, m.ks) : 1);

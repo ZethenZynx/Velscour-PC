@@ -465,7 +465,7 @@ export function hit(src, tgt, amount, el = 'phys', o = {}) {
   const shouldFlash = !o.multiHit || o.hitIndex === 0 || o.hitIndex === (o.hitCount - 1);
   if (shouldFlash) tgt.flash = 0.10;
   if (tgt.team === 'enemy') tgt.regenSuppress = o.dot ? Math.max(tgt.regenSuppress || 0, 3.0) : 6.0;
-  if (src?.kit && !o.dot && src !== tgt) kitHit(src, tgt, actualDamage);
+  if (src?.kit && !o.dot && src !== tgt) kitHit(src, tgt, actualDamage, targetWorld);
   if (tgt.onDamaged && !o.dot) tgt.onDamaged(src, dmg);
   tgt.hpShow = 3;
   if (!tgt.isPlayer && !o.dot) tgt.awake = true;

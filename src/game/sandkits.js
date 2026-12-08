@@ -32,10 +32,13 @@ export const PASSIVES = {
       s.mirage = true; tag(m, 'Mirage!'); sfx('arcane', 0.5);
       for (let i = 0; i < 2; i++) { const a = rand(TAU); m.spawnSandMirage(m.x + Math.cos(a) * 1.2, m.y + Math.sin(a) * 1.2); }
     } },
-  scorch: { desc: 'its blows leave the ground burning', hit(m, t, dmg, s) {
-    if ((s.scT || 0) > m.world.time) return;
-    s.scT = m.world.time + 3;
-    m.world.addHazard(new Area({ world: m.world, src: m, x: t.x, y: t.y, r: 1, dur: 3, tick: 0.5, dmg: [m.dmg * 0.15, m.dmg * 0.2], el: 'fire', fx: 'fire' }));
+  scorch: { desc: 'its blows leave the ground burning', hit(m, t, dmg, s, world) {
+    // A projectile or delayed strike may land after its owner was removed
+    // from the world. The target still supplies the impact's live world.
+    const w = world || t?.world || m.world;
+    if (!w || (s.scT || 0) > w.time) return;
+    s.scT = w.time + 3;
+    w.addHazard(new Area({ world: w, src: m, x: t.x, y: t.y, r: 1, dur: 3, tick: 0.5, dmg: [m.dmg * 0.15, m.dmg * 0.2], el: 'fire', fx: 'fire' }));
   } },
   duststorm: { desc: 'whips up a sand cloud round itself that slows', tick(m, dt, t, d, s) {
     if (d > 4 || !ready(s, 'dust', dt, 9, 3)) return false;
@@ -90,7 +93,7 @@ export function attachSandKit(m, K) {
   m.sandKit = K; m.ks = {};
   m.kit = {
     tick: ticks.length ? (m, dt, t, d, s) => { for (const p of ticks) p.tick(m, dt, t, d, s); yellTick(m, dt, t, d); return false; } : (m, dt, t, d) => { yellTick(m, dt, t, d); return false; },
-    hit: hits.length ? (m, t, dmg, s) => { for (const p of hits) p.hit(m, t, dmg, s); } : null,
+    hit: hits.length ? (m, t, dmg, s, world) => { for (const p of hits) p.hit(m, t, dmg, s, world); } : null,
     hurt: (m, src, dmg, s) => { for (const p of hurts) p.hurt(m, src, dmg, s); if (!s.seen) { s.seen = true; yell(m, bigOne(m) ? 0.9 : 0.3); } else if (!s.lowYell && m.hp < m.maxHp * 0.3) { s.lowYell = true; yell(m, 0.6); } },
     taken: takens.length ? (m, src, el, o, s) => takens.reduce((k, p) => k * p.taken(m, src, el, o, s), 1) : null,
   };
