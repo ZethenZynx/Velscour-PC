@@ -71,7 +71,14 @@ assert.doesNotMatch((await readFile(new URL('../../src/ui/layoutcustomizer.js', 
 assert.match((await readFile(new URL('../../src/ui/hud.js', import.meta.url), 'utf8')), /layoutSpecialActions\(geo\)[\s\S]*?geo\.secondarySlots\[index\]/, 'special buttons follow shared secondary-row geometry');
 assert.equal(actionBarLayout('standard').secondarySlots.length, 3);
 assert.equal(actionBarLayout('compact').secondarySlots.length, 3);
-for (const mode of ['standard','compact']) { const geo=actionBarLayout(mode); geo.secondarySlots.forEach((slot,i)=>{const primary=geo.slots[i+1]; assert.equal(slot.x,primary.x); assert.equal(slot.y+slot.h+20,primary.y); assert.equal(slot.primarySlot,i+1);}); }
+for (const mode of ['standard','compact']) { const geo=actionBarLayout(mode); geo.secondarySlots.forEach((slot,i)=>{const primary=geo.slots[i+1]; assert.equal(slot.x,primary.x); assert.equal(slot.y+slot.h+4,primary.y); assert.equal(slot.primarySlot,i+1);}); }
+assert.match(css, /\.special-btn \.special-status\s*\{[^}]*bottom:\s*3px/);
+assert.match(css, /body:not\(\.actionbar-keybind-panels\) \.special-btn \.special-badge\s*\{[^}]*top:\s*3px[^}]*right:\s*4px/);
+assert.match(css, /body:not\(\.actionbar-keybind-panels\) \.special-btn \.special-status\s*\{\s*display:\s*none/);
+assert.match(css, /\.special-btn\.hidden \.special-icon, \.special-btn\.charging \.special-icon, \.special-btn\.active \.special-icon\s*\{[^}]*grayscale\(1\) brightness\(0\.58\)/);
+assert.match(css, /\.special-btn\.ready \.special-icon, \.special-btn\.smite\.armed \.special-icon\s*\{[^}]*filter:\s*none/);
+assert.match(css, /\.special-btn \.special-icon\s*\{[^}]*transition:\s*none/);
+assert.doesNotMatch(css, /@keyframes (?:specialJustReadyPop|smiteAimPulse)[^}]*filter:/, 'ready-state effects do not tint or delay the ability artwork');
 for (const key of ['specialSmite','specialMadness','specialHearth']) assert.ok(ACTION_BAR_ASSETS[key].includes(`special-${key === 'specialSmite' ? 'ultimate-strike' : key === 'specialMadness' ? 'madness' : 'hearthstone'}.webp`));
 assert.equal(Object.keys(MANA_POOL_COLORS).length, 19, 'all existing class resource colors remain defined');
 

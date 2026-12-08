@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-08",
+    "title": "Refine secondary action bar indicators",
+    "summary": "Secondary buttons now sit close above primary slots. Standard mode keeps F/G/H above the buttons and moves status text inside; Compact mode places keys inside the icons and hides text labels. Available icons stay vivid, while unavailable abilities use darkened grayscale artwork and their colored perimeter progress remains visible."
+  },
+  {
+    "date": "2026-12-08",
     "title": "Unify ring and necklace upgrade comparisons",
     "summary": "Every unequipped ring is assessed against all four ring slots, and jewelry highlights, Shift comparison tooltips, and right-click equipping share the same whole-loadout result. Necklace upgrades now receive matching comparisons and meaningful-upgrade checks; recommendations refresh after each equipment change."
   },

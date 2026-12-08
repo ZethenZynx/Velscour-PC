@@ -203,7 +203,7 @@ body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block;
 }
 .special-btn::before { content: ''; position: absolute; z-index: 5; inset: 0; background: var(--actionbar-slot-frame) center / 100% 100% no-repeat; pointer-events: none; }
 .special-btn:active { transform: scale(0.92); }
-.special-btn .special-icon { position: relative; z-index: 2; width: 84%; height: 84%; border-radius: 0; object-fit: contain; display: block; pointer-events: none; transition: opacity 0.2s ease, filter 0.2s ease; }
+.special-btn .special-icon { position: relative; z-index: 2; width: 84%; height: 84%; border-radius: 0; object-fit: contain; display: block; pointer-events: none; transition: none; }
 .special-btn .special-ring { position: absolute; z-index: 6; inset: 0; width: 100%; height: 100%; pointer-events: none; transform: none; overflow: visible; }
 .special-btn .ring-track { fill: none; stroke: rgba(14, 8, 5, 0.85); stroke-width: 4px; stroke-linejoin: round; }
 .special-btn .ring-fill { fill: none; stroke-width: 4px; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 0.15s linear; }
@@ -219,34 +219,34 @@ body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block;
 .special-btn.hearth.ready .special-status { background: linear-gradient(#0e3a58, #041828); border-color: #7fd8ff; color: #d8f6ff; }
 .special-btn.hidden, .special-btn.charging { display: flex !important; pointer-events: auto; }
 .vertical-stack { flex-direction: column !important; gap: 2px !important; }
-.special-btn.hidden .special-icon, .special-btn.charging .special-icon { opacity: 0.5; filter: saturate(0.5) brightness(0.7); }
+.special-btn.hidden .special-icon, .special-btn.charging .special-icon, .special-btn.active .special-icon { opacity: 0.82; filter: grayscale(1) brightness(0.58); }
 .special-btn.ready { box-shadow: 0 0 16px rgba(0, 0, 0, 0.95); animation: specialReadyPulse 1.8s ease-in-out infinite; }
 .special-btn.ready::after { content: ''; position: absolute; inset: 2px; border: 1px solid rgba(255,220,150,.45); border-radius: 1px; pointer-events: none; animation: specialRingAura 2s ease-in-out infinite; }
 .special-btn.smite.ready::after { box-shadow: 0 0 14px 2px rgba(255, 204, 51, 0.65); }
 .special-btn.madness.ready::after { box-shadow: 0 0 16px 2px rgba(255, 37, 112, 0.7); }
 .special-btn.just-ready { animation: specialJustReadyPop 0.85s cubic-bezier(0.18, 0.89, 0.32, 1.28) 1 !important; }
 @keyframes specialJustReadyPop {
-  0% { transform: scale(0.92); filter: brightness(2) saturate(1.8); }
-  35% { transform: scale(1.28); filter: brightness(2.5) saturate(2); box-shadow: 0 0 36px 10px rgba(255, 255, 255, 0.9), inset 0 0 16px #fff; }
-  65% { transform: scale(1.08); filter: brightness(1.5) saturate(1.4); box-shadow: 0 0 24px 6px rgba(255, 215, 80, 0.8), inset 0 0 10px #ffe060; }
-  100% { transform: scale(1); filter: brightness(1) saturate(1); }
+  0% { transform: scale(0.92); }
+  35% { transform: scale(1.12); box-shadow: 0 0 24px 6px rgba(255, 255, 255, 0.75), inset 0 0 12px #fff; }
+  65% { transform: scale(1.05); box-shadow: 0 0 18px 4px rgba(255, 215, 80, 0.65), inset 0 0 8px #ffe060; }
+  100% { transform: scale(1); }
 }
 @keyframes specialRingAura { 0%, 100% { opacity: 0.45; transform: scale(0.98); } 50% { opacity: 1; transform: scale(1.08); } }
-.special-btn.ready .special-icon { opacity: 1; filter: saturate(1.2) brightness(1.2); }
+.special-btn.ready .special-icon, .special-btn.smite.armed .special-icon { opacity: 1; filter: none; }
 .special-btn.smite.ready { border-color: #ffe680; box-shadow: 0 0 16px rgba(255, 190, 40, 0.7), inset 0 0 8px rgba(255, 220, 100, 0.45); }
 .special-btn.madness.ready { border-color: #ff5098; box-shadow: 0 0 18px rgba(255, 30, 110, 0.75), inset 0 0 8px rgba(255, 60, 140, 0.45); }
 @keyframes specialReadyPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 .special-btn.smite.armed { border-color: #ffffff; box-shadow: 0 0 24px rgba(255, 235, 130, 0.95), inset 0 0 12px #fff; animation: smiteAimPulse 0.75s ease-in-out infinite alternate; }
-@keyframes smiteAimPulse { from { filter: brightness(1); transform: scale(1); } to { filter: brightness(1.35); transform: scale(1.06); } }
+@keyframes smiteAimPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
 .special-btn.madness.active { border-color: #ff70b0; box-shadow: 0 0 24px rgba(255, 30, 100, 0.95), inset 0 0 12px rgba(255, 160, 210, 0.6); animation: madnessFrenzy 0.35s ease-in-out infinite alternate; }
-@keyframes madnessFrenzy { from { filter: brightness(1) saturate(1.2); } to { filter: brightness(1.35) saturate(1.5); } }
+@keyframes madnessFrenzy { from { box-shadow: 0 0 18px rgba(255, 30, 100, 0.65), inset 0 0 8px rgba(255, 80, 150, 0.35); } to { box-shadow: 0 0 24px rgba(255, 30, 100, 0.95), inset 0 0 12px rgba(255, 160, 210, 0.6); } }
 .special-btn .special-badge {
   position: absolute; z-index: 8; top: -16px; left: 50%; translate: -50% 0; min-width: 18px; height: 14px; padding: 0 3px; border-radius: 4px;
   background: linear-gradient(#2a180e, #100804); border: 1px solid #c29548; color: #ffdf8a;
   font: 700 8.5px/12px var(--font-head); text-align: center; pointer-events: none; box-shadow: 0 1px 3px #000; text-shadow: 0 0 2px #000; white-space: nowrap;
 }
 .special-btn .special-status {
-  position: absolute; z-index: 8; bottom: -16px; left: 50%; right: auto; translate: -50% 0; min-width: 34px; height: 14px; padding: 0 3px; border-radius: 3px;
+  position: absolute; z-index: 8; bottom: 3px; left: 50%; right: auto; translate: -50% 0; min-width: 34px; height: 14px; padding: 0 3px; border-radius: 3px;
   background: rgba(10, 6, 4, 0.92); border: 1px solid rgba(180, 130, 60, 0.6); color: #fff;
   font: 700 8px/12px var(--font-head); text-align: center; letter-spacing: 0.35px; pointer-events: none;
   box-shadow: 0 1px 3px #000; text-shadow: 0 0 2px #000; white-space: nowrap;
@@ -254,6 +254,8 @@ body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block;
 .special-btn.ready .special-status { background: linear-gradient(#4a2c00, #1e1000); border-color: #ffcc44; color: #ffea88; }
 .special-btn.madness.ready .special-status { background: linear-gradient(#4a0528, #1c0010); border-color: #ff3080; color: #ffd0e8; }
 .special-btn.madness.active .special-status { background: #600835; border-color: #ff4090; color: #ffffff; }
+body:not(.actionbar-keybind-panels) .special-btn .special-badge { top: 3px; right: 4px; left: auto; translate: none; min-width: 0; height: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font: 700 clamp(9px, .65vw, 10px)/1.05 var(--font-head); color: #f2d28b; text-shadow: 0 1px 2px #080503, 0 0 3px #000, 0 0 5px rgba(0,0,0,.95); }
+body:not(.actionbar-keybind-panels) .special-btn .special-status { display: none; }
 canvas#game.aiming { cursor: crosshair !important; }
 body.touch #gauge-box { width: 38%; }
 body.touch .class-gauge { height: 10px; }

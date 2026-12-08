@@ -34,7 +34,7 @@ export const ACTION_BAR_THEMES = Object.freeze({
 });
 
 const SLOT_W = 77.5;
-const SECONDARY_ROW_GAP = 20;
+const SECONDARY_ROW_GAP = 4;
 const SPECIAL_ABILITY_COUNT = 3;
 const ORB_X = Object.freeze([154, 1846]);
 const cache = new Map();

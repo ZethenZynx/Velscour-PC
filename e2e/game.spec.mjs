@@ -2625,7 +2625,7 @@ test('class resource globe keeps its assigned hue in both action bar modes @acti
   expect(errors).toEqual([]);
 });
 
-test('action bar text, numeric overlays, and F/G/H indicators remain unclipped in both modes @actionbar', async ({ page }, testInfo) => {
+test('action bar text and secondary ability states remain correct in both modes @actionbar', async ({ page }, testInfo) => {
   const pageErrors=[]; page.on('pageerror',(error)=>pageErrors.push(error.message));
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
@@ -2635,10 +2635,11 @@ test('action bar text, numeric overlays, and F/G/H indicators remain unclipped i
     const slots = [...document.querySelectorAll('#hud-slots .slot')];
     slots.forEach((slot) => { slot.querySelector('.count').hidden = false; slot.querySelector('.count').textContent = '99'; slot.querySelector('.cdtext').textContent = '12.4'; });
     for (const [id, key, status] of [['smite-btn','F','100%'],['madness-btn','G','100%'],['hearth-btn','H','READY']]) {
-      const button=document.getElementById(id); button.classList.remove('hidden'); button.querySelector('.special-badge').textContent=key; button.querySelector('.special-status').textContent=status;
+      const button=document.getElementById(id); button.classList.remove('hidden','charging','active','armed'); button.classList.add('ready'); button.querySelector('.special-badge').textContent=key; button.querySelector('.special-status').textContent=status;
     }
   });
   const readMetrics = () => page.evaluate(() => {
+    for(const button of document.querySelectorAll('#special-actions .special-btn')){button.classList.remove('hidden','charging','active','armed');button.classList.add('ready');}
     const rect = (node) => { const r = node.getBoundingClientRect(); return { left:r.left, top:r.top, right:r.right, bottom:r.bottom, width:r.width, height:r.height }; };
     const contained = (inner, outer) => inner.left >= outer.left - .5 && inner.top >= outer.top - .5 && inner.right <= outer.right + .5 && inner.bottom <= outer.bottom + .5;
     const overlaps = (a,b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
@@ -2647,7 +2648,7 @@ test('action bar text, numeric overlays, and F/G/H indicators remain unclipped i
       orbText: ['#life-text','#mana-text'].map((selector) => { const node=document.querySelector(selector), group=node.parentElement; const a=rect(node), b=rect(group); return { centered:Math.abs((a.left+a.width/2)-(b.left+b.width/2))<.5 && Math.abs((a.top+a.height/2)-(b.top+b.height/2))<.5, group:b, frame:rect(document.querySelector(selector==='#life-text'?'#life-orb-frame':'#mana-orb-frame')) }; }),
       slots: slots.map((slot) => { const box=rect(slot), keyNode=slot.querySelector('.actionbar-shortcut-corner'), key=rect(keyNode), count=rect(slot.querySelector('.count')), cooldown=rect(slot.querySelector('.cdtext')), keyVisible=getComputedStyle(keyNode).display!=='none'; return { contained:(!keyVisible||contained(key,box))&&contained(count,box)&&contained(cooldown,box), separated:!overlaps(key,cooldown)&&!overlaps(count,cooldown), key: keyNode.textContent, box, keyBox:key, countBox:count, cooldownBox:cooldown }; }),
       panels: [...document.querySelectorAll('.actionbar-shortcut-panel-label')].map((node)=>({display:getComputedStyle(node).display, rect:rect(node)})),
-      specials: ['smite-btn','madness-btn','hearth-btn'].map((id,i)=>{const button=document.getElementById(id), icon=rect(button.querySelector('.special-icon')), badge=rect(button.querySelector('.special-badge')), status=rect(button.querySelector('.special-status')); return {button:rect(button), icon, badge, status, badgeVisible:getComputedStyle(button.querySelector('.special-badge')).display!=='none', statusVisible:getComputedStyle(button.querySelector('.special-status')).display!=='none', clear:!overlaps(badge,icon)&&!overlaps(status,icon), primary:rect(slots[i+1])};}),
+      specials: ['smite-btn','madness-btn','hearth-btn'].map((id,i)=>{const button=document.getElementById(id), iconNode=button.querySelector('.special-icon'), icon=rect(iconNode), badgeNode=button.querySelector('.special-badge'), badge=rect(badgeNode), statusNode=button.querySelector('.special-status'), status=rect(statusNode), style=getComputedStyle(iconNode), buttonBox=rect(button); return {button:buttonBox, icon, badge, status, badgeVisible:getComputedStyle(badgeNode).display!=='none', statusVisible:getComputedStyle(statusNode).display!=='none', badgeContained:badge.left>=buttonBox.left&&badge.right<=buttonBox.right&&badge.top>=buttonBox.top&&badge.bottom<=buttonBox.bottom, statusContained:status.left>=buttonBox.left&&status.right<=buttonBox.right&&status.top>=buttonBox.top&&status.bottom<=buttonBox.bottom, iconFilter:style.filter, iconOpacity:style.opacity, primary:rect(slots[i+1])};}),
       standardLayout: (() => { const xp=rect(document.querySelector('#xp-track')), slotRects=slots.map(rect), panels=[...document.querySelectorAll('.actionbar-shortcut-panel-label')].map(rect), globes=['#life-orb-frame','#mana-orb-frame'].map((selector)=>rect(document.querySelector(selector))); const specials=['smite-btn','madness-btn','hearth-btn'].map((id)=>rect(document.getElementById(id))); return {xp,slots:slotRects,panels,specials,globes}; })(),
     };
   });
@@ -2662,8 +2663,12 @@ test('action bar text, numeric overlays, and F/G/H indicators remain unclipped i
   for (const [i,button] of standardLayout.specials.entries()) {
     expect(Math.abs(button.width-button.height)).toBeLessThan(1);
     expect(Math.abs(button.left-standardLayout.slots[i+1].left)).toBeLessThan(1);
-    expect(Math.abs(standardLayout.slots[i+1].top-button.bottom-(20*1170/2000))).toBeLessThan(2);
+    expect(Math.abs(standardLayout.slots[i+1].top-button.bottom-(4*1170/2000))).toBeLessThan(2);
   }
+  expect(standard.specials.every((item)=>item.badgeVisible&&!item.badgeContained&&item.statusVisible&&item.statusContained)).toBeTruthy();
+  const standardStateStyles=await page.evaluate(()=>{const result=[];for(const button of document.querySelectorAll('#special-actions .special-btn')){const icon=button.querySelector('.special-icon');button.classList.remove('ready');button.classList.add('charging');result.push({unavailable:getComputedStyle(icon).filter,opacity:getComputedStyle(icon).opacity});button.classList.remove('charging');button.classList.add('ready');result.push({available:getComputedStyle(icon).filter,opacity:getComputedStyle(icon).opacity});}return result;});
+  expect(standardStateStyles.filter((_,i)=>i%2===0).every((item)=>item.unavailable.includes('grayscale(1)')&&item.unavailable.includes('brightness(0.58)')&&item.opacity==='0.82'),JSON.stringify(standardStateStyles)).toBeTruthy();
+  expect(standardStateStyles.filter((_,i)=>i%2===1).every((item)=>item.available==='none'&&item.opacity==='1')).toBeTruthy();
   const standardShot=await page.screenshot({path:'test-results/actionbar-corrected-standard.png'});
   await testInfo.attach('actionbar-corrected-standard.png',{body:standardShot,contentType:'image/png'});
   // Exercise the compact default placement with the isolated test hero's layout reset;
@@ -2687,6 +2692,7 @@ test('action bar text, numeric overlays, and F/G/H indicators remain unclipped i
   await toggle.uncheck({force:true});
   await expect.poll(()=>page.locator('body').evaluate((body)=>body.classList.contains('actionbar-keybind-panels'))).toBe(false);
   const compactLayout = await page.evaluate(async () => {
+    for(const button of document.querySelectorAll('#special-actions .special-btn')){button.classList.remove('hidden','charging','active','armed');button.classList.add('ready');}
     const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'';
     const load=(path)=>import(stamp.startsWith('pages-')?`${path}?v=${stamp}`:path);
     const [{HUD},{UI},{A}]=await Promise.all([load('./src/ui/hud.js'),load('./src/ui/ui.js'),load('./src/core/assets.js')]);
@@ -2707,11 +2713,17 @@ test('action bar text, numeric overlays, and F/G/H indicators remain unclipped i
   for (const [i,item] of compactLayout.special.entries()) {
     expect(Math.abs(item.button.width-item.button.height)).toBeLessThan(1);
     expect(Math.abs(item.button.left-compactLayout.firstThree[i].left)).toBeLessThan(1);
-    expect(Math.abs(compactLayout.firstThree[i].top-item.button.bottom-(20*1170/2000))).toBeLessThan(2);
-    expect(item.badge).not.toBe('none'); expect(item.status).not.toBe('none');
+    expect(Math.abs(compactLayout.firstThree[i].top-item.button.bottom-(4*1170/2000))).toBeLessThan(2);
+    expect(item.badge).not.toBe('none'); expect(item.status).toBe('none');
     expect(item.icon).not.toBe('none'); expect(item.ring).not.toBe('none');
     expect(item.src).toContain('special-'); expect(item.loaded).toBeTruthy();
   }
+  const compactKeys=await page.evaluate(()=>[...document.querySelectorAll('#special-actions .special-btn')].map((button)=>{const badge=button.querySelector('.special-badge'),style=getComputedStyle(badge),box=badge.getBoundingClientRect(),parent=button.getBoundingClientRect(),icon=getComputedStyle(button.querySelector('.special-icon'));return {text:badge.textContent,inside:box.top>=parent.top&&box.bottom<=parent.bottom&&box.right<=parent.right,top:style.top,right:style.right,filter:icon.filter,opacity:icon.opacity};}));
+  expect(compactKeys.map((item)=>item.text)).toEqual(['F','G','H']);
+  expect(compactKeys.every((item)=>item.inside&&item.top==='3px'&&item.right==='4px'&&item.filter==='none'&&item.opacity==='1')).toBeTruthy();
+  const compactStateStyles=await page.evaluate(()=>{const result=[];for(const button of document.querySelectorAll('#special-actions .special-btn')){const icon=button.querySelector('.special-icon');button.classList.remove('ready');button.classList.add('charging');result.push({unavailable:getComputedStyle(icon).filter,opacity:getComputedStyle(icon).opacity});button.classList.remove('charging');button.classList.add('ready');result.push({available:getComputedStyle(icon).filter,opacity:getComputedStyle(icon).opacity});}return result;});
+  expect(compactStateStyles.filter((_,i)=>i%2===0).every((item)=>item.unavailable.includes('grayscale(1)')&&item.unavailable.includes('brightness(0.58)')&&item.opacity==='0.82')).toBeTruthy();
+  expect(compactStateStyles.filter((_,i)=>i%2===1).every((item)=>item.available==='none'&&item.opacity==='1')).toBeTruthy();
   await page.keyboard.press('Escape');
   const compact=await readMetrics();
   const compactShot=await page.screenshot({path:'test-results/actionbar-corrected-compact.png'});
@@ -2730,7 +2742,7 @@ test('action bar text, numeric overlays, and F/G/H indicators remain unclipped i
     expect(state.slots).toHaveLength(18);
     expect(state.slots.every((slot)=>slot.contained&&slot.separated), `${mode}: every key, quantity and cooldown remains inside the slot in its own readable area`).toBeTruthy();
     expect(state.slots[0].key).toBe('LMB'); expect(state.slots[17].key).toBe('RMB');
-    expect(state.specials.every((item)=>item.clear&&item.badgeVisible&&item.statusVisible&&item.badge.left>=0&&item.status.right<=1440)).toBeTruthy();
+    expect(state.specials.every((item)=>item.badgeVisible&&item.badgeContained===(mode==='compact')&&item.statusVisible===(mode==='standard')&&item.badge.left>=0&&item.badge.right<=1440&&(mode==='compact'||(item.statusContained&&item.status.right<=1440)))).toBeTruthy();
     for (const [i,item] of state.specials.entries()) { expect(Math.abs(item.button.width-item.button.height)).toBeLessThan(1); expect(Math.abs(item.button.left-item.primary.left)).toBeLessThan(1); }
     expect(state.specials.every((item)=>item.button.top>=0&&item.button.bottom<=900)).toBeTruthy();
   }
