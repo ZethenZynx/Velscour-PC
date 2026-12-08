@@ -23,7 +23,7 @@ assert.equal(portraitResource(null, {}), null);
 // Exercise the actual UI updater: classes with an extra resource must unhide the
 // third row at zero, and switching to a class without one must hide it again.
 const selectors = [
-  '[data-portrait-name]', '[data-portrait-level]', '[data-portrait-health-fill]', '[data-portrait-health-text]',
+  '[data-portrait-level]', '[data-portrait-health-fill]', '[data-portrait-health-text]',
   '[data-portrait-mana-fill]', '[data-portrait-mana-text]', '[data-portrait-resource]',
   '[data-portrait-resource-fill]', '[data-portrait-resource-text]',
 ];
@@ -49,8 +49,11 @@ CharacterPortrait.update();
 assert.equal(nodes['[data-portrait-resource]'].className, 'character-portrait-meter hidden', 'classes without an extra resource should hide the third row');
 
 const css = fs.readFileSync(new URL('../../css/style.css', import.meta.url), 'utf8');
-assert.match(css, /\.character-portrait-content\s*\{[^}]*align-items:\s*stretch/s, 'portrait content should align the bars to the art top');
-assert.match(css, /\.character-portrait-vitals\s*\{[^}]*justify-content:\s*flex-start/s, 'vitals should begin at the top of their column');
+assert.match(css, /\.character-portrait-content\s*\{[^}]*grid-template-columns:[^}]*minmax\(0,1fr\)[^}]*align-items:\s*center/s, 'portrait and bars sit side by side with shared vertical alignment');
+assert.match(css, /\.character-portrait-vitals\s*\{[^}]*justify-content:\s*center/s, 'vitals are centered beside the portrait');
 assert.match(css, /\.character-portrait-meter\s*\{[^}]*width:\s*100%[^}]*height:/s, 'resource bars should share full column width and height rules');
+assert.match(css, /\.character-portrait-hud\s*\{[^}]*background:\s*transparent[^}]*border:\s*0[^}]*box-shadow:\s*none/s, 'portrait frame has no panel, border, or shadow');
+assert.match(css, /\.character-portrait-level\s*\{[^}]*position:\s*absolute[^}]*top:/s, 'level is overlaid at the portrait corner');
+assert.match(fs.readFileSync(new URL('../../src/ui/characterportrait.js', import.meta.url), 'utf8'), /const level = String\(c\.level \|\| 1\)/, 'level is displayed without a label');
 
 console.log('Character portrait checks passed (top alignment, equal bars, zero-value resources, and classes without extra resources).');

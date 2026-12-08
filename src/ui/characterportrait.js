@@ -6,7 +6,7 @@ import { heroPortrait } from '../core/gearart.js';
 import { UILayoutCustomizer } from './layoutcustomizer.js';
 import { equipmentTierOf } from '../data/items.js';
 
-const BASE_W = 190, BASE_H = 112;
+const BASE_W = 270, BASE_H = 72;
 const HEAD_CROP_H = 100;
 const FALLBACK_PORTRAITS = new Map();
 const EQUIPMENT_ART_KEYS = new WeakMap();
@@ -43,7 +43,6 @@ export const CharacterPortrait = {
   lastHeadArt: null,
   lastHideHelm: null,
   elements: null,
-  lastName: null,
   lastLevel: null,
   lastHealth: null,
   lastHealthPct: null,
@@ -61,12 +60,12 @@ export const CharacterPortrait = {
     root.id = 'character-portrait-hud';
     root.className = 'character-portrait-hud';
     root.setAttribute('aria-label', 'Character portrait and vital bars');
-    root.innerHTML = `<header class="character-portrait-head"><div class="character-portrait-identity"><b data-portrait-name></b><span data-portrait-level></span></div><div class="character-portrait-tools"><button type="button" data-portrait-lock aria-label="Lock portrait position" title="Lock portrait position">⌖</button><button type="button" data-portrait-hide aria-label="Hide character portrait" title="Hide portrait">×</button></div></header><div class="character-portrait-content"><canvas data-portrait-art width="160" height="100" aria-hidden="true"></canvas><div class="character-portrait-vitals"><div class="character-portrait-meter health"><i data-portrait-health-fill></i><b data-portrait-health-text></b></div><div class="character-portrait-meter mana"><i data-portrait-mana-fill></i><b data-portrait-mana-text></b></div><div class="character-portrait-meter hidden" data-portrait-resource><i data-portrait-resource-fill></i><b data-portrait-resource-text></b></div></div></div><div class="character-portrait-resize" data-portrait-resize role="button" tabindex="0" aria-label="Resize character portrait" title="Drag to resize"></div>`;
+    root.innerHTML = `<div class="character-portrait-content"><div class="character-portrait-image"><canvas data-portrait-art width="160" height="100" aria-hidden="true"></canvas><b class="character-portrait-level" data-portrait-level></b></div><div class="character-portrait-vitals"><div class="character-portrait-meter health"><i data-portrait-health-fill></i><b data-portrait-health-text></b></div><div class="character-portrait-meter mana"><i data-portrait-mana-fill></i><b data-portrait-mana-text></b></div><div class="character-portrait-meter hidden" data-portrait-resource><i data-portrait-resource-fill></i><b data-portrait-resource-text></b></div></div></div>`;
     host.appendChild(root);
     this.root = root;
     this.artCanvas = root.querySelector('[data-portrait-art]');
     this.elements = {
-      name: root.querySelector('[data-portrait-name]'), level: root.querySelector('[data-portrait-level]'),
+      level: root.querySelector('[data-portrait-level]'),
       healthFill: root.querySelector('[data-portrait-health-fill]'), healthText: root.querySelector('[data-portrait-health-text]'),
       manaFill: root.querySelector('[data-portrait-mana-fill]'), manaText: root.querySelector('[data-portrait-mana-text]'),
       resource: root.querySelector('[data-portrait-resource]'), resourceFill: root.querySelector('[data-portrait-resource-fill]'),
@@ -76,20 +75,8 @@ export const CharacterPortrait = {
     this.lastArtKey = '';
     this.lastArtClass = this.lastBodyArt = this.lastHeadArt = this.lastHideHelm = null;
     this.artRetryAt = 0;
-    this.lastName = this.lastLevel = this.lastHealth = this.lastHealthPct = this.lastMana = this.lastManaPct = null;
+    this.lastLevel = this.lastHealth = this.lastHealthPct = this.lastMana = this.lastManaPct = null;
     this.lastResourceKind = this.lastResourceText = this.lastResourcePct = this.lastResourceLabel = null;
-    root.querySelector('[data-portrait-lock]').addEventListener('click', (e) => {
-      e.stopPropagation(); const c = config(); c.locked = !c.locked; this.applySettings(); saveSettings();
-    });
-    root.querySelector('[data-portrait-hide]').addEventListener('click', (e) => {
-      e.stopPropagation(); config().visible = false; this.applySettings(); saveSettings();
-    });
-    root.querySelector('.character-portrait-head').addEventListener('pointerdown', (e) => this.beginDrag(e));
-    root.querySelector('[data-portrait-resize]').addEventListener('pointerdown', (e) => this.beginResize(e));
-    root.querySelector('[data-portrait-resize]').addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-      e.preventDefault(); const c = config(); c.size = clamp((Number(c.size) || 100) + (e.key === 'ArrowUp' ? 25 : -25), 75, 150); this.applySettings(); saveSettings();
-    });
     this.resizeListener ||= () => {
       if (UILayoutCustomizer.hasSavedPosition('character-portrait')) UILayoutCustomizer.applyElement('character-portrait', this.root);
       else this.clampPosition(true);
@@ -137,10 +124,6 @@ export const CharacterPortrait = {
       this.root.style.left = `${clamp(x, 0, Math.max(0, innerWidth - BASE_W * size / 100))}px`;
       this.root.style.top = `${clamp(y, 0, Math.max(0, innerHeight - BASE_H * size / 100))}px`;
     }
-    const lock = this.root.querySelector('[data-portrait-lock]');
-    lock.textContent = c.locked ? '🔒' : '⌖';
-    lock.title = c.locked ? 'Unlock portrait movement and resizing' : 'Lock portrait movement and resizing';
-    lock.setAttribute('aria-label', lock.title);
     if (c.position && (parseFloat(this.root.style.left) !== x || parseFloat(this.root.style.top) !== y)) this.savePosition(parseFloat(this.root.style.left), parseFloat(this.root.style.top));
     UILayoutCustomizer.applyElement('character-portrait', this.root);
   },
@@ -151,57 +134,12 @@ export const CharacterPortrait = {
     this.savePosition(x, y); saveSettings();
     UILayoutCustomizer.resetElementPosition('character-portrait');
   },
-  beginDrag(e) {
-    if (e.button !== 0 || e.target.closest('button') || config().locked || !this.root) return;
-    e.preventDefault(); e.stopPropagation();
-    const handle = e.currentTarget, pointerId = e.pointerId;
-    const r = this.root.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
-    let ended = false, moved = false;
-    const move = (ev) => {
-      if (ev.pointerId !== pointerId) return;
-      if (ev.buttons !== undefined && (ev.buttons & 1) === 0) return end();
-      if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 3) return;
-      moved = true;
-      this.savePosition(ev.clientX - dx, ev.clientY - dy);
-    };
-    const end = (ev) => {
-      if (ended || (ev?.pointerId != null && ev.pointerId !== pointerId)) return;
-      ended = true;
-      handle.removeEventListener('pointermove', move);
-      document.removeEventListener('pointerup', end);
-      document.removeEventListener('pointercancel', end);
-      handle.removeEventListener('lostpointercapture', end);
-      window.removeEventListener('blur', end);
-      if (moved) { saveSettings(); UILayoutCustomizer.recordPosition('character-portrait', this.root); }
-    };
-    handle.setPointerCapture(e.pointerId);
-    handle.addEventListener('pointermove', move);
-    document.addEventListener('pointerup', end);
-    document.addEventListener('pointercancel', end);
-    handle.addEventListener('lostpointercapture', end);
-    window.addEventListener('blur', end);
-  },
-  beginResize(e) {
-    if (e.button !== 0 || config().locked || !this.root) return;
-    e.preventDefault(); e.stopPropagation();
-    const initial = config().size || 100, sx = e.clientX, sy = e.clientY;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const move = (ev) => {
-      const ratio = Math.max((BASE_W + ev.clientX - sx) / BASE_W, (BASE_H + ev.clientY - sy) / BASE_H);
-      config().size = clamp(Math.round((initial * ratio) / 25) * 25, 75, 150);
-      const layout = UILayoutCustomizer.entry('character-portrait');
-      layout.width = BASE_W * config().size / 100; layout.height = BASE_H * config().size / 100;
-      this.applySettings();
-    };
-    const end = () => { e.currentTarget.removeEventListener('pointermove', move); e.currentTarget.removeEventListener('pointerup', end); e.currentTarget.removeEventListener('pointercancel', end); saveSettings(); UILayoutCustomizer.recordPosition('character-portrait', this.root, true); };
-    e.currentTarget.addEventListener('pointermove', move); e.currentTarget.addEventListener('pointerup', end); e.currentTarget.addEventListener('pointercancel', end);
-  },
   update() {
     if (!this.root || !G.char || !G.player || config().visible === false || this.root.classList.contains('hidden')) return;
     if (!this.elements || this.elementsRoot !== this.root) {
       const root = this.root;
       this.elements = {
-        name: root.querySelector('[data-portrait-name]'), level: root.querySelector('[data-portrait-level]'),
+        level: root.querySelector('[data-portrait-level]'),
         healthFill: root.querySelector('[data-portrait-health-fill]'), healthText: root.querySelector('[data-portrait-health-text]'),
         manaFill: root.querySelector('[data-portrait-mana-fill]'), manaText: root.querySelector('[data-portrait-mana-text]'),
         resource: root.querySelector('[data-portrait-resource]'), resourceFill: root.querySelector('[data-portrait-resource-fill]'),
@@ -229,7 +167,7 @@ export const CharacterPortrait = {
         }
       }
     }
-    const name = c.name || 'Adventurer', level = `Level ${c.level || 1}`;
+    const level = String(c.level || 1);
     const health = `${fmtInt(Math.max(0, p.hp))} / ${fmtInt(Math.max(0, p.maxHp))}`;
     const mana = `${fmtInt(Math.max(0, p.mana))} / ${fmtInt(Math.max(0, p.maxMana))}`;
     const healthPct = `${clamp(p.maxHp ? p.hp / p.maxHp * 100 : 0, 0, 100)}%`, manaPct = `${clamp(p.maxMana ? p.mana / p.maxMana * 100 : 0, 0, 100)}%`;
@@ -237,7 +175,6 @@ export const CharacterPortrait = {
     const resourceText = extra ? `${extra.label} ${fmtInt(extra.current)} / ${fmtInt(extra.max)}` : '';
     const resourcePct = extra ? `${clamp(extra.max ? extra.current / extra.max * 100 : 0, 0, 100)}%` : '0%';
     const e = this.elements;
-    if (name !== this.lastName) { e.name.textContent = name; this.lastName = name; }
     if (level !== this.lastLevel) { e.level.textContent = level; this.lastLevel = level; }
     if (health !== this.lastHealth) { e.healthText.textContent = health; this.lastHealth = health; }
     if (healthPct !== this.lastHealthPct) { e.healthFill.style.width = healthPct; this.lastHealthPct = healthPct; }

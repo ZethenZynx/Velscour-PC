@@ -12,7 +12,7 @@ const [source, styles, html, gameSource, mainSource, portraitSource, chatSource]
   readFile(new URL('../../src/ui/chat.js', import.meta.url), 'utf8'),
 ]);
 
-const renderAll = source.match(/renderAll\(refresh = true\)\s*\{([\s\S]*?)\n  \},\n\n  renderGuides/);
+const renderAll = source.match(/renderAll\(refresh = true\)\s*\{([\s\S]*?)\r?\n  \},\r?\n\r?\n  renderGuides/);
 assert.ok(renderAll, 'layout editor has a shared overlay refresh method');
 assert.doesNotMatch(renderAll[1], /overlayNodes\.clear\(/, 'refresh keeps existing outlines instead of recreating them');
 assert.match(source, /let box = this\.overlayNodes\.get\(id\)/, 'each outline is reused by its stable element id');
@@ -64,8 +64,8 @@ const layoutDefinitionBlock = source.match(/const DEFINITIONS = \[([\s\S]*?)\n\]
 const definitionIds = [...layoutDefinitionBlock.matchAll(/\['([a-z0-9-]+)'/g)].map((match) => match[1]);
 assert.ok(definitionIds.length > 0 && new Set(definitionIds).size === definitionIds.length, 'every customizable element uses a unique persistent identifier');
 assert.match(portraitSource, /hasSavedPosition\('character-portrait'\)/, 'portrait resize and settings updates respect the centralized position');
-assert.match(portraitSource, /if \(moved\) \{ saveSettings\(\); UILayoutCustomizer\.recordPosition\('character-portrait', this\.root\); \}/, 'a portrait title-bar click without an actual drag cannot rewrite its saved position');
-assert.match(portraitSource, /layout\.width = BASE_W \* config\(\)\.size \/ 100; layout\.height = BASE_H \* config\(\)\.size \/ 100/, 'explicit portrait resizing updates the centralized dimensions');
+assert.match(portraitSource, /UILayoutCustomizer\.applyElement\('character-portrait', this\.root\)/, 'portrait positioning and dimensions use the centralized layout editor');
+assert.match(source, /mode === 'canvas' \|\| resizable === false \? '' : '<i class="ui-layout-resize"/, 'the portrait remains resizable in Customize UI');
 assert.match(chatSource, /hasSavedPosition\('adventurers-log'\)/, 'chat resize handling respects the centralized position');
 assert.match(chatSource, /if\(moved\)\{this\.save\(\);UILayoutCustomizer\.recordPosition\('adventurers-log',this\.root\);\}/, 'a chat title-bar click without an actual drag cannot rewrite its saved position');
 assert.match(chatSource, /entry\.width=layout\.width;entry\.height=layout\.height/, 'explicit chat resizing updates the centralized dimensions');

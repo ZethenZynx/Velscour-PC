@@ -1104,6 +1104,48 @@ async function createIsolatedHero(page, name = `PW${Date.now().toString().slice(
   return name;
 }
 
+test('Character frame shows only the portrait and applicable vital bars @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWFRAME${Date.now().toString().slice(-6)}`, 'paladin');
+  const frame = page.locator('#character-portrait-hud');
+  await expect(frame).toBeVisible();
+  await expect(frame.locator('[data-portrait-name], .character-portrait-head, [data-portrait-lock], [data-portrait-hide], [data-portrait-resize]')).toHaveCount(0);
+  await expect(frame.locator('[data-portrait-level]')).toHaveText(/^\d+$/);
+  await expect(frame.locator('.character-portrait-meter.health')).toBeVisible();
+  await expect(frame.locator('.character-portrait-meter.mana')).toBeVisible();
+  await expect(frame.locator('[data-portrait-resource]')).toBeHidden();
+  const inspect = async () => frame.evaluate((root) => {
+    const style = getComputedStyle(root), portrait = root.querySelector('.character-portrait-image').getBoundingClientRect();
+    const bars = [...root.querySelectorAll('.character-portrait-meter:not(.hidden)')].map((node) => node.getBoundingClientRect());
+    return { background: style.backgroundColor, border: style.borderWidth, boxShadow: style.boxShadow,
+      root: root.getBoundingClientRect().toJSON(), portrait: portrait.toJSON(), bars: bars.map((bar) => bar.toJSON()) };
+  });
+  let visual = await inspect();
+  expect(visual.background).toBe('rgba(0, 0, 0, 0)');
+  expect(visual.border).toBe('0px');
+  expect(visual.boxShadow).toBe('none');
+  expect(visual.bars.every((bar) => bar.left >= visual.portrait.right)).toBe(true);
+  expect(visual.root.height).toBeLessThanOrEqual(80);
+  await frame.evaluate((root) => { root.style.left = '260px'; root.style.top = '220px'; });
+  await page.screenshot({ path: 'test-results/character-frame-paladin.png' });
+  const stamp = await page.locator('meta[name="velscour-build-id"]').getAttribute('content');
+  await page.evaluate(async (build) => {
+    const load = (path) => import(build?.startsWith('pages-') ? `${path}?v=${build}` : path);
+    const [{ G }, { CharacterPortrait }] = await Promise.all([load('./src/state.js'), load('./src/ui/characterportrait.js')]);
+    G.char.classId = 'barbarian'; G.player.rage = 37; CharacterPortrait.lastArtClass = null; CharacterPortrait.update();
+  }, stamp);
+  await expect(frame.locator('[data-portrait-resource]')).toBeVisible();
+  await expect(frame.locator('[data-portrait-resource-text]')).toHaveText('Rage 37 / 100');
+  await page.evaluate(async (build) => {
+    const load = (path) => import(build?.startsWith('pages-') ? `${path}?v=${build}` : path);
+    const [{ G }, { CharacterPortrait }] = await Promise.all([load('./src/state.js'), load('./src/ui/characterportrait.js')]);
+    G.char.classId = 'rogue'; G.player.rogue = { cp: 2 }; CharacterPortrait.lastArtClass = null; CharacterPortrait.update();
+  }, stamp);
+  await expect(frame.locator('[data-portrait-resource-text]')).toHaveText('Combo 2 / 5');
+});
+
 test('Legacy pages fit the responsive window and Class Mastery follows the active character @legacy @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);

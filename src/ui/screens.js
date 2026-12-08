@@ -1111,7 +1111,6 @@ export function settingsDialog() {
   <div class="settings-tab-pane" data-pane="hud">
     <div class="settings-grid">
       <label>Character portrait window</label><input type="checkbox" data-portrait="visible" ${(st.characterPortrait?.visible !== false) ? 'checked' : ''}>
-      <label>Lock portrait movement and resizing</label><input type="checkbox" data-portrait="locked" ${st.characterPortrait?.locked ? 'checked' : ''}>
       <label>Portrait size <output data-portrait-size>${st.characterPortrait?.size || 100}%</output></label><input type="range" min="75" max="150" step="25" value="${st.characterPortrait?.size || 100}" data-portrait="size">
       <label>Portrait position</label><button type="button" class="btn small" data-portrait-reset>Reset position</button>
       <label title="Show decorative shortcut panels below action-bar slots; turn off to show keys in each icon's upper-right corner">Show Action Bar Keybind Panels</label><input type="checkbox" data-k="showActionBarKeybindPanels" ${st.showActionBarKeybindPanels !== false ? 'checked' : ''}>
