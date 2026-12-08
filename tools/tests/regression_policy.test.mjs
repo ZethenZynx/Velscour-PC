@@ -15,6 +15,11 @@ test('copy and documentation changes use the lightweight release validation scop
 
 test('UI, gameplay, combat, equipment, and performance changes select focused regressions', () => {
   assert.match(selectRegressionPlan({ changedFiles: ['src/ui/inventory.js'] }).browserGrep, /@ui/);
+  const legacy = selectRegressionPlan({ changedFiles: ['src/ui/legacy.mjs'] });
+  assert.equal(legacy.full, false);
+  assert.equal(legacy.browserGrep, '@legacy');
+  assert.equal(legacy.browserGrepInvert, '@performance');
+  assert.ok(legacy.nodeTests.includes('tools/tests/recent_changes.mjs'));
   assert.match(selectRegressionPlan({ changedFiles: ['src/game/dungeon-portal.js'] }).browserGrep, /@gameplay/);
   assert.match(selectRegressionPlan({ changedFiles: ['src/game/hazards.js'] }).browserGrep, /@combat/);
   assert.match(selectRegressionPlan({ changedFiles: ['src/data/equipment.mjs'] }).browserGrep, /@equipment/);

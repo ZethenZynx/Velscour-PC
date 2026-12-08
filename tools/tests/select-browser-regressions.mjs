@@ -130,6 +130,7 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
       if (standaloneTest) nodeTests.add(standaloneTest);
       continue;
     }
+    if (path === 'src/ui/legacy.mjs') { addGroup('legacy'); continue; }
     const basename = path.split('/').at(-1) || path;
     if (/^(?:docs\/|wiki\/)/.test(path) || /\.(?:md|txt)$/i.test(path)) continue;
     // Node regression files run themselves; their filenames (for example,
