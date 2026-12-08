@@ -941,7 +941,7 @@ test('right-click ring equip fills an empty slot, chooses the best full-loadout 
     const {G} = window.VELSCOUR;
     const {UI} = await import('./src/ui/ui.js');
     const {rollItem} = await import('./src/data/items.js');
-    const ring = ({uid,value,locked=false,gems=[]}) => ({type:'gear',slot:'ring',base:'ring',uid,uname:uid,ilvl:30,req:1,tier:0,equipmentTier:0,armor:0,affixes:[{s:'dmgPct',v:value}],enchant:[],gems,aug:[],sockets:gems.length,upg:0,locked});
+    const ring = ({uid,value,locked=false,gems=[],tier=0,ilvl=30}) => ({type:'gear',slot:'ring',base:'ring',uid,uname:uid,ilvl,req:1,tier:0,equipmentTier:tier,armor:0,affixes:[{s:'dmgPct',v:value}],enchant:[],gems,aug:[],sockets:gems.length,upg:0,locked});
     for (let i=0;i<4;i++) G.char.equip[`ring${i+1}`] = worn[i] ? ring(worn[i]) : null;
     // Occupy every backpack slot so replacement must safely return the old
     // ring into the exact slot vacated by the selected candidate.
@@ -978,6 +978,17 @@ test('right-click ring equip fills an empty slot, chooses the best full-loadout 
   ], {uid:'candidate-empty',value:8});
   await rightClickRing();
   expect(await equipment()).toEqual({worn:['ring-one','ring-two','ring-three','candidate-empty'],bag:null,bagGems:0});
+
+  const tieredRings = Array.from({length:4},(_,index)=>({uid:`tier-one-ring-${index+1}`,value:12,tier:0,ilvl:50}));
+  for (let index=0;index<4;index++) {
+    const target=`ring${index+1}`;
+    await resetRings(tieredRings, {uid:`tier-two-upgrade-${index+1}`,value:12,tier:1,ilvl:50});
+    await rightClickRing();
+    tieredRings[index]={uid:`tier-two-upgrade-${index+1}`,value:12,tier:1,ilvl:50};
+    const equipped=await equipment();
+    expect(equipped.worn[index],`${target} is independently selected after equal lower-tier rings`).toBe(tieredRings[index].uid);
+    expect(equipped.bag).toBe(`tier-one-ring-${index+1}`);
+  }
 
   await resetRings([
     {uid:'ring-one',value:10},{uid:'ring-two',value:12},{uid:'ring-three',value:14},{uid:'ring-four',value:16},

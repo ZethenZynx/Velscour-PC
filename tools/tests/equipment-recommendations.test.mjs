@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement } from '../../src/game/equipment-recommendations.js';
 import { itemGearTip } from '../../src/ui/itemui.js';
+import { equipFromBag } from '../../src/ui/inventory.js';
 import { COVENANT_BY_ID } from '../../src/data/relics.js';
 import { SKILLS } from '../../src/data/skills.js';
 import { G, loadSettings, saveSettings, SETTINGS_KEY } from '../../src/state.js';
@@ -299,6 +300,48 @@ test('ring replacement evaluates all four loadouts, protects locked rings, and a
     assert.match(tip.compareHtml, /Best replacement: Ring 2/);
     assert.match(tip.compareHtml, /Estimated whole-loadout change/);
   } finally { G.char = previousCharacter; }
+});
+
+test('same-stat higher-tier rings upgrade all four slots in turn with matching highlight and tooltip recommendations', () => {
+  const c = character();
+  for (const slot of ['ring1', 'ring2', 'ring3', 'ring4']) c.equip[slot] = gear('ring', 50, 0, { equipmentTier: 0, affixes: [{ s: 'dmgPct', v: 12 }] });
+  const previousCharacter = G.char;
+  const previousStorage = globalThis.localStorage;
+  const storage = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)), removeItem: (key) => storage.delete(key) } });
+  try {
+    G.char = c;
+    for (const target of ['ring1', 'ring2', 'ring3', 'ring4']) {
+      const candidate = gear('ring', 50, 0, { equipmentTier: 1, affixes: [{ s: 'dmgPct', v: 12 }] });
+      c.bag = [candidate];
+      invalidateEquipmentRecommendations();
+      const choice = bestRingReplacement(c, candidate);
+      assert.equal(choice?.slot, target, 'the lowest remaining tier slot should be considered next');
+      assert.ok(choice.delta > 0, 'higher tier is a small positive upgrade when item properties match');
+      const highlight = inventoryEquipmentRecommendations(c).get(0);
+      assert.equal(highlight?.slot, target);
+      assert.match(itemGearTip(candidate).compareHtml, new RegExp(`Best replacement: Ring ${target.slice(-1)}`));
+      assert.equal(equipFromBag(0), true, 'right-click equip should accept the same positive recommendation');
+      assert.equal(c.equip[target], candidate);
+      assert.ok(c.bag.includes(choice.equipped), 'the replaced ring is returned to inventory');
+    }
+  } finally {
+    G.char = previousCharacter;
+    if (previousStorage === undefined) delete globalThis.localStorage;
+    else Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: previousStorage });
+    invalidateEquipmentRecommendations();
+  }
+});
+
+test('tier progression does not replace a genuinely superior lower-tier ring', () => {
+  const c = character();
+  for (const slot of ['ring1', 'ring2', 'ring3', 'ring4']) c.equip[slot] = gear('ring', 100, 0, { equipmentTier: 0, affixes: [{ s: 'dmgPct', v: 100 }] });
+  const candidate = gear('ring', 100, 0, { equipmentTier: 19, affixes: [] });
+  const choice = bestRingReplacement(c, candidate);
+  assert.ok(choice.delta < 0, 'large effectiveness loss outweighs maximum tier progression');
+  const previousCharacter = G.char;
+  try { G.char = c; c.bag = [candidate]; assert.equal(equipFromBag(0), false); }
+  finally { G.char = previousCharacter; invalidateEquipmentRecommendations(); }
 });
 
 test('locked ring candidates do not receive an equip recommendation', () => {

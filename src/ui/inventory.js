@@ -99,7 +99,7 @@ export function equipFromBag(idx, slot) {
     to = RING_SLOTS.find((target) => !c.equip[target] && fitsSlot(it, target, c.classId) && canEquipItem(c, it, target)) || null;
     if (!to) {
       const replacement = bestRingReplacement(c, it);
-      if (replacement?.equipped && replacement.delta > 0.001) to = replacement.slot;
+      if (replacement?.equipped && replacement.delta > 0.000001) to = replacement.slot;
       else {
         UI.log(replacement?.equipped ? 'This ring is not a meaningful upgrade over your equipped rings.' : 'No unlocked compatible ring slot is available.', '#c8b89c');
         return false;

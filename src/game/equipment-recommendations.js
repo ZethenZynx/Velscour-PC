@@ -62,6 +62,20 @@ function accessoryUtility(character, replacementSlot, replacementItem) {
     try { pairs = itemStats(item, character.classId); } catch { /* tolerate older partial item records */ }
     for (const [key, value] of pairs) values[key] = (values[key] || 0) + (Number(value) || 0);
   }
+  // Ring replacement compares the complete resulting loadout, so include a
+  // small, bounded progression value for each equipped ring. This lets a
+  // same-stat higher-tier/level ring count as an upgrade, while real stat and
+  // set-bonus gains remain much more influential than progression alone.
+  let ringProgression = 0;
+  for (const slot of RING_SLOTS) {
+    const ring = equipment[slot];
+    if (!ring) continue;
+    // A progression bonus is only meaningful as a replacement comparison;
+    // granting it to a newly filled empty slot would falsely highlight rings
+    // with unrelated or ineligible effects as upgrades.
+    if (!character.equip?.[slot]) continue;
+    ringProgression += equipmentTier(ring) * 0.0002 + Math.max(0, Math.min(100, Number(ring.ilvl) || 0)) * 0.000002;
+  }
   // Set bonuses are part of the resulting loadout. Including their actual
   // stat lines prevents a ring swap from being recommended on isolated item
   // stats while silently breaking a valuable two-, three-, four- or five-piece
@@ -99,6 +113,7 @@ function accessoryUtility(character, replacementSlot, replacementItem) {
   const projectileSkills = learnedSkills.filter((skill) => ['proj', 'rain', 'beam', 'strike'].includes(skill.kind)).length;
   const areaSkills = learnedSkills.filter((skill) => ['zone', 'nova', 'rain', 'whirl', 'orbit', 'fissure'].includes(skill.kind)).length;
   let score = 0;
+  score += ringProgression;
   const add = (key, value, weight, scale = 100, cap = Infinity) => { score += weight * clamp(value, 0, cap) / scale; };
   add('primary', primaryAttr, 1, 100); // +1% class damage per primary point
   const baseHp = Math.max(1, Number(classInfo.life || 0) + (level - 1) * (Number(classInfo.lifeLvl) || 0) + Math.round((level - 1) ** 2 * 0.45) + vit * 6 + (values.life || 0));
