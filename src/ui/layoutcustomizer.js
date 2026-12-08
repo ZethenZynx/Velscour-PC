@@ -13,7 +13,6 @@ const DEFINITIONS = [
   ['character-portrait', 'Character portrait', '.character-portrait-hud', .02, .04],
   ['main-action-bar', 'Main Action Bar', '#hud-bar', .5, .84],
   ['class-resource', 'Class resource', '#gauge-box', .5, .75],
-  ['special-actions', 'Special ability buttons', '#special-actions', .5, .68],
   ['buff-icons', 'Buff Icons', '#buff-row', .02, .53], ['debuff-icons', 'Debuff Icons', '#debuff-row', .02, .59], ['statistics', 'Character Stats', '#hero-stats', .02, .19, 'dom', false],
   ['damage-meter', 'Damage Meter', '#damage-meter', .02, .32, 'dom', false],
   ['current-enemy', 'Current / previous enemy', '#target-box', .02, .36, 'dom', false], ['minimap', 'Minimap and markers', '#minimap-wrap', .84, .03],
@@ -246,18 +245,6 @@ export const UILayoutCustomizer = {
     let positioned = entry.x != null || entry.y != null;
     let anchorX = entry.x == null ? rect.left : entry.x * innerWidth;
     let anchorY = entry.y == null ? rect.top : entry.y * innerHeight;
-    // Compact mode tucks the special abilities above the first action slots by default.
-    // Explicitly saved positions still take precedence, so Customize UI remains authoritative.
-    if (id === 'special-actions' && !document.body.classList.contains('actionbar-keybind-panels') && !positioned) {
-      const slots = [...document.querySelectorAll('#hud-slots .slot')].slice(0, 3);
-      const firstSlot = slots[0]?.getBoundingClientRect(), lastSlot = slots[2]?.getBoundingClientRect();
-      if (firstSlot?.width && firstSlot?.height && lastSlot?.width) {
-        positioned = true;
-        const width = w * geometryScale.x * requestedScale;
-        anchorX = firstSlot.left + (lastSlot.right - firstSlot.left - width) / 2;
-        anchorY = Math.max(0, firstSlot.top - rect.height - 4);
-      }
-    }
     // When an existing Character Stats panel is already detached to a saved position,
     // keep the newly separate meter just beneath it until the player chooses its own spot.
     if (id === 'damage-meter' && !positioned && this.hasSavedPosition('statistics', state)) {

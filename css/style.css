@@ -139,8 +139,6 @@ button { font-family: var(--font-head); }
 .actionbar-shortcut-corner { display: none; position: absolute; z-index: 7; top: 2px; right: 5px; max-width: calc(100% - 10px); overflow: visible; padding: 0; border: 0; background: transparent; box-shadow: none; font: 700 clamp(9px, .65vw, 10px)/1.05 var(--font-head); color: #f2d28b; text-align: right; text-shadow: 0 1px 2px #080503, 0 0 3px #000, 0 0 5px rgba(0,0,0,.95); pointer-events: none; white-space: nowrap; }
 body.actionbar-keybind-panels .actionbar-shortcut-corner { display: none; }
 body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block; }
-body:not(.actionbar-keybind-panels) #special-actions .special-badge,
-body:not(.actionbar-keybind-panels) #special-actions .special-status { display: none !important; }
 .potion-slot .count, .potion-slot .cd, .potion-slot .cdtext { z-index: 2; }
 .slot .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.72); pointer-events: none; }
 .slot .cdtext { position: absolute; z-index: 6; left: 50%; top: 46%; translate: -50% -50%; display: flex; align-items: center; justify-content: center; min-width: 2.2em; min-height: 1em; padding: 0 2px; border-radius: 3px; background: rgba(3,4,5,.82); font: 700 clamp(8px, .65vw, 10px)/1 var(--font-head); color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; white-space: nowrap; }
@@ -194,25 +192,21 @@ body:not(.actionbar-keybind-panels) #special-actions .special-status { display: 
 #smite-track.full .gauge-fill, #smite-track.full #smite-fill, #smite-track.armed .gauge-fill, #smite-track.armed #smite-fill, .gauge-smite.full .gauge-fill, .gauge-smite.armed .gauge-fill { animation: madglow 0.8s ease-in-out infinite; }
 @keyframes madglow { 50% { filter: brightness(1.5); } }
 
-#special-actions {
-  position: absolute; left: 4px; bottom: 16px;
-  display: flex; flex-direction: row; align-items: center; gap: 2px; pointer-events: auto; z-index: 12; isolation: isolate;
-}
-#special-actions::before { content: ''; position: absolute; z-index: -1; inset: -6px -7px; border-radius: 8px; background: var(--actionbar-primordial) center / 100% 100% no-repeat; opacity: .82; filter: brightness(.76); pointer-events: none; }
+#special-actions { position: absolute; inset: 0; z-index: 7; display: block; pointer-events: none; overflow: visible; }
+#special-actions::before { content: none; }
 .special-btn {
-  position: relative; width: 46px; height: 46px; border-radius: 50%;
-  border: 1px solid rgba(137, 133, 121, 0.7); padding: 0; margin: 0; outline: none;
-  background: #0d0604; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.9), inset 0 0 6px #000;
-  cursor: pointer; pointer-events: auto; user-select: none; -webkit-tap-highlight-color: transparent;
+  position: absolute; box-sizing: border-box; border: 0; border-radius: 0; padding: 0; margin: 0; outline: none;
+  background-color: #111213; background-image: var(--actionbar-slot-interior); background-repeat: no-repeat; background-position: center; background-size: 100% 100%;
+  box-shadow: 0 2px 5px rgba(0,0,0,.78); cursor: pointer; pointer-events: auto; user-select: none; -webkit-tap-highlight-color: transparent;
   display: flex; align-items: center; justify-content: center;
-  transition: transform 0.12s ease, filter 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.12s ease, filter 0.2s ease, box-shadow 0.2s ease;
 }
-.special-btn::before { content: ''; position: absolute; z-index: 2; inset: -3px; background: var(--actionbar-special-frame) center / 100% 100% no-repeat; pointer-events: none; }
+.special-btn::before { content: ''; position: absolute; z-index: 5; inset: 0; background: var(--actionbar-slot-frame) center / 100% 100% no-repeat; pointer-events: none; }
 .special-btn:active { transform: scale(0.92); }
-.special-btn .special-icon { position: relative; z-index: 3; width: 36px; height: 36px; border-radius: 50%; display: block; pointer-events: none; transition: opacity 0.2s ease, filter 0.2s ease; }
-.special-btn .special-ring { position: absolute; z-index: 3; inset: -2px; width: 46px; height: 46px; pointer-events: none; transform: rotate(-90deg); }
-.special-btn .ring-track { fill: none; stroke: rgba(14, 8, 5, 0.85); stroke-width: 3.5px; }
-.special-btn .ring-fill { fill: none; stroke-width: 3.5px; stroke-linecap: round; stroke-dasharray: 144.5; stroke-dashoffset: 144.5; transition: stroke-dashoffset 0.15s linear; }
+.special-btn .special-icon { position: relative; z-index: 2; width: 84%; height: 84%; border-radius: 0; object-fit: contain; display: block; pointer-events: none; transition: opacity 0.2s ease, filter 0.2s ease; }
+.special-btn .special-ring { position: absolute; z-index: 6; inset: 0; width: 100%; height: 100%; pointer-events: none; transform: none; overflow: visible; }
+.special-btn .ring-track { fill: none; stroke: rgba(14, 8, 5, 0.85); stroke-width: 4px; stroke-linejoin: round; }
+.special-btn .ring-fill { fill: none; stroke-width: 4px; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 0.15s linear; }
 .special-btn.smite { border-color: rgba(137, 133, 121, 0.7); }
 .special-btn.smite .ring-fill { stroke: #ffcc33; filter: drop-shadow(0 0 4px #ff9900); }
 .special-btn.madness { border-color: rgba(137, 133, 121, 0.7); }
@@ -227,7 +221,7 @@ body:not(.actionbar-keybind-panels) #special-actions .special-status { display: 
 .vertical-stack { flex-direction: column !important; gap: 2px !important; }
 .special-btn.hidden .special-icon, .special-btn.charging .special-icon { opacity: 0.5; filter: saturate(0.5) brightness(0.7); }
 .special-btn.ready { box-shadow: 0 0 16px rgba(0, 0, 0, 0.95); animation: specialReadyPulse 1.8s ease-in-out infinite; }
-.special-btn.ready::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; animation: specialRingAura 2s ease-in-out infinite; }
+.special-btn.ready::after { content: ''; position: absolute; inset: 2px; border: 1px solid rgba(255,220,150,.45); border-radius: 1px; pointer-events: none; animation: specialRingAura 2s ease-in-out infinite; }
 .special-btn.smite.ready::after { box-shadow: 0 0 14px 2px rgba(255, 204, 51, 0.65); }
 .special-btn.madness.ready::after { box-shadow: 0 0 16px 2px rgba(255, 37, 112, 0.7); }
 .special-btn.just-ready { animation: specialJustReadyPop 0.85s cubic-bezier(0.18, 0.89, 0.32, 1.28) 1 !important; }
@@ -260,10 +254,6 @@ body:not(.actionbar-keybind-panels) #special-actions .special-status { display: 
 .special-btn.ready .special-status { background: linear-gradient(#4a2c00, #1e1000); border-color: #ffcc44; color: #ffea88; }
 .special-btn.madness.ready .special-status { background: linear-gradient(#4a0528, #1c0010); border-color: #ff3080; color: #ffd0e8; }
 .special-btn.madness.active .special-status { background: #600835; border-color: #ff4090; color: #ffffff; }
-body.touch #special-actions { gap: 8px; }
-body.touch #special-actions .special-btn { width: 48px; height: 48px; }
-body.touch #special-actions .special-btn .special-icon { width: 40px; height: 40px; }
-body.touch #special-actions .special-btn .special-ring { width: 48px; height: 48px; }
 canvas#game.aiming { cursor: crosshair !important; }
 body.touch #gauge-box { width: 38%; }
 body.touch .class-gauge { height: 10px; }
@@ -1365,7 +1355,7 @@ body.touch #hud.compact-mobile .potion-slot { z-index: 8; border: 2px solid #987
 body.touch #hud.compact-mobile #gauge-box, body.touch.portrait #hud.compact-mobile #gauge-box { top: auto; bottom: 68px; width: min(88vw, 320px); z-index: 9; }
 body.touch.portrait { --hud-w: 100vw; --portrait-safe-bottom: env(safe-area-inset-bottom, 0px); }
 body.touch.portrait #hud-bar { width: 100vw; left: 50%; bottom: var(--portrait-safe-bottom, 0px); height: max(66px, calc(var(--hud-w) * var(--hud-k))); }
-body.touch.portrait #special-actions { display: contents; }
+
 body.touch #hud.compact-mobile #hud-img, body.touch.portrait #hud-img { display: none; }
 .portrait-orb-frame, .mobile-orb-frame { position: absolute; z-index: 4; display: none; pointer-events: none; }
 body.touch.portrait #hud-top-left { left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); width: 47vw; }

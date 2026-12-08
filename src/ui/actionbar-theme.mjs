@@ -8,6 +8,9 @@ const ASSET_FILES = Object.freeze({
   keyPanel: 'key-panel-gritty.webp',
   progressEndcap: 'xp-endcap.webp',
   primordialFrame: 'orb-bezel-gritty.webp',
+  specialSmite: 'special-ultimate-strike.webp',
+  specialMadness: 'special-madness.webp',
+  specialHearth: 'special-hearthstone.webp',
 });
 
 const buildId = typeof document === 'undefined' ? '' : document.querySelector('meta[name="velscour-build-id"]')?.content || '';
@@ -31,6 +34,8 @@ export const ACTION_BAR_THEMES = Object.freeze({
 });
 
 const SLOT_W = 77.5;
+const SECONDARY_ROW_GAP = 20;
+const SPECIAL_ABILITY_COUNT = 3;
 const ORB_X = Object.freeze([154, 1846]);
 const cache = new Map();
 
@@ -42,9 +47,14 @@ export function actionBarLayout(mode = 'standard', slotCount = 18) {
   const slotH = SLOT_W;
   const xp = compact ? { x: 263, y: height - 23, w: 1474, h: 17 } : { x: 263, y: height - 22, w: 1474, h: 17 };
   const slotY = compact ? xp.y - slotH - 4 : xp.y - slotH - 48;
+  const slots = Array.from({ length: slotCount }, (_, i) => ({ x: left + i * (SLOT_W + gap), y: slotY, w: SLOT_W, h: slotH }));
   return {
     w: width, h: height,
-    slots: Array.from({ length: slotCount }, (_, i) => ({ x: left + i * (SLOT_W + gap), y: slotY, w: SLOT_W, h: slotH })),
+    slots,
+    secondarySlots: Array.from({ length: Math.min(SPECIAL_ABILITY_COUNT, Math.max(0, slotCount - 1)) }, (_, index) => {
+      const slot = slots[index + 1];
+      return { x: slot.x, y: slot.y - slot.h - SECONDARY_ROW_GAP, w: slot.w, h: slot.h, primarySlot: index + 1 };
+    }),
     slotPanel: compact ? null : { y: slotY + slotH + 2, h: 43 },
     orbs: ORB_X.map((cx) => ({ cx, cy: compact ? 126 : height - 118, r: 102, frameR: 118 })),
     xp,

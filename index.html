@@ -83,35 +83,6 @@
       <div class="lu-voice"><div id="lu-l1"></div><div id="lu-l2"></div></div>
     </div>
     <div id="log"></div>
-    <div id="special-actions">
-      <button id="smite-btn" class="special-btn smite hidden" type="button" aria-label="Divine Smite" title="SMITE (F): arm it, then click or tap where the heavens should strike">
-        <canvas class="special-icon" width="64" height="64"></canvas>
-        <svg class="special-ring" viewBox="0 0 54 54">
-          <circle class="ring-track" cx="27" cy="27" r="23"></circle>
-          <circle class="ring-fill" cx="27" cy="27" r="23"></circle>
-        </svg>
-        <div class="special-badge">F</div>
-        <div class="special-status">0%</div>
-      </button>
-      <button id="madness-btn" class="special-btn madness hidden" type="button" aria-label="Unleash Madness" title="Unleash MADNESS (G): double damage and double speed for 30 seconds">
-        <canvas class="special-icon" width="64" height="64"></canvas>
-        <svg class="special-ring" viewBox="0 0 54 54">
-          <circle class="ring-track" cx="27" cy="27" r="23"></circle>
-          <circle class="ring-fill" cx="27" cy="27" r="23"></circle>
-        </svg>
-        <div class="special-badge">G</div>
-        <div class="special-status">0%</div>
-      </button>
-      <button id="hearth-btn" class="special-btn hearth hidden" type="button" aria-label="Hearthstone" title="HEARTHSTONE (H): channel for 1.6s to open a two-way portal to town">
-        <canvas class="special-icon" width="64" height="64"></canvas>
-        <svg class="special-ring" viewBox="0 0 54 54">
-          <circle class="ring-track" cx="27" cy="27" r="23"></circle>
-          <circle class="ring-fill" cx="27" cy="27" r="23"></circle>
-        </svg>
-        <div class="special-badge">H</div>
-        <div class="special-status">0%</div>
-      </button>
-    </div>
     <div id="hud-bar">
       <div id="hud-rail"></div>
       <div id="life-orb-base" class="hud-orb-background" aria-hidden="true"></div>
@@ -129,7 +100,37 @@
         <div class="orb-text" id="mana-text"></div>
       </div>
       <div id="xp-text" title="Experience: Character Level &amp; Class (hover or click to view XP)"></div>
-      <div id="hud-slots"></div>
+      <div id="hud-slots">
+        <div id="special-actions" aria-label="Special abilities">
+          <button id="smite-btn" class="special-btn smite hidden" type="button" aria-label="Class ultimate" title="Class ultimate (F): arm it, then click or tap where the heavens should strike">
+            <img class="special-icon" alt="" draggable="false">
+            <svg class="special-ring" viewBox="0 0 100 100" aria-hidden="true">
+              <path class="ring-track" d="M5 5 H95 V95 H5 Z" pathLength="100"></path>
+              <path class="ring-fill" d="M5 5 H95 V95 H5 Z" pathLength="100"></path>
+            </svg>
+            <div class="special-badge">F</div>
+            <div class="special-status">0%</div>
+          </button>
+          <button id="madness-btn" class="special-btn madness hidden" type="button" aria-label="Unleash Madness" title="Unleash MADNESS (G): double damage and double speed for 30 seconds">
+            <img class="special-icon" alt="" draggable="false">
+            <svg class="special-ring" viewBox="0 0 100 100" aria-hidden="true">
+              <path class="ring-track" d="M5 5 H95 V95 H5 Z" pathLength="100"></path>
+              <path class="ring-fill" d="M5 5 H95 V95 H5 Z" pathLength="100"></path>
+            </svg>
+            <div class="special-badge">G</div>
+            <div class="special-status">0%</div>
+          </button>
+          <button id="hearth-btn" class="special-btn hearth hidden" type="button" aria-label="Hearthstone" title="HEARTHSTONE (H): channel for 1.6s to open a two-way portal to town">
+            <img class="special-icon" alt="" draggable="false">
+            <svg class="special-ring" viewBox="0 0 100 100" aria-hidden="true">
+              <path class="ring-track" d="M5 5 H95 V95 H5 Z" pathLength="100"></path>
+              <path class="ring-fill" d="M5 5 H95 V95 H5 Z" pathLength="100"></path>
+            </svg>
+            <div class="special-badge">H</div>
+            <div class="special-status">0%</div>
+          </button>
+        </div>
+      </div>
       <div id="gauge-box">
         <div id="gauge-container">
           <div id="barbarian-rage" class="class-gauge gauge-rage hidden" aria-label="Barbarian Rage">

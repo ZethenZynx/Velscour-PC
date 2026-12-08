@@ -90,7 +90,7 @@ export function migrateGroupedHudLayout(state) {
         if (fields?.[source]) fields['main-action-bar'] = [...fields[source]];
         changed = true;
       }
-      for (const id of ['ability-hotbar', 'experience', 'experience-value', 'health-orb', 'mana-orb', 'health', 'health-value', 'mana', 'mana-value']) {
+      for (const id of ['ability-hotbar', 'experience', 'experience-value', 'health-orb', 'mana-orb', 'health', 'health-value', 'mana', 'mana-value', 'special-actions']) {
         if (Object.hasOwn(layouts, id)) { delete layouts[id]; changed = true; }
         if (fields && Object.hasOwn(fields, id)) { delete fields[id]; changed = true; }
       }

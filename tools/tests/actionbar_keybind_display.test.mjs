@@ -37,7 +37,7 @@ for (const mode of ['standard', 'compact']) {
   assert.doesNotMatch(svg, /<text|LMB|RMB|potion|progress|#4169e1/i, 'dynamic action-bar content is not baked into the background art');
 }
 
-assert.deepEqual(Object.keys(ACTION_BAR_ASSETS).sort(), ['keyPanel','orbBezel','primordialFrame','progressEndcap','slotFrame','slotInterior'].sort());
+assert.deepEqual(Object.keys(ACTION_BAR_ASSETS).sort(), ['keyPanel','orbBezel','primordialFrame','progressEndcap','slotFrame','slotInterior','specialSmite','specialMadness','specialHearth'].sort());
 for (const [name, url] of Object.entries(ACTION_BAR_ASSETS)) {
   const file = new URL(url).pathname.split('/').at(-1);
   const info = await stat(new URL(`../../assets/ui/actionbar-theme/${file}`, import.meta.url));
@@ -63,10 +63,16 @@ assert.match(css, /\.slot \.cdtext:empty, \.slot \.count:empty\s*\{\s*display:\s
 assert.match(css, /\.orb-cover\.hud-orb-fill|\.orb-cover \.hud-orb-fill/);
 assert.match(css, /\.orb-empty\s*\{[^}]*z-index:\s*2/);
 assert.match(css, /body:not\(\.actionbar-keybind-panels\) \.actionbar-shortcut-corner/);
-assert.match(css, /body:not\(\.actionbar-keybind-panels\) #special-actions \.special-badge[\s\S]*?#special-actions \.special-status \{ display: none !important; \}/, 'compact mode hides special labels but retains their buttons and cooldown ring');
-assert.match(css, /\.special-btn::before[\s\S]*actionbar-special-frame/);
-assert.match((await readFile(new URL('../../src/ui/layoutcustomizer.js', import.meta.url), 'utf8')), /id === 'special-actions'[\s\S]*?firstSlot\.left[\s\S]*?firstSlot\.top - rect\.height/, 'compact default places special buttons above the first slot while allowing saved positions');
-assert.match((await readFile(new URL('../../src/ui/hud.js', import.meta.url), 'utf8')), /layoutSpecialActions\(bar, geo\)[\s\S]*?first\.left \+ third\.right[\s\S]*?first\.top - bounds\.height - 2/, 'standard special buttons align above the first three slots');
+assert.doesNotMatch(css, /body:not\(\.actionbar-keybind-panels\) #special-actions/, 'special ability labels remain available in both action-bar modes');
+assert.match(css, /#special-actions \{ position: absolute; inset: 0;[\s\S]*pointer-events: none/);
+assert.match(css, /\.special-btn::before[\s\S]*var\(--actionbar-slot-frame\)/, 'special buttons reuse the primary square slot frame');
+assert.match(css, /\.special-btn \.ring-fill \{[^}]*stroke-dasharray: 100/);
+assert.doesNotMatch((await readFile(new URL('../../src/ui/layoutcustomizer.js', import.meta.url), 'utf8')), /'special-actions', 'Special ability buttons'/, 'special buttons are not an independent Customize UI element');
+assert.match((await readFile(new URL('../../src/ui/hud.js', import.meta.url), 'utf8')), /layoutSpecialActions\(geo\)[\s\S]*?geo\.secondarySlots\[index\]/, 'special buttons follow shared secondary-row geometry');
+assert.equal(actionBarLayout('standard').secondarySlots.length, 3);
+assert.equal(actionBarLayout('compact').secondarySlots.length, 3);
+for (const mode of ['standard','compact']) { const geo=actionBarLayout(mode); geo.secondarySlots.forEach((slot,i)=>{const primary=geo.slots[i+1]; assert.equal(slot.x,primary.x); assert.equal(slot.y+slot.h+20,primary.y); assert.equal(slot.primarySlot,i+1);}); }
+for (const key of ['specialSmite','specialMadness','specialHearth']) assert.ok(ACTION_BAR_ASSETS[key].includes(`special-${key === 'specialSmite' ? 'ultimate-strike' : key === 'specialMadness' ? 'madness' : 'hearthstone'}.webp`));
 assert.equal(Object.keys(MANA_POOL_COLORS).length, 19, 'all existing class resource colors remain defined');
 
 console.log('Action-bar open background, historical textured globes, empty-overlay visibility and both layout modes passed.');

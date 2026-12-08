@@ -6,7 +6,7 @@ import { shownDmg, heroDmgLevel } from '../data/depth.js';
 import { sfx } from '../core/audio.js';
 import { A, classSprite, potionIcon, potionArtworkRevision } from '../core/assets.js';
 import { UI, $, droppable } from './ui.js';
-import { skillIconURL, buffIconURL, smiteIcon, madnessIcon, ultimateIcon } from './icons.js';
+import { skillIconURL, buffIconURL } from './icons.js';
 import { CLASSES } from '../data/classes.js';
 import { applyManaTexture } from './mana-pool-texture.mjs';
 import { ACTION_BAR_ASSETS, actionBarLayout, actionBarSvg } from './actionbar-theme.mjs';
@@ -219,27 +219,15 @@ export const HUD = {
     document.documentElement.style.setProperty('--actionbar-slot-interior', `url("${ACTION_BAR_ASSETS.slotInterior}")`);
     document.documentElement.style.setProperty('--actionbar-xp-cap', `url("${ACTION_BAR_ASSETS.progressEndcap}")`);
     document.documentElement.style.setProperty('--actionbar-primordial', `url("${ACTION_BAR_ASSETS.primordialFrame}")`);
-    document.documentElement.style.setProperty('--actionbar-special-frame', `url("${ACTION_BAR_ASSETS.orbBezel}")`);
     const sharedGeo = { ring: sourceGeo.ring, buttons: sourceGeo.buttons };
     this.actionBarGeoStandard = { ...sourceGeo, ...actionBarLayout('standard', SLOT_MAP.length), ...sharedGeo };
     this.actionBarGeoCompact = { ...sourceGeo, ...actionBarLayout('compact', SLOT_MAP.length), ...sharedGeo };
     A.hudGeo = this.actionBarGeoStandard;
     const geo = this.actionBarGeoStandard;
 
-    // Render special ability procedural icons onto their canvases
-    const madIcon = $('#madness-btn .special-icon');
-    if (madIcon) madIcon.getContext('2d').drawImage(madnessIcon(64), 0, 0);
-    const smiteIconEl = $('#smite-btn .special-icon');
-    if (smiteIconEl) smiteIconEl.getContext('2d').drawImage(smiteIcon(64), 0, 0);
-    const hearthIconEl = $('#hearth-btn .special-icon');
-    if (hearthIconEl) { // a glowing blue hearthstone
-      const x = hearthIconEl.getContext('2d'), gr = x.createRadialGradient(28, 26, 3, 32, 32, 30);
-      gr.addColorStop(0, '#e8faff'); gr.addColorStop(0.35, '#58c4ff'); gr.addColorStop(0.75, '#0e4c72'); gr.addColorStop(1, '#041828');
-      x.fillStyle = gr; x.beginPath(); x.arc(32, 32, 31, 0, Math.PI * 2); x.fill();
-      x.fillStyle = '#2a3440'; x.strokeStyle = '#7fd8ff'; x.lineWidth = 2;
-      x.beginPath(); x.ellipse(32, 36, 14, 17, 0, 0, Math.PI * 2); x.fill(); x.stroke();
-      x.fillStyle = '#9ce4ff'; x.font = 'bold 18px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('⌂', 32, 37);
-    }
+    $('#madness-btn .special-icon')?.setAttribute('src', ACTION_BAR_ASSETS.specialMadness);
+    $('#smite-btn .special-icon')?.setAttribute('src', ACTION_BAR_ASSETS.specialSmite);
+    $('#hearth-btn .special-icon')?.setAttribute('src', ACTION_BAR_ASSETS.specialHearth);
 
     $('#madness-btn').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); unleashMadness(); });
     $('#smite-btn').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); toggleSmite(); });
@@ -497,75 +485,6 @@ export const HUD = {
         gaugeBox.style.bottom = `${bar.height - potionY + 6}px`;
       }
 
-      // Position #special-actions (Smite & Madness buttons): in portrait, Smite flanks HP orb on left, Madness flanks MP orb on right
-      const madnessBtn = $('#madness-btn');
-      const smiteBtn = $('#smite-btn');
-      const hearthBtn = $('#hearth-btn');
-      const spec = $('#special-actions');
-      if (portrait) {
-        const btnSize = 46;
-        const hudBarBottom = window.innerHeight - bar.bottom;
-        const btnBottom = hudBarBottom + (bar.height - frameY - frameH) + (frameH - btnSize) / 2;
-        if (madnessBtn) {
-          const mLeft = Math.min(bar.width - btnSize - 4, manaFrameX + frameW + 6);
-          Object.assign(madnessBtn.style, {
-            position: 'absolute',
-            left: `${mLeft}px`,
-            right: 'auto',
-            bottom: `${btnBottom}px`,
-            top: 'auto',
-            width: `${btnSize}px`,
-            height: `${btnSize}px`,
-            zIndex: '6',
-          });
-        }
-        if (smiteBtn) {
-          const sLeft = Math.max(4, lifeFrameX - btnSize - 6);
-          Object.assign(smiteBtn.style, {
-            position: 'absolute',
-            left: `${sLeft}px`,
-            right: 'auto',
-            bottom: `${btnBottom}px`,
-            top: 'auto',
-            width: `${btnSize}px`,
-            height: `${btnSize}px`,
-            zIndex: '6',
-          });
-        }
-        if (hearthBtn) { // the Hearthstone sits over Smite, beside the life orb
-          const hLeft = Math.max(4, lifeFrameX - btnSize - 6);
-          Object.assign(hearthBtn.style, {
-            position: 'absolute',
-            left: `${hLeft}px`,
-            right: 'auto',
-            bottom: `${btnBottom + btnSize + 8}px`,
-            top: 'auto',
-            width: `${btnSize}px`,
-            height: `${btnSize}px`,
-            zIndex: '6',
-          });
-        }
-      } else {
-        if (madnessBtn) madnessBtn.removeAttribute('style');
-        if (smiteBtn) smiteBtn.removeAttribute('style');
-        if (hearthBtn) hearthBtn.removeAttribute('style');
-        if (spec) {
-          const hudBarRect = bar;
-          const lifeScreenLeft = hudBarRect.left + lifeFrameX;
-          const specW = 170; // three 50px buttons + gaps (Smite, Madness, Hearth)
-          if (lifeScreenLeft > specW + 10) {
-            const leftPos = Math.max(8, lifeScreenLeft - specW - 8);
-            spec.style.left = `${leftPos}px`;
-            spec.style.bottom = `${hudBarRect.height - potionY - potionSize}px`;
-            spec.classList.remove('compact-portrait');
-          } else {
-            spec.style.left = '12px';
-            spec.style.bottom = `${hudBarRect.height + 8}px`;
-            spec.classList.add('compact-portrait');
-          }
-        }
-      }
-
       this.portraitOrbFrames[0].style.cssText = `display:block;left:${lifeFrameX}px;top:${frameY}px;width:${frameW}px;height:${frameH}px;`;
       this.portraitOrbFrames[1].style.cssText = `display:block;left:${manaFrameX}px;top:${frameY}px;width:${frameW}px;height:${frameH}px;`;
 
@@ -664,27 +583,23 @@ export const HUD = {
     }
     // In compact desktop mode, Customize UI owns the compact default anchor and any
     // saved user position. The standard-only globe-relative layout must not overwrite it.
-    const specialGroup = $('#special-actions');
-    specialGroup?.querySelectorAll('.special-badge, .special-status').forEach((label) => {
-      label.style.display = showPanels ? '' : 'none';
-    });
-    if (!G.touch && showPanels) this.layoutSpecialActions(bar, A.hudGeo);
+    this.layoutSpecialActions(A.hudGeo);
     this.refreshActionBarKeybinds();
     if (G.player?.classId) this.refreshManaPoolTexture(G.player.classId);
   },
 
-  layoutSpecialActions(bar, geo) {
+  layoutSpecialActions(geo) {
     const group = $('#special-actions');
-    if (!group || !geo?.slots?.length) return;
-    const first = $('#hud-slots .slot')?.getBoundingClientRect();
-    const third = $('#hud-slots .slot:nth-child(3)')?.getBoundingClientRect();
-    if (!first?.width || !third?.width) return;
-    group.classList.remove('vertical-stack');
-    const bounds = group.getBoundingClientRect();
-    group.style.left = `${Math.max(4, (first.left + third.right - bounds.width) / 2)}px`;
-    group.style.right = 'auto';
-    group.style.top = `${Math.max(0, first.top - bounds.height - 2)}px`;
-    group.style.bottom = 'auto';
+    if (!group || !geo?.secondarySlots?.length) return;
+    [...group.querySelectorAll('.special-btn')].forEach((button, index) => {
+      const slot = geo.secondarySlots[index];
+      if (!slot) { button.hidden = true; return; }
+      button.hidden = false;
+      Object.assign(button.style, {
+        left: pct(slot.x, geo.w), top: pct(slot.y, geo.h),
+        width: pct(slot.w, geo.w), height: pct(slot.h, geo.h),
+      });
+    });
   },
 
   refreshManaPoolTexture(classId) {
@@ -768,7 +683,7 @@ export const HUD = {
     const madK = Math.round(madPct * 1000) / 10;
     set('mad', madK, (v) => {
       const ringFill = $('#madness-btn .ring-fill');
-      if (ringFill) ringFill.style.strokeDashoffset = (144.5 * (1 - v / 100)).toFixed(1);
+      if (ringFill) ringFill.style.strokeDashoffset = (100 * (1 - v / 100)).toFixed(1);
       const fill = $('#mad-fill');
       if (fill) fill.style.width = v + '%';
     });
@@ -815,8 +730,6 @@ export const HUD = {
         btn.setAttribute('aria-label', u.name);
         const ring = btn.querySelector('.ring-fill');
         if (ring) { ring.style.stroke = u.color; ring.style.filter = `drop-shadow(0 0 4px ${u.haloColor})`; }
-        const cv = btn.querySelector('.special-icon');
-        if (cv) { const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); x.drawImage(ultimateIcon(cls, 64), 0, 0, cv.width, cv.height); }
       }
       const fill = $('#smite-fill'), track = $('#smite-track');
       if (fill) fill.style.background = `linear-gradient(90deg, ${u.haloColor}, ${u.color})`;
@@ -825,7 +738,7 @@ export const HUD = {
     const smiteK = Math.round(smitePct * 1000) / 10;
     set('smite', smiteK, (v) => {
       const ringFill = $('#smite-btn .ring-fill');
-      if (ringFill) ringFill.style.strokeDashoffset = (144.5 * (1 - v / 100)).toFixed(1);
+      if (ringFill) ringFill.style.strokeDashoffset = (100 * (1 - v / 100)).toFixed(1);
       const fill = $('#smite-fill');
       if (fill) fill.style.width = v + '%';
     });
@@ -859,7 +772,7 @@ export const HUD = {
     const hReady = hearthReady(), hChan = hearthChanneling(), hVal = hearthOf(c);
     set('hearth', Math.round(clamp(hVal, 0, 1) * 1000) / 10, (v) => {
       const ringFill = $('#hearth-btn .ring-fill');
-      if (ringFill) ringFill.style.strokeDashoffset = (144.5 * (1 - v / 100)).toFixed(1);
+      if (ringFill) ringFill.style.strokeDashoffset = (100 * (1 - v / 100)).toFixed(1);
       const fill = $('#hearth-fill');
       if (fill) fill.style.width = v + '%';
     });
