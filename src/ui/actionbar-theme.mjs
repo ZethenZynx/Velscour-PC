@@ -40,13 +40,13 @@ export function actionBarLayout(mode = 'standard', slotCount = 18) {
   const left = 280, right = 1720, usable = right - left;
   const gap = (usable - slotCount * SLOT_W) / Math.max(1, slotCount - 1);
   const slotH = SLOT_W;
-  const xp = compact ? { x: 263, y: height - 23, w: 1474, h: 17 } : { x: 263, y: 239, w: 1474, h: 17 };
-  const slotY = compact ? xp.y - slotH - 4 : 82;
+  const xp = compact ? { x: 263, y: height - 23, w: 1474, h: 17 } : { x: 263, y: height - 22, w: 1474, h: 17 };
+  const slotY = compact ? xp.y - slotH - 4 : xp.y - slotH - 48;
   return {
     w: width, h: height,
     slots: Array.from({ length: slotCount }, (_, i) => ({ x: left + i * (SLOT_W + gap), y: slotY, w: SLOT_W, h: slotH })),
     slotPanel: compact ? null : { y: slotY + slotH + 2, h: 43 },
-    orbs: ORB_X.map((cx) => ({ cx, cy: compact ? 126 : 154, r: 102, frameR: 118 })),
+    orbs: ORB_X.map((cx) => ({ cx, cy: compact ? 126 : height - 118, r: 102, frameR: 118 })),
     xp,
     barTop: compact ? 28 : 56,
     xpCompact: xp,

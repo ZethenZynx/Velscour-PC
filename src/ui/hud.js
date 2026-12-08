@@ -622,7 +622,11 @@ export const HUD = {
       }
       if (xpText) {
         xpText.removeAttribute('style');
-        if (!showPanels && !G.touch) xpText.style.top = pct((A.hudGeo.xpCompact || A.hudGeo.xp).y, A.hudGeo.h);
+        const textGeometry = !showPanels && !G.touch ? (A.hudGeo.xpCompact || A.hudGeo.xp) : A.hudGeo.xp;
+        Object.assign(xpText.style, {
+          top: pct(textGeometry.y, A.hudGeo.h),
+          height: pct(textGeometry.h, A.hudGeo.h),
+        });
       }
       const gaugeBox = $('#gauge-box');
       if (gaugeBox) {
@@ -671,26 +675,16 @@ export const HUD = {
 
   layoutSpecialActions(bar, geo) {
     const group = $('#special-actions');
-    if (!group || !geo?.orbs?.length) return;
-    const [life, resource] = geo.orbs;
-    const lifeLeft = bar.left + (life.cx - life.frameR) / geo.w * bar.width;
-    const resourceRight = bar.left + (resource.cx + resource.frameR) / geo.w * bar.width;
-    const rightSpace = innerWidth - resourceRight;
-    group.style.bottom = '16px';
-    if (lifeLeft >= 150) {
-      group.classList.remove('vertical-stack');
-      group.style.left = `${Math.max(4, lifeLeft - 150)}px`;
-      group.style.right = 'auto';
-      return;
-    }
-    group.classList.add('vertical-stack');
-    if (rightSpace >= 54) {
-      group.style.left = 'auto';
-      group.style.right = '4px';
-    } else {
-      group.style.right = 'auto';
-      group.style.left = '4px';
-    }
+    if (!group || !geo?.slots?.length) return;
+    const first = $('#hud-slots .slot')?.getBoundingClientRect();
+    const third = $('#hud-slots .slot:nth-child(3)')?.getBoundingClientRect();
+    if (!first?.width || !third?.width) return;
+    group.classList.remove('vertical-stack');
+    const bounds = group.getBoundingClientRect();
+    group.style.left = `${Math.max(4, (first.left + third.right - bounds.width) / 2)}px`;
+    group.style.right = 'auto';
+    group.style.top = `${Math.max(0, first.top - bounds.height - 2)}px`;
+    group.style.bottom = 'auto';
   },
 
   refreshManaPoolTexture(classId) {

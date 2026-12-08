@@ -21,6 +21,11 @@ const compact = actionBarLayout('compact');
 assert.ok(compact.h - (compact.xp.y + compact.xp.h) <= 6, 'compact experience bar sits near the bottom edge');
 assert.equal(compact.xp.y - (compact.slots[0].y + compact.slots[0].h), 4, 'compact slots sit directly above the experience bar');
 assert.equal(compact.orbs[0].cy + compact.orbs[0].frameR, compact.h, 'compact globes retain their full size and sit on the lower edge');
+const standard = actionBarLayout('standard');
+assert.ok(standard.h - (standard.xp.y + standard.xp.h) <= 5, 'standard experience bar sits against the bottom frame edge');
+assert.equal(standard.slotPanel.y - (standard.slots[0].y + standard.slots[0].h), 2, 'standard slots sit directly above their key panels');
+assert.equal(standard.xp.y - (standard.slotPanel.y + standard.slotPanel.h), 3, 'standard key panels sit directly above the experience bar');
+assert.equal(standard.orbs[0].cy + standard.orbs[0].frameR, standard.h, 'standard globe frames align with the experience-bar frame at the lower edge');
 assert.equal(ACTION_BAR_THEMES.velscour.id, 'velscour', 'all classes currently share a data-driven theme');
 assert.equal(Object.keys(ACTION_BAR_THEMES).length, 1, 'future class themes do not duplicate HUD behavior');
 for (const orb of actionBarLayout('standard').orbs) assert.ok(orb.r / orb.frameR >= 0.85 && orb.r / orb.frameR <= 0.9, 'colored orb fills 85-90% of its decorative surround');
@@ -61,6 +66,7 @@ assert.match(css, /body:not\(\.actionbar-keybind-panels\) \.actionbar-shortcut-c
 assert.match(css, /body:not\(\.actionbar-keybind-panels\) #special-actions \.special-badge[\s\S]*?#special-actions \.special-status \{ display: none !important; \}/, 'compact mode hides special labels but retains their buttons and cooldown ring');
 assert.match(css, /\.special-btn::before[\s\S]*actionbar-special-frame/);
 assert.match((await readFile(new URL('../../src/ui/layoutcustomizer.js', import.meta.url), 'utf8')), /id === 'special-actions'[\s\S]*?firstSlot\.left[\s\S]*?firstSlot\.top - rect\.height/, 'compact default places special buttons above the first slot while allowing saved positions');
+assert.match((await readFile(new URL('../../src/ui/hud.js', import.meta.url), 'utf8')), /layoutSpecialActions\(bar, geo\)[\s\S]*?first\.left \+ third\.right[\s\S]*?first\.top - bounds\.height - 2/, 'standard special buttons align above the first three slots');
 assert.equal(Object.keys(MANA_POOL_COLORS).length, 19, 'all existing class resource colors remain defined');
 
 console.log('Action-bar open background, historical textured globes, empty-overlay visibility and both layout modes passed.');

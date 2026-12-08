@@ -2592,9 +2592,21 @@ test('action bar text, numeric overlays, and F/G/H indicators remain unclipped i
       slots: slots.map((slot) => { const box=rect(slot), keyNode=slot.querySelector('.actionbar-shortcut-corner'), key=rect(keyNode), count=rect(slot.querySelector('.count')), cooldown=rect(slot.querySelector('.cdtext')), keyVisible=getComputedStyle(keyNode).display!=='none'; return { contained:(!keyVisible||contained(key,box))&&contained(count,box)&&contained(cooldown,box), separated:!overlaps(key,cooldown)&&!overlaps(count,cooldown), key: keyNode.textContent, box, keyBox:key, countBox:count, cooldownBox:cooldown }; }),
       panels: [...document.querySelectorAll('.actionbar-shortcut-panel-label')].map((node)=>({display:getComputedStyle(node).display, rect:rect(node)})),
       specials: ['smite-btn','madness-btn','hearth-btn'].map((id)=>{const button=document.getElementById(id), icon=rect(button.querySelector('.special-icon')), badge=rect(button.querySelector('.special-badge')), status=rect(button.querySelector('.special-status')); return {button:rect(button), icon, badge, status, clear:!overlaps(badge,icon)&&!overlaps(status,icon)};}),
+      standardLayout: (() => { const xp=rect(document.querySelector('#xp-track')), slotRects=slots.map(rect), panels=[...document.querySelectorAll('.actionbar-shortcut-panel-label')].map(rect), group=rect(document.querySelector('#special-actions')), globes=['#life-orb-frame','#mana-orb-frame'].map((selector)=>rect(document.querySelector(selector))); return {xp,slots:slotRects,panels,group,globes}; })(),
     };
   });
   const standard=await readMetrics();
+  const standardLayout=standard.standardLayout;
+  expect(standardLayout.xp.bottom).toBeGreaterThan(890);
+  expect(standardLayout.xp.bottom).toBeLessThanOrEqual(900);
+  expect(standardLayout.panels).toHaveLength(18);
+  expect(standardLayout.panels.every((panel,i)=>Math.abs(panel.top-standardLayout.slots[i].bottom-2)<1)).toBeTruthy();
+  expect(standardLayout.panels.every((panel)=>panel.bottom<=standardLayout.xp.top&&standardLayout.xp.top-panel.bottom<=4)).toBeTruthy();
+  expect(standardLayout.globes.every((orb)=>Math.abs(orb.bottom-(standardLayout.xp.bottom+3))<4&&orb.bottom<=900)).toBeTruthy();
+  const standardSlotsCenter=(standardLayout.slots[0].left+standardLayout.slots[2].right)/2;
+  expect(Math.abs((standardLayout.group.left+standardLayout.group.right)/2-standardSlotsCenter)).toBeLessThan(10);
+  expect(standardLayout.group.bottom).toBeLessThanOrEqual(standardLayout.slots[0].top);
+  expect(standardLayout.slots[0].top-standardLayout.group.bottom).toBeLessThanOrEqual(3);
   const standardShot=await page.screenshot({path:'test-results/actionbar-corrected-standard.png'});
   await testInfo.attach('actionbar-corrected-standard.png',{body:standardShot,contentType:'image/png'});
   // Exercise the compact default placement with the isolated test hero's layout reset;

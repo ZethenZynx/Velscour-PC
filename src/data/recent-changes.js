@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-07",
+    "title": "Refine the standard action bar layout",
+    "summary": "Move the experience bar and key panels down, align the health and resource globes with the lower frame, and place the special ability buttons above the first action slots. Compact mode is unchanged."
+  },
+  {
+    "date": "2026-12-07",
     "title": "Redesign the enemy target frame",
     "summary": "The enemy target frame now uses a transparent portrait-and-health layout with the level on the portrait. Show Enemy Information controls names and combat details, and Customize UI keeps the visible frame bounds aligned."
   },
