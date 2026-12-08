@@ -3,6 +3,11 @@ name: Publish Velscour PC to GitHub Pages
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - '**/AGENTS.md'
+      - 'docs/**'
+      - 'wiki/**'
   workflow_dispatch:
     inputs:
       full_regression:
@@ -18,11 +23,14 @@ permissions:
   id-token: write
 
 concurrency:
-  group: github-pages
-  cancel-in-progress: false
+  # Keep only the newest pending deployment for this branch. A newer main push
+  # makes an older build obsolete, so cancel it instead of publishing stale code.
+  group: github-pages-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   deploy:
+    timeout-minutes: 45
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -165,11 +173,13 @@ jobs:
 
       - name: Deploy Pages
         id: deployment
+        timeout-minutes: 5
         uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Smoke-test the deployed Pages build
+        timeout-minutes: 5
         env:
           CI: true
           PLAYWRIGHT_BASE_URL: ${{ steps.deployment.outputs.page_url }}

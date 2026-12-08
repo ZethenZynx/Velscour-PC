@@ -54,7 +54,7 @@ const sortPaths = (paths) => [...new Set(paths)].sort();
 const isFullTestRequest = (message) =>
   /(?:^|\n)Test-Scope:\s*(?:full|major|critical)\b/i.test(message) || /\[(?:major|critical)\]/i.test(message);
 
-export function selectRegressionPlan({ changedFiles = [], commitMessage = '', forceFull = false, missingBase = false, e2eGroups = [] } = {}) {
+export function selectRegressionPlan({ changedFiles = [], commitMessage = '', forceFull = false, missingBase = false, e2eGroups = [], e2eTests = [] } = {}) {
   const paths = sortPaths(changedFiles);
   const message = String(commitMessage);
   const groups = new Set();
@@ -109,7 +109,10 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
     nodeTests.clear();
     addGroup('actionbar');
   }
-  const sharedStateChanged = paths.includes('src/state.js') && !actionBarOnlyChange;
+  // An explicit focused scope is a developer risk decision for non-runtime state
+  // edits (for example a saved UI preference default). Runtime/infrastructure
+  // changes and explicit full/major/critical requests remain comprehensive.
+  const sharedStateChanged = paths.includes('src/state.js') && !actionBarOnlyChange && !explicitFocusedScope;
   const full = !!forceFull || !!missingBase || isFullTestRequest(message) || testInfrastructureChanged || sharedRuntimeChanged || sharedStateChanged || (changedE2eSpecs.length > 0 && e2eGroups.length === 0);
   const runtimeGraph = full || paths.some((path) =>
     path.startsWith('src/gfx/') || path.startsWith('tools/seaship') || path.startsWith('tools/airship')
@@ -169,7 +172,9 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
 
   if (/Test-Scope:\s*performance\b/i.test(message)) addGroup('performance');
 
-  const browserGrep = [...groups].map((name) => `@${name}`).join('|');
+  const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const changedCaseGrep = e2eTests.length ? e2eTests.map(escapeRegex).join('|') : '';
+  const browserGrep = changedCaseGrep || [...groups].map((name) => `@${name}`).join('|');
   const level = groups.has('performance') ? 'performance' : groups.has('actionbar') || groups.has('ui') || groups.has('inventory') ? 'ui' : groups.size ? 'gameplay' : 'minor';
   const browserGrepInvert = browserGrep && !groups.has('performance') ? '@performance' : '';
   return { level, full: false, browserGrep, browserGrepInvert, nodeTests: sortPaths(nodeTests), runtimeGraph, equipmentArtwork, changedFiles: paths };
@@ -190,17 +195,22 @@ function readChangedFiles(base, head) {
   }
 }
 
-export function extractChangedE2eGroups(diff) {
+export function extractChangedE2eSelection(diff) {
   const hunks = [];
   let file = '';
   const changedTitleFiles = new Set();
   const changedTitleGroups = new Set();
+  const changedTitles = new Set();
   for (const line of String(diff).split(/\r?\n/)) {
     const fileMatch = line.match(/^\+\+\+ b\/(.+)$/);
     if (fileMatch) { file = fileMatch[1]; continue; }
     if (/^[+-]\s*test(?:\.(?:only|skip|fixme))?\s*\(/.test(line)) {
       changedTitleFiles.add(file);
       for (const [, tag] of line.matchAll(/@([a-z][a-z0-9-]*)/gi)) if (NODE_TESTS[tag]) changedTitleGroups.add(tag);
+      if (line.startsWith('+')) {
+        const title = line.match(/^\+\s*test(?:\.(?:only|skip|fixme))?\s*\(\s*(['"`])(.+?)\1/);
+        if (title) changedTitles.add(title[2]);
+      }
     }
     const hunkMatch = line.match(/^@@ .* \+(\d+)(?:,(\d+))? @@/);
     if (hunkMatch && file) hunks.push({ file, line: Number(hunkMatch[1]) });
@@ -216,17 +226,23 @@ export function extractChangedE2eGroups(diff) {
     if (start < 0) continue;
     const title = lines.slice(start, Math.min(lines.length, start + 8)).join(' ');
     for (const [, tag] of title.matchAll(/@([a-z][a-z0-9-]*)/gi)) if (NODE_TESTS[tag]) groups.add(tag);
+    const caseTitle = title.match(/\btest(?:\.(?:only|skip|fixme))?\s*\(\s*(['"`])(.+?)\1/);
+    if (caseTitle) changedTitles.add(caseTitle[2]);
   }
-  return [...groups];
+  return { groups: [...groups], tests: [...changedTitles] };
 }
 
-function readChangedE2eGroups(base, head, paths) {
+export function extractChangedE2eGroups(diff) {
+  return extractChangedE2eSelection(diff).groups;
+}
+
+function readChangedE2eSelection(base, head, paths) {
   const specs = paths.filter((path) => path.startsWith('e2e/') && /\.spec\.[cm]?js$/i.test(path));
-  if (!specs.length || !base || !head) return [];
+  if (!specs.length || !base || !head) return { groups: [], tests: [] };
   try {
     const diff = execFileSync('git', ['diff', '--unified=0', base, head, '--', ...specs], { encoding: 'utf8' });
-    return extractChangedE2eGroups(diff);
-  } catch { return []; }
+    return extractChangedE2eSelection(diff);
+  } catch { return { groups: [], tests: [] }; }
 }
 
 function main() {
@@ -234,8 +250,8 @@ function main() {
   const forceFull = /^(?:1|true|yes)$/i.test(process.env.FULL_REGRESSION || '');
   const { changedFiles, missingBase } = readChangedFiles(base, head);
   const commitMessage = execFileSync('git', ['log', '-1', '--format=%B', head], { encoding: 'utf8' });
-  const e2eGroups = readChangedE2eGroups(base, head, changedFiles);
-  const plan = selectRegressionPlan({ changedFiles, commitMessage, forceFull, missingBase, e2eGroups });
+  const { groups: e2eGroups, tests: e2eTests } = readChangedE2eSelection(base, head, changedFiles);
+  const plan = selectRegressionPlan({ changedFiles, commitMessage, forceFull, missingBase, e2eGroups, e2eTests });
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `level=${plan.level}\nfull=${plan.full}\nbrowser_grep=${plan.browserGrep}\nbrowser_grep_invert=${plan.browserGrepInvert}\nnode_tests=${plan.nodeTests.join(' ')}\nruntime_graph=${plan.runtimeGraph}\nequipment_artwork=${plan.equipmentArtwork}\n`);
   }

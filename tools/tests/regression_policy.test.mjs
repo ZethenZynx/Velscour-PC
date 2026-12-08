@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { extractChangedE2eGroups, selectRegressionPlan } from './select-browser-regressions.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { extractChangedE2eGroups, extractChangedE2eSelection, selectRegressionPlan } from './select-browser-regressions.mjs';
 
 test('copy and documentation changes use the lightweight release validation scope', () => {
   const plan = selectRegressionPlan({ changedFiles: ['docs/release-notes.md', 'README.md'] });
@@ -86,6 +86,21 @@ test('an explicit focused test scope selects its matching regression group', () 
   assert.equal(ui.browserGrepInvert, '@performance');
 });
 
+test('a focused UI scope can cover a settings default without forcing the full suite', () => {
+  const plan = selectRegressionPlan({
+    changedFiles: ['src/state.js', 'src/ui/layoutcustomizer.js', 'src/ui/screens.js', 'e2e/game.spec.mjs'],
+    e2eGroups: ['ui'],
+    e2eTests: ['Show Enemy Information defaults on and hides details when disabled @ui'],
+    commitMessage: 'Add enemy information preference\n\nTest-Scope: ui',
+  });
+  assert.equal(plan.full, false);
+  assert.equal(plan.browserGrep, 'Show Enemy Information defaults on and hides details when disabled @ui');
+  assert.equal(plan.browserGrepInvert, '@performance');
+  assert.ok(plan.nodeTests.includes('tools/tests/layout_customizer_previews.mjs'));
+  assert.equal(selectRegressionPlan({ changedFiles: ['src/state.js', 'src/game/hazards.js'] }).full, true,
+    'unscoped shared state changes remain comprehensive');
+});
+
 test('standalone Node test edits stay Node-only and non-performance browser scopes exclude performance cases', () => {
   const nodeOnly = selectRegressionPlan({ changedFiles: ['tools/tests/audio_report_regressions.mjs'] });
   assert.equal(nodeOnly.level, 'minor');
@@ -124,6 +139,15 @@ test('Pages workflow and covered scope-policy edits use focused checks instead o
     'selector edits without matching policy tests remain conservative');
 });
 
+test('Pages coalesces stale pushes, skips documentation-only publishes, and bounds deployment waits', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/pages.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(workflow, /paths-ignore:[\s\S]*?'\*\*\/\*\.md'[\s\S]*?'docs\/\*\*'[\s\S]*?'wiki\/\*\*'/);
+  assert.match(workflow, /group: github-pages-\$\{\{ github\.ref \}\}[\s\S]*?cancel-in-progress: true/);
+  assert.match(workflow, /timeout-minutes: 45/);
+  assert.match(workflow, /Deploy Pages\n\s+id: deployment\n\s+timeout-minutes: 5/);
+  assert.match(workflow, /Smoke-test the deployed Pages build\n\s+timeout-minutes: 5/);
+});
+
 test('changed Playwright scenarios select their tagged areas without treating test content as infrastructure', () => {
   const focused = selectRegressionPlan({ changedFiles: ['e2e/game.spec.mjs'], e2eGroups: ['inventory', 'gameplay'] });
   assert.equal(focused.full, false);
@@ -142,6 +166,29 @@ test('removed end-of-file browser tests do not inherit the preceding test tag', 
     "-test('ranked potion artwork loads with alpha and rank-specific icons @potions @ui', async ({ page }) => {",
   ].join('\n');
   assert.deepEqual(extractChangedE2eGroups(diff), ['ui']);
+  assert.deepEqual(extractChangedE2eSelection(diff), { groups: ['ui'], tests: [] });
+});
+
+test('changed Playwright test bodies select their exact existing case', () => {
+  const diff = [
+    'diff --git a/e2e/game.spec.mjs b/e2e/game.spec.mjs',
+    '--- a/e2e/game.spec.mjs',
+    '+++ b/e2e/game.spec.mjs',
+    '@@ -12,0 +12,2 @@',
+    '+test(\'Enemy frame mirrors the character frame @ui\', async ({ page }) => {',
+    '+  await expect(page.locator(\'#target-box\')).toBeVisible();',
+  ].join('\n');
+  assert.deepEqual(extractChangedE2eSelection(diff), {
+    groups: ['ui'],
+    tests: ['Enemy frame mirrors the character frame @ui'],
+  });
+  const plan = selectRegressionPlan({
+    changedFiles: ['e2e/game.spec.mjs', 'src/ui/hud.js'],
+    e2eGroups: ['ui'],
+    e2eTests: ['Enemy frame mirrors the character frame @ui'],
+  });
+  assert.equal(plan.full, false);
+  assert.equal(plan.browserGrep, 'Enemy frame mirrors the character frame @ui');
 });
 
 test('specialized production integrity scans run only for affected asset families or full validation', () => {
