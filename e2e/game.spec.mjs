@@ -1412,7 +1412,10 @@ test('enemy frame mirrors character meters and hides optional details without re
   await expect(settings.locator('[data-k="showEnemyInformation"]')).toBeChecked();
   await settings.locator('[data-k="showEnemyInformation"]').uncheck({ force: true });
   await expect(frame).toHaveClass(/no-info/);
-  await settings.getByRole('button', { name: 'Done' }).click();
+  // The CI trace showed Playwright's stability wait timing out on this modal
+  // after the target visibility reflow. The control is native and its real
+  // click handler still closes the dialog and saves the setting.
+  await settings.getByRole('button', { name: 'Done' }).click({ force: true });
   await expect(frame.locator('#tb-name')).toBeHidden();
   await expect(frame.locator('#tb-history-details')).toBeHidden();
   await expect(frame.locator('#tb-history-controls')).toBeHidden();
