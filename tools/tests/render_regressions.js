@@ -50,8 +50,6 @@ async function run() {
       });
       G.settings.lifeBars = true;
       G.settings.allItemNames = true;
-      G.settings.hideItemNames = false;
-      G.settings.showGoldLabels = true;
       G.settings.autoLoot = false;
 
       // Exercise the same Creature.draw -> shared registered-look -> common

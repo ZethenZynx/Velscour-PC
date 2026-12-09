@@ -18,6 +18,7 @@ import { ensureAccessibleChest } from '../core/interactable-hit.js';
 import { isEndgameForce, registerEndgameForceSpawn, finishEndgameLootMagnetAccounting } from './endgame-run.js';
 import { updateWorldHazards } from './world-hazard-lifecycle.mjs';
 import { assignOrbRank } from '../data/orbs.mjs';
+import { lootFilterAllows } from './lootfilter.js';
 
 const CELL = 2;
 const LOOT_CELL = 8;
@@ -228,6 +229,7 @@ export class World {
     this._indexLoot(l);
     if (l.z > 0 || l.vz > 0 || l._lootLandingArc) this.movingLoot.add(l);
     l._lootTimerToken = (l._lootTimerToken || 0) + 1;
+    this._syncLootFilter(l);
     if (l.fades) { this.fadingLoot.add(l); heapPush(this.fadingLootOrder, { at: l.fades, ref: new WeakRef(l), token: l._lootTimerToken }); }
     if (!Number.isFinite(l.x) || !Number.isFinite(l.y)) this.unindexedLoot.add(l);
     if (Number.isFinite(l._lootExpiryAt)) heapPush(this.lootExpiry, { at: l._lootExpiryAt, ref: new WeakRef(l), token: l._lootTimerToken });
@@ -245,6 +247,54 @@ export class World {
       if (oldest) this.removeLoot(oldest);
     }
     return l;
+  }
+
+  _syncLootFilter(l) {
+    const allowed = lootFilterAllows(l);
+    if (!allowed) {
+      l.named = false;
+      if (!l._lootFilterPersistent) {
+        l._lootFilterPersistent = true;
+        l._lootFilterRemaining = Number.isFinite(l._lootExpiryAt) ? Math.max(1, l._lootExpiryAt - this.time) : Math.max(1, Number(l._lootMaxLifetime) || 1);
+        l._lootFilterFadeDuration = Number.isFinite(l._lootExpiryAt) && Number.isFinite(l._lootFadeAt) ? Math.max(0, l._lootExpiryAt - l._lootFadeAt) : 0;
+        l._lootFilterSavedFades = Number(l.fades) || 0;
+      }
+      if (Number.isFinite(l._lootExpiryAt) || Number.isFinite(l._lootFadeAt) || l.fades) {
+        this._lootTimerStale = (this._lootTimerStale || 0) + (Number.isFinite(l._lootExpiryAt) ? 1 : 0) + (l.fades ? 1 : 0);
+        l._lootExpiryAt = Infinity;
+        l._lootFadeAt = Infinity;
+        l.fades = 0;
+        this.fadingLoot.delete(l);
+        l._lootTimerToken = (l._lootTimerToken || 0) + 1;
+      }
+      return false;
+    }
+    if (l._lootFilterPersistent) {
+      l._lootFilterPersistent = false;
+      const duration = Math.max(1, Number(l._lootFilterRemaining) || Number(l._lootMaxLifetime) || 1);
+      l._lootExpiryAt = this.time + duration;
+      l._lootFadeAt = l._lootExpiryAt - Math.min(duration, Math.max(0, Number(l._lootFilterFadeDuration) || 0));
+      l.fades = Number(l._lootFilterSavedFades) || 0;
+      l._lootTimerToken = (l._lootTimerToken || 0) + 1;
+      heapPush(this.lootExpiry, { at: l._lootExpiryAt, ref: new WeakRef(l), token: l._lootTimerToken });
+      if (l.fades) {
+        this.fadingLoot.add(l);
+        heapPush(this.fadingLootOrder, { at: l.fades, ref: new WeakRef(l), token: l._lootTimerToken });
+      }
+    }
+    return true;
+  }
+
+  /** Called only when the player changes a filter; refreshes current drops once. */
+  refreshLootFilter() {
+    for (const loot of this.loot) {
+      if (!loot || loot._lootRemoved) continue;
+      if (!this._syncLootFilter(loot) && this.player?.lootTarget === loot) {
+        this.player.lootTarget = null;
+        this.player.moveTarget = null;
+        this.player.path = null;
+      }
+    }
   }
 
   _lootKey(x, y) { return `${Math.floor(x / LOOT_CELL)},${Math.floor(y / LOOT_CELL)}`; }
@@ -308,6 +358,7 @@ export class World {
       this._indexLoot(l);
       if (!Number.isFinite(l.x) || !Number.isFinite(l.y)) this.unindexedLoot.add(l);
       if (l.z > 0 || l.vz > 0 || l._lootLandingArc) this.movingLoot.add(l);
+      this._syncLootFilter(l);
       if (l.fades) { this.fadingLoot.add(l); heapPush(this.fadingLootOrder, { at: l.fades, ref: new WeakRef(l), token: l._lootTimerToken }); }
       if (Number.isFinite(l._lootExpiryAt)) heapPush(this.lootExpiry, { at: l._lootExpiryAt, ref: new WeakRef(l), token: l._lootTimerToken });
     }
@@ -595,6 +646,7 @@ export class World {
     while (this.lootExpiry.length && this.lootExpiry[0].at <= this.time) {
       const entry = heapPop(this.lootExpiry), l = entry.ref.deref();
       if (!l || l._lootRemoved || l._lootTimerToken !== entry.token || l._lootExpiryAt !== entry.at) continue;
+      if (!lootFilterAllows(l)) { this._syncLootFilter(l); continue; }
       this.removeLoot(l); expiredLoot = true;
     }
     // Expiry can happen in a large batch after menus or a paused/resumed scene.

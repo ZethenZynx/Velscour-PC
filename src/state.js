@@ -37,7 +37,6 @@ export const G = {
     zoom: 1,
     ...DISPLAY_SCALING_DEFAULTS,
     tabMapTransparency: 45, // percentage: map terrain opacity is the inverse; markers remain fully visible
-    hideItemNames: false, // no item name labels on the ground (hover still shows one)
     allItemNames: false, // every drop nearby named, with no budget (game/loot.js drawLootLabels)
     outlines: true, // see-through rims round the hero, monsters and pets, over spells, walls and darkness
     minionCounts: true, // tiles in the buff row: how many of each summon are out

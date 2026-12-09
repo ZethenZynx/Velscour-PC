@@ -1,99 +1,221 @@
-// The loot filter (Settings > Loot filter): which item types and rarities auto-pickup grabs. Ground labels have a
-// separately saved filter, initially copied from this one to preserve existing behavior. Clicking an item always picks it up.
+// One saved loot policy controls label visibility, manual pickup, and automatic pickup.
 import { G, saveSettings } from '../state.js';
-import { potionLabelCanCollect } from './potionpurchase.js';
 import { equipmentTierOf } from '../data/items.js';
 
-/** Filter rows: what each covers. Gear rows hold the minimum equipment tier to keep (-1: none of them). */
 export const FILTER_ROWS = [
   { k: 'weapon', name: 'Weapons', test: (it) => it.slot === 'weapon' },
   { k: 'offhand', name: 'Off-hands', test: (it) => it.slot === 'offhand' },
   { k: 'armor', name: 'Armor and clothing', test: (it) => ['head','shoulders','body','bracers','hands','belt','cloak','legs','feet'].includes(it.slot) },
   { k: 'ring', name: 'Jewelry (necklaces and rings)', test: (it) => it.slot === 'ring' || it.slot === 'necklace' },
   { k: 'trinket', name: 'Trinkets', test: (it) => it.slot === 'trinket' },
+  { k: 'classRelic', name: 'Class Relics', test: (it) => it.slot === 'classRelic' },
 ];
-export const FILTER_DEFAULT = { on: false, weapon: 0, offhand: 0, armor: 0, ring: 0, trinket: 0, gems: 0, upgrades: true, keep: false };
 
-const LABEL_FILTER_DEFAULT = { on: false, weapon: 0, offhand: 0, armor: 0, ring: 0, trinket: 0, gems: 0, dynamicPotionLabels: false, orbs: false };
+export const FILTER_DEFAULT = Object.freeze({
+  version: 2,
+  weapon: 0, offhand: 0, armor: 0, ring: 0, trinket: 0, classRelic: 0, gems: 0,
+  enabled: Object.freeze({ gold: true, gems: true, sigils: true, potions: true, orbs: true, keys: true, other: true }),
+  automatic: Object.freeze({ equipment: false, gems: false, sigils: false, gold: true, potions: true, orbs: true, keys: true, other: true }),
+});
 
-function normalizedFilter(target, key, defaults, fallback) {
-  let f = target[key];
-  if (!f || typeof f !== 'object') f = target[key] = { ...(fallback || defaults) };
-  for (const k in defaults) if (f[k] === undefined) f[k] = defaults[k];
-  if (f.gems === true) f.gems = 0;
-  else if (f.gems === false) f.gems = -1;
+const FILTER_KEYS = FILTER_ROWS.map((row) => row.k);
+const OTHER_KEYS = ['gold', 'gems', 'sigils', 'potions', 'orbs', 'keys', 'other'];
+const AUTOMATIC_KEYS = ['equipment', ...OTHER_KEYS];
+const filterCache = new WeakMap();
+let filterRevision = 0;
+
+const blankFilter = (autoLoot = false) => ({
+  version: 2,
+  weapon: 0, offhand: 0, armor: 0, ring: 0, trinket: 0, classRelic: 0, gems: 0,
+  enabled: Object.fromEntries(OTHER_KEYS.map((key) => [key, true])),
+  automatic: Object.fromEntries(AUTOMATIC_KEYS.map((key) => [key, key === 'equipment' || ['gems', 'sigils', 'other'].includes(key) ? !!autoLoot : true])),
+});
+
+const boundedTier = (value, max = 20) => Math.max(-1, Math.min(max, Math.floor(Number(value) || 0)));
+function normalizedUnifiedFilter(existing, autoLoot = false) {
+  const f = existing && typeof existing === 'object' ? existing : blankFilter(autoLoot);
+  f.version = 2;
+  for (const key of FILTER_KEYS) f[key] = boundedTier(f[key]);
+  f.gems = boundedTier(f.gems, 9);
+  if (!f.enabled || typeof f.enabled !== 'object') f.enabled = {};
+  if (!f.automatic || typeof f.automatic !== 'object') f.automatic = {};
+  for (const key of OTHER_KEYS) f.enabled[key] = f.enabled[key] !== false;
+  for (const key of AUTOMATIC_KEYS) {
+    const fallback = key === 'equipment' || ['gems', 'sigils', 'other'].includes(key) ? (!!autoLoot || !!G.touch) : true;
+    f.automatic[key] = f.automatic[key] === undefined ? fallback : f.automatic[key] === true;
+  }
   return f;
 }
 
-/** Copy the former shared settings into a character the first time it is loaded. */
+function normalizedLegacyTier(value, maximum = 20) {
+  if (value === false) return -1;
+  if (value === true) return 0;
+  return boundedTier(value, maximum);
+}
+
+function applyLegacyVisibility(unified, settings = G.settings) {
+  // Old label suppression conflicts with the new one-policy rule, so preserve its
+  // restrictive intent by disabling the matching shared eligibility.
+  if (settings?.hideItemNames === true) {
+    for (const key of [...FILTER_KEYS, 'gems']) unified[key] = -1;
+    for (const key of OTHER_KEYS) unified.enabled[key] = false;
+  }
+  if (Object.hasOwn(settings || {}, 'showGoldLabels') && settings.showGoldLabels === false) unified.enabled.gold = false;
+  return unified;
+}
+
+function mergeLegacyIntoUnified(unified, legacy) {
+  if (!legacy || typeof legacy !== 'object') return unified;
+  if (legacy.on === true) {
+    for (const key of [...FILTER_KEYS, 'gems']) {
+      const maximum = key === 'gems' ? 9 : 20;
+      const old = normalizedLegacyTier(legacy[key], maximum);
+      unified[key] = old < 0 ? -1 : unified[key] < 0 ? -1 : Math.max(unified[key], old);
+    }
+  }
+  if (typeof legacy.orbs === 'boolean') unified.enabled.orbs = unified.enabled.orbs && legacy.orbs;
+  return unified;
+}
+
+function migrateLegacyFilters(pickup, labels, autoLoot = false) {
+  const unified = blankFilter(!!autoLoot || !!G.touch);
+  const activeSources = [pickup, labels].filter((source) => source && typeof source === 'object' && source.on === true);
+  for (const key of [...FILTER_KEYS, 'gems']) {
+    if (!activeSources.length) continue;
+    const maximum = key === 'gems' ? 9 : 20;
+    const tiers = activeSources.map((source) => normalizedLegacyTier(source[key], maximum));
+    // A legacy None value meant no drops of this category at all; it is stricter
+    // than every numeric minimum and therefore wins a conflicting migration.
+    unified[key] = tiers.some((tier) => tier < 0) ? -1 : Math.max(...tiers);
+  }
+  // An explicit old orb-label opt-out conflicts with old automatic pickup. The unified
+  // category follows the safer, more restrictive preference during the one-time migration.
+  if (labels && typeof labels.orbs === 'boolean') unified.enabled.orbs = labels.orbs;
+  return applyLegacyVisibility(unified);
+}
+
+function migrateSharedSettings() {
+  const settings = G.settings;
+  const hasLegacyVisibility = Object.hasOwn(settings, 'hideItemNames') || Object.hasOwn(settings, 'showGoldLabels');
+  if (settings.lootFilter?.version === 2 && !settings.lootLabelFilter && !hasLegacyVisibility) return settings.lootFilter = normalizedUnifiedFilter(settings.lootFilter, settings.autoLoot);
+  let unified;
+  if (settings.lootFilter?.version === 2) {
+    unified = normalizedUnifiedFilter(settings.lootFilter, settings.autoLoot);
+    mergeLegacyIntoUnified(unified, settings.lootLabelFilter);
+    applyLegacyVisibility(unified, settings);
+  } else unified = migrateLegacyFilters(settings.lootFilter, settings.lootLabelFilter, settings.autoLoot);
+  settings.lootFilter = unified;
+  delete settings.lootLabelFilter;
+  delete settings.hideItemNames;
+  delete settings.showGoldLabels;
+  saveSettings();
+  return unified;
+}
+
+function cloneFilter(filter) {
+  return JSON.parse(JSON.stringify(filter));
+}
+
+/** Upgrade old shared and character-specific filters once; retain only the unified record. */
 export function initializeCharacterLootFilters(char) {
   if (!char || typeof char !== 'object') return;
-  const legacyLoot = G.settings && G.settings.lootFilter;
-  const legacyLabels = G.settings && G.settings.lootLabelFilter;
-  normalizedFilter(char, 'lootFilter', FILTER_DEFAULT, legacyLoot);
-  const labelFallback = legacyLabels && typeof legacyLabels === 'object'
-    ? legacyLabels
-    : Object.fromEntries(Object.keys(LABEL_FILTER_DEFAULT).map((k) => [k, char.lootFilter[k]]));
-  normalizedFilter(char, 'lootLabelFilter', LABEL_FILTER_DEFAULT, labelFallback);
-}
-
-/** Persist filter edits to the active hero; title-screen edits remain shared for characters without saved profiles. */
-export function saveLootFilterSettings() {
-  if (G.char) {
-    if (G.game && typeof G.game.autosave === 'function') G.game.autosave();
-  } else saveSettings();
-}
-
-/** The filter's settings, filled with defaults (old settings have none). */
-export function lootFilter() {
-  if (!G.settings || typeof G.settings !== 'object') G.settings = {};
-  const target = G.char || G.settings;
-  if (G.char && (!G.char.lootFilter || typeof G.char.lootFilter !== 'object')) initializeCharacterLootFilters(G.char);
-  return normalizedFilter(target, 'lootFilter', FILTER_DEFAULT, null);
-}
-/** The filter when it's switched on, else null. */
-export const activeFilter = () => { const f = lootFilter(); return f && f.on ? f : null; };
-
-/** The ground-label filter keeps the same item categories but has its own character settings. */
-export function lootLabelFilter() {
-  if (!G.settings || typeof G.settings !== 'object') G.settings = {};
-  const target = G.char || G.settings;
-  if (G.char && (!G.char.lootLabelFilter || typeof G.char.lootLabelFilter !== 'object')) initializeCharacterLootFilters(G.char);
-  return normalizedFilter(target, 'lootLabelFilter', LABEL_FILTER_DEFAULT, null);
-}
-/** The label filter when it is switched on, else null. */
-export const activeLabelFilter = () => { const f = lootLabelFilter(); return f && f.on ? f : null; };
-
-/** Orb labels are opt-in; this preference never affects the visible orb or pickup. */
-export const shouldShowOrbLabels = () => lootLabelFilter().orbs === true;
-
-/** Capacity only suppresses potion labels when the opt-in label-filter preference is enabled. */
-export function shouldSuppressPotionLabelForCapacity(character, kind) {
-  return lootLabelFilter().dynamicPotionLabels === true && !potionLabelCanCollect(character, kind);
-}
-
-function passesFilter(it, f) {
-  if (!f || !it) return true;
-  if (it.type === 'gem') {
-    const minTier = f.gems === true ? 0 : f.gems === false ? -1 : (typeof f.gems === 'number' ? f.gems : 0);
-    if (minTier < 0) return false;
-    // Sigil stones always pass when gems are enabled.
-    if (it.gem === 'sig') return true;
-    return (it.tier ?? 0) >= minTier;
+  const settings = G.settings || {};
+  if (char.lootFilter?.version === 2) {
+    char.lootFilter = normalizedUnifiedFilter(char.lootFilter, settings.autoLoot);
+    mergeLegacyIntoUnified(char.lootFilter, char.lootLabelFilter);
+    applyLegacyVisibility(char.lootFilter, settings);
+  } else {
+    const pickup = char.lootFilter || settings.lootFilter;
+    const labels = char.lootLabelFilter || settings.lootLabelFilter;
+    if (pickup?.version === 2) {
+      char.lootFilter = normalizedUnifiedFilter(cloneFilter(pickup), settings.autoLoot);
+      mergeLegacyIntoUnified(char.lootFilter, labels);
+      applyLegacyVisibility(char.lootFilter, settings);
+    } else char.lootFilter = migrateLegacyFilters(pickup, labels, settings.autoLoot);
   }
-  if (it.type !== 'gear') return true;
-  const row = (FILTER_ROWS || []).find((r) => r.test && r.test(it));
-  const min = row ? (f[row.k] ?? 0) : 0;
-  return min >= 0 && equipmentTierOf(it) >= min;
+  delete char.lootLabelFilter;
+  migrateSharedSettings();
+  filterRevision++;
 }
 
-/** Does item `it` pass the auto-pickup filter? (Everything passes while it is off.) */
-export function filterPasses(it) {
-  return passesFilter(it, activeFilter());
+function activeFilter() {
+  if (!G.settings || typeof G.settings !== 'object') G.settings = {};
+  if (G.char) {
+    if (!G.char.lootFilter || G.char.lootFilter.version !== 2 || G.char.lootLabelFilter) initializeCharacterLootFilters(G.char);
+    else G.char.lootFilter = normalizedUnifiedFilter(G.char.lootFilter, G.settings.autoLoot);
+    return G.char.lootFilter;
+  }
+  const priorVersion = G.settings.lootFilter?.version;
+  const filter = migrateSharedSettings();
+  if (priorVersion !== 2) filterRevision++;
+  return filter;
 }
 
-/** Does item `it` get an unprompted ground label? */
-export function labelFilterPasses(it) {
-  return passesFilter(it, activeLabelFilter());
+/** Return the one current filter object (per-character after character selection). */
+export function lootFilter() { return activeFilter(); }
+
+/** Persist edits, invalidate item decisions, and immediately synchronize existing ground loot. */
+export function saveLootFilterSettings() {
+  const filter = activeFilter();
+  filterRevision++;
+  G.settings.autoLoot = filter.automatic.equipment;
+  if (G.char) {
+    // Automatic-pickup preferences remain shared defaults for newly created
+    // heroes, while their category and tier filters stay character-specific.
+    const template = G.settings.lootFilter?.version === 2 ? G.settings.lootFilter : blankFilter(G.settings.autoLoot);
+    template.automatic = cloneFilter(filter.automatic);
+    G.settings.lootFilter = template;
+    saveSettings();
+    if (typeof G.game?.autosave === 'function') G.game.autosave();
+  } else {
+    G.settings.lootFilter = cloneFilter(filter);
+    saveSettings();
+  }
+  G.world?.refreshLootFilter?.();
 }
-export const filterKeeps = (it) => { const f = activeFilter(); return !!(f && f.keep && it && filterPasses(it)); };
+
+export function lootFilterVersion() { return filterRevision; }
+
+function itemFor(loot) {
+  if (!loot || typeof loot !== 'object') return null;
+  return loot.kind === 'item' ? loot.item : loot.item?.type ? loot.item : loot;
+}
+
+function classify(loot) {
+  const item = itemFor(loot);
+  if (loot?.kind === 'gold') return { category: 'gold', automatic: 'gold' };
+  if (loot?.kind === 'potion' || item?.type === 'potion') return { category: 'potions', automatic: 'potions' };
+  if (loot?.kind?.startsWith?.('orb_')) return { category: 'orbs', automatic: 'orbs' };
+  if (loot?.kind === 'key') return { category: 'keys', automatic: 'keys' };
+  if (item?.type === 'gear') return { category: 'equipment', automatic: 'equipment', row: FILTER_ROWS.find((row) => row.test(item)) };
+  if (item?.type === 'sigil' || (item?.type === 'gem' && (item.gem === 'sig' || item.sigil))) return { category: 'sigils', automatic: 'sigils' };
+  if (item?.type === 'gem') return { category: 'gems', automatic: 'gems' };
+  return { category: 'other', automatic: 'other' };
+}
+
+/** The authoritative allow/deny decision for ground labels and every pickup route. */
+export function lootFilterAllows(loot) {
+  if (!loot || typeof loot !== 'object') return true;
+  const cached = filterCache.get(loot);
+  if (cached?.revision === filterRevision) return cached.allowed;
+  const filter = activeFilter(), found = classify(loot);
+  let allowed = filter.enabled[found.category] !== false;
+  if (allowed && found.category === 'equipment' && found.row) {
+    allowed = filter[found.row.k] >= 0 && equipmentTierOf(itemFor(loot)) >= filter[found.row.k];
+  } else if (allowed && found.category === 'gems') {
+    allowed = filter.gems >= 0 && (Number(itemFor(loot).tier) || 0) >= filter.gems;
+  }
+  filterCache.set(loot, { revision: filterRevision, allowed });
+  return allowed;
+}
+
+/** Automatic pickup is a separate choice, but can never override lootFilterAllows(). */
+export function automaticPickupEnabled(loot) {
+  const key = classify(loot).automatic;
+  const filter = activeFilter();
+  return lootFilterAllows(loot) && filter.automatic[key] === true;
+}
+
+// Legacy function name retained for callers/tests; it now enforces the unified policy.
+export const filterPasses = lootFilterAllows;
+export const filterKeeps = (loot) => lootFilterAllows(loot);

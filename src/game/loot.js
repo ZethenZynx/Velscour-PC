@@ -15,7 +15,7 @@ import { heldIcon } from '../gfx/heldart.js';
 import { AUGMENTS } from '../data/rings.js';
 import { depthLevel } from '../data/depth.js';
 import { sheetIcon } from '../gfx/notation.js';
-import { filterPasses, labelFilterPasses, shouldShowOrbLabels, shouldSuppressPotionLabelForCapacity } from './lootfilter.js';
+import { automaticPickupEnabled, lootFilterAllows } from './lootfilter.js';
 import { rollSigil, SIGILS } from '../data/items.js';
 import { equipmentArtworkRecord, requestEquipmentArtwork, resolveEquipmentArtworkId } from '../data/equipment-artwork.mjs';
 import { maybeAccountRelic } from './reliquary.js';
@@ -272,6 +272,12 @@ export class GroundItem {
   }
   update(dt, world) {
     if (this._lootRemoved) return false;
+    const lootAllowed = lootFilterAllows(this);
+    if (!lootAllowed && world.player?.lootTarget === this) {
+      world.player.lootTarget = null;
+      world.player.moveTarget = null;
+      world.player.path = null;
+    }
     if (Number.isFinite(this._lootExpiryAt) && world.time >= this._lootExpiryAt) return false;
     // Items outside the active pickup/movement area may be asleep for many frames.
     // Derive their age from world time when they wake so expiry stays exact.
@@ -300,7 +306,7 @@ export class GroundItem {
     if (!p || p.dead) return true;
     let dx = p.x - this.x, dy = p.y - this.y, d2 = dx * dx + dy * dy;
     let magnetArrived = false;
-    if (this.endgameDungeonMagnet && !this._lootLandingArc) {
+    if (lootAllowed && this.endgameDungeonMagnet && !this._lootLandingArc) {
       const d = Math.sqrt(d2);
       if (d > 0.45) {
         // The completion pull is a one-time dungeon-wide attraction. It uses no
@@ -320,7 +326,7 @@ export class GroundItem {
     // collection/deposit decisions and left items appearing to stop short.
     dx = p.x - this.x; dy = p.y - this.y; d2 = dx * dx + dy * dy;
     const magnet = Math.max(this.kind === 'gold' ? 2.2 : this.kind.startsWith('orb') || this.kind === 'key' ? 3.2 : 0, p.st?.markPickupRadius || 0);
-    if (!this._lootLandingArc && magnet && d2 < magnet * magnet && this.t > 0.4) {
+    if (lootAllowed && !this._lootLandingArc && magnet && d2 < magnet * magnet && this.t > 0.4) {
       const k = Math.min(1, dt * 9);
       if (world.cave) world.map.move(this, dx * k, dy * k);
       else { this.x += dx * k; this.y += dy * k; }
@@ -328,9 +334,9 @@ export class GroundItem {
     // Completion Chest rewards use the same auto-loot rules as ordinary drops.
     // Keep the exception for legacy chest rewards that were saved with the old
     // suppression flag, but never make that flag override the gear filter.
-    const auto = !this.dropped && (!this.suppressAutoPickup || this.endgameCompletionChestItem) && (this.kind !== 'item' || ((G.touch || G.settings.autoLoot) && filterPasses(this.item)));
+    const auto = lootAllowed && !this.dropped && (!this.suppressAutoPickup || this.endgameCompletionChestItem) && automaticPickupEnabled(this);
     const pickupRadius = 0.55 + (p.st?.markPickupRadius || 0), targetPickupRadius = 1.2 + (p.st?.markPickupRadius || 0);
-    if (!this._lootLandingArc && this.t > 0.35 && (d2 < pickupRadius * pickupRadius || (p.lootTarget === this && d2 < targetPickupRadius * targetPickupRadius)) && (auto || p.lootTarget === this)) {
+    if (lootAllowed && !this._lootLandingArc && this.t > 0.35 && (d2 < pickupRadius * pickupRadius || (p.lootTarget === this && d2 < targetPickupRadius * targetPickupRadius)) && (auto || p.lootTarget === this)) {
       if (p.pickup(this)) {
         recordEndgameLootAccounting(world, this, 'collected');
         if (p.lootTarget === this) p.lootTarget = null;
@@ -1074,13 +1080,14 @@ function labelSprite(text, color, font) {
 // Which drops get a name: a budget by screen height, the best first, and lesser ones only close by. The rest show a name
 // under the mouse and take a click on the item, like Settings > Hide dropped item names (Show every item name: no limit).
 const labelRank = (l) => {
+  if (!lootFilterAllows(l)) return -1;
   if (l.kind === 'key') return 9;
   if (ORB_COLOR[l.kind]) return 2 + Math.ceil((Number(l.rank) || 1) / 4);
   if (l.kind !== 'item') return 0; // gold, potions
   const it = l.item;
-  if (it.type === 'gem') return labelFilterPasses(it) ? 3 : -1;
-  if (it.type !== 'gear') return 3; // sheets
-  return labelFilterPasses(it) ? equipmentTierOf(it) : -1; // the ground-label filter controls unprompted names
+  if (it.type === 'gem') return 3;
+  if (it.type !== 'gear') return 3; // other collectible items
+  return equipmentTierOf(it);
 };
 const labelReach = (r) => (r < 0 ? 0 : r < 2 ? 5 : r === 2 ? 9 : 14);
 export const labelBudget = (screenH) => clamp(Math.floor(screenH / 48), 8, 20);
@@ -1093,7 +1100,7 @@ function drawLabel(ctx, spr, sx, sy, w, h, hover) {
 
 export function drawLootLabels(ctx, world, mouse) {
   const boxes = [], silent = [], cand = [], labelGrid = new Map();
-  const p = world.player, S = G.settings, all = S.allItemNames && !S.hideItemNames;
+  const p = world.player, S = G.settings, all = S.allItemNames;
   const labelScale = Math.max(0.8, Math.min(1.35, (Number(S.interfaceFontScale) || 100) / 100));
   const font = `${Math.round(12 * labelScale * G.dpr)}px "Alegreya Sans", sans-serif`;
   const h = 16 * labelScale;
@@ -1105,18 +1112,11 @@ export function drawLootLabels(ctx, world, mouse) {
     if (l.kind !== 'item' && l.kind !== 'potion' && l.kind !== 'key' && !ORB_COLOR[l.kind] && !(l.kind === 'gold' && l.amount > 0)) continue;
     const dx = p ? p.x - l.x : 0, dy = p ? p.y - l.y : 0, d2 = dx * dx + dy * dy;
     if (d2 > 196) continue;
-    if (ORB_COLOR[l.kind] && !shouldShowOrbLabels()) {
-      l.named = false; l._orbLabelSuppressed = true; silent.push(l); continue;
-    }
-    l._orbLabelSuppressed = false;
-    if (l.kind === 'potion') {
-      l._potionLabelSuppressedForCapacity = shouldSuppressPotionLabelForCapacity(p?.char, l.item?.kind);
-      if (l._potionLabelSuppressedForCapacity) { l.named = false; silent.push(l); continue; }
-    }
+    if (!lootFilterAllows(l)) { l.named = false; l._lootFilterSuppressed = true; continue; }
+    l._lootFilterSuppressed = false;
     const d = Math.sqrt(d2);
-    if (l.kind === 'gold' && !S.showGoldLabels) continue;
     const r = labelRank(l);
-    if (S.hideItemNames || r < 0 || (!all && d > labelReach(r))) { l.named = false; silent.push(l); continue; }
+    if (r < 0 || (!all && d > labelReach(r))) { l.named = false; silent.push(l); continue; }
     l.nameScore = r * 100 - d + (l.named ? 2 : 0); // (a name keeps its place until something clearly better comes along)
     cand.push(l);
   }
@@ -1170,10 +1170,6 @@ export function drawLootLabels(ctx, world, mouse) {
     const [gx, gy] = camera.tileToScreen(l.x, l.y, 6);
     const box = { x: gx, y: gy, w: 30 * z, h: 24 * z, loot: l };
     boxes.push(box);
-    if (l._potionLabelSuppressedForCapacity || l._orbLabelSuppressed) {
-      if (mouse && Math.abs(mouse.x - gx) < box.w / 2 && Math.abs(mouse.y - gy) < box.h / 2) shown = true;
-      continue;
-    }
     if (shown || Math.abs(mouse.x - gx) >= box.w / 2 || Math.abs(mouse.y - gy) >= box.h / 2) continue;
     shown = true;
     const [sx, sy] = camera.tileToScreen(l.x, l.y, 26), spr = labelSprite(l.label, l.color, font), w = spr.tw / G.dpr + 10;

@@ -14,14 +14,15 @@ test('Configuration imports every keybinding helper used during dialog initializ
   assert.match(input, /export\s+function\s+keyBindingConflict\s*\(/);
 });
 
-test('Configuration wires each existing secondary-window launcher', () => {
+test('Configuration wires the unified Loot Filter and retains other secondary-window launchers', () => {
   const launchers = [
     /querySelector\('\[data-backups\]'\)\.onclick\s*=\s*\(\)\s*=>\s*\{[^}]*backupsDialog\(\)/s,
     /querySelector\('\[data-loot-filter\]'\)[\s\S]{0,160}?\.onclick\s*=\s*\(\)\s*=>\s*\{[^}]*lootFilterDialog\(/,
-    /querySelector\('\[data-label-filter\]'\)[\s\S]{0,180}?\.onclick\s*=\s*\(\)\s*=>\s*\{[^}]*groundLabelFilterDialog\(/,
     /querySelector\('\[data-health-bars-open\]'\)\.onclick\s*=\s*\(event\)\s*=>\s*\{[\s\S]{0,300}?openHealthBarSettings\(/,
   ];
   for (const launcher of launchers) assert.match(screens, launcher);
+  assert.doesNotMatch(screens, /data-label-filter|groundLabelFilterDialog|Ground Loot Label Filter/);
+  assert.match(screens, /\['equipment', 'Equipment'\][\s\S]*?\['other', 'Other Loot'\][\s\S]*?\['automatic', 'Automatic Pickup'\]/);
 
   const initCheck = screens.indexOf('showKeyBindingConflicts();');
   const firstLauncher = screens.indexOf("d.box.querySelector('[data-backups]').onclick");

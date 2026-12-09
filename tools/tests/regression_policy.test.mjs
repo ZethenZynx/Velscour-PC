@@ -148,8 +148,8 @@ test('Pages coalesces stale pushes, skips documentation-only publishes, and boun
   assert.match(workflow, /timeout-minutes: 18/);
   assert.match(workflow, /compression-level: 0/);
   assert.match(workflow, /name: github-pages-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/);
-  assert.match(workflow, /Deploy Pages\n\s+id: deployment\n\s+timeout-minutes: 5/);
-  assert.match(workflow, /Smoke-test the deployed Pages build\n\s+timeout-minutes: 5/);
+  assert.match(workflow, /Deploy Pages\n\s+id: deployment\n\s+timeout-minutes: 25/);
+  assert.match(workflow, /Smoke-test the deployed Pages build\n\s+timeout-minutes: 10/);
   assert.match(workflow, /Run shard serially on its isolated runner/);
   assert.match(workflow, /npm run test:browser:production:regular -- --shard=\$\{\{ matrix\.shard \}\}\/4/);
   assert.doesNotMatch(workflow, /test:browser:production:smoke/);

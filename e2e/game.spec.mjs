@@ -2157,13 +2157,17 @@ test('settings categories, search, scoped reset, and saved preferences work @ui'
   await settings.locator('[data-settings-search-clear]').click();
 
   await settings.locator('[data-settings-category-button="loot"]').click();
-  await settings.locator('[data-settings-subcategory-button="Automatic Pickup"]').click();
-  const autoLoot = settings.locator('[data-k="autoLoot"]');
+  await settings.locator('[data-settings-subcategory-button="Loot Filter"]').click();
+  await settings.locator('[data-loot-filter]').click({ force: true });
+  const lootFilter = page.getByRole('dialog', { name: 'Loot Filter' });
+  await expect(lootFilter.locator('[data-loot-tab]')).toHaveCount(3);
+  expect(await lootFilter.locator('[data-loot-tab]').allTextContents()).toEqual(['Equipment', 'Other Loot', 'Automatic Pickup']);
+  await lootFilter.locator('[data-loot-tab="automatic"]').click();
+  const autoLoot = lootFilter.locator('[data-loot-setting="automatic.equipment"]');
   await autoLoot.check({ force: true });
   await expect(autoLoot).toBeChecked();
-  await settings.locator('[data-settings-reset-category]').click();
-  await expect(autoLoot).not.toBeChecked();
-  await autoLoot.check({ force: true });
+  await lootFilter.getByRole('button', { name: 'Done' }).click();
+  await expect.poll(() => page.evaluate(() => window.VELSCOUR.G.char.lootFilter.automatic.equipment)).toBe(true);
   await settings.getByRole('button', { name: 'Done' }).click();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
@@ -2171,7 +2175,13 @@ test('settings categories, search, scoped reset, and saved preferences work @ui'
   // software-rendered runner; dispatch the wake click directly after reload.
   await page.evaluate(() => document.querySelector('.title-gate')?.click());
   await page.getByRole('button', { name: 'Configuration' }).click();
-  await expect(page.locator('.settings-dialog [data-k="autoLoot"]')).toBeChecked();
+  await page.locator('.settings-dialog [data-settings-category-button="loot"]').click();
+  await page.locator('.settings-dialog [data-settings-subcategory-button="Loot Filter"]').click();
+  await page.locator('.settings-dialog [data-loot-filter]').click({ force: true });
+  const persistedLootFilter = page.getByRole('dialog', { name: 'Loot Filter' });
+  await persistedLootFilter.locator('[data-loot-tab="automatic"]').click();
+  await expect(persistedLootFilter.locator('[data-loot-setting="automatic.equipment"]')).toBeChecked();
+  await persistedLootFilter.getByRole('button', { name: 'Done' }).click();
   const responsiveSettings = page.locator('.settings-dialog');
   await responsiveSettings.locator('[data-settings-category-button="controls"]').click();
   const skillOrder = await responsiveSettings.locator('[data-keybind-group="Skill Bar Slots"] [data-keybind]').evaluateAll((buttons) => buttons.map((button) => button.dataset.keybind));
@@ -2812,29 +2822,50 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   const alchemistShot = await page.screenshot({ path: 'test-results/alchemist-rendered-window.png' });
   await testInfo.attach('alchemist-rendered-window.png', { body: alchemistShot, contentType: 'image/png' });
 
-  const labels = await page.evaluate(async () => {
-    const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content;
-    const load = (path) => import(buildId?.startsWith('pages-') ? `${path}?v=${buildId}` : path);
-    const [{ G }, { lootLabelFilter }, { GroundItem, drawLootLabels }, { groundLabelFilterDialog }] = await Promise.all([
+  expect(pageErrors).toEqual([]);
+});
+
+test('unified loot filter applies to existing labels and every pickup route @loot @ui', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWLOOT${Date.now().toString().slice(-6)}`);
+  const result = await page.evaluate(async () => {
+    const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(buildId.startsWith('pages-') ? `${path}?v=${buildId}` : path);
+    const [{ G }, filters, { GroundItem, drawLootLabels }, { lootFilterDialog }] = await Promise.all([
       load('./src/state.js'), load('./src/game/lootfilter.js'), load('./src/game/loot.js'), load('./src/ui/screens.js'),
     ]);
-    const filter = lootLabelFilter(); filter.orbs = false;
+    const filter = filters.lootFilter();
+    filter.enabled.orbs = false;
+    filters.saveLootFilterSettings();
     const orb = G.world.addLoot(new GroundItem(G.player.x + 0.2, G.player.y, 'orb_hp', { rank: 20 }));
     orb.rank = 20; orb.vz = 0; orb.z = 0;
     const canvas = document.createElement('canvas'); canvas.width = 1200; canvas.height = 800;
     const ctx = canvas.getContext('2d');
     drawLootLabels(ctx, G.world, null);
-    const hidden = orb.named;
-    groundLabelFilterDialog();
-    const toggle = document.querySelector('.screen [data-f="orbs"]');
-    if (!toggle) throw new Error('Show Orb Labels checkbox did not render');
+    const disabled = {
+      hidden: !orb.named, categoryDenied: !filters.lootFilterAllows(orb),
+      manualDenied: G.player.pickup(orb) === false,
+      automaticDenied: !filters.automaticPickupEnabled(orb),
+      remains: G.world.loot.includes(orb),
+    };
+    lootFilterDialog();
+    const dialog = document.querySelector('[role="dialog"][aria-label="Loot Filter"]');
+    const tabs = [...dialog.querySelectorAll('[data-loot-tab]')].map((tab) => tab.textContent.trim());
+    dialog.querySelector('[data-loot-tab="other"]').click();
+    const toggle = dialog.querySelector('[data-loot-setting="enabled.orbs"]');
     toggle.checked = true; toggle.dispatchEvent(new Event('change', { bubbles: true }));
     drawLootLabels(ctx, G.world, null);
-    return { hidden, enabled: filter.orbs, shown: orb.named, label: orb.label, toggleDefault: toggle.defaultChecked };
+    return { disabled, tabs, enabled: filter.enabled.orbs, allowed: filters.lootFilterAllows(orb), labelShown: orb.named, label: orb.label };
   });
-  expect(labels).toMatchObject({ hidden: false, enabled: true, shown: true, toggleDefault: false });
-  expect(labels.label).toContain('Rank XX');
-  expect(pageErrors).toEqual([]);
+  expect(result.disabled).toEqual({ hidden: true, categoryDenied: true, manualDenied: true, automaticDenied: true, remains: true });
+  expect(result.tabs).toEqual(['Equipment', 'Other Loot', 'Automatic Pickup']);
+  expect(result).toMatchObject({ enabled: true, allowed: true, labelShown: true });
+  expect(result.label).toContain('Rank XX');
+  await expect(page.getByRole('dialog', { name: 'Loot Filter' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Loot Filter' }).locator('[data-loot-tab="other"]')).toHaveAttribute('aria-selected', 'true');
 });
 
 test('ranked potion artwork loads with alpha and rank-specific icons @potions @ui', async ({ page }) => {

@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-09",
+    "title": "Unify ground loot filtering and pickup eligibility",
+    "summary": "Equipment and collectible filters now control both labels and manual or automatic pickup in one three-tab Loot Filter. Disabled drops stay on the ground; legacy visibility and pickup preferences migrate together, and changes apply immediately to existing loot."
+  },
+  {
+    "date": "2026-12-09",
     "title": "Replace the oldest low-rank potion when the belt is full",
     "summary": "Ground potion pickups now always enter the front of the LIFO belt queue. At capacity, the oldest potion of the lowest held rank is discarded without compensation; all four categories keep their newest artwork and remain collectible."
   },

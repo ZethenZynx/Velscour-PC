@@ -17,7 +17,7 @@ import { attachTitleFx } from './titlefx.js';
 import { creditsScreen } from './credits.js';
 import { EQUIPMENT_TIERS, shownEquip } from '../data/items.js';
 import { RECENT_CHANGES } from '../data/recent-changes.js';
-import { FILTER_ROWS, lootFilter, lootLabelFilter, saveLootFilterSettings } from '../game/lootfilter.js';
+import { FILTER_ROWS, lootFilter, saveLootFilterSettings } from '../game/lootfilter.js';
 import { validateCharName } from '../core/profanity.js';
 import { loadRecentChanges, getCachedRecentChanges, getRecentChangesState, RECENT_CHANGES_REFRESH_MS } from '../game/recentchanges.js';
 import { changesAfterBundledBuild, checkForGameUpdates, getGameUpdateStatus, showUpdateDialog, startGameUpdateMonitor } from '../game/updater.js';
@@ -587,7 +587,7 @@ const SETTINGS_SEARCH_TERMS = {
   fpsCap: 'fps frame rate frames per second limit refresh rate stutter performance',
   interfaceScale: 'ui size resolution screen scaling layout preset 720p 1080p 4k ultrawide',
   interfaceFontScale: 'text size font readability resolution',
-  autoLoot: 'pickup collect items automatically loot',
+  lootFilter: 'loot filter equipment tiers other loot automatic pickup gold gems potions orbs sigils keys',
   autoEquip: 'gear equipment auto equip empty slot',
   showActionBarKeybindPanels: 'action bar hotbar ability shortcut key label compact mode',
   dmgNumbers: 'floating damage numbers combat text hits',
@@ -595,7 +595,7 @@ const SETTINGS_SEARCH_TERMS = {
   showTargetBox: 'target enemy portrait health information', showTargetSprite: 'target enemy portrait artwork', showEnemyInformation: 'enemy target name rarity rank depth statistics affixes resistances',
   tickerSize: 'message ticker notification size', tkWarn: 'combat warning notifications', tkQuest: 'quest progression notifications',
   tkLoot: 'loot notifications', tkAuto: 'automatic play notifications', tkInfo: 'general messages notifications',
-  showGoldLabels: 'gold coin labels dropped currency', hideItemNames: 'ground loot item labels names', allItemNames: 'ground loot item labels names',
+  allItemNames: 'loot labels ground item names show every drop',
   outlines: 'character enemy pet visibility outline darkness spells', wallLines: 'wall base terrain visibility',
   hiResHero: 'high resolution player character armor sprites', heldGear: 'held weapons off hand character graphics', heldFx: 'weapon gear sparks effects',
   dkBlade: 'death knight sword blade weapon rendering', shake: 'screen shake combat effects', reduceFlashing: 'photosensitivity strobe flash accessibility',
@@ -607,13 +607,12 @@ const SETTINGS_SEARCH_TERMS = {
   tabMapTransparency: 'map opacity terrain transparency map readability',
   inventoryEquipmentRecommendationGlows: 'inventory equipment highlights upgrade recommendations glow',
   allItemNames: 'loot labels ground item names show every drop',
-  hideItemNames: 'loot labels ground item names hide',
   ticker: 'notifications messages event announcements banner',
   keybinds: 'keyboard shortcuts controls bindings',
   mouseCursor: 'pointer cursor appearance color trail locator',
   developerMode: 'diagnostics profiler recording debug technical',
 };
-const SETTINGS_SEARCH_LABELS = { fpsCap: 'Frame rate cap', interfaceScale: 'Overall interface scale', interfaceFontScale: 'Font size', autoLoot: 'Auto-pickup items', autoEquip: 'Auto-equip gear', showActionBarKeybindPanels: 'Show Action Bar Keybind Panels', dmgNumbers: 'Damage numbers', ticker: 'Message ticker', zoom: 'Camera zoom', tabMapTransparency: 'TAB Map Transparency' };
+const SETTINGS_SEARCH_LABELS = { fpsCap: 'Frame rate cap', interfaceScale: 'Overall interface scale', interfaceFontScale: 'Font size', lootFilter: 'Loot Filter', autoEquip: 'Auto-equip gear', showActionBarKeybindPanels: 'Show Action Bar Keybind Panels', dmgNumbers: 'Damage numbers', ticker: 'Message ticker', zoom: 'Camera zoom', tabMapTransparency: 'TAB Map Transparency' };
 
 function settingsControlId(control) {
   return control?.dataset.k || control?.dataset.cursor || control?.dataset.portrait || control?.dataset.audioSetting || control?.dataset.audioVolume || control?.dataset.displayPreset || control?.dataset.gorePreset
@@ -644,7 +643,7 @@ function classifySettingsField(field, paneName) {
   if (paneName === 'mouseCursor') return category('interface', 'Mouse Cursor', 'mouseCursor');
   if (paneName === 'general') {
     if (has('[data-check-game-updates],[data-backups],[data-ranger-act2-recovery],[data-sanctum-recovery]')) return category('advanced', 'Game Maintenance', 'general');
-    if (key === 'autoLoot' || key === 'autoEquip' || has('[data-loot-filter]')) return category('loot', has('[data-loot-filter]') ? 'Filters and Pickup' : 'Automatic Pickup', 'general');
+    if (key === 'autoEquip' || has('[data-loot-filter]')) return category('loot', 'Loot Filter', 'general');
     if (key === 'autoSummon') return category('gameplay', 'Character and Progression', 'general');
     if (key === 'skipSeizureWarning') return category('accessibility', 'Visual Assistance', 'general');
     return category('gameplay', 'General', 'general');
@@ -661,12 +660,11 @@ function classifySettingsField(field, paneName) {
     return category('graphics', 'Rendering', 'graphics');
   }
   if (paneName === 'hud') {
-    if (key === 'autoLoot' || key === 'autoEquip' || has('[data-loot-filter],[data-label-filter]')) return category('loot', 'Filters and Pickup', 'hud');
-    if (key === 'showGoldLabels' || key === 'hideItemNames' || key === 'allItemNames') return category('loot', 'Ground Labels', 'hud');
+    if (key === 'autoEquip' || has('[data-loot-filter]')) return category('loot', 'Loot Filter', 'hud');
+    if (key === 'allItemNames') return category('loot', 'Loot Filter', 'hud');
     if (key === 'inventoryEquipmentRecommendationGlows') return category('loot', 'Item Highlighting', 'hud');
     if (key === 'dmgNumbers' || key === 'ticker' || key?.startsWith('tk') || key === 'showTargetBox' || key === 'showTargetSprite' || key === 'showEnemyInformation' || key === 'minionCounts') return category('combat', key === 'showTargetBox' || key === 'showTargetSprite' || key === 'showEnemyInformation' ? 'Target Information' : 'Combat Feedback', 'hud');
     if (has('[data-portrait]') || key === 'showActionBarKeybindPanels' || key === 'showHeroStats' || has('[data-health-bars-open]')) return category('interface', 'HUD and Action Bar', 'hud');
-    if (has('[data-label-filter]')) return category('loot', 'Ground Labels', 'hud');
     return category('interface', 'HUD and Action Bar', 'hud');
   }
   return category('gameplay', 'General');
@@ -1016,9 +1014,8 @@ export function settingsDialog() {
       <label title="Immediately skip cutscenes and keep the camera tracking you at your chosen zoom">Skip cutscenes and camera transitions</label><input type="checkbox" data-k="skipCutscenes" ${st.skipCutscenes ? 'checked' : ''}>
       <label title="When enabled, the photosensitive seizure warning is shown the next time the game launches">Don't show the photosensitivity warning again</label><input type="checkbox" data-k="skipSeizureWarning" ${st.skipSeizureWarning ? 'checked' : ''}>
       <label title="Summons, totems and turrets on your skill bar are cast again the moment one is missing (timed ones only with an enemy near)">Auto-cast summons</label><input type="checkbox" data-k="autoSummon" ${st.autoSummon !== false ? 'checked' : ''}>
-      <label>Auto-pickup items</label><input type="checkbox" data-k="autoLoot" ${st.autoLoot ? 'checked' : ''}>
       <label title="Automatically equip eligible gear from drops and vendor purchases when its matching equipment slot is empty">Auto-equip gear in empty slots</label><input type="checkbox" data-k="autoEquip" ${st.autoEquip !== false ? 'checked' : ''}>
-      <label>Loot filter</label><button class="btn small" data-loot-filter>${lootFilter().on ? 'On' : 'Off'} · Set up</button>
+      <label>Loot Filter</label><button class="btn small" data-loot-filter>Configure</button>
     </div>
   </div>
   <div class="settings-tab-pane" data-pane="audio">
@@ -1129,10 +1126,6 @@ export function settingsDialog() {
       <label>Show Enemy Information</label><input type="checkbox" data-k="showEnemyInformation" ${st.showEnemyInformation !== false ? 'checked' : ''}>
       <label title="Show one color-coded recommendation per enabled glow in each equipment group; this never equips or changes items">Inventory Equipment Recommendation Glows</label><input type="checkbox" data-k="inventoryEquipmentRecommendationGlows" ${st.inventoryEquipmentRecommendationGlows !== false ? 'checked' : ''}>
       <label title="An icon per summoning skill next to the buffs, with how many of its minions are out">Minion counts with the buffs</label><input type="checkbox" data-k="minionCounts" ${st.minionCounts !== false ? 'checked' : ''}>
-      <label>Show gold labels</label><input type="checkbox" data-k="showGoldLabels" ${st.showGoldLabels ? 'checked' : ''}>
-      <label>Ground loot label filter</label><button class="btn small" data-label-filter>${lootLabelFilter().on ? 'On' : 'Off'} · Set up</button>
-      <label>Hide dropped item names</label><input type="checkbox" data-k="hideItemNames" ${st.hideItemNames ? 'checked' : ''}>
-      <label title="Off: the best drops are named first and lesser ones only close by, so a big fight's loot doesn't bury the screen; hover any item for its name">Show every item name</label><input type="checkbox" data-k="allItemNames" ${st.allItemNames ? 'checked' : ''}>
     </div>
   </div>
       </div>
@@ -1524,9 +1517,7 @@ export function settingsDialog() {
     saveSettings();
   };
   const lf = d.box.querySelector('[data-loot-filter]');
-  lf.onclick = () => { sfx('ui'); lootFilterDialog(() => { lf.textContent = `${lootFilter().on ? 'On' : 'Off'} · Set up`; }); };
-  const labelFilterButton = d.box.querySelector('[data-label-filter]');
-  labelFilterButton.onclick = () => { sfx('ui'); groundLabelFilterDialog(() => { labelFilterButton.textContent = `${lootLabelFilter().on ? 'On' : 'Off'} · Set up`; }); };
+  lf.onclick = () => { sfx('ui'); lootFilterDialog(); };
   d.box.querySelector('[data-health-bars-open]').onclick = (event) => {
     event.preventDefault();
     // Open first so a broken or unavailable audio context cannot abort the
@@ -1605,47 +1596,78 @@ export function settingsDialog() {
   setupSettingsNavigation(d.box, wrapSettingsFields(d.box), tabPanes);
 }
 
-/** Shared item type and equipment-tier controls for pickup and ground-label filters. */
-function itemFilterDialog(title, f, enabledLabel, help, onDone, extraControls = '') {
-  const opts = `<option value="-1">None</option>` + EQUIPMENT_TIERS.map((r, i) => `<option value="${i}" style="color:${r.color}">${r.name}${i < EQUIPMENT_TIERS.length - 1 ? ' or better' : ''}</option>`).join('');
-  const gemGradeNames = ['Chipped', 'Flawed', 'Standard', 'Flawless', 'Perfect', 'Royal', 'Imperial', 'Celestial', 'Abyssal', 'Eternal'];
-  const gemOpts = `<option value="-1">None</option>` + gemGradeNames.map((name, i) => `<option value="${i}">${name}${i < gemGradeNames.length - 1 ? ' or better' : ''}</option>`).join('');
-  const html = `<div class="settings-grid">
-    <label><b>${enabledLabel}</b></label><input type="checkbox" data-f="on" ${f.on ? 'checked' : ''}>
-    ${(FILTER_ROWS || []).map((r) => `<label>${r.name}</label><select data-f="${r.k}">${opts}</select>`).join('')}
-    <label>Gems &amp; Runes</label><select data-f="gems">${gemOpts}</select>
-    ${extraControls}
-  </div><p class="dim" style="font-size:12px;max-width:520px">${help}</p>`;
-  const d = UI.dialog({ title, html, buttons: [{ label: 'Done', fn: () => { saveLootFilterSettings(); onDone && onDone(); } }] });
-  d.box.querySelectorAll('[data-f]').forEach((inp) => {
-    if (inp.tagName === 'SELECT') inp.value = String(f[inp.dataset.f] ?? 0);
-    inp.onchange = () => { f[inp.dataset.f] = inp.type === 'checkbox' ? inp.checked : Number(inp.value); saveLootFilterSettings(); onDone && onDone(); };
+/** One three-tab window edits the shared eligibility and automatic-pickup policy. */
+export function lootFilterDialog() {
+  const f = lootFilter();
+  const tierOptions = `<option value="-1">None</option>` + EQUIPMENT_TIERS.map((tier, index) => `<option value="${index}" style="color:${tier.color}">${tier.name}${index < EQUIPMENT_TIERS.length - 1 ? ' or better' : ''}</option>`).join('');
+  const gemNames = ['Chipped', 'Flawed', 'Standard', 'Flawless', 'Perfect', 'Royal', 'Imperial', 'Celestial', 'Abyssal', 'Eternal'];
+  const gemOptions = `<option value="-1">None</option>` + gemNames.map((name, index) => `<option value="${index}">${name}${index < gemNames.length - 1 ? ' or better' : ''}</option>`).join('');
+  const checkbox = (path, label, checked, title = '') => `<label title="${title}">${label}</label><input type="checkbox" data-loot-setting="${path}" ${checked ? 'checked' : ''}>`;
+  const tabs = [
+    ['equipment', 'Equipment'], ['other', 'Other Loot'], ['automatic', 'Automatic Pickup'],
+  ];
+  const html = `<nav class="loot-filter-tabs" role="tablist" aria-label="Loot filter categories" style="display:flex;gap:6px;margin-bottom:12px">
+      ${tabs.map(([id, label], index) => `<button type="button" class="btn small${index === 0 ? ' active' : ''}" role="tab" aria-selected="${index === 0}" aria-controls="loot-filter-pane-${id}" data-loot-tab="${id}">${label}</button>`).join('')}
+    </nav>
+    <section id="loot-filter-pane-equipment" data-loot-pane="equipment">
+      <div class="settings-grid">${FILTER_ROWS.map((row) => `<label>${row.name}</label><select data-loot-setting="${row.k}">${tierOptions}</select>`).join('')}</div>
+      <p class="dim" style="font-size:12px">Each equipment threshold controls both its ground label and pickup eligibility. “None” leaves the drop on the ground without a label or pickup.</p>
+    </section>
+    <section id="loot-filter-pane-other" data-loot-pane="other" hidden>
+      <div class="settings-grid">
+        ${checkbox('enabled.gold', 'Gold', f.enabled.gold)}
+        ${checkbox('enabled.gems', 'Gems', f.enabled.gems)}
+        <label>Minimum gem rank</label><select data-loot-setting="gems">${gemOptions}</select>
+        ${checkbox('enabled.sigils', 'Sigil Stones', f.enabled.sigils)}
+        ${checkbox('enabled.potions', 'Potions', f.enabled.potions)}
+        ${checkbox('enabled.orbs', 'Orbs', f.enabled.orbs)}
+        ${checkbox('enabled.keys', 'Phobos Keys', f.enabled.keys)}
+        ${checkbox('enabled.other', 'Other collectible items', f.enabled.other)}
+        ${checkbox('labelDensity', 'Show every eligible ground label', G.settings.allItemNames, 'Otherwise the nearby label budget prioritizes the most useful drops.')}
+      </div>
+      <p class="dim" style="font-size:12px">Disabled categories stay on the ground and cannot be collected. Enabling a category makes its labels and pickup eligibility available immediately.</p>
+    </section>
+    <section id="loot-filter-pane-automatic" data-loot-pane="automatic" hidden>
+      <div class="settings-grid">
+        ${checkbox('automatic.equipment', 'Equipment', f.automatic.equipment)}
+        ${checkbox('automatic.gems', 'Gems', f.automatic.gems)}
+        ${checkbox('automatic.sigils', 'Sigil Stones', f.automatic.sigils)}
+        ${checkbox('automatic.gold', 'Gold', f.automatic.gold)}
+        ${checkbox('automatic.potions', 'Potions', f.automatic.potions)}
+        ${checkbox('automatic.orbs', 'Orbs', f.automatic.orbs)}
+        ${checkbox('automatic.keys', 'Phobos Keys', f.automatic.keys)}
+        ${checkbox('automatic.other', 'Other collectible items', f.automatic.other)}
+      </div>
+      <p class="dim" style="font-size:12px">Automatic pickup only applies to loot allowed by the Equipment and Other Loot tabs. Turning it off still allows manual collection.</p>
+    </section>`;
+  const d = UI.dialog({ title: 'Loot Filter', html, buttons: [{ label: 'Done', fn: () => saveLootFilterSettings() }] });
+  d.box.setAttribute('role', 'dialog');
+  d.box.setAttribute('aria-label', 'Loot Filter');
+  const selectTab = (id) => {
+    d.box.querySelectorAll('[data-loot-tab]').forEach((button) => {
+      const active = button.dataset.lootTab === id;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    d.box.querySelectorAll('[data-loot-pane]').forEach((pane) => { pane.hidden = pane.dataset.lootPane !== id; });
+  };
+  d.box.querySelectorAll('[data-loot-tab]').forEach((button) => { button.onclick = () => selectTab(button.dataset.lootTab); });
+  d.box.querySelectorAll('[data-loot-setting]').forEach((input) => {
+    const path = input.dataset.lootSetting;
+    const value = path === 'labelDensity' ? G.settings.allItemNames : path.split('.').reduce((object, key) => object?.[key], f);
+    if (input.tagName === 'SELECT') input.value = String(value ?? 0);
+    else input.checked = value === true;
+    input.onchange = () => {
+      const next = input.type === 'checkbox' ? input.checked : Number(input.value);
+      if (path === 'labelDensity') { G.settings.allItemNames = next; saveSettings(); G.world?.refreshLootFilter?.(); return; }
+      const parts = path.split('.');
+      const key = parts.pop();
+      const parent = parts.reduce((object, part) => object[part], f);
+      parent[key] = next;
+      saveLootFilterSettings();
+    };
   });
   return d;
-}
-
-/** Settings > Loot filter: the lowest equipment tier auto-pickup accepts for each item type. */
-export function lootFilterDialog(onDone) {
-  return itemFilterDialog(
-    'Loot Filter',
-    lootFilter(),
-    'Use the loot filter',
-    'With the filter on, auto-pickup and walk-over pickup take only what passes. Clicking or tapping an item still picks it up.',
-    onDone
-  );
-}
-
-/** Settings > HUD & UI > Ground loot label filter; never changes drops or pickup. */
-export function groundLabelFilterDialog(onDone) {
-  const f = lootLabelFilter();
-  return itemFilterDialog(
-    'Ground Label Filter',
-    f,
-    'Use the ground label filter',
-    'This only filters unprompted item labels. It does not change drops or pickup; filtered items can still be picked up and named when hovered. Use Show gold labels to control gold piles.',
-    onDone,
-    `<label title="Hide only potion names while you already have the matching potion type at capacity">Dynamic Potion Labels</label><input type="checkbox" data-f="dynamicPotionLabels" ${f.dynamicPotionLabels ? 'checked' : ''}><label title="Show dropped orb names and ranks; orb artwork remains visible when disabled">Show Orb Labels</label><input type="checkbox" data-f="orbs" ${f.orbs ? 'checked' : ''}>`
-  );
 }
 
 export function helpDialog() {
@@ -1664,7 +1686,7 @@ export function helpDialog() {
     <div><kbd>G</kbd> MADNESS · <kbd>F</kbd> CLASS ULTIMATE (Smite, Cataclysm, Supernova, etc.), then click where it should strike (both fill as you fight) · <kbd>H</kbd> HEARTHSTONE (two-way town portal) · <kbd>F12</kbd> How to Play</div>
     <div><b style="color:#ffe2a0">While the hero plays</b></div>
     <div>Click or tap <b style="color:#ffd040">gilded critters</b> before they get away (follow the red arrows): each is worth a big sum of experience (a Golden Scarab, a pile of gold). </div>
-    <div><b>Loot filter</b> (Configuration): choose the minimum equipment tier for weapons, off-hands, armor and rings, plus whether gems get picked up automatically or by walking over them.</div>
+    <div><b>Loot Filter</b> (Configuration): each filter controls whether a drop is shown and can be collected; automatic pickup is configured separately within the same window.</div>
     <div>After defeating Velscour, configure <b style="color:#ffc040">Greed</b> at the Portal to the Depths. Each level adds one endgame affix and increases enemy populations, champion leaders, gold, experience, and loot rewards. Your selection does not reset on death.</div>
     <div><b style="color:#ffe2a0">Goal</b></div>
     <div>Enter the portal in town. Find the exit of each depth — it is sealed until its guardian falls.</div>

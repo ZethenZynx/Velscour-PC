@@ -43,7 +43,7 @@ const { openGame, report } = require('./harness');
   check(new Set(r2.locked.filter(Boolean)).size === r2.locked.filter(Boolean).length, 'locked bar has no duplicates');
   check(r2.unlocked.join() !== r2.mine.join(), 'unlocked bar is rearranged by auto-play');
 
-  // ---- hide item names: no labels drawn, a click on the item still picks it up
+  // ---- unified loot filter: disabled gear has no label or pickup route, then returns when re-enabled
   await page.evaluate(async () => {
     const { G } = window.VELSCOUR;
     const { GroundItem } = await import('/src/game/loot.js');
@@ -53,15 +53,25 @@ const { openGame, report } = require('./harness');
   });
   await page.mouse.move(5, 5); await page.waitForTimeout(300);
   await shot('options_labels_on');
-  await page.evaluate(() => { window.VELSCOUR.G.settings.hideItemNames = true; });
+  const filtered = await page.evaluate(async () => {
+    const { G } = window.VELSCOUR;
+    const { lootFilter, saveLootFilterSettings } = await import('/src/game/lootfilter.js');
+    lootFilter().enabled.equipment = false; saveLootFilterSettings();
+    return G.world.loot.filter((l) => l.kind === 'item').every((l) => G.player.pickup(l) === false);
+  });
+  check(filtered, 'disabled equipment cannot be manually collected');
   await page.waitForTimeout(300);
   await shot('options_labels_off');
   const target = await page.evaluate(async () => {
     const { G } = window.VELSCOUR;
+    const { lootFilter, saveLootFilterSettings } = await import('/src/game/lootfilter.js');
+    const hiddenCount = G.lootBoxes.length;
+    lootFilter().enabled.equipment = true; saveLootFilterSettings();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const b = (G.lootBoxes || [])[0];
-    return b ? { x: b.x, y: b.y, n: G.lootBoxes.length, loot: G.world.loot.length } : null;
+    return b ? { x: b.x, y: b.y, n: G.lootBoxes.length, hiddenCount, loot: G.world.loot.length } : { hiddenCount, n: G.lootBoxes?.length || 0, loot: G.world.loot.length };
   });
-  check(target && target.n === 6, `hidden labels keep 6 hit boxes (${target && target.n})`);
+  check(target && target.hiddenCount === 0 && target.n === 6, `disabled items have no hidden hit boxes and reappear when enabled (${target && target.hiddenCount}/${target && target.n})`);
   await page.mouse.move(target.x, target.y); await page.waitForTimeout(250);
   await shot('options_labels_hover');
   await page.mouse.click(target.x, target.y); await page.waitForTimeout(2500);

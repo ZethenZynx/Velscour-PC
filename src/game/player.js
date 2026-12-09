@@ -32,6 +32,7 @@ import { bardCompose, bardUpdate, harmonyMul } from './bard.js';
 import { ASTRONOMER, astroAfterCast, astroUpdate } from './astronomer.js';
 import { sigCast, sigHit, sigUpdate } from './signature.js';
 import { collectPotion, consumePotion, invalidatePotionAvailability } from './potionpurchase.js';
+import { lootFilterAllows } from './lootfilter.js';
 import { bladeOnBack } from './sigs/deathknight.js';
 import { rogueHit, rogueUpdate } from './rogue.js';
 import { ninjaHit, ninjaUpdate } from './ninja.js';
@@ -618,6 +619,7 @@ export class Player extends Creature {
 
   pickup(g) {
     const c = this.char;
+    if (!lootFilterAllows(g)) return false;
     switch (g.kind) {
       case 'gold':
         c.gold += g.amount; keepGold(g.amount); sfx('gold');
