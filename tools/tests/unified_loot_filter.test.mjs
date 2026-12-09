@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { G } from '../../src/state.js';
-import { automaticPickupEnabled, lootFilter, lootFilterAllows, saveLootFilterSettings } from '../../src/game/lootfilter.js';
+import { automaticPickupEnabled, lootFilter, lootFilterAllows, lootLabelAllows, saveLootFilterSettings } from '../../src/game/lootfilter.js';
 
 test('one category decision gates labels/manual eligibility and automatic pickup independently', () => {
   G.settings = { autoLoot: false, lootFilter: { version: 2 } };
@@ -25,18 +25,21 @@ test('one category decision gates labels/manual eligibility and automatic pickup
     f.automatic[auto] = true;
     saveLootFilterSettings();
     assert.equal(lootFilterAllows(loot), true, `${category}: enabled and auto pickup enabled`);
+    assert.equal(lootLabelAllows(loot), true, `${category}: enabled labels are visible`);
     assert.equal(automaticPickupEnabled(loot), true);
 
     f.automatic[auto] = false;
     saveLootFilterSettings();
     assert.equal(lootFilterAllows(loot), true, `${category}: manual collection remains allowed when auto is off`);
+    assert.equal(lootLabelAllows(loot), true, `${category}: disabling auto pickup does not hide the label`);
     assert.equal(automaticPickupEnabled(loot), false);
 
     f.automatic[auto] = true;
     f.enabled[category] = false;
     saveLootFilterSettings();
-    assert.equal(lootFilterAllows(loot), false, `${category}: disabled category hides and prohibits pickup`);
-    assert.equal(automaticPickupEnabled(loot), false, 'disabled categories prohibit automatic pickup regardless of its checkbox');
+    assert.equal(lootLabelAllows(loot), false, `${category}: disabled category hides its label`);
+    assert.equal(lootFilterAllows(loot), category === 'orbs', `${category}: orb label filtering does not block pickup eligibility`);
+    assert.equal(automaticPickupEnabled(loot), category === 'orbs', `${category}: only orb auto-pickup remains eligible when its visual label filter is off`);
   }
 
   // Equipment and gem thresholds also share the same label/manual/auto gate.
@@ -62,6 +65,25 @@ test('one category decision gates labels/manual eligibility and automatic pickup
   G.char = null; G.world = null;
 });
 
+test('orb label filtering is visual only for all four types and rank endpoints', () => {
+  G.settings = { autoLoot: false, lootFilter: { version: 2 } };
+  G.char = { lootFilter: { version: 2 } };
+  const filter = lootFilter();
+  filter.enabled.orbs = false;
+  filter.automatic.orbs = false;
+  saveLootFilterSettings();
+  for (const kind of ['orb_hp', 'orb_mp', 'orb_rejuv', 'orb_fury']) for (const rank of [1, 20]) {
+    const orb = { kind, rank };
+    assert.equal(lootFilterAllows(orb), true, `${kind} Rank ${rank} remains collectible when orb labels are disabled`);
+    assert.equal(lootLabelAllows(orb), false, `${kind} Rank ${rank} label is hidden by the visual preference`);
+    assert.equal(automaticPickupEnabled(orb), false, 'the separate automatic pickup toggle remains respected');
+  }
+  filter.automatic.orbs = true;
+  saveLootFilterSettings();
+  assert.equal(automaticPickupEnabled({ kind: 'orb_fury', rank: 20 }), true, 'enabled orb auto-pickup is not blocked by hidden labels');
+  G.char = null;
+});
+
 test('filtered ground items cannot be auto-collected, targeted, or magnet-recovered', async () => {
   const [loot, player, world] = await Promise.all([
     readFile(new URL('../../src/game/loot.js', import.meta.url), 'utf8'),
@@ -69,6 +91,7 @@ test('filtered ground items cannot be auto-collected, targeted, or magnet-recove
     readFile(new URL('../../src/game/world.js', import.meta.url), 'utf8'),
   ]);
   assert.match(loot, /const auto = lootAllowed &&/);
+  assert.match(loot, /if \(!lootLabelAllows\(l\)\) \{ l\.named = false; l\._lootFilterSuppressed = true; continue; \}/);
   assert.match(loot, /if \(lootAllowed && !this\._lootLandingArc[\s\S]*?p\.pickup\(this\)/);
   assert.match(loot, /lootAllowed && this\.endgameDungeonMagnet/);
   assert.match(player, /pickup\(g\)\s*\{\s*const c = this\.char;\s*if \(!lootFilterAllows\(g\)\) return false;/);

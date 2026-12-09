@@ -2204,9 +2204,12 @@ test('settings categories, search, scoped reset, and saved preferences work @ui 
     const orb = G.world.loot.find((item) => item.kind === 'orb_hp');
     const canvas = document.createElement('canvas'); canvas.width = 1200; canvas.height = 800;
     drawLootLabels(canvas.getContext('2d'), G.world, null);
-    return { hidden: !orb.named, manualDenied: G.player.pickup(orb) === false, automaticDenied: !filters.automaticPickupEnabled(orb), exists: G.world.loot.includes(orb) };
+    const { GroundItem } = await import('./src/game/loot.js');
+    const kinds = ['orb_hp', 'orb_mp', 'orb_rejuv', 'orb_fury'];
+    const allTypesAndRanksAccepted = kinds.every((kind) => [1, 20].every((rank) => G.player.pickup(new GroundItem(G.player.x, G.player.y, kind, { rank }))));
+    return { hidden: !orb.named, allTypesAndRanksAccepted, filterAllows: filters.lootFilterAllows(orb), automaticDisabled: !filters.automaticPickupEnabled(orb), exists: G.world.loot.includes(orb) };
   });
-  expect(hiddenOrb).toEqual({ hidden: true, manualDenied: true, automaticDenied: true, exists: true });
+  expect(hiddenOrb).toEqual({ hidden: true, allTypesAndRanksAccepted: true, filterAllows: true, automaticDisabled: true, exists: true });
   await orbFilter.check({ force: true });
   const restoredOrb = await page.evaluate(async () => {
     const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';

@@ -1620,12 +1620,12 @@ export function lootFilterDialog() {
         <label>Minimum gem rank</label><select data-loot-setting="gems">${gemOptions}</select>
         ${checkbox('enabled.sigils', 'Sigil Stones', f.enabled.sigils)}
         ${checkbox('enabled.potions', 'Potions', f.enabled.potions)}
-        ${checkbox('enabled.orbs', 'Orbs', f.enabled.orbs)}
+        ${checkbox('enabled.orbs', 'Orb ground labels', f.enabled.orbs)}
         ${checkbox('enabled.keys', 'Phobos Keys', f.enabled.keys)}
         ${checkbox('enabled.other', 'Other collectible items', f.enabled.other)}
         ${checkbox('labelDensity', 'Show every eligible ground label', G.settings.allItemNames, 'Otherwise the nearby label budget prioritizes the most useful drops.')}
       </div>
-      <p class="dim" style="font-size:12px">Disabled categories stay on the ground and cannot be collected. Enabling a category makes its labels and pickup eligibility available immediately.</p>
+      <p class="dim" style="font-size:12px">Disabled categories stay on the ground and cannot be collected. Orb ground labels are visual only; all orbs remain collectible even when their labels are hidden.</p>
     </section>
     <section id="loot-filter-pane-automatic" data-loot-pane="automatic" hidden>
       <div class="settings-grid">
@@ -1638,7 +1638,7 @@ export function lootFilterDialog() {
         ${checkbox('automatic.keys', 'Phobos Keys', f.automatic.keys)}
         ${checkbox('automatic.other', 'Other collectible items', f.automatic.other)}
       </div>
-      <p class="dim" style="font-size:12px">Automatic pickup only applies to loot allowed by the Equipment and Other Loot tabs. Turning it off still allows manual collection.</p>
+      <p class="dim" style="font-size:12px">Automatic pickup follows the loot filters. Orb collection remains eligible regardless of its label setting; the Orbs option here controls automatic pickup only.</p>
     </section>`;
   const d = UI.dialog({ title: 'Loot Filter', html, buttons: [{ label: 'Done', fn: () => saveLootFilterSettings() }] });
   d.box.setAttribute('role', 'dialog');

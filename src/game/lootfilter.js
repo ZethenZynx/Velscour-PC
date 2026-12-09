@@ -193,29 +193,35 @@ function classify(loot) {
   return { category: 'other', automatic: 'other' };
 }
 
-/** The authoritative allow/deny decision for ground labels and every pickup route. */
-export function lootFilterAllows(loot) {
-  if (!loot || typeof loot !== 'object') return true;
+function filterDecision(loot) {
+  if (!loot || typeof loot !== 'object') return { allowed: true, labelVisible: true };
   const cached = filterCache.get(loot);
-  if (cached?.revision === filterRevision) return cached.allowed;
+  if (cached?.revision === filterRevision) return cached;
   const filter = activeFilter(), found = classify(loot);
-  let allowed = filter.enabled[found.category] !== false;
-  if (allowed && found.category === 'equipment' && found.row) {
-    allowed = filter[found.row.k] >= 0 && equipmentTierOf(itemFor(loot)) >= filter[found.row.k];
-  } else if (allowed && found.category === 'gems') {
-    allowed = filter.gems >= 0 && (Number(itemFor(loot).tier) || 0) >= filter.gems;
+  let labelVisible = filter.enabled[found.category] !== false;
+  if (labelVisible && found.category === 'equipment' && found.row) {
+    labelVisible = filter[found.row.k] >= 0 && equipmentTierOf(itemFor(loot)) >= filter[found.row.k];
+  } else if (labelVisible && found.category === 'gems') {
+    labelVisible = filter.gems >= 0 && (Number(itemFor(loot).tier) || 0) >= filter.gems;
   }
-  filterCache.set(loot, { revision: filterRevision, allowed });
-  return allowed;
+  const decision = { revision: filterRevision, allowed: found.category === 'orbs' || labelVisible, labelVisible };
+  filterCache.set(loot, decision);
+  return decision;
 }
 
-/** Automatic pickup is a separate choice, but can never override lootFilterAllows(). */
+/** Pickup gate shared by manual collection, automatic collection, and recovery. Orbs are always eligible. */
+export function lootFilterAllows(loot) { return filterDecision(loot).allowed; }
+
+/** Ground-label preference only. Disabling orb labels never prevents their collection. */
+export function lootLabelAllows(loot) { return filterDecision(loot).labelVisible; }
+
+/** Automatic pickup remains independently controlled, after the pickup eligibility check. */
 export function automaticPickupEnabled(loot) {
   const key = classify(loot).automatic;
   const filter = activeFilter();
   return lootFilterAllows(loot) && filter.automatic[key] === true;
 }
 
-// Legacy function name retained for callers/tests; it now enforces the unified policy.
+// Legacy function names retained for callers/tests; they expose pickup eligibility.
 export const filterPasses = lootFilterAllows;
 export const filterKeeps = (loot) => lootFilterAllows(loot);

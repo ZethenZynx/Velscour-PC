@@ -4,7 +4,7 @@ export const RECENT_CHANGES = [
   {
     "date": "2026-12-09",
     "title": "Unify ground loot filtering and pickup eligibility",
-    "summary": "Equipment and collectible filters now control both labels and manual or automatic pickup in one three-tab Loot Filter. Disabled drops stay on the ground; legacy visibility and pickup preferences migrate together, and changes apply immediately to existing loot."
+    "summary": "The unified Loot Filter now treats Orb ground labels as a visual preference only. All orb types and ranks remain manually collectible, while the separate automatic pickup setting still controls automatic collection."
   },
   {
     "date": "2026-12-09",

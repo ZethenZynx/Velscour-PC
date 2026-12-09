@@ -15,7 +15,7 @@ import { heldIcon } from '../gfx/heldart.js';
 import { AUGMENTS } from '../data/rings.js';
 import { depthLevel } from '../data/depth.js';
 import { sheetIcon } from '../gfx/notation.js';
-import { automaticPickupEnabled, lootFilterAllows } from './lootfilter.js';
+import { automaticPickupEnabled, lootFilterAllows, lootLabelAllows } from './lootfilter.js';
 import { rollSigil, SIGILS } from '../data/items.js';
 import { equipmentArtworkRecord, requestEquipmentArtwork, resolveEquipmentArtworkId } from '../data/equipment-artwork.mjs';
 import { maybeAccountRelic } from './reliquary.js';
@@ -1080,7 +1080,7 @@ function labelSprite(text, color, font) {
 // Which drops get a name: a budget by screen height, the best first, and lesser ones only close by. The rest show a name
 // under the mouse and take a click on the item, like Settings > Hide dropped item names (Show every item name: no limit).
 const labelRank = (l) => {
-  if (!lootFilterAllows(l)) return -1;
+  if (!lootLabelAllows(l)) return -1;
   if (l.kind === 'key') return 9;
   if (ORB_COLOR[l.kind]) return 2 + Math.ceil((Number(l.rank) || 1) / 4);
   if (l.kind !== 'item') return 0; // gold, potions
@@ -1112,7 +1112,7 @@ export function drawLootLabels(ctx, world, mouse) {
     if (l.kind !== 'item' && l.kind !== 'potion' && l.kind !== 'key' && !ORB_COLOR[l.kind] && !(l.kind === 'gold' && l.amount > 0)) continue;
     const dx = p ? p.x - l.x : 0, dy = p ? p.y - l.y : 0, d2 = dx * dx + dy * dy;
     if (d2 > 196) continue;
-    if (!lootFilterAllows(l)) { l.named = false; l._lootFilterSuppressed = true; continue; }
+    if (!lootLabelAllows(l)) { l.named = false; l._lootFilterSuppressed = true; continue; }
     l._lootFilterSuppressed = false;
     const d = Math.sqrt(d2);
     const r = labelRank(l);
