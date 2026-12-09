@@ -8,8 +8,8 @@ export const RECENT_CHANGES = [
   },
   {
     "date": "2026-12-09",
-    "title": "Replace the oldest low-rank potion when the belt is full",
-    "summary": "Ground potion pickups now always enter the front of the LIFO belt queue. At capacity, the oldest potion of the lowest held rank is discarded without compensation; all four categories keep their newest artwork and remain collectible."
+    "title": "Prioritize the highest-ranked potion in each belt slot",
+    "summary": "Potion use now consumes the highest rank held, with the newest copy first among ties. Full belts accept eligible loot and fixed merchant purchases by discarding the oldest copy of the lowest rank. The belt artwork shows the highest rank available, and all depth-based potion drops use the active expedition depth."
   },
   {
     "date": "2026-12-09",

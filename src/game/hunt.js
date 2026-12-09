@@ -19,7 +19,7 @@ import { sfx, setAmbience } from '../core/audio.js';
 import { camera } from '../core/view.js';
 import { addDecal, addEffect, Ring, floatText, smoke, spawn } from '../gfx/vfx.js';
 import { Area, Delayed } from './hazards.js';
-import { GroundItem, rollGroundItem } from './loot.js';
+import { GroundItem, rollGroundItem, groundRewardDepth } from './loot.js';
 import { rollItem, equipmentTierAtIlvl, potionItem, potionRankForDrop } from '../data/items.js';
 
 // every quarry of every land (data/huntlands.js): a lone giant, its hunt name and the brood that follows its kills
@@ -196,7 +196,7 @@ export function createHuntRun(world, gen, biome, depth, onWin) {
     UI.centerMsg(twist === 'burrow' ? 'IT BURROWS' : twist === 'wings' ? 'IT TAKES WING' : 'IT FLEES', twist === 'burrow' ? 'Follow the seam' : twist === 'wings' ? 'Climb after it' : 'Follow the blood', 2.6);
     UI.log(`${def.name} ${twist === 'burrow' ? 'dives under the sand' : twist === 'wings' ? 'beats into the air' : 'breaks off and crashes away'}. A dead hunter's satchel lies where it stood.`, '#ff9070');
     // the satchel: a hunt is four fights with no town between, so each flight leaves a little to drink
-    for (const [k, dx] of [['hp', -0.5], ['hp', 0], ['rejuv', 0.5]]) world.addLoot(new GroundItem(m.x + dx, m.y + 0.5, 'potion', { item: potionItem(k, potionRankForDrop(world.depth)) }));
+    for (const [k, dx] of [['hp', -0.5], ['hp', 0], ['rejuv', 0.5]]) world.addLoot(new GroundItem(m.x + dx, m.y + 0.5, 'potion', { item: potionItem(k, potionRankForDrop(groundRewardDepth(world))) }));
     sfx('roar', 0.8);
     paintClues(run.stage);
     markNext();

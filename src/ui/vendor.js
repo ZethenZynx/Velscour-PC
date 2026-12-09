@@ -19,7 +19,7 @@ import { VENDORS } from '../world/town.js';
 import { depthLevel } from '../data/depth.js';
 import { sheetItem, bannerKitItem, BANNER_KIT_PRICE, goldLvl } from '../data/items.js';
 import { SHEET_PRICE } from '../data/tabs.js';
-import { changePotionCount, highestDiscoveredPotionRank, potionCapacity, potionPurchaseQuote, potionStockSummary } from '../game/potionpurchase.js';
+import { highestDiscoveredPotionRank, potionCapacity, potionPurchaseQuote, potionStockSummary, purchasePotions } from '../game/potionpurchase.js';
 import { keepUpgrade } from '../game/keep.js';
 import { equipmentProfile } from '../data/equipment-progression.js';
 import { buybackQuote, completeBuyback, recordBuybackSale } from '../game/vendor-buyback.mjs';
@@ -433,16 +433,12 @@ export const Vendor = {
     const rank = Math.max(1, Math.min(maxDiscovered, Number(this.potionRankSelection[kind]) || maxDiscovered));
     const held = Math.max(0, Number(c.potions[kind]) || 0);
     const unitPrice = buyPrice(Math.round(potionRankPrice(POTION_PRICE[kind], rank) * (1 + c.level * 0.08)));
-    const quote = potionPurchaseQuote(held, c.gold, unitPrice, requested, potionCapacity(c, kind));
-    if (!quote.canBuy) {
-      UI.log(quote.quantity > quote.remaining ? 'Your potion belt cannot hold that many.' : 'Not enough gold or carrying capacity.', '#ff8080');
+    const quote = purchasePotions(c, kind, rank, requested, unitPrice);
+    if (!quote.purchased) {
+      UI.log(quote.quantity > quote.remaining && held < potionCapacity(c, kind) ? 'Your potion belt cannot hold that many.' : 'Not enough gold or carrying capacity.', '#ff8080');
       sfx('error');
       return false;
     }
-    // Recheck the whole purchase against current state before changing either value;
-    // Buy Max is never silently reduced to a quantity the character can afford.
-    c.gold -= quote.total;
-    changePotionCount(c, kind, quote.quantity, rank, 'purchase');
     sfx('potion');
     changed();
     return true;

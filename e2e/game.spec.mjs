@@ -2681,7 +2681,7 @@ async function recordRepresentativeEnvironments(page, testInfo) {
   console.log('Multi-environment performance sample:', JSON.stringify({ samples, spikes: (report.framePacing?.spikeFrames || []).slice(0, 10).map(({ environment, depth, frameMs, gapMs, updateMs, renderMs, expensiveSubsystems }) => ({ environment, depth, frameMs, gapMs, updateMs, renderMs, expensiveSubsystems })), longTasks: report.longTasks?.observedCount, measurementCapabilities: report.runtime?.measurementCapabilities }));
 }
 
-test('potion belt renders latest ranked art, empty slots, Alchemist controls and orb labels @potions @orbs @ui', async ({ page }, testInfo) => {
+test('potion belt prioritizes highest ranked art, empty slots, Alchemist controls and orb labels @potions @orbs @ui', async ({ page }, testInfo) => {
   test.setTimeout(210_000);
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -2699,7 +2699,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   const hud = await page.evaluate(async () => {
     const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content;
     const load = (path) => import(buildId?.startsWith('pages-') ? `${path}?v=${buildId}` : path);
-    const [{ G }, { HUD }, { changePotionCount, ensurePotionStocks, latestPotionRank }, art, keybinds] = await Promise.all([
+    const [{ G }, { HUD }, { changePotionCount, consumePotion, ensurePotionStocks, highestAvailablePotionRank, purchasePotions }, art, keybinds] = await Promise.all([
       load('./src/state.js'), load('./src/ui/hud.js'), load('./src/game/potionpurchase.js'), load('./src/core/assets.js'), load('./src/core/input.js'),
     ]);
     const c = G.char;
@@ -2712,9 +2712,10 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
     }
     changePotionCount(c, 'hp', 1, 4);
     changePotionCount(c, 'hp', 1, 17);
+    changePotionCount(c, 'hp', 1, 3);
     HUD.refreshStatic(); HUD.update(0); await HUD.refreshManaPoolTexture(G.player.classId);
-    const initialHpRank = latestPotionRank(c, 'hp');
-    const initialHpMatchesLatest = document.querySelector('.potion-slot[data-potion="hp"] img.icon').src === art.potionIcon('red', 64, initialHpRank).toDataURL();
+    const initialHpRank = highestAvailablePotionRank(c, 'hp');
+    const initialHpMatchesHighest = document.querySelector('.potion-slot[data-potion="hp"] img.icon').src === art.potionIcon('red', 64, initialHpRank).toDataURL();
     const hp = document.querySelector('.potion-slot[data-potion="hp"]');
     const fury = document.querySelector('.potion-slot[data-potion="fury"]');
     const hpIcon = hp.querySelector('img.icon');
@@ -2723,6 +2724,9 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
     const reboundPanelKey = hpPanel.textContent;
     keybinds.setKeyBinding('healthPotion', 'KeyZ');
     const panelLabels = [...document.querySelectorAll('.actionbar-shortcut-panel-label')].map((node) => node.textContent);
+    const firstConsumedRank = consumePotion(c, 'hp');
+    const nextHpRank = highestAvailablePotionRank(c, 'hp');
+    const nextHpIconMatches = hpIcon.src === art.potionIcon('red', 64, nextHpRank).toDataURL();
     changePotionCount(c, 'hp', -c.potions.hp);
     changePotionCount(c, 'hp', 30, 1);
     const acceptedFullBeltPickup = G.player.pickup({ kind: 'potion', item: { kind: 'hp', rank: 2, name: 'Healing Potion - Rank II' } });
@@ -2730,12 +2734,18 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
       accepted: acceptedFullBeltPickup,
       total: c.potions.hp,
       rankOneCount: c.potionStocks.hp[1],
-      newestRank: latestPotionRank(c, 'hp'),
+      highestRank: highestAvailablePotionRank(c, 'hp'),
       visibleIconMatches: hpIcon.src === art.potionIcon('red', 64, 2).toDataURL(),
     };
+    const consumedIncomingRank = consumePotion(c, 'hp');
+    const postConsumptionRank = highestAvailablePotionRank(c, 'hp');
+    const postConsumptionIconMatches = hpIcon.src === art.potionIcon('red', 64, 1).toDataURL();
+    const merchantPurchase = purchasePotions(c, 'hp', 3, 1, 1);
+    const merchantBelt = { purchased: merchantPurchase.purchased, total: c.potions.hp, rank: highestAvailablePotionRank(c, 'hp'), iconMatches: hpIcon.src === art.potionIcon('red', 64, 3).toDataURL() };
     return {
       replacementBelt,
-      hpRank: initialHpRank, hpMatchesLatest: initialHpMatchesLatest,
+      hpRank: initialHpRank, hpMatchesHighest: initialHpMatchesHighest, firstConsumedRank, nextHpRank, nextHpIconMatches,
+      consumedIncomingRank, postConsumptionRank, postConsumptionIconMatches, merchantBelt,
       hpDisplay: getComputedStyle(hpIcon).display, hpOpacity: getComputedStyle(hpIcon).opacity,
       furyDisplay: getComputedStyle(fury.querySelector('img.icon')).display,
       furyCount: fury.querySelector('.count').textContent, furyCountHidden: fury.querySelector('.count').hidden,
@@ -2761,8 +2771,8 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
       primordialFrameAsset: getComputedStyle(document.querySelector('.special-btn'),'::before').backgroundImage,
     };
   });
-  expect(hud).toMatchObject({ hpRank: 17, hpMatchesLatest: true, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', slotCount: 18, reboundPanelKey:'Q', restoredPanelKey:'Z', resourceCoverFull:'0%', resourceTintClass:'paladin', frameAssetsLoaded:true, continuousTrayAbsent:true, emptyStatusChipsHidden:true });
-  expect(hud.replacementBelt).toEqual({ accepted: true, total: 30, rankOneCount: 29, newestRank: 2, visibleIconMatches: true });
+  expect(hud).toMatchObject({ hpRank: 17, hpMatchesHighest: true, firstConsumedRank: 17, nextHpRank: 4, nextHpIconMatches: true, consumedIncomingRank: 2, postConsumptionRank: 1, postConsumptionIconMatches: true, merchantBelt:{purchased:true,total:30,rank:3,iconMatches:true}, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', slotCount: 18, reboundPanelKey:'Q', restoredPanelKey:'Z', resourceCoverFull:'0%', resourceTintClass:'paladin', frameAssetsLoaded:true, continuousTrayAbsent:true, emptyStatusChipsHidden:true });
+  expect(hud.replacementBelt).toEqual({ accepted: true, total: 30, rankOneCount: 29, highestRank: 2, visibleIconMatches: true });
   expect(hud.resourceBase).toContain('assets/ui/hud-orb-mana.webp'); expect(hud.lifeTexture).toContain('assets/ui/hud-orb-life.webp');
   expect(hud.slotInteriorAsset).toContain('slot-interior-original.webp');
   expect(hud.slotRects.every(({width,height}) => Math.abs(width-height) < 0.5)).toBe(true);
@@ -2898,6 +2908,45 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   await testInfo.attach('alchemist-rendered-window.png', { body: alchemistShot, contentType: 'image/png' });
 
   expect(pageErrors).toEqual([]);
+});
+
+test('highest potion rank stays visible through full pickup, merchant replacement and consumption @potions @loot', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWRANK${Date.now().toString().slice(-6)}`);
+  const result = await page.evaluate(async () => {
+    const id = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(id.startsWith('pages-') ? `${path}?v=${id}` : path);
+    const [{ G }, { HUD }, potions, art] = await Promise.all([
+      load('./src/state.js'), load('./src/ui/hud.js'), load('./src/game/potionpurchase.js'), load('./src/core/assets.js'),
+    ]);
+    const c = G.char;
+    c.potions = { hp:0, mp:0, rejuv:0, fury:0 };
+    c.potionStocks = {}; c.potionAcquisitionOrder = {}; c.potionDiscoveredRanks = {};
+    potions.ensurePotionStocks(c);
+    potions.collectPotion(c, 'hp', 1, 30);
+    const accepted = G.player.pickup({ kind:'potion', item:{ kind:'hp', rank:2, name:'Healing Potion — Rank II' } });
+    HUD.refreshStatic(); HUD.update(0);
+    const highAfterPickup = potions.highestAvailablePotionRank(c, 'hp');
+    const pickupIcon = document.querySelector('.potion-slot[data-potion="hp"] img.icon').src === art.potionIcon('red',64,2).toDataURL();
+    c.gold = 1000;
+    const purchase = potions.purchasePotions(c, 'hp', 3, 1, 2);
+    HUD.refreshStatic(); HUD.update(0);
+    const highAfterPurchase = potions.highestAvailablePotionRank(c, 'hp');
+    const purchaseIcon = document.querySelector('.potion-slot[data-potion="hp"] img.icon').src === art.potionIcon('red',64,3).toDataURL();
+    const used = potions.consumePotion(c, 'hp'); HUD.refreshStatic(); HUD.update(0);
+    const nextRank = potions.highestAvailablePotionRank(c, 'hp');
+    const nextIcon = document.querySelector('.potion-slot[data-potion="hp"] img.icon').src === art.potionIcon('red',64,2).toDataURL();
+    const loaded = JSON.parse(JSON.stringify(c)); potions.ensurePotionStocks(loaded);
+    return { accepted, total:c.potions.hp, rankOne:c.potionStocks.hp[1], highAfterPickup, pickupIcon,
+      purchased:purchase.purchased, highAfterPurchase, purchaseIcon, used, nextRank, nextIcon,
+      loadedHighest:potions.highestAvailablePotionRank(loaded,'hp'), count:document.querySelector('.potion-slot[data-potion="hp"] .count').textContent };
+  });
+  expect(result).toEqual({ accepted:true, total:29, rankOne:28, highAfterPickup:2, pickupIcon:true,
+    purchased:true, highAfterPurchase:3, purchaseIcon:true, used:3, nextRank:2, nextIcon:true, loadedHighest:2, count:'29' });
+  await page.locator('.potion-slot[data-potion="hp"]').hover();
+  await expect(page.locator('#tooltip')).toContainText('Rank II');
 });
 
 test('ranked potion artwork loads with alpha and rank-specific icons @potions @ui', async ({ page }) => {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { potionDescription, potionEffects, potionName, potionRankAtDepth, potionRankForCharacter, potionRankForDrop, potionRankDropDistribution, potionRankPrice, POTION_RANK_MAX } from '../../src/data/potions.mjs';
-import { changePotionCount, collectPotion, consumePotion, ensurePotionStocks, highestDiscoveredPotionRank, highestPotionRank, latestPotionRank, potionLabelCanCollect, potionRankCount, potionStockSummary, setPotionCounts, potionPurchaseQuote } from '../../src/game/potionpurchase.js';
+import { changePotionCount, collectPotion, consumePotion, ensurePotionStocks, highestAvailablePotionRank, highestDiscoveredPotionRank, highestPotionRank, latestPotionRank, potionLabelCanCollect, potionRankCount, potionStockSummary, setPotionCounts, potionPurchaseQuote, purchasePotions } from '../../src/game/potionpurchase.js';
 import { LEGACY_ACHIEVEMENTS } from '../../src/data/legacy-achievements.mjs';
 import { potionItem } from '../../src/data/items.js';
 
@@ -25,6 +25,15 @@ test('availability uses character progression and independent endgame/exploratio
   assert.equal(potionRankForCharacter({ depth: 1, deepest: 0, unboundExploration: { depth: 76, deepest: 75 } }), 4);
 });
 
+test('event and hunt potion drops resolve rank from effective reward depth', () => {
+  const root = resolve(import.meta.dirname, '../..');
+  for (const path of ['src/game/happenings.js', 'src/game/hunt.js']) {
+    const source = readFileSync(resolve(root, path), 'utf8');
+    assert.match(source, /potionRankForDrop\(groundRewardDepth\(/, `${path} uses the active reward depth`);
+    assert.doesNotMatch(source, /potionRankForDrop\(\w+\.depth\)/, `${path} does not use a dungeon floor directly`);
+  }
+});
+
 test('weighted potion drops favor the highest eligible rank and never exceed its depth bracket', () => {
   for (let depth = 1; depth <= 500; depth++) {
     const max = potionRankAtDepth(depth), distribution = potionRankDropDistribution(depth);
@@ -35,6 +44,9 @@ test('weighted potion drops favor the highest eligible rank and never exceed its
     assert.ok(potionRankForDrop(depth, () => 0.999999) <= max);
   }
   assert.equal(potionRankForDrop(1, () => 0.5), 1);
+  assert.equal(potionRankForDrop(25, () => 0.999999), 1);
+  assert.equal(potionRankForDrop(26, () => 0.999999), 2, 'depths in the Rank II bracket can generate Rank II drops');
+  assert.ok(potionRankDropDistribution(26).at(-1).probability > 0.5, 'Rank II drops are more likely than Rank I in the Rank II bracket');
   assert.equal(potionRankForDrop(476, () => 0.999999), 20);
   assert.ok(potionRankDropDistribution(476).at(-1).probability > potionRankDropDistribution(476)[0].probability);
 });
@@ -62,7 +74,7 @@ test('new potion items are always created from the ranked definition, including 
     'the retired unranked static description table is not kept alongside the 20-rank source');
 });
 
-test('ranked stock consumes each category in last-acquired-first order', () => {
+test('ranked stock consumes highest rank first and newest copy first among ties', () => {
   const character = { depth: 101, deepest: 100, potions: { hp: 2, mp: 0, rejuv: 0, fury: 0 } };
   ensurePotionStocks(character);
   changePotionCount(character, 'hp', 1, 4);
@@ -71,7 +83,7 @@ test('ranked stock consumes each category in last-acquired-first order', () => {
   assert.equal(character.potions.hp, 5);
   assert.equal(highestPotionRank(character, 'hp'), 4);
   assert.equal(latestPotionRank(character, 'hp'), 4);
-  assert.deepEqual([consumePotion(character, 'hp'), consumePotion(character, 'hp'), consumePotion(character, 'hp'), consumePotion(character, 'hp'), consumePotion(character, 'hp')], [4, 2, 4, 1, 1]);
+  assert.deepEqual([consumePotion(character, 'hp'), consumePotion(character, 'hp'), consumePotion(character, 'hp'), consumePotion(character, 'hp'), consumePotion(character, 'hp')], [4, 4, 2, 1, 1]);
   assert.equal(character.potions.hp, 0);
   assert.equal(character.potionAcquisitionOrder.hp.length, 0);
   assert.equal(potionRankCount(character, 'hp', 1), 0);
@@ -105,12 +117,14 @@ test('belt capacity, label eligibility, and rank-aware stock display use total h
   changePotionCount(character, 'hp', 1, 20);
   assert.equal(character.potions.hp, 30);
   assert.equal(potionLabelCanCollect(character, 'hp'), true);
-  assert.equal(potionPurchaseQuote(character.potions.hp, 9999, potionRankPrice(25, 20), 1).canBuy, false);
+  assert.equal(potionPurchaseQuote(character.potions.hp, 9999, potionRankPrice(25, 20), 1).canBuy, true, 'a fixed purchase at capacity replaces the lowest rank');
+  assert.equal(potionPurchaseQuote(character.potions.hp, 9999, potionRankPrice(25, 20), 'max').canBuy, false, 'Buy Max means free room rather than replacing the whole belt');
   assert.equal(potionStockSummary(character, 'hp'), 'Rank 20: 1, Rank 1: 29');
   consumePotion(character, 'hp');
   assert.equal(character.potions.hp, 29);
   assert.equal(potionLabelCanCollect(character, 'hp'), true);
   assert.equal(potionPurchaseQuote(29, 9999, potionRankPrice(25, 20), 1).total, 63);
+  assert.equal(potionPurchaseQuote(29, 9999, 10, 5).canBuy, false, 'partial space does not permit exceeding capacity');
 });
 
 test('ground collection replaces the oldest lowest-rank potion at capacity for all four belt slots', () => {
@@ -129,16 +143,16 @@ test('ground collection replaces the oldest lowest-rank potion at capacity for a
     assert.equal(potionRankCount(character, kind, 4), 1);
     assert.equal(potionRankCount(character, kind, 1), 1);
     assert.equal(character.potionAcquisitionOrder[kind][0], 4, 'the second-oldest copy of the minimum rank remains');
-    assert.equal(latestPotionRank(character, kind), 1, 'the collected potion becomes the next LIFO consumption');
+    assert.equal(latestPotionRank(character, kind), 12, 'HUD and next consumption keep showing the highest held rank');
     assert.equal(potionLabelCanCollect(character, kind), true, 'full belt remains visibly collectible');
-    assert.equal(consumePotion(character, kind), 1);
+    assert.equal(consumePotion(character, kind), 12);
     assert.equal(character.potions[kind], 29);
-    assert.equal(consumePotion(character, kind), 8, 'after the newly collected potion, consumption resumes from the prior LIFO order');
+    assert.equal(consumePotion(character, kind), 8, 'same-rank copies remain newest-first');
     assert.equal(character.potionAcquisitionOrder[kind].length, 28);
   }
 });
 
-test('equal-rank collection evicts the oldest copy, preserves ordering across save/load, and leaves merchant capacity rules intact', () => {
+test('equal-rank collection evicts the oldest copy and preserves priority across save/load', () => {
   const character = { potions: { hp: 0, mp: 0, rejuv: 0, fury: 0 } };
   changePotionCount(character, 'hp', 30, 5);
   const before = character.potionAcquisitionOrder.hp.slice();
@@ -149,18 +163,18 @@ test('equal-rank collection evicts the oldest copy, preserves ordering across sa
   assert.equal(latestPotionRank(loaded, 'hp'), 5);
   assert.equal(consumePotion(loaded, 'hp'), 5);
   assert.equal(loaded.potions.hp, 29);
-  assert.equal(potionPurchaseQuote(30, 9999, 10, 1).canBuy, false, 'merchant capacity remains capped');
+  assert.equal(potionPurchaseQuote(30, 9999, 10, 1).canBuy, true, 'a fixed merchant purchase replaces one potion at capacity');
 });
 
-test('partial collection and equal-rank replacement preserve LIFO order and acquisition history for every potion type', () => {
+test('partial collection, highest-rank selection, and equal-rank replacement preserve history for all four types', () => {
   for (const kind of ['hp', 'mp', 'rejuv', 'fury']) {
     const partial = { potions: { hp: 0, mp: 0, rejuv: 0, fury: 0 } };
     changePotionCount(partial, kind, 1, 6);
     assert.equal(collectPotion(partial, kind, 2), true);
     assert.equal(partial.potions[kind], 2);
-    assert.equal(latestPotionRank(partial, kind), 2);
-    assert.equal(consumePotion(partial, kind), 2);
+    assert.equal(highestAvailablePotionRank(partial, kind), 6);
     assert.equal(consumePotion(partial, kind), 6);
+    assert.equal(consumePotion(partial, kind), 2);
 
     const full = { potions: { hp: 0, mp: 0, rejuv: 0, fury: 0 } };
     changePotionCount(full, kind, 30, 5);
@@ -173,6 +187,39 @@ test('partial collection and equal-rank replacement preserve LIFO order and acqu
     assert.equal(consumePotion(loaded, kind), 5);
     assert.equal(loaded.potions[kind], 29);
   }
+});
+
+test('merchant purchases share full-belt replacement and ordering without unlocking undiscovered ranks', () => {
+  for (const kind of ['hp', 'mp', 'rejuv', 'fury']) {
+    const character = { gold: 1000, potions: { hp: 0, mp: 0, rejuv: 0, fury: 0 } };
+    changePotionCount(character, kind, 30, 5);
+    const priorDiscovery = character.potionDiscoveredRanks[kind].slice();
+    const result = purchasePotions(character, kind, 7, 1, 20);
+    assert.equal(result.purchased, true);
+    assert.equal(character.gold, 980);
+    assert.equal(character.potions[kind], 30);
+    assert.equal(potionRankCount(character, kind, 5), 29);
+    assert.equal(potionRankCount(character, kind, 7), 1);
+    assert.deepEqual(character.potionDiscoveredRanks[kind], priorDiscovery, 'purchases do not unlock new ranks');
+    assert.equal(consumePotion(character, kind), 7);
+
+    const failed = purchasePotions(character, kind, 7, 5, 1000);
+    assert.equal(failed.purchased, false);
+    assert.equal(character.gold, 980, 'unaffordable purchase leaves gold and stock unchanged');
+  }
+});
+
+test('newest copy of the highest rank is removed first, while different-rank priority survives save/load', () => {
+  const character = { potions: { hp: 0, mp: 0, rejuv: 0, fury: 0 } };
+  collectPotion(character, 'hp', 8);
+  collectPotion(character, 'hp', 3);
+  collectPotion(character, 'hp', 8);
+  assert.equal(consumePotion(character, 'hp'), 8);
+  assert.deepEqual(character.potionAcquisitionOrder.hp, [8, 3]);
+  const loaded = JSON.parse(JSON.stringify(character));
+  ensurePotionStocks(loaded);
+  assert.equal(consumePotion(loaded, 'hp'), 8);
+  assert.equal(consumePotion(loaded, 'hp'), 3);
 });
 
 test('rank scaling remains bounded, class-independent and accurately described', () => {

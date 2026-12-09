@@ -13,7 +13,7 @@ import { applyLiquidMeterTexture } from './liquid-meter-texture.mjs';
 import { enemyResourcePools } from './enemy-resources.mjs';
 import { ACTION_BAR_ASSETS, actionBarLayout, actionBarSvg } from './actionbar-theme.mjs';
 import { potionDescription, potionName } from '../data/items.js';
-import { latestPotionRank } from '../game/potionpurchase.js';
+import { highestAvailablePotionRank } from '../game/potionpurchase.js';
 import { SKILLS, effLevel, manaCost, rageCost, whirlwindRageCost, cooldown, CLASS_SKILLS } from '../data/skills.js';
 import { xpToNext } from '../game/player.js';
 import { drawMinimap } from '../game/render.js';
@@ -647,7 +647,7 @@ export const HUD = {
     for (const s of this.slots) {
       if (typeof s.map === 'string') {
         const held = Math.max(0, Number(c.potions?.[s.map]) || 0);
-        const rank = latestPotionRank(c, s.map);
+        const rank = highestAvailablePotionRank(c, s.map);
         const iconKey = `${s.map}|${rank}|${potionArtworkRevision()}`;
         if (held && s.last.icon !== iconKey) { s.icon.src = potionIcon({ hp: 'red', mp: 'blue', rejuv: 'purple', fury: 'orange' }[s.map], 64, rank).toDataURL(); s.last.icon = iconKey; }
         s.icon.style.display = held ? 'block' : 'none';
@@ -1399,7 +1399,7 @@ export const HUD = {
 function slotTip(map) {
   if (typeof map === 'string') {
     if (!(G.char?.potions?.[map] > 0)) return `<b>No ${escapeHtml(potionName(map, 1))} carried</b><div class="dim">Key ${{ hp: 'Z', mp: 'X', rejuv: 'R', fury: 'V' }[map]} · Collect a potion to fill this slot.</div>`;
-    const rank = latestPotionRank(G.char, map);
+    const rank = highestAvailablePotionRank(G.char, map);
     return `<b>${potionName(map, rank)}</b><div class="dim">Key ${{ hp: 'Z', mp: 'X', rejuv: 'R', fury: 'V' }[map]} · ${potionDescription(map, rank)}</div>`;
   }
   const id = G.char.bar[map];

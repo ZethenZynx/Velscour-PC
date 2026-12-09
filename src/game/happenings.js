@@ -859,7 +859,7 @@ export function onKill(m) {
     addEffect(new Ring(p.x, p.y, 0.2, 3 + H.streak / 25, 0.5, '#ffb040', 5));
     sfx(H.streak >= 50 ? 'roar' : 'levelup', 0.45);
     p.gainXp(Math.round((m.xp || 0) * s[0] * 0.25));
-    if (H.streak >= 35) w.addLoot(new GroundItem(p.x, p.y, 'potion', { item: potionItem(pick(['hp', 'rejuv']), potionRankForDrop(w.depth)) }));
+    if (H.streak >= 35) w.addLoot(new GroundItem(p.x, p.y, 'potion', { item: potionItem(pick(['hp', 'rejuv']), potionRankForDrop(groundRewardDepth(w))) }));
     if (H.streak > (H.best || 0)) H.best = H.streak;
     if (G.char && H.streak > (G.char.bestStreak || 0)) G.char.bestStreak = H.streak;
   }

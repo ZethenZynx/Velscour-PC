@@ -29,7 +29,9 @@ export function setPotionCounts(character, updates) {
   return changed;
 }
 
-/** Backfill old numeric-only saves as Rank I stock without changing their total. */
+/** Backfill old numeric-only saves as Rank I stock without changing their total.
+ * Acquisition history is oldest-first; consumption selects the highest rank and
+ * removes its newest matching entry. This is saved per individual potion copy. */
 export function ensurePotionStocks(character) {
   if (!character || typeof character !== 'object') return null;
   character.potions ||= {};
@@ -94,11 +96,16 @@ export function highestPotionRank(character, kind) {
   return ranks.length ? Math.max(...ranks) : 1;
 }
 
-export function latestPotionRank(character, kind) {
+/** Highest-ranked potion currently available to consume; newest ties are consumed first. */
+export function highestAvailablePotionRank(character, kind) {
   ensurePotionStocks(character);
   const order = character?.potionAcquisitionOrder?.[kind];
-  return order?.length ? order[order.length - 1] : 1;
+  return order?.length ? Math.max(...order) : 1;
 }
+
+// Keep the established import name for UI callers while changing its meaning to
+// the potion that will actually be consumed next.
+export const latestPotionRank = highestAvailablePotionRank;
 
 export function highestDiscoveredPotionRank(character, kind) {
   ensurePotionStocks(character);
@@ -147,8 +154,8 @@ export function changePotionCount(character, kind, amount, rank = null, source =
   return true;
 }
 
-/** Collect a ground potion, evicting the oldest potion at the lowest held rank when full. */
-export function collectPotion(character, kind, rank = null, amount = 1) {
+/** Acquire potions, evicting the oldest potion at the lowest held rank when full. */
+export function collectPotion(character, kind, rank = null, amount = 1, source = 'loot') {
   if (!character || !POTION_KINDS.includes(kind) || !Number.isFinite(Number(amount))) return false;
   const stocks = ensurePotionStocks(character);
   if (!stocks) return false;
@@ -175,9 +182,11 @@ export function collectPotion(character, kind, rank = null, amount = 1) {
     character.potions[kind] = Math.max(0, Math.floor(Number(character.potions[kind]) || 0)) + 1;
   }
 
-  const discovered = new Set(character.potionDiscoveredRanks[kind]);
-  discovered.add(incomingRank);
-  character.potionDiscoveredRanks[kind] = [...discovered].sort((a, b) => a - b);
+  if (source !== 'purchase') {
+    const discovered = new Set(character.potionDiscoveredRanks[kind]);
+    discovered.add(incomingRank);
+    character.potionDiscoveredRanks[kind] = [...discovered].sort((a, b) => a - b);
+  }
   invalidatePotionAvailability(character);
   if (character === G.char) G.ui?.hud?.refreshStatic?.();
   return true;
@@ -186,8 +195,9 @@ export function collectPotion(character, kind, rank = null, amount = 1) {
 export function consumePotion(character, kind) {
   const stocks = ensurePotionStocks(character);
   const order = character?.potionAcquisitionOrder?.[kind];
-  const rank = order?.[order.length - 1];
+  const rank = order?.length ? Math.max(...order) : 0;
   if (!rank || !character?.potions?.[kind] || !potionRankCount(character, kind, rank)) return 0;
+  // changePotionCount removes the newest matching rank from the oldest-first history.
   return changePotionCount(character, kind, -1, rank) ? rank : 0;
 }
 
@@ -196,7 +206,8 @@ export function potionLabelCanCollect(character, kind) {
   return true;
 }
 
-/** Quote one fixed purchase or an all-or-nothing purchase to belt capacity. */
+/** Quote a fixed purchase or Buy Max (the remaining free capacity). At a full belt,
+ * fixed purchases remain possible and use the same lowest-rank replacement as loot. */
 export function potionPurchaseQuote(current, gold, unitPrice, requested = 'max', capacity = POTION_BELT_CAPACITY) {
   const held = Math.max(0, Number(current) || 0);
   const maxCapacity = Math.max(0, Math.floor(Number(capacity) || 0));
@@ -207,6 +218,16 @@ export function potionPurchaseQuote(current, gold, unitPrice, requested = 'max',
     quantity,
     total,
     remaining: available,
-    canBuy: quantity > 0 && quantity <= available && Number(gold) >= total,
+    replacements: Math.max(0, held + quantity - maxCapacity),
+    canBuy: quantity > 0 && maxCapacity > 0 && (quantity <= available || held >= maxCapacity) && Number(gold) >= total,
   };
+}
+
+/** Complete an affordable merchant purchase through the same ordered replacement path as pickup. */
+export function purchasePotions(character, kind, rank, requested, unitPrice) {
+  const held = Math.max(0, Number(character?.potions?.[kind]) || 0);
+  const quote = potionPurchaseQuote(held, character?.gold, unitPrice, requested, potionCapacity(character, kind));
+  if (!quote.canBuy || !collectPotion(character, kind, rank, quote.quantity, 'purchase')) return { ...quote, purchased: false };
+  character.gold -= quote.total;
+  return { ...quote, purchased: true };
 }
