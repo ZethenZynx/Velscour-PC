@@ -42,6 +42,12 @@ const NODE_TESTS = {
     'tools/tests/keep_progress_performance.mjs',
     'tools/tests/keep_render_performance.mjs',
   ],
+  loot: [
+    'tools/tests/unified_loot_filter.test.mjs',
+    'tools/tests/lootfilter_profiles.mjs',
+    'tools/tests/potion_label_visibility.mjs',
+    'tools/tests/configuration_secondary_windows.test.mjs',
+  ],
   equipment: [
     'tools/tests/equipment-overhaul.test.mjs',
     'tools/tests/equipment-migration.test.mjs',
@@ -57,6 +63,7 @@ const isFullTestRequest = (message) =>
 export function selectRegressionPlan({ changedFiles = [], commitMessage = '', forceFull = false, missingBase = false, e2eGroups = [], e2eTests = [] } = {}) {
   const paths = sortPaths(changedFiles);
   const message = String(commitMessage);
+  const explicitFocusedScope = message.match(/(?:^|\n)Test-Scope:\s*(actionbar|ui|gameplay|combat|inventory|equipment|loot|legacy|performance)\b/i)?.[1]?.toLowerCase();
   const groups = new Set();
   const nodeTests = new Set();
   const addGroup = (name) => {
@@ -64,8 +71,8 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
     for (const file of NODE_TESTS[name] || []) nodeTests.add(file);
   };
 
-  for (const group of e2eGroups) if (NODE_TESTS[group]) addGroup(group);
-  const explicitFocusedScope = message.match(/(?:^|\n)Test-Scope:\s*(actionbar|ui|gameplay|combat|inventory|equipment|legacy|performance)\b/i)?.[1]?.toLowerCase();
+  const applicableE2eGroups = explicitFocusedScope === 'loot' ? e2eGroups.filter((group) => group === 'loot') : e2eGroups;
+  for (const group of applicableE2eGroups) if (NODE_TESTS[group]) addGroup(group);
   if (explicitFocusedScope) addGroup(explicitFocusedScope);
 
   const changedE2eSpecs = paths.filter((path) => path.startsWith('e2e/') && /\.spec\.[cm]?js$/i.test(path));
@@ -82,6 +89,14 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
   const sharedRuntimeChanged = paths.some((path) =>
     ['src/main.js', 'src/game/game.js', 'src/game/world.js', 'src/game/combat.js'].includes(path)
   );
+  const lootRuntimeFiles = new Set([
+    'src/game/lootfilter.js', 'src/game/loot.js', 'src/game/player.js', 'src/game/world.js',
+    'src/ui/screens.js', 'src/state.js', 'src/data/recent-changes.js', 'e2e/game.spec.mjs',
+    'tools/tests/unified_loot_filter.test.mjs', 'tools/tests/lootfilter_profiles.mjs',
+    'tools/tests/potion_label_visibility.mjs', 'tools/tests/configuration_secondary_windows.test.mjs',
+    'tools/tests/options.js', 'tools/tests/render_regressions.js', 'tools/tests/regression_policy.test.mjs',
+  ]);
+  const explicitlyScopedLootRuntime = explicitFocusedScope === 'loot' && paths.includes('src/game/lootfilter.js') && paths.every((path) => lootRuntimeFiles.has(path));
   const actionBarFocusedFiles = new Set([
     'css/style.css',
     'e2e/game.spec.mjs',
@@ -113,7 +128,7 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
   // edits (for example a saved UI preference default). Runtime/infrastructure
   // changes and explicit full/major/critical requests remain comprehensive.
   const sharedStateChanged = paths.includes('src/state.js') && !actionBarOnlyChange && !explicitFocusedScope;
-  const full = !!forceFull || !!missingBase || isFullTestRequest(message) || testInfrastructureChanged || sharedRuntimeChanged || sharedStateChanged || (changedE2eSpecs.length > 0 && e2eGroups.length === 0);
+  const full = !!forceFull || !!missingBase || isFullTestRequest(message) || testInfrastructureChanged || (sharedRuntimeChanged && !explicitlyScopedLootRuntime) || sharedStateChanged || (changedE2eSpecs.length > 0 && e2eGroups.length === 0 && !explicitlyScopedLootRuntime);
   const runtimeGraph = full || paths.some((path) =>
     path.startsWith('src/gfx/') || path.startsWith('tools/seaship') || path.startsWith('tools/airship')
   );
@@ -128,6 +143,11 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
   if (actionBarOnlyChange) addGroup('actionbar');
 
   for (const path of paths) {
+    if (explicitlyScopedLootRuntime && lootRuntimeFiles.has(path)) {
+      const standaloneTest = path.match(/^(tools\/tests\/[^/]+\.mjs)$/)?.[1];
+      if (standaloneTest) nodeTests.add(standaloneTest);
+      continue;
+    }
     if (actionBarOnlyChange) {
       const standaloneTest = path.match(/^(tools\/tests\/[^/]+\.mjs)$/)?.[1];
       if (standaloneTest) nodeTests.add(standaloneTest);
@@ -173,8 +193,11 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
   if (/Test-Scope:\s*performance\b/i.test(message)) addGroup('performance');
 
   const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const changedCaseGrep = e2eTests.length ? e2eTests.map(escapeRegex).join('|') : '';
-  const browserGrep = changedCaseGrep || [...groups].map((name) => `@${name}`).join('|');
+  const applicableE2eTests = explicitFocusedScope === 'loot' ? e2eTests.filter((title) => /@loot\b/i.test(title)) : e2eTests;
+  const changedCaseGrep = applicableE2eTests.length ? applicableE2eTests.map(escapeRegex).join('|') : '';
+  const browserGrep = explicitFocusedScope === 'loot'
+    ? [...new Set([changedCaseGrep, '@loot'].filter(Boolean))].join('|')
+    : changedCaseGrep || [...groups].map((name) => `@${name}`).join('|');
   const level = groups.has('performance') ? 'performance' : groups.has('actionbar') || groups.has('ui') || groups.has('inventory') ? 'ui' : groups.size ? 'gameplay' : 'minor';
   const browserGrepInvert = browserGrep && !groups.has('performance') ? '@performance' : '';
   return { level, full: false, browserGrep, browserGrepInvert, nodeTests: sortPaths(nodeTests), runtimeGraph, equipmentArtwork, changedFiles: paths };

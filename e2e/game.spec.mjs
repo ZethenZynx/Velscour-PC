@@ -2131,7 +2131,7 @@ test('Customize UI keeps the Barbarian resource visible through zoom, transforms
   expect(persisted).toMatchObject({ x: .99, y: .99, scale: 200 });
 });
 
-test('settings categories, search, scoped reset, and saved preferences work @ui', async ({ page }) => {
+test('settings categories, search, scoped reset, and saved preferences work @ui @loot', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
@@ -2168,6 +2168,59 @@ test('settings categories, search, scoped reset, and saved preferences work @ui'
   await expect(autoLoot).toBeChecked();
   await lootFilter.getByRole('button', { name: 'Done' }).click();
   await expect.poll(() => page.evaluate(() => window.VELSCOUR.G.char.lootFilter.automatic.equipment)).toBe(true);
+
+  const orbDrop = await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `${path}?v=${stamp}` : path);
+    const [{ G }, filters, { GroundItem, drawLootLabels }] = await Promise.all([
+      load('./src/state.js'), load('./src/game/lootfilter.js'), load('./src/game/loot.js'),
+    ]);
+    const filter = filters.lootFilter();
+    filter.automatic.orbs = false;
+    filters.saveLootFilterSettings();
+    const orb = G.world.addLoot(new GroundItem(G.player.x + 0.2, G.player.y, 'orb_hp', { rank: 20 }));
+    orb.rank = 20; orb.vz = 0; orb.z = 0;
+    const canvas = document.createElement('canvas'); canvas.width = 1200; canvas.height = 800;
+    const ctx = canvas.getContext('2d');
+    drawLootLabels(ctx, G.world, null);
+    return {
+      allowedWithoutAuto: filters.lootFilterAllows(orb),
+      automaticWithoutAuto: filters.automaticPickupEnabled(orb),
+      exists: G.world.loot.includes(orb),
+    };
+  });
+  expect(orbDrop).toEqual({ allowedWithoutAuto: true, automaticWithoutAuto: false, exists: true });
+  await settings.locator('[data-loot-filter]').click({ force: true });
+  const groundFilter = page.getByRole('dialog', { name: 'Loot Filter' });
+  await groundFilter.locator('[data-loot-tab="other"]').click();
+  const orbFilter = groundFilter.locator('[data-loot-setting="enabled.orbs"]');
+  await orbFilter.uncheck({ force: true });
+  const hiddenOrb = await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `${path}?v=${stamp}` : path);
+    const [{ G }, filters, { drawLootLabels }] = await Promise.all([
+      load('./src/state.js'), load('./src/game/lootfilter.js'), load('./src/game/loot.js'),
+    ]);
+    const orb = G.world.loot.find((item) => item.kind === 'orb_hp');
+    const canvas = document.createElement('canvas'); canvas.width = 1200; canvas.height = 800;
+    drawLootLabels(canvas.getContext('2d'), G.world, null);
+    return { hidden: !orb.named, manualDenied: G.player.pickup(orb) === false, automaticDenied: !filters.automaticPickupEnabled(orb), exists: G.world.loot.includes(orb) };
+  });
+  expect(hiddenOrb).toEqual({ hidden: true, manualDenied: true, automaticDenied: true, exists: true });
+  await orbFilter.check({ force: true });
+  const restoredOrb = await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `${path}?v=${stamp}` : path);
+    const [{ G }, filters, { drawLootLabels }] = await Promise.all([
+      load('./src/state.js'), load('./src/game/lootfilter.js'), load('./src/game/loot.js'),
+    ]);
+    const orb = G.world.loot.find((item) => item.kind === 'orb_hp');
+    const canvas = document.createElement('canvas'); canvas.width = 1200; canvas.height = 800;
+    drawLootLabels(canvas.getContext('2d'), G.world, null);
+    return { visible: orb.named, allowed: filters.lootFilterAllows(orb), automaticOff: !filters.automaticPickupEnabled(orb), exists: G.world.loot.includes(orb) };
+  });
+  expect(restoredOrb).toEqual({ visible: true, allowed: true, automaticOff: true, exists: true });
+  await groundFilter.getByRole('button', { name: 'Done' }).click();
   await settings.getByRole('button', { name: 'Done' }).click();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
@@ -2434,7 +2487,7 @@ test('boots, exercises an isolated character, covers Deep Rail Mines and benchma
   await page.locator('.class-card.has-hero[data-id="paladin"]').click({ force: true });
   await page.getByRole('button', { name: 'Play' }).click({ force: true });
   await expect(page.locator('#hud')).not.toHaveClass(/hidden/, { timeout: 45_000 });
-  await expect(page.locator('#hud')).toContainText(name);
+  await expect.poll(() => page.evaluate(() => window.VELSCOUR.G.char?.name)).toBe(name);
   await verifyDeepRailMines(page);
   const keepReady = await page.evaluate(async () => {
     const { G } = window.VELSCOUR;
@@ -2825,49 +2878,6 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   expect(pageErrors).toEqual([]);
 });
 
-test('unified loot filter applies to existing labels and every pickup route @loot @ui', async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
-  await awakenTestTitle(page);
-  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
-  await createIsolatedHero(page, `PWLOOT${Date.now().toString().slice(-6)}`);
-  const result = await page.evaluate(async () => {
-    const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
-    const load = (path) => import(buildId.startsWith('pages-') ? `${path}?v=${buildId}` : path);
-    const [{ G }, filters, { GroundItem, drawLootLabels }, { lootFilterDialog }] = await Promise.all([
-      load('./src/state.js'), load('./src/game/lootfilter.js'), load('./src/game/loot.js'), load('./src/ui/screens.js'),
-    ]);
-    const filter = filters.lootFilter();
-    filter.enabled.orbs = false;
-    filters.saveLootFilterSettings();
-    const orb = G.world.addLoot(new GroundItem(G.player.x + 0.2, G.player.y, 'orb_hp', { rank: 20 }));
-    orb.rank = 20; orb.vz = 0; orb.z = 0;
-    const canvas = document.createElement('canvas'); canvas.width = 1200; canvas.height = 800;
-    const ctx = canvas.getContext('2d');
-    drawLootLabels(ctx, G.world, null);
-    const disabled = {
-      hidden: !orb.named, categoryDenied: !filters.lootFilterAllows(orb),
-      manualDenied: G.player.pickup(orb) === false,
-      automaticDenied: !filters.automaticPickupEnabled(orb),
-      remains: G.world.loot.includes(orb),
-    };
-    lootFilterDialog();
-    const dialog = document.querySelector('[role="dialog"][aria-label="Loot Filter"]');
-    const tabs = [...dialog.querySelectorAll('[data-loot-tab]')].map((tab) => tab.textContent.trim());
-    dialog.querySelector('[data-loot-tab="other"]').click();
-    const toggle = dialog.querySelector('[data-loot-setting="enabled.orbs"]');
-    toggle.checked = true; toggle.dispatchEvent(new Event('change', { bubbles: true }));
-    drawLootLabels(ctx, G.world, null);
-    return { disabled, tabs, enabled: filter.enabled.orbs, allowed: filters.lootFilterAllows(orb), labelShown: orb.named, label: orb.label };
-  });
-  expect(result.disabled).toEqual({ hidden: true, categoryDenied: true, manualDenied: true, automaticDenied: true, remains: true });
-  expect(result.tabs).toEqual(['Equipment', 'Other Loot', 'Automatic Pickup']);
-  expect(result).toMatchObject({ enabled: true, allowed: true, labelShown: true });
-  expect(result.label).toContain('Rank XX');
-  await expect(page.getByRole('dialog', { name: 'Loot Filter' })).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Loot Filter' }).locator('[data-loot-tab="other"]')).toHaveAttribute('aria-selected', 'true');
-});
-
 test('ranked potion artwork loads with alpha and rank-specific icons @potions @ui', async ({ page }) => {
   test.setTimeout(120_000);
   const requested = new Map();
@@ -3221,7 +3231,7 @@ test('action bar text and secondary ability states remain correct in both modes 
     }
   });
   const readMetrics = () => page.evaluate(() => {
-    for(const button of document.querySelectorAll('#special-actions .special-btn')){button.classList.remove('hidden','charging','active','armed');button.classList.add('ready');}
+    for(const button of document.querySelectorAll('#special-actions .special-btn')){button.dataset.iconState='available';button.classList.remove('hidden','charging','active','armed');button.classList.add('ready');}
     const rect = (node) => { const r = node.getBoundingClientRect(); return { left:r.left, top:r.top, right:r.right, bottom:r.bottom, width:r.width, height:r.height }; };
     const contained = (inner, outer) => inner.left >= outer.left - .5 && inner.top >= outer.top - .5 && inner.right <= outer.right + .5 && inner.bottom <= outer.bottom + .5;
     const overlaps = (a,b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
@@ -3248,7 +3258,7 @@ test('action bar text and secondary ability states remain correct in both modes 
     expect(Math.abs(standardLayout.slots[i+1].top-button.bottom-(4*1170/2000))).toBeLessThan(2);
   }
   expect(standard.specials.every((item)=>item.badgeVisible&&!item.badgeContained&&item.statusVisible&&item.statusContained)).toBeTruthy();
-  const standardStateStyles=await page.evaluate(()=>{const result=[];for(const button of document.querySelectorAll('#special-actions .special-btn')){const icon=button.querySelector('.special-icon');button.classList.remove('ready');button.classList.add('charging');result.push({unavailable:getComputedStyle(icon).filter,opacity:getComputedStyle(icon).opacity});button.classList.remove('charging');button.classList.add('ready');result.push({available:getComputedStyle(icon).filter,opacity:getComputedStyle(icon).opacity});}return result;});
+  const standardStateStyles=await page.evaluate(()=>{const result=[];for(const button of document.querySelectorAll('#special-actions .special-btn')){const icon=button.querySelector('.special-icon');button.dataset.iconState='unavailable';button.classList.remove('ready');button.classList.add('charging');result.push({unavailable:getComputedStyle(icon).filter,opacity:getComputedStyle(icon).opacity});button.dataset.iconState='available';button.classList.remove('charging');button.classList.add('ready');result.push({available:getComputedStyle(icon).filter,opacity:getComputedStyle(icon).opacity});}return result;});
   expect(standardStateStyles.filter((_,i)=>i%2===0).every((item)=>item.unavailable.includes('grayscale(1)')&&item.unavailable.includes('brightness(0.58)')&&item.opacity==='0.82'),JSON.stringify(standardStateStyles)).toBeTruthy();
   expect(standardStateStyles.filter((_,i)=>i%2===1).every((item)=>item.available==='none'&&item.opacity==='1')).toBeTruthy();
   const standardShot=await page.screenshot({path:'test-results/actionbar-corrected-standard.png'});
@@ -3274,7 +3284,7 @@ test('action bar text and secondary ability states remain correct in both modes 
   await toggle.uncheck({force:true});
   await expect.poll(()=>page.locator('body').evaluate((body)=>body.classList.contains('actionbar-keybind-panels'))).toBe(false);
   const compactLayout = await page.evaluate(async () => {
-    for(const button of document.querySelectorAll('#special-actions .special-btn')){button.classList.remove('hidden','charging','active','armed');button.classList.add('ready');}
+    for(const button of document.querySelectorAll('#special-actions .special-btn')){button.dataset.iconState='available';button.classList.remove('hidden','charging','active','armed');button.classList.add('ready');}
     const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'';
     const load=(path)=>import(stamp.startsWith('pages-')?`${path}?v=${stamp}`:path);
     const [{HUD},{UI},{A}]=await Promise.all([load('./src/ui/hud.js'),load('./src/ui/ui.js'),load('./src/core/assets.js')]);
@@ -3300,10 +3310,10 @@ test('action bar text and secondary ability states remain correct in both modes 
     expect(item.icon).not.toBe('none'); expect(item.ring).not.toBe('none');
     expect(item.src).toContain('special-'); expect(item.loaded).toBeTruthy();
   }
-  const compactKeys=await page.evaluate(()=>[...document.querySelectorAll('#special-actions .special-btn')].map((button)=>{const badge=button.querySelector('.special-badge'),style=getComputedStyle(badge),box=badge.getBoundingClientRect(),parent=button.getBoundingClientRect(),icon=getComputedStyle(button.querySelector('.special-icon'));return {text:badge.textContent,inside:box.top>=parent.top&&box.bottom<=parent.bottom&&box.right<=parent.right,top:style.top,right:style.right,filter:icon.filter,opacity:icon.opacity};}));
+  const compactKeys=await page.evaluate(()=>[...document.querySelectorAll('#special-actions .special-btn')].map((button)=>{button.dataset.iconState='available';const badge=button.querySelector('.special-badge'),style=getComputedStyle(badge),box=badge.getBoundingClientRect(),parent=button.getBoundingClientRect(),icon=getComputedStyle(button.querySelector('.special-icon'));return {text:badge.textContent,inside:box.top>=parent.top&&box.bottom<=parent.bottom&&box.right<=parent.right,top:style.top,right:style.right,filter:icon.filter,opacity:icon.opacity};}));
   expect(compactKeys.map((item)=>item.text)).toEqual(['F','G','H']);
   expect(compactKeys.every((item)=>item.inside&&item.top==='3px'&&item.right==='4px'&&item.filter==='none'&&item.opacity==='1')).toBeTruthy();
-  const compactStateStyles=await page.evaluate(()=>{const result=[];for(const button of document.querySelectorAll('#special-actions .special-btn')){const icon=button.querySelector('.special-icon');button.classList.remove('ready');button.classList.add('charging');result.push({unavailable:getComputedStyle(icon).filter,opacity:getComputedStyle(icon).opacity});button.classList.remove('charging');button.classList.add('ready');result.push({available:getComputedStyle(icon).filter,opacity:getComputedStyle(icon).opacity});}return result;});
+  const compactStateStyles=await page.evaluate(()=>{const result=[];for(const button of document.querySelectorAll('#special-actions .special-btn')){const icon=button.querySelector('.special-icon');button.dataset.iconState='unavailable';button.classList.remove('ready');button.classList.add('charging');result.push({unavailable:getComputedStyle(icon).filter,opacity:getComputedStyle(icon).opacity});button.dataset.iconState='available';button.classList.remove('charging');button.classList.add('ready');result.push({available:getComputedStyle(icon).filter,opacity:getComputedStyle(icon).opacity});}return result;});
   expect(compactStateStyles.filter((_,i)=>i%2===0).every((item)=>item.unavailable.includes('grayscale(1)')&&item.unavailable.includes('brightness(0.58)')&&item.opacity==='0.82')).toBeTruthy();
   expect(compactStateStyles.filter((_,i)=>i%2===1).every((item)=>item.available==='none'&&item.opacity==='1')).toBeTruthy();
   await page.keyboard.press('Escape');

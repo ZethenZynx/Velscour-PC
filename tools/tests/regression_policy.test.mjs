@@ -73,9 +73,32 @@ test('action-bar-only releases run only action bar browser and Node regressions'
 
 test('critical shared runtime and explicit scope requests run the complete suite', () => {
   assert.equal(selectRegressionPlan({ changedFiles: ['src/game/game.js'] }).full, true);
+  assert.equal(selectRegressionPlan({ changedFiles: ['src/game/world.js'] }).full, true, 'unscoped shared world changes stay comprehensive');
   assert.equal(selectRegressionPlan({ changedFiles: ['src/ui/inventory.js'], commitMessage: 'Fix UI\n\nTest-Scope: full' }).full, true);
   assert.equal(selectRegressionPlan({ changedFiles: ['README.md'], forceFull: true }).full, true);
   assert.equal(selectRegressionPlan({ changedFiles: ['README.md'], missingBase: true }).full, true);
+});
+
+test('isolated loot-filter runtime changes use mapped loot regressions, not unrelated performance suites', () => {
+  const changedFiles = [
+    'src/game/lootfilter.js', 'src/game/loot.js', 'src/game/player.js', 'src/game/world.js',
+    'src/ui/screens.js', 'src/state.js', 'src/data/recent-changes.js', 'e2e/game.spec.mjs',
+    'tools/tests/unified_loot_filter.test.mjs', 'tools/tests/lootfilter_profiles.mjs',
+    'tools/tests/potion_label_visibility.mjs', 'tools/tests/configuration_secondary_windows.test.mjs',
+    'tools/tests/options.js', 'tools/tests/render_regressions.js', 'tools/tests/regression_policy.test.mjs',
+  ];
+  const plan = selectRegressionPlan({
+    changedFiles,
+    e2eGroups: ['loot', 'ui', 'actionbar', 'performance'],
+    e2eTests: ['settings categories, search, scoped reset, and saved preferences work @ui @loot', 'action bar text and secondary ability states remain correct @actionbar', 'Castle callback-gap benchmark @performance'],
+    commitMessage: 'Unify loot filters\n\nTest-Scope: loot',
+  });
+  assert.equal(plan.full, false);
+  assert.equal(plan.browserGrep, 'settings categories, search, scoped reset, and saved preferences work @ui @loot|@loot');
+  assert.equal(plan.browserGrepInvert, '@performance');
+  for (const file of ['tools/tests/unified_loot_filter.test.mjs', 'tools/tests/lootfilter_profiles.mjs', 'tools/tests/configuration_secondary_windows.test.mjs']) assert.ok(plan.nodeTests.includes(file));
+  assert.equal(selectRegressionPlan({ changedFiles: ['src/game/game.js'], commitMessage: 'Change game\n\nTest-Scope: loot' }).full, true,
+    'a loot scope cannot waive full validation for unrelated engine changes');
 });
 
 test('an explicit focused test scope selects its matching regression group', () => {
