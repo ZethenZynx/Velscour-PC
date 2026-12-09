@@ -81,6 +81,8 @@ function setSpecialIconAvailability(button, available) {
   if (!button) return;
   const state = available ? 'available' : 'unavailable';
   if (button.dataset.iconState !== state) button.dataset.iconState = state;
+  // Keep ready indicators and icon coloration in sync even when HUD text is cached.
+  button.classList.toggle('ready', available);
 }
 let menuTipTimer = 0;
 function menuTooltip(button, item) {
@@ -697,7 +699,6 @@ export const HUD = {
       const btn = $('#madness-btn');
       if (btn) {
         btn.classList.toggle('hidden', v !== 'full');
-        btn.classList.toggle('ready', v === 'full');
         btn.classList.toggle('active', v === 'on');
         btn.classList.toggle('charging', !v);
       }
@@ -753,7 +754,6 @@ export const HUD = {
       const btn = $('#smite-btn');
       if (btn) {
         btn.classList.toggle('hidden', !v);
-        btn.classList.toggle('ready', v === 'full');
         btn.classList.toggle('armed', v === 'armed');
         btn.classList.toggle('charging', !v);
       }
@@ -777,18 +777,18 @@ export const HUD = {
     if (G.canvas) G.canvas.classList.toggle('aiming', sArmed);
     // HEARTHSTONE (game/hearth.js): the round H button
     const hReady = hearthReady(), hChan = hearthChanneling(), hVal = hearthOf(c);
-    setSpecialIconAvailability($('#hearth-btn'), hReady && !hChan);
+    const hAvailable = hReady && !hChan;
+    setSpecialIconAvailability($('#hearth-btn'), hAvailable);
     set('hearth', Math.round(clamp(hVal, 0, 1) * 1000) / 10, (v) => {
       const ringFill = $('#hearth-btn .ring-fill');
       if (ringFill) ringFill.style.strokeDashoffset = (100 * (1 - v / 100)).toFixed(1);
       const fill = $('#hearth-fill');
       if (fill) fill.style.width = v + '%';
     });
-    set('hearthst', hChan ? 'channeling' : hReady ? 'full' : '', (v) => {
+    set('hearthst', hChan ? 'channeling' : hAvailable ? 'full' : '', (v) => {
       const btn = $('#hearth-btn');
       if (btn) {
         btn.classList.toggle('hidden', !v);
-        btn.classList.toggle('ready', v === 'full');
         btn.classList.toggle('active', v === 'channeling');
         btn.classList.toggle('charging', !v);
       }
@@ -796,11 +796,11 @@ export const HUD = {
       if (track) track.className = v;
     });
     const hSec = hearthSecondsLeft(c);
-    set('heartht', hChan ? 'GO' : hReady ? 'READY' : hVal >= 1 ? 'TOWN' : `${Math.floor(hSec / 60)}:${String(hSec % 60).padStart(2, '0')}`, (v) => {
+    set('heartht', hChan ? 'GO' : hAvailable ? 'READY' : hVal >= 1 ? 'TOWN' : `${Math.floor(hSec / 60)}:${String(hSec % 60).padStart(2, '0')}`, (v) => {
       const st = $('#hearth-btn .special-status');
       if (st) st.textContent = v;
       const txt = $('#hearth-text');
-      if (txt) txt.textContent = hChan ? 'Hearth — hold still…' : hReady ? 'Hearth — ready' : hVal >= 1 ? 'Hearth — charged' : `Hearth ${v}`;
+      if (txt) txt.textContent = hChan ? 'Hearth — hold still…' : hAvailable ? 'Hearth — ready' : hVal >= 1 ? 'Hearth — charged' : `Hearth ${v}`;
     });
 
     const mk = capXp(c), need = mk ? mk.need : xpToNext(c.level), xpNow = mk ? mk.xp : c.xp;   // at the cap: towards the next Infernal Mark

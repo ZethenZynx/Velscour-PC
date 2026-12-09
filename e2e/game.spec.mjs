@@ -2555,17 +2555,32 @@ test('secondary ability icon color follows readiness in both action bar modes @a
   await awakenTestTitle(page);
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 60_000 });
   await createIsolatedHero(page, `PWREADY${Date.now().toString().slice(-5)}`);
+  await page.evaluate(async () => {
+    const { BIOME_BY_ID } = await import('./src/data/biomes.js');
+    await window.VELSCOUR.game.teleportToBiome(BIOME_BY_ID.catacombs, { ignoreLevelGate: true, depthOverride: 12 });
+    window.VELSCOUR.G.godMode = true; // Keep the isolated HUD fixture alive while testing the actual dungeon renderer.
+  });
+  await page.waitForFunction(() => window.VELSCOUR?.G?.world?.kind === 'dungeon' && window.VELSCOUR?.G?.world?.biome?.id === 'catacombs');
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 60_000 });
 
   const setCharge = (charge) => page.evaluate(async (value) => {
     const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
     const { HUD } = await import(stamp.startsWith('pages-') ? `./src/ui/hud.js?v=${stamp}` : './src/ui/hud.js');
     const { G } = window.VELSCOUR;
-    G.world.kind = 'dungeon'; G.player.dead = false;
     G.char.madness = value; G.char.madT = 0; G.char.smite = value; G.char.hearth = value;
     HUD.update(0);
     return [...document.querySelectorAll('#special-actions .special-btn')].map((button) => {
-      const icon = getComputedStyle(button.querySelector('.special-icon'));
-      return { state: button.dataset.iconState, filter: icon.filter, opacity: icon.opacity };
+      const iconNode = button.querySelector('.special-icon');
+      const icon = getComputedStyle(iconNode);
+      const parent = getComputedStyle(button);
+      const layers = ['::before', '::after'].map((pseudo) => {
+        const style = getComputedStyle(button, pseudo);
+        return { pseudo, content: style.content, filter: style.filter, opacity: style.opacity, zIndex: style.zIndex, backgroundImage: style.backgroundImage };
+      });
+      return { id: button.id, state: button.dataset.iconState, readyClass: button.classList.contains('ready'), className: button.className,
+        iconFilter: icon.filter, iconOpacity: icon.opacity, iconZ: icon.zIndex, frameZ: layers[0].zIndex,
+        buttonFilter: parent.filter, buttonOpacity: parent.opacity, iconLoaded: iconNode.complete && iconNode.naturalWidth > 0,
+        iconSrc: iconNode.currentSrc, layers };
     });
   }, charge);
 
@@ -2581,19 +2596,19 @@ test('secondary ability icon color follows readiness in both action bar modes @a
     }
     const ready = await setCharge(1);
     expect(ready).toHaveLength(3);
-    expect(ready.every((entry) => entry.state === 'available' && entry.filter === 'none' && entry.opacity === '1')).toBeTruthy();
+    expect(ready.every((entry) => entry.state === 'available' && entry.readyClass && entry.iconFilter === 'none' && entry.iconOpacity === '1' && Number(entry.frameZ) < Number(entry.iconZ) && entry.buttonFilter === 'none' && entry.buttonOpacity === '1' && entry.iconLoaded)).toBeTruthy();
     const unavailable = await setCharge(0.25);
-    expect(unavailable.every((entry) => entry.state === 'unavailable' && entry.filter.includes('grayscale(1)') && entry.filter.includes('brightness(0.58)') && entry.opacity === '0.82')).toBeTruthy();
+    expect(unavailable.every((entry) => entry.state === 'unavailable' && !entry.readyClass && entry.iconFilter.includes('grayscale(1)') && entry.iconFilter.includes('brightness(0.58)') && entry.iconOpacity === '0.82')).toBeTruthy();
     const staleCorrection = await page.evaluate(async () => {
       const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
       const { HUD } = await import(stamp.startsWith('pages-') ? `./src/ui/hud.js?v=${stamp}` : './src/ui/hud.js');
       for (const button of document.querySelectorAll('#special-actions .special-btn')) button.dataset.iconState = 'available';
       HUD.update(0);
-      return [...document.querySelectorAll('#special-actions .special-btn')].map((button) => button.dataset.iconState);
+      return [...document.querySelectorAll('#special-actions .special-btn')].map((button) => ({ state: button.dataset.iconState, ready: button.classList.contains('ready') }));
     });
-    expect(staleCorrection).toEqual(['unavailable', 'unavailable', 'unavailable']);
+    expect(staleCorrection).toEqual(Array(3).fill({ state: 'unavailable', ready: false }));
     const recharged = await setCharge(1);
-    expect(recharged.every((entry) => entry.state === 'available' && entry.filter === 'none' && entry.opacity === '1')).toBeTruthy();
+    expect(recharged.every((entry) => entry.state === 'available' && entry.readyClass && entry.iconFilter === 'none' && entry.iconOpacity === '1')).toBeTruthy();
   }
 });
 
