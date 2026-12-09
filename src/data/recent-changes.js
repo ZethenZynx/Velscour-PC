@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-08",
+    "title": "Keep charged ability icons colored in town",
+    "summary": "F, G, and H icons now reflect their charge or cooldown state independently of town use restrictions. Fully charged artwork stays in color while the existing activation guards continue to prohibit those abilities in town."
+  },
+  {
+    "date": "2026-12-08",
     "title": "Restore saved interface positions on character entry",
     "summary": "Apply the active UI layout profile after the character's login town has completed initialization, including asynchronous Act II-IV town loading. Saved positions, sizes, scale, and character overrides now appear before normal gameplay without opening Customize UI."
   },

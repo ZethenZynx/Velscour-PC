@@ -77,12 +77,13 @@ import { initLegacyUI } from './legacy.mjs';
 const POTIONS = ['hp', 'mp', 'rejuv', 'fury'];
 const potionSlotLabel = (kind) => ({ hp: 'Health Potion', mp: 'Mana Potion', rejuv: 'Rejuvenation Potion', fury: 'Elixir of Fury' })[kind] || 'Potion';
 const MENU_PANEL_BY_ACTION = Object.freeze({ character: 'character', inventory: 'inventory', skills: 'tree', talents: 'talents', quest: 'quest', achievements: 'legacy' });
-function setSpecialIconAvailability(button, available) {
+function setSpecialIconAvailability(button, canActivate, charged = canActivate) {
   if (!button) return;
-  const state = available ? 'available' : 'unavailable';
+  // The icon communicates charge/cooldown only. Location restrictions remain
+  // on the ready class and the ability's own activation guard.
+  const state = charged ? 'available' : 'unavailable';
   if (button.dataset.iconState !== state) button.dataset.iconState = state;
-  // Keep ready indicators and icon coloration in sync even when HUD text is cached.
-  button.classList.toggle('ready', available);
+  button.classList.toggle('ready', canActivate);
 }
 let menuTipTimer = 0;
 function menuTooltip(button, item) {
@@ -686,7 +687,8 @@ export const HUD = {
     set('lt', `${fmt(Math.max(0, p.hp))}/${fmt(p.maxHp)}`, (v) => { $('#life-text').textContent = v; });
     set('mt', `${fmt(p.mana)}/${fmt(p.maxMana)}`, (v) => { $('#mana-text').textContent = v; });
     const ready = madnessReady(), on = madnessOn();
-    setSpecialIconAvailability($('#madness-btn'), ready);
+    const madCharged = (c.madness || 0) >= 1 && !(c.madT > 0);
+    setSpecialIconAvailability($('#madness-btn'), ready, madCharged);
     const madPct = on ? clamp((c.madT || 0) / 30, 0, 1) : clamp(c.madness || 0, 0, 1);
     const madK = Math.round(madPct * 1000) / 10;
     set('mad', madK, (v) => {
@@ -729,7 +731,7 @@ export const HUD = {
     // CLASS ULTIMATE (game/smite.js): the round F button wears the class's ultimate
     const ult = getUltimate(c.classId);
     const sReady = smiteReady(), sArmed = smiteArmed();
-    setSpecialIconAvailability($('#smite-btn'), sReady);
+    setSpecialIconAvailability($('#smite-btn'), sReady, (c.smite || 0) >= 1);
     const smitePct = clamp(c.smite || 0, 0, 1);
     set('ultCls', c.classId, (cls) => {
       const u = getUltimate(cls);
@@ -778,7 +780,7 @@ export const HUD = {
     // HEARTHSTONE (game/hearth.js): the round H button
     const hReady = hearthReady(), hChan = hearthChanneling(), hVal = hearthOf(c);
     const hAvailable = hReady && !hChan;
-    setSpecialIconAvailability($('#hearth-btn'), hAvailable);
+    setSpecialIconAvailability($('#hearth-btn'), hAvailable, hVal >= 1);
     set('hearth', Math.round(clamp(hVal, 0, 1) * 1000) / 10, (v) => {
       const ringFill = $('#hearth-btn .ring-fill');
       if (ringFill) ringFill.style.strokeDashoffset = (100 * (1 - v / 100)).toFixed(1);

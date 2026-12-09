@@ -2630,14 +2630,6 @@ test('secondary ability icon color follows readiness in both action bar modes @a
   await awakenTestTitle(page);
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 60_000 });
   await createIsolatedHero(page, `PWREADY${Date.now().toString().slice(-5)}`);
-  await page.evaluate(async () => {
-    const { BIOME_BY_ID } = await import('./src/data/biomes.js');
-    await window.VELSCOUR.game.teleportToBiome(BIOME_BY_ID.catacombs, { ignoreLevelGate: true, depthOverride: 12 });
-    window.VELSCOUR.G.godMode = true; // Keep the isolated HUD fixture alive while testing the actual dungeon renderer.
-  });
-  await page.waitForFunction(() => window.VELSCOUR?.G?.world?.kind === 'dungeon' && window.VELSCOUR?.G?.world?.biome?.id === 'catacombs');
-  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 60_000 });
-
   const setCharge = (charge) => page.evaluate(async (value) => {
     const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
     const { HUD } = await import(stamp.startsWith('pages-') ? `./src/ui/hud.js?v=${stamp}` : './src/ui/hud.js');
@@ -2658,6 +2650,35 @@ test('secondary ability icon color follows readiness in both action bar modes @a
         iconSrc: iconNode.currentSrc, layers };
     });
   }, charge);
+  const setMode = (mode) => page.evaluate(async (value) => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const { HUD } = await import(stamp.startsWith('pages-') ? `./src/ui/hud.js?v=${stamp}` : './src/ui/hud.js');
+    window.VELSCOUR.G.settings.showActionBarKeybindPanels = value === 'standard';
+    HUD.layoutMobile();
+  }, mode);
+
+  // Location gates keep these abilities unusable in town, but must not make a
+  // fully charged icon look like it is still cooling down.
+  for (const mode of ['standard', 'compact']) {
+    await setMode(mode);
+    const chargedInTown = await setCharge(1);
+    expect(chargedInTown.every((entry) => entry.state === 'available' && !entry.readyClass && entry.iconFilter === 'none' && entry.iconOpacity === '1')).toBeTruthy();
+  }
+  const townActivation = await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `${path}?v=${stamp}` : path);
+    const [mayhem, smite, hearth] = await Promise.all([load('./src/game/mayhem.js'), load('./src/game/smite.js'), load('./src/game/hearth.js')]);
+    return [mayhem.unleashMadness(), smite.toggleSmite(true), hearth.useHearth()];
+  });
+  expect(townActivation).toEqual([false, false, false]);
+  await setMode('standard');
+  await page.evaluate(async () => {
+    const { BIOME_BY_ID } = await import('./src/data/biomes.js');
+    await window.VELSCOUR.game.teleportToBiome(BIOME_BY_ID.catacombs, { ignoreLevelGate: true, depthOverride: 12 });
+    window.VELSCOUR.G.godMode = true; // Keep the isolated HUD fixture alive while testing the actual dungeon renderer.
+  });
+  await page.waitForFunction(() => window.VELSCOUR?.G?.world?.kind === 'dungeon' && window.VELSCOUR?.G?.world?.biome?.id === 'catacombs');
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 60_000 });
 
   for (const mode of ['standard', 'compact']) {
     if (mode === 'compact') {
@@ -2684,6 +2705,15 @@ test('secondary ability icon color follows readiness in both action bar modes @a
     expect(staleCorrection).toEqual(Array(3).fill({ state: 'unavailable', ready: false }));
     const recharged = await setCharge(1);
     expect(recharged.every((entry) => entry.state === 'available' && entry.readyClass && entry.iconFilter === 'none' && entry.iconOpacity === '1')).toBeTruthy();
+  }
+
+  // Exercise the actual dungeon-to-town transition too, then verify both HUD modes.
+  await page.evaluate(() => window.VELSCOUR.game.enterTown());
+  await page.waitForFunction(() => window.VELSCOUR?.G?.world?.kind === 'town');
+  for (const mode of ['standard', 'compact']) {
+    await setMode(mode);
+    const chargedInTown = await setCharge(1);
+    expect(chargedInTown.every((entry) => entry.state === 'available' && !entry.readyClass && entry.iconFilter === 'none' && entry.iconOpacity === '1')).toBeTruthy();
   }
 });
 

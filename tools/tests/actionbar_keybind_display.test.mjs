@@ -75,12 +75,12 @@ for (const mode of ['standard','compact']) { const geo=actionBarLayout(mode); ge
 assert.match(css, /\.special-btn \.special-status\s*\{[^}]*bottom:\s*3px/);
 assert.match(css, /body:not\(\.actionbar-keybind-panels\) \.special-btn \.special-badge\s*\{[^}]*top:\s*3px[^}]*right:\s*4px/);
 assert.match(css, /body:not\(\.actionbar-keybind-panels\) \.special-btn \.special-status\s*\{\s*display:\s*none/);
-assert.match(hud, /function setSpecialIconAvailability\(button, available\)/, 'shared readiness renderer controls icon coloration');
-assert.match(hud, /button\.classList\.toggle\('ready', available\)/, 'ready state shares the authoritative icon availability value');
-assert.match(hud, /setSpecialIconAvailability\(\$\('#madness-btn'\), ready\)/, 'MADNESS icon tracks its actual ready condition');
-assert.match(hud, /setSpecialIconAvailability\(\$\('#smite-btn'\), sReady\)/, 'ultimate icon tracks its actual ready condition');
+assert.match(hud, /function setSpecialIconAvailability\(button, canActivate, charged = canActivate\)/, 'shared renderer separates activation eligibility from icon coloration');
+assert.match(hud, /button\.classList\.toggle\('ready', canActivate\)/, 'functional ready state retains location-based activation eligibility');
+assert.match(hud, /setSpecialIconAvailability\(\$\('#madness-btn'\), ready, madCharged\)/, 'MADNESS icon tracks charge separately from its town restriction');
+assert.match(hud, /setSpecialIconAvailability\(\$\('#smite-btn'\), sReady, \(c\.smite \|\| 0\) >= 1\)/, 'ultimate icon tracks charge separately from its town restriction');
 assert.match(hud, /const hAvailable = hReady && !hChan/, 'Hearthstone is unavailable while its channel is active');
-assert.match(hud, /setSpecialIconAvailability\(\$\('#hearth-btn'\), hAvailable\)/, 'Hearthstone stays dim while channeling');
+assert.match(hud, /setSpecialIconAvailability\(\$\('#hearth-btn'\), hAvailable, hVal >= 1\)/, 'Hearthstone coloration follows charge while activation remains location-gated');
 assert.match(html, /data-icon-state="unavailable"/, 'special icons start safely in their unavailable visual state');
 assert.match(css, /\.special-btn \.special-icon\s*\{[^}]*opacity:\s*1;\s*filter:\s*none/);
 assert.match(css, /\.special-btn::before\s*\{[^}]*z-index:\s*1/);
