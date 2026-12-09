@@ -650,9 +650,12 @@ test('creature discovery notices and Treasure Imp target history use matching po
   await createIsolatedHero(page, `PWART${Date.now().toString().slice(-5)}`);
 
   const result = await page.evaluate(async () => {
-    const [{ G }, { HUD }, legacyData, legacyUI, legacyGame, impData] = await Promise.all([
-      import('./src/state.js'), import('./src/ui/hud.js'), import('./src/data/legacy-achievements.mjs'),
-      import('./src/ui/legacy.mjs'), import('./src/game/legacy.mjs'), import('./src/data/treasureimps.js'),
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `${path}?v=${stamp}` : path);
+    const G = window.VELSCOUR.G;
+    const [{ HUD }, legacyData, legacyUI, legacyGame, impData] = await Promise.all([
+      load('./src/ui/hud.js'), load('./src/data/legacy-achievements.mjs'), load('./src/ui/legacy.mjs'),
+      load('./src/game/legacy.mjs'), load('./src/data/treasureimps.js'),
     ]);
     const creature = legacyData.LEGACY_CREATURES.find((entry) => !entry.treasureImp);
     const discovery = legacyData.LEGACY_ACHIEVEMENTS.find((entry) => entry.id === `bestiary.${creature.id}.discovered`);
@@ -683,6 +686,7 @@ test('creature discovery notices and Treasure Imp target history use matching po
       HUD.updateTarget();
       const currentSrc = HUD.tbImg?.src || '';
       const record = HUD.enemyHistory.find((entry) => entry.impVariant === imp.id && entry.name === imp.name);
+      if (!record) throw new Error(`Current Enemy history did not capture ${imp.name}`);
       HUD.historyImage(record);
       const cachedHistoryImage = HUD.enemyHistoryImages.get(record.key);
       await cachedHistoryImage.decode();
