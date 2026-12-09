@@ -1160,6 +1160,81 @@ async function createIsolatedHero(page, name = `PW${Date.now().toString().slice(
   return name;
 }
 
+test('saved HUD layouts restore after asynchronous character town entry without opening Customize UI @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWRESTORE${Date.now().toString().slice(-6)}`, 'barbarian');
+
+  const savedLayoutBaseline = await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const moduleUrl = (path) => stamp.startsWith('pages-') ? `./${path}?v=${stamp}` : `./${path}`;
+    const { saveSettings } = await import(moduleUrl('src/state.js'));
+    const { G, game } = window.VELSCOUR;
+    const layouts = G.settings.uiLayouts;
+    layouts.activeProfile = 'default'; layouts.characterSpecific = false;
+    const profile = layouts.profiles.default;
+    Object.assign(profile.layouts['main-action-bar'] ||= {}, { x: .37, y: .66, width: 760, height: null, scale: 90 });
+    Object.assign(profile.layouts['class-resource'] ||= {}, { x: .35, y: .32, scale: 80 });
+    Object.assign(profile.layouts.minimap ||= {}, { x: .2, y: .12, scale: 85 });
+    G.char.visitedAct2Town = true; G.char.lastTown = 'act2'; G.char.depth = 26; G.char.deepest = 26;
+    saveSettings();
+    G.uiLayoutCustomizer.applyAll();
+    const read = (selector) => {
+      const rect = document.querySelector(selector).getBoundingClientRect();
+      return { x: rect.left / innerWidth, y: rect.top / innerHeight, width: rect.width, height: rect.height };
+    };
+    const baseline = { bar: read('#hud-bar'), resource: read('#gauge-box'), minimap: read('#minimap-wrap') };
+    const enterTown = game.enterTown;
+    game.enterTown = function (...args) {
+      const result = enterTown.apply(this, args);
+      window.__savedLayoutTownEntry = Promise.resolve(result);
+      return result;
+    };
+    game.startChar(G.char, false);
+    return baseline;
+  });
+
+  await page.evaluate(async () => { await window.__savedLayoutTownEntry; });
+  await expect.poll(() => page.evaluate(() => window.VELSCOUR.G.world?.townId), { timeout: 45_000 }).toBe('act2_town');
+  await expect(page.locator('.ui-layout-dialog')).toHaveCount(0);
+  const measure = async () => page.evaluate(() => {
+    const box = (selector) => {
+      const rect = document.querySelector(selector).getBoundingClientRect();
+      return { x: rect.left / innerWidth, y: rect.top / innerHeight, width: rect.width, height: rect.height };
+    };
+    return { bar: box('#hud-bar'), resource: box('#gauge-box'), minimap: box('#minimap-wrap') };
+  });
+  let layout = await measure();
+  expect(layout.bar.x).toBeCloseTo(.37, 2);
+  expect(layout.bar.y).toBeCloseTo(.66, 2);
+  expect(layout.bar.width).toBeCloseTo(savedLayoutBaseline.bar.width, 0);
+  expect(layout.resource.x).toBeCloseTo(savedLayoutBaseline.resource.x, 2);
+  expect(layout.resource.y).toBeCloseTo(savedLayoutBaseline.resource.y, 2);
+  expect(layout.minimap.x).toBeCloseTo(savedLayoutBaseline.minimap.x, 2);
+  expect(layout.minimap.y).toBeCloseTo(savedLayoutBaseline.minimap.y, 2);
+  expect(layout.resource.width).toBeCloseTo(savedLayoutBaseline.resource.width, 0);
+  expect(layout.minimap.width).toBeCloseTo(savedLayoutBaseline.minimap.width, 0);
+  await page.screenshot({ path: 'test-results/saved-layouts-before-customize.png', animations: 'disabled', timeout: 15_000 });
+
+  // Both HUD modes use the same persisted layout anchors and dimensions.
+  await page.evaluate(() => {
+    const { G } = window.VELSCOUR;
+    G.settings.showActionBarKeybindPanels = false;
+    window.dispatchEvent(new Event('velscour:actionbar-keybind-mode-changed'));
+    G.uiLayoutCustomizer.applyAll();
+  });
+  layout = await measure();
+  expect(layout.bar.x).toBeCloseTo(.37, 2);
+  expect(layout.bar.y).toBeCloseTo(.66, 2);
+  expect(layout.bar.width).toBeCloseTo(savedLayoutBaseline.bar.width, 0);
+  await page.evaluate(() => {
+    window.VELSCOUR.G.settings.showActionBarKeybindPanels = true;
+    window.dispatchEvent(new Event('velscour:actionbar-keybind-mode-changed'));
+    window.VELSCOUR.G.uiLayoutCustomizer.applyAll();
+  });
+});
+
 test('Character frame shows only the portrait and applicable vital bars @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);

@@ -158,11 +158,26 @@ export const UILayoutCustomizer = {
     return rect;
   },
   parentScale(node) {
-    const parent = node?.parentElement;
+    let parent = node?.parentElement;
+    // display: contents wrappers (the minimap's flex row is one) have no box,
+    // so measure the nearest real ancestor instead of silently losing its scale.
+    while (parent && !(parent.offsetWidth > 0 && parent.offsetHeight > 0)) parent = parent.parentElement;
     if (!parent) return { x: 1, y: 1 };
     return layoutParentScale(parent.getBoundingClientRect(), parent.offsetWidth, parent.offsetHeight);
   },
-  elementZoom(node) { return layoutElementZoom(node ? getComputedStyle(node).zoom : 1); },
+  elementZoom(node) {
+    if (!node) return 1;
+    // Include zoom on the element and any boxless wrappers up to (but not
+    // including) the ancestor measured by parentScale. This preserves nested
+    // HUD scaling without counting a measured ancestor twice.
+    let factor = 1, current = node;
+    while (current) {
+      if (current !== node && current.offsetWidth > 0 && current.offsetHeight > 0) break;
+      factor *= layoutElementZoom(getComputedStyle(current).zoom);
+      current = current.parentElement;
+    }
+    return factor;
+  },
   fixedPositionContext(node) {
     for (let parent = node?.parentElement; parent; parent = parent.parentElement) {
       const style = getComputedStyle(parent);

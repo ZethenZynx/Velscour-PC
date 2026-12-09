@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-08",
+    "title": "Restore saved interface positions on character entry",
+    "summary": "Apply the active UI layout profile after the character's login town has completed initialization, including asynchronous Act II-IV town loading. Saved positions, sizes, scale, and character overrides now appear before normal gameplay without opening Customize UI."
+  },
+  {
+    "date": "2026-12-08",
     "title": "Preserve combat passives after creature removal",
     "summary": "In-flight projectiles and delayed blasts now resolve Sandkit and Castlekin on-hit effects using the target's active world, even if their source creature has been removed. Damage-over-time ticks remain non-recursive and retain their intended damage behavior."
   },

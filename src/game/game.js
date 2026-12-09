@@ -510,12 +510,13 @@ export const game = {
     Vendor.restock();
     // Login always resumes at this character's highest unlocked campaign town;
     // ordinary returns still use the last town the player chose.
-    this.enterTown(true);
-    // applyUILayoutSettings above registers the customizer while the character
-    // is being created. Apply again after the HUD is visible and town/environment
-    // elements have finished their default layout, otherwise hidden nodes have
-    // zero-sized bounds and the saved profile is skipped until the editor opens.
-    applyUILayoutSettings();
+    // Some login towns load asynchronously (Act II-IV). Restore after the
+    // selected town has finished building and laying out its HUD so its default
+    // initialization cannot overwrite the saved profile before the first paint.
+    const townEntry = this.enterTown(true);
+    void Promise.resolve(townEntry).then(() => {
+      if (G.char === c) applyUILayoutSettings();
+    }).catch((error) => console.warn('Could not restore the saved interface layout after character entry:', error));
     setTimeout(() => {
       if (G.char !== c || (G.world && G.world.kind !== 'town')) return;   // (a test or the skull has already taken the hero elsewhere)
       if (c.riftCompletionPending?.version === 1) this.recoverLegacyEndgameLoot(c);
@@ -1269,7 +1270,7 @@ export const game = {
       c.lastTown = fallbackAct2 ? 'act2' : 'act1';
       UI.log("The road to Tessariel's Keep could not be opened. Your town save is unchanged.", '#ff8060');
       if (!preserveHearthPortals) {
-        if (fallbackAct2) void this.enterAct2Town(); else this.enterTown();
+        if (fallbackAct2) await this.enterAct2Town(); else this.enterTown();
       }
       return false;
     } finally {
