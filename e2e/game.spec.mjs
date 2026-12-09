@@ -1024,6 +1024,15 @@ test('generated ring and necklace upgrades keep recommendation, comparison toolt
   const first=page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="0"]');
   await first.hover(); await page.keyboard.down('Shift');
   await expect(page.locator('#tooltip-compare')).toContainText('Best replacement: Ring 1');
+  await expect(page.locator('#tooltip-compare')).toContainText('Equipment Tier: Tier 1 → Tier 2');
+  await expect(page.locator('#tooltip-compare')).not.toContainText('Item Level:');
+  await expect(page.locator('#tooltip-compare')).not.toContainText('Sockets:');
+  await expect(page.locator('#tooltip-compare')).toContainText('Estimated whole-loadout change:');
+  await expect(page.locator('#tooltip-compare')).not.toContainText('This comparison uses class-relevant');
+  await expect(page.locator('#tooltip-compare')).not.toContainText('This is the same slot comparison');
+  await expect(page.locator('#tooltip-compare .tt-loadout-change')).toHaveClass(/tt-loadout-(?:neutral|minor-up|moderate-up|major-up)/);
+  await page.evaluate(() => document.querySelector('.first-skill-tutorial-guide')?.remove());
+  await page.locator('#tooltip-compare').screenshot({ path:'test-results/equipment-comparison-tooltip.png', animations:'disabled' });
   await page.keyboard.up('Shift'); await first.click({button:'right',force:true});
   for(let index=0;index<2;index++){
     const state=await page.evaluate((i)=>({worn:window.VELSCOUR.G.char.equip[`ring${i+1}`]?.uid,returned:window.VELSCOUR.G.char.bag[i]?.uid}),index);

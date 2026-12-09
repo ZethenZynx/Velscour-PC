@@ -1,6 +1,6 @@
 import { CLASSES } from '../data/classes.js';
-import { JEWELRY_SLOTS, RING_SLOTS, TRINKET_SLOTS, SLOTS, WEAPONS, canEquipItem, equipmentTierOf, fitsSlot, itemArmor, itemDmg, itemStats, socketCapacityOf } from '../data/items.js';
-import { COVENANT_BY_ID, PIECE_BY_ID, relicBonuses } from '../data/relics.js';
+import { JEWELRY_SLOTS, RING_SLOTS, TRINKET_SLOTS, SLOTS, WEAPONS, canEquipItem, equipmentTierOf, fitsSlot, gemStats, itemArmor, itemDmg, itemStats, socketCapacityOf } from '../data/items.js';
+import { COVENANT_BY_ID, PIECE_BY_ID, glyphOf, relicBonuses } from '../data/relics.js';
 import { SKILLS } from '../data/skills.js';
 import { AUGMENTS } from '../data/rings.js';
 
@@ -11,6 +11,10 @@ const PRIORITY = ['purple', 'blue', 'green', 'yellow', 'orange', 'red'];
 export const EQUIPMENT_RECOMMENDATION_CATEGORIES = Object.freeze(['green', 'yellow', 'orange', 'blue', 'purple', 'red']);
 export const DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES = Object.freeze(Object.fromEntries(EQUIPMENT_RECOMMENDATION_CATEGORIES.map((id) => [id, true])));
 export const EQUIPMENT_UPGRADE_EPSILON = 0.000001;
+// Magnitude bands are measured as a fraction of the resulting loadout's
+// effectiveness. The neutral cutoff matches the evaluator's existing epsilon;
+// 2-8%, and 8%+ of the loadout score are moderate and major changes.
+export const EQUIPMENT_CHANGE_BANDS = Object.freeze({ neutral: EQUIPMENT_UPGRADE_EPSILON, moderate: 0.02, major: 0.08 });
 let cachedCharacter = null;
 let cachedSignature = '';
 let cachedRecommendations = new Map();
@@ -47,6 +51,41 @@ function isAccessory(item) { return item?.slot === 'ring' || item?.slot === 'nec
 function equipmentGroup(slot) { return RING_SLOTS.includes(slot) ? 'rings' : JEWELRY_SLOTS.includes(slot) ? 'necklace' : TRINKET_SLOTS.includes(slot) ? 'trinkets' : slot === 'classRelic' ? 'classRelics' : slot; }
 function equipmentTier(item) { return equipmentTierOf(item); }
 
+/** Item contribution with freely transferable socketed gem stats removed. */
+export function equipmentStatsWithoutSocketedGemBonuses(item, classId = null) {
+  if (!item || item.type !== 'gear') return [];
+  const safe = { ...item, affixes: Array.isArray(item.affixes) ? item.affixes : [], enchant: Array.isArray(item.enchant) ? item.enchant : [], gems: Array.isArray(item.gems) ? item.gems : [] };
+  let pairs;
+  try { pairs = itemStats(safe, classId); } catch { return []; }
+  const totals = new Map();
+  for (const [stat, value] of pairs) totals.set(stat, (totals.get(stat) || 0) + (Number(value) || 0));
+  for (const gem of safe.gems) {
+    if (!gem?.gem) continue;
+    try {
+      for (const [stat, value] of gemStats(gem.gem, gem.tier, safe.slot)) totals.set(stat, (totals.get(stat) || 0) - (Number(value) || 0));
+    } catch { /* ignore malformed legacy socket records */ }
+  }
+  return [...totals].filter(([, value]) => Math.abs(value) > 1e-9);
+}
+
+/** Color band for a whole-loadout score change returned by bestJewelryReplacement. */
+export function equipmentChangeBand(delta, currentScore = 0) {
+  const change = Number(delta) || 0;
+  const relative = Math.abs(change) / Math.max(1, Math.abs(Number(currentScore) || 0));
+  if (!Number.isFinite(relative) || Math.abs(change) <= EQUIPMENT_CHANGE_BANDS.neutral) return 'neutral';
+  const magnitude = relative >= EQUIPMENT_CHANGE_BANDS.major ? 'major' : relative >= EQUIPMENT_CHANGE_BANDS.moderate ? 'moderate' : 'minor';
+  if (change < 0) return magnitude === 'major' ? 'severe-down' : `${magnitude}-down`;
+  return `${magnitude}-up`;
+}
+
+/** Whether a completed equipped Glyphword can be rebuilt in the replacement's maximum socket capacity. */
+export function canRecreateGlyphword(replacement, equippedItem) {
+  const glyph = glyphOf(equippedItem);
+  if (!glyph || !replacement || replacement.type !== 'gear' || replacement.slot !== equippedItem.slot
+    || replacement.relic === 'cov' || equipmentTierOf(replacement) !== 0) return false;
+  try { return socketCapacityOf(replacement) >= glyph.sig.length; } catch { return false; }
+}
+
 // Accessory value is a marginal utility over the character's actual equipped
 // stat pool. Formula caps and class/skill relevance mirror Player.stat setup;
 // each stat family is normalized separately so unrelated raw values are never
@@ -60,7 +99,7 @@ function accessoryUtility(character, replacementSlot, replacementItem) {
     if (!item) continue;
     equippedArmor += itemArmor(item);
     let pairs = [];
-    try { pairs = itemStats(item, character.classId); } catch { /* tolerate older partial item records */ }
+    pairs = equipmentStatsWithoutSocketedGemBonuses(item, character.classId);
     for (const [key, value] of pairs) values[key] = (values[key] || 0) + (Number(value) || 0);
   }
   // Jewelry replacement compares the complete resulting loadout, so include a
@@ -73,9 +112,14 @@ function accessoryUtility(character, replacementSlot, replacementItem) {
     // Progression is only meaningful when comparing against an occupied slot;
     // granting it to an empty slot would falsely promote unrelated equipment
     // with unrelated or ineligible effects as upgrades.
+    try {
+      // Maximum and unlocked sockets represent future/current item potential;
+      // gem stats themselves are intentionally excluded above.
+      jewelryProgression += Math.min(10, socketCapacityOf(ring)) * 0.00025;
+      jewelryProgression += Math.min(10, Math.max(0, Number(ring.sockets) || 0)) * 0.00015;
+    } catch { /* legacy jewelry can lack a tier */ }
     if (!character.equip?.[slot]) continue;
     jewelryProgression += equipmentTier(ring) * 0.0002 + Math.max(0, Math.min(100, Number(ring.ilvl) || 0)) * 0.000002;
-    try { jewelryProgression += Math.min(10, socketCapacityOf(ring)) * 0.00001; } catch { /* legacy jewelry can lack a tier */ }
   }
   // Set bonuses are part of the resulting loadout. Including their actual
   // stat lines prevents a ring swap from being recommended on isolated item
@@ -299,8 +343,7 @@ function skillSynergy(character, item) {
   // Item stats can directly augment one learned skill, a learned skill tree,
   // or all of this character's learned skills. Unrelated class/skill modifiers
   // do not make an item eligible for Skill Synergy.
-  let stats = [];
-  try { stats = itemStats(item, character.classId); } catch { /* tolerate legacy partial inventory records */ }
+  const stats = equipmentStatsWithoutSocketedGemBonuses(item, character.classId);
   for (const [stat, rawValue] of stats) {
     const value = Number(rawValue) || 0;
     const skillId = /^(?:skillDamage|skillCooldown):/.test(String(stat)) ? String(stat).slice(String(stat).indexOf(':') + 1) : null;

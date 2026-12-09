@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement, bestJewelryReplacement } from '../../src/game/equipment-recommendations.js';
+import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement, bestJewelryReplacement, equipmentChangeBand, equipmentStatsWithoutSocketedGemBonuses, canRecreateGlyphword } from '../../src/game/equipment-recommendations.js';
 import { itemGearTip } from '../../src/ui/itemui.js';
 import { equipFromBag } from '../../src/ui/inventory.js';
-import { COVENANT_BY_ID } from '../../src/data/relics.js';
+import { COVENANT_BY_ID, GLYPHWORDS } from '../../src/data/relics.js';
 import { SKILLS } from '../../src/data/skills.js';
 import { G, loadSettings, saveSettings, SETTINGS_KEY } from '../../src/state.js';
 import { rollItem } from '../../src/data/items.js';
@@ -404,6 +404,9 @@ test('generated necklaces share recommendation, comparison tooltip and smart-equ
     assert.match(tip.compareHtml, /Best replacement: Necklace/);
     assert.match(tip.compareHtml, /Estimated whole-loadout change/);
     assert.match(tip.compareHtml, /Net item stat changes/);
+    assert.match(tip.compareHtml, /Equipment Tier: Tier 1 → Tier 2/);
+    assert.doesNotMatch(tip.compareHtml, /This comparison uses|This is the same slot comparison/);
+    assert.match(tip.compareHtml, /tt-loadout-(?:neutral|minor-up|moderate-up|major-up)/);
     assert.equal(equipFromBag(0), true);
     assert.equal(c.equip.necklace, candidate);
     assert.equal(c.bag[0], worn);
@@ -419,6 +422,61 @@ test('generated necklaces share recommendation, comparison tooltip and smart-equ
     else Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:previousStorage });
     invalidateEquipmentRecommendations();
   }
+});
+
+test('comparison excludes transferable gem stats, keeps completed Glyphword stats, and uses stable magnitude bands', () => {
+  const item = gear('weapon', 50, 0, { affixes: [{ s:'dmgPct', v:12 }], sockets:1, gems:[{ gem:'ruby', tier:0 }] });
+  const stats = new Map(equipmentStatsWithoutSocketedGemBonuses(item));
+  assert.equal(stats.get('dmgPct'), 12);
+  assert.equal(stats.has('life'), false, 'Ruby life stays transferable and is excluded from item comparison');
+  assert.equal(stats.has('firePct'), false, 'Ruby damage stays transferable and is excluded from item comparison');
+
+  const kindle = GLYPHWORDS.find((glyph) => glyph.id === 'kindle');
+  const legacyGlyph = gear('weapon', 20, 0, { sockets:kindle.sig.length, gems:kindle.sig.map((tier) => ({gem:'sig',tier})) });
+  assert.ok(new Map(equipmentStatsWithoutSocketedGemBonuses(legacyGlyph)).has('firePct'), 'completed Glyphword bonuses remain item effects after ordinary gem stats are removed');
+  const currentCapacityReplacement = gear('weapon', 20, 0, { equipmentTier:0, sockets:1 });
+  assert.equal(canRecreateGlyphword(currentCapacityReplacement, legacyGlyph), false, 'a Tier 1 replacement with one socket cannot recreate a two-sigil Glyphword');
+
+  assert.equal(equipmentChangeBand(0.0000005, 1), 'neutral');
+  assert.equal(equipmentChangeBand(0.01, 1), 'minor-up');
+  assert.equal(equipmentChangeBand(0.03, 1), 'moderate-up');
+  assert.equal(equipmentChangeBand(0.09, 1), 'major-up');
+  assert.equal(equipmentChangeBand(-0.01, 1), 'minor-down');
+  assert.equal(equipmentChangeBand(-0.03, 1), 'moderate-down');
+  assert.equal(equipmentChangeBand(-0.09, 1), 'severe-down');
+});
+
+test('comparison stat changes use one sign and never include socketed gem bonuses', () => {
+  const c = character();
+  c.equip.necklace = gear('necklace', 40, 0, { affixes:[{s:'critDmg',v:26}], gems:[{gem:'bloodstone',tier:0}], sockets:1 });
+  const candidate = gear('necklace', 41, 0, { equipmentTier:1, affixes:[], gems:[], sockets:1 });
+  const previousCharacter = G.char;
+  try {
+    G.char = c;
+    const tip = itemGearTip(candidate).compareHtml;
+    assert.match(tip, /-26% Critical Damage/);
+    assert.doesNotMatch(tip, /\+-26%/);
+    assert.doesNotMatch(tip, /Critical Damage[^<]*Bloodstone|Bloodstone[^<]*Critical Damage/);
+  } finally { G.char = previousCharacter; }
+});
+
+test('socket capacity affects jewelry potential and Shift comparison reports Glyphword capacity loss', () => {
+  const c = character();
+  for (const slot of ['ring1','ring2','ring3','ring4']) c.equip[slot] = gear('ring', 50, 0, { equipmentTier:2, affixes:[{s:'dmgPct',v:10}], sockets:1 });
+  c.equip.ring1.sockets = 0;
+  const candidateRing = gear('ring', 50, 0, { equipmentTier:2, affixes:[{s:'dmgPct',v:10}], sockets:1 });
+  const socketChoice = bestRingReplacement(c, candidateRing);
+  assert.equal(socketChoice.slot, 'ring1');
+  assert.ok(socketChoice.delta > 0, 'a replacement with the same rolls but more socket potential is valued');
+
+  const glyph = GLYPHWORDS.find((entry) => entry.id === 'kindle');
+  c.equip.weapon = gear('weapon', 20, 0, { equipmentTier:0, sockets:glyph.sig.length, gems:glyph.sig.map((tier) => ({gem:'sig',tier})), dmg:[10,20] });
+  const replacement = gear('weapon', 20, 0, { equipmentTier:0, sockets:1, gems:[], dmg:[12,22] });
+  const previousCharacter = G.char;
+  try {
+    G.char = c;
+    assert.match(itemGearTip(replacement).compareHtml, /Glyphword: Kindle → cannot be recreated/);
+  } finally { G.char = previousCharacter; }
 });
 
 test('tier progression does not replace a genuinely superior lower-tier ring', () => {

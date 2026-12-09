@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-09",
+    "title": "Clarify whole-loadout equipment comparisons",
+    "summary": "Jewelry Shift comparisons now show only changed tier, item level and socket values, color the effectiveness delta by magnitude, and format stat gains/losses cleanly. Ring and necklace evaluation excludes transferable gem bonuses while retaining socket potential and reporting whether an equipped Glyphword fits the replacement's socket capacity."
+  },
+  {
+    "date": "2026-12-09",
     "title": "Keep HUD liquid bars continuous and portrait levels visible",
     "summary": "Character and enemy health/resource meters now use one aspect-preserving, non-repeating liquid texture revealed by a fixed-geometry depletion clip. Portrait level numbers render above the decorative frames."
   },
