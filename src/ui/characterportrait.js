@@ -192,9 +192,9 @@ export const CharacterPortrait = {
     }
     if (level !== this.lastLevel) { e.level.textContent = level; this.lastLevel = level; }
     if (health !== this.lastHealth) { e.healthText.textContent = health; this.lastHealth = health; }
-    if (healthPct !== this.lastHealthPct) { e.healthFill.style.width = healthPct; this.lastHealthPct = healthPct; }
+    if (healthPct !== this.lastHealthPct) { e.healthFill.style.setProperty('--fill', healthPct); this.lastHealthPct = healthPct; }
     if (mana !== this.lastMana) { e.manaText.textContent = mana; this.lastMana = mana; }
-    if (manaPct !== this.lastManaPct) { e.manaFill.style.width = manaPct; this.lastManaPct = manaPct; }
+    if (manaPct !== this.lastManaPct) { e.manaFill.style.setProperty('--fill', manaPct); this.lastManaPct = manaPct; }
     const resourceKind = extra?.kind || '';
     if (resourceKind !== this.lastResourceKind) {
       e.resource.className = `character-portrait-meter${extra ? ` ${extra.kind}` : ''}${extra ? '' : ' hidden'}`;
@@ -202,7 +202,7 @@ export const CharacterPortrait = {
       this.lastResourceKind = resourceKind;
     }
     if (resourceText !== this.lastResourceText) { e.resourceText.textContent = resourceText; this.lastResourceText = resourceText; }
-    if (resourcePct !== this.lastResourcePct) { e.resourceFill.style.width = resourcePct; this.lastResourcePct = resourcePct; }
+    if (resourcePct !== this.lastResourcePct) { e.resourceFill.style.setProperty('--fill', resourcePct); this.lastResourcePct = resourcePct; }
     const resourceLabel = extra ? `${extra.label}: ${fmtInt(extra.current)} of ${fmtInt(extra.max)}` : '';
     if (resourceLabel !== this.lastResourceLabel) { e.resource.setAttribute('aria-label', resourceLabel); this.lastResourceLabel = resourceLabel; }
   },

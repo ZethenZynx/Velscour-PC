@@ -1228,7 +1228,7 @@ export const HUD = {
     const hpNow = Math.max(0, Number(t.hp) || 0), hpMax = Math.max(0, Number(t.maxHp) || 0);
     const hpPct = dead || !hpMax ? 0 : Math.ceil(clamp(hpNow / hpMax, 0, 1) * 100);
     set('tbHp', `${hpPct}|${hpNow}|${hpMax}`, () => {
-      $('#tb-fill').style.width = hpPct + '%';
+      $('#tb-fill').style.setProperty('--fill', hpPct + '%');
       $('#tb-hp-text').textContent = `${fmtInt(hpNow)} / ${fmtInt(hpMax)}`;
       $('#tb-track').setAttribute('aria-label', `Health: ${fmtInt(hpNow)} of ${fmtInt(hpMax)}`);
     });
@@ -1261,7 +1261,7 @@ export const HUD = {
       for (const resource of resources) {
         const track = $(`#tb-resources [data-resource-kind="${resource.kind}"]`);
         if (!track) continue;
-        track.querySelector('i').style.width = `${clamp(resource.current / resource.max * 100, 0, 100)}%`;
+        track.querySelector('i').style.setProperty('--fill', `${clamp(resource.current / resource.max * 100, 0, 100)}%`);
         track.querySelector('b').textContent = `${fmtInt(resource.current)} / ${fmtInt(resource.max)}`;
         track.setAttribute('aria-label', `${resource.name}: ${fmtInt(resource.current)} of ${fmtInt(resource.max)}`);
       }

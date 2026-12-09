@@ -1304,6 +1304,25 @@ test('Character frame shows only the portrait and applicable vital bars @ui', as
   await expect(frame.locator('.character-portrait-meter.health')).toBeVisible();
   await expect(frame.locator('.character-portrait-meter.mana')).toBeVisible();
   await expect(frame.locator('[data-portrait-resource]')).toBeHidden();
+  const portraitLevel = await frame.locator('[data-portrait-level]').evaluate((node) => {
+    const portrait = node.parentElement.getBoundingClientRect(), level = node.getBoundingClientRect();
+    return { z: Number(getComputedStyle(node).zIndex), frameZ: Number(getComputedStyle(node.parentElement, '::after').zIndex), inside: level.left >= portrait.left && level.top >= portrait.top && level.right <= portrait.right && level.bottom <= portrait.bottom };
+  });
+  expect(portraitLevel).toEqual({ z: 3, frameZ: 2, inside: true });
+  const meterFill = await frame.locator('.character-portrait-meter.health i').evaluate((node) => {
+    const track = node.parentElement;
+    node.style.transition = 'none';
+    const setFill = (value) => node.style.setProperty('--fill', value);
+    setFill('35%'); const first = { width: node.getBoundingClientRect().width, clip: getComputedStyle(node).clipPath };
+    setFill('70%'); const second = { width: node.getBoundingClientRect().width, clip: getComputedStyle(node).clipPath };
+    const style = getComputedStyle(node);
+    return { first, second, trackWidth: track.clientWidth, repeat: style.backgroundRepeat, size: style.backgroundSize };
+  });
+  expect(meterFill.first.width).toBe(meterFill.second.width);
+  expect(meterFill.first.width).toBe(meterFill.trackWidth);
+  expect(meterFill.first.clip).not.toBe(meterFill.second.clip);
+  expect(meterFill.repeat).toBe('no-repeat');
+  expect(meterFill.size).toBe('cover');
   const inspect = async () => frame.evaluate((root) => {
     const style = getComputedStyle(root), portrait = root.querySelector('.character-portrait-image').getBoundingClientRect();
     const bars = [...root.querySelectorAll('.character-portrait-meter:not(.hidden)')].map((node) => node.getBoundingClientRect());
@@ -1360,6 +1379,11 @@ test('enemy frame mirrors character meters and hides optional details without re
   await expect(frame).toBeVisible();
   await expect(frame).toHaveClass(/r-normal/);
   await expect(frame.locator('#tb-level')).toHaveText('42');
+  const enemyLevel = await frame.locator('#tb-level').evaluate((node) => {
+    const portrait = node.parentElement.getBoundingClientRect(), level = node.getBoundingClientRect();
+    return { z: Number(getComputedStyle(node).zIndex), frameZ: Number(getComputedStyle(node.parentElement, '::after').zIndex), inside: level.left >= portrait.left && level.top >= portrait.top && level.right <= portrait.right && level.bottom <= portrait.bottom };
+  });
+  expect(enemyLevel).toEqual({ z: 3, frameZ: 2, inside: true });
   await expect(frame.locator('#tb-hp-text')).toHaveText('640 / 1,000');
   await expect(frame.locator('#tb-resources .tb-resource-track')).toHaveCount(2);
   await expect(frame.locator('[data-resource-text="primary-resource"]')).toHaveText('35 / 60');
@@ -1378,6 +1402,20 @@ test('enemy frame mirrors character meters and hides optional details without re
   expect(full.border).toBe('0px');
   expect(full.shadow).toBe('none');
   expect(full.health.right).toBeLessThanOrEqual(full.portrait.left);
+  const enemyFill = await frame.locator('#tb-fill').evaluate((node) => {
+    const track = node.parentElement;
+    node.style.transition = 'none';
+    const setFill = (value) => node.style.setProperty('--fill', value);
+    setFill('25%'); const first = { width: node.getBoundingClientRect().width, clip: getComputedStyle(node).clipPath };
+    setFill('75%'); const second = { width: node.getBoundingClientRect().width, clip: getComputedStyle(node).clipPath };
+    const style = getComputedStyle(node);
+    return { first, second, trackWidth: track.clientWidth, repeat: style.backgroundRepeat, size: style.backgroundSize };
+  });
+  expect(enemyFill.first.width).toBe(enemyFill.second.width);
+  expect(enemyFill.first.width).toBe(enemyFill.trackWidth);
+  expect(enemyFill.first.clip).not.toBe(enemyFill.second.clip);
+  expect(enemyFill.repeat).toBe('no-repeat');
+  expect(enemyFill.size).toBe('cover');
   const healthMatches = await page.evaluate(() => {
     const player = document.querySelector('#character-portrait-hud .character-portrait-meter.health').getBoundingClientRect();
     const enemy = document.querySelector('#tb-track').getBoundingClientRect();
@@ -1402,7 +1440,6 @@ test('enemy frame mirrors character meters and hides optional details without re
   await frame.screenshot({ path: 'test-results/enemy-frame-elite-info.png' });
   await page.evaluate(() => window.__enemyFrameFixture('boss'));
   await expect(frame).toHaveClass(/r-boss/);
-  await frame.screenshot({ path: 'test-results/enemy-frame-boss-info.png' });
 
   await page.locator('#hud-buttons [data-act="configuration"]').click({ force: true });
   const settings = page.locator('.settings-dialog');

@@ -2,6 +2,11 @@
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
   {
+    "date": "2026-12-09",
+    "title": "Keep HUD liquid bars continuous and portrait levels visible",
+    "summary": "Character and enemy health/resource meters now use one aspect-preserving, non-repeating liquid texture revealed by a fixed-geometry depletion clip. Portrait level numbers render above the decorative frames."
+  },
+  {
     "date": "2026-12-08",
     "title": "Unify character, enemy, and menu frame artwork",
     "summary": "Character and enemy portraits and menu buttons now reuse the empty action-slot texture and frame. Enemy health and available resource bars mirror the character meters, show current values, and use the painted globe liquid textures without displaying absent resources."
