@@ -67,10 +67,29 @@ export function migrateEnvironmentInfoLayout(state) {
   let changed = false;
   for (const profile of Object.values(state?.profiles || {})) {
     const migrate = (layouts, fields = null) => {
-      if (!layouts || layouts['environment-info'] || !layouts['area-affixes']) return;
-      layouts['environment-info'] = cloneLayoutValue(layouts['area-affixes']);
-      if (fields?.['area-affixes']) fields['environment-info'] = [...fields['area-affixes']];
-      changed = true;
+      const previous = layouts?.['area-affixes'];
+      if (!layouts || !previous) return;
+      if (!layouts['environment-info']) {
+        layouts['environment-info'] = cloneLayoutValue(previous);
+        if (fields?.['area-affixes']) fields['environment-info'] = [...fields['area-affixes']];
+        changed = true;
+        return;
+      }
+      // A saved alignment/visibility setting could create the new grouped entry
+      // before its position was customized. In that case, retain the old
+      // area-affix anchor instead of letting the empty entry shadow it.
+      const current = layouts['environment-info'];
+      let migratedCoordinates = false;
+      for (const axis of ['x', 'y']) {
+        if (current[axis] != null || previous[axis] == null) continue;
+        current[axis] = previous[axis];
+        if (fields) {
+          fields['environment-info'] ||= [];
+          if (!fields['environment-info'].includes(axis)) fields['environment-info'].push(axis);
+        }
+        changed = migratedCoordinates = true;
+      }
+      if (migratedCoordinates && fields?.['area-affixes'] && !fields['environment-info']) fields['environment-info'] = [...fields['area-affixes']];
     };
     migrate(profile.layouts);
     for (const [characterId, layouts] of Object.entries(profile.characterOverrides || {})) migrate(layouts, profile.characterOverrideFields?.[characterId]);

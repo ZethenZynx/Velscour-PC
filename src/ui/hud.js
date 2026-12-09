@@ -1330,6 +1330,9 @@ export const HUD = {
       }
       af.classList.toggle('hidden', !active.length);
     }
+    // Area names and affix rows are rebuilt during town/dungeon transitions.
+    // Reapply their saved viewport anchor after that content/layout change.
+    G.uiLayoutCustomizer?.applyElement?.('environment-info');
   },
   show(v) { $('#hud').classList.toggle('hidden', !v); if (v) { this.layoutMobile(); this.applyVisibilitySettings(); CharacterPortrait.refreshSettings(); } },
 };

@@ -1235,6 +1235,63 @@ test('saved HUD layouts restore after asynchronous character town entry without 
   });
 });
 
+test('Environment Information position survives closing and reopening the game @ui', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  const name = `PWENV${Date.now().toString().slice(-6)}`;
+  await createIsolatedHero(page, name, 'paladin');
+
+  const saved = await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const stateUrl = stamp.startsWith('pages-') ? `./src/state.js?v=${stamp}` : './src/state.js';
+    const { G, saveSettings } = await import(stateUrl);
+    const { uiLayouts } = G.settings;
+    uiLayouts.activeProfile = 'default'; uiLayouts.characterSpecific = false;
+    Object.assign(uiLayouts.profiles.default.layouts['area-affixes'] ||= {}, { x: .43, y: .21, scale: 100 });
+    Object.assign(uiLayouts.profiles.default.layouts['environment-info'] ||= {}, { x: null, y: null, scale: 100 });
+    saveSettings(); G.uiLayoutCustomizer.applyAll();
+    window.VELSCOUR.game.autosave();
+    const rect = document.querySelector('.hud-environment-info').getBoundingClientRect();
+    return { x: rect.left / innerWidth, y: rect.top / innerHeight };
+  });
+  expect(saved.x).toBeCloseTo(.43, 2);
+  expect(saved.y).toBeCloseTo(.21, 2);
+
+  // Export browser storage, close the original game page, and reopen in a fresh
+  // browser context to model a complete game/browser-window restart.
+  const storageState = await page.context().storageState();
+  await page.close();
+  const reopenedContext = await browser.newContext({ storageState, viewport: { width: 1440, height: 900 } });
+  try {
+    await reopenedContext.addInitScript(() => { window.VELSCOUR_TEST_MENU = true; });
+    const reopened = await reopenedContext.newPage();
+    await reopened.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+    await awakenTestTitle(reopened);
+    await expect(reopened.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+    await reopened.getByRole('button', { name: /Continue/ }).click({ force: true });
+    await reopened.waitForFunction((expectedName) => window.VELSCOUR?.G?.char?.name === expectedName && window.VELSCOUR?.G?.world?.kind === 'town', name, { timeout: 60_000 });
+    await expect.poll(() => reopened.locator('.hud-environment-info').evaluate((node) => node.getBoundingClientRect().left / innerWidth)).toBeCloseTo(.43, 2);
+    await expect.poll(() => reopened.locator('.hud-environment-info').evaluate((node) => node.getBoundingClientRect().top / innerHeight)).toBeCloseTo(.21, 2);
+    await expect(reopened.locator('.hud-environment-info')).toHaveCSS('position', 'fixed');
+    await expect(reopened.locator('.ui-layout-dialog')).toHaveCount(0);
+    await reopened.evaluate(async () => {
+      const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+      const url = stamp.startsWith('pages-') ? `./src/data/biomes.js?v=${stamp}` : './src/data/biomes.js';
+      const { BIOME_BY_ID } = await import(url);
+      await window.VELSCOUR.game.teleportToBiome(BIOME_BY_ID.catacombs, { ignoreLevelGate: true, depthOverride: 12 });
+    });
+    await reopened.waitForFunction(() => window.VELSCOUR?.G?.world?.kind === 'dungeon' && window.VELSCOUR?.G?.world?.biome?.id === 'catacombs');
+    await expect.poll(() => reopened.locator('.hud-environment-info').evaluate((node) => node.getBoundingClientRect().left / innerWidth)).toBeCloseTo(.43, 2);
+    await reopened.evaluate(() => window.VELSCOUR.game.enterTown());
+    await reopened.waitForFunction(() => window.VELSCOUR?.G?.world?.kind === 'town');
+    await expect.poll(() => reopened.locator('.hud-environment-info').evaluate((node) => node.getBoundingClientRect().left / innerWidth)).toBeCloseTo(.43, 2);
+  } finally {
+    await reopenedContext.close();
+  }
+});
+
 test('Character frame shows only the portrait and applicable vital bars @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);

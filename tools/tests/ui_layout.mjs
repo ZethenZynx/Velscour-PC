@@ -90,6 +90,25 @@ assert.deepEqual(legacyState.profiles.default.layouts['environment-info'], legac
 assert.deepEqual(legacyState.profiles.default.characterOverrides['hero-a']['environment-info'], legacyState.profiles.default.characterOverrides['hero-a']['area-affixes']);
 assert.equal(migrateEnvironmentInfoLayout(legacyState), false, 'existing migrated positions are not overwritten');
 
+const shadowedEnvironmentState = createDefaultLayoutState();
+shadowedEnvironmentState.characterSpecific = true;
+const shadowedProfile = shadowedEnvironmentState.profiles.default;
+shadowedProfile.layouts['area-affixes'] = { x: .43, y: .21, scale: 110 };
+shadowedProfile.layouts['environment-info'] = { x: null, y: null, scale: 125, textAlign: 'center' };
+shadowedProfile.characterOverrides['hero-a'] = {
+  'area-affixes': { x: .62, y: .18, scale: 100 },
+  'environment-info': { x: null, y: null, scale: 90, textAlign: 'right' },
+};
+shadowedProfile.characterOverrideFields['hero-a'] = {
+  'area-affixes': ['x', 'y'],
+  'environment-info': ['scale', 'textAlign'],
+};
+assert.equal(migrateEnvironmentInfoLayout(shadowedEnvironmentState), true, 'empty grouped entries do not shadow saved legacy coordinates');
+assert.deepEqual([shadowedProfile.layouts['environment-info'].x, shadowedProfile.layouts['environment-info'].y], [.43, .21]);
+assert.equal(shadowedProfile.layouts['environment-info'].scale, 125, 'new grouped scaling remains unchanged');
+assert.deepEqual([effectiveLayoutEntry(shadowedEnvironmentState, 'environment-info', 'hero-a').x, effectiveLayoutEntry(shadowedEnvironmentState, 'environment-info', 'hero-a').y], [.62, .18], 'character-specific legacy coordinates remain distinct after migration');
+assert.equal(migrateEnvironmentInfoLayout(shadowedEnvironmentState), false, 'coordinate migration remains idempotent');
+
 const groupedLegacy = normalizeLayoutState({ profiles: { default: {
   layouts: {
     'main-action-bar': { x: .42, y: .88, scale: 125 }, 'ability-hotbar': { x: .7, y: .8, scale: 90 },

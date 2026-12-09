@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-08",
+    "title": "Preserve Environment Information placement across sessions",
+    "summary": "Environment Information now retains legacy saved coordinates when an empty grouped layout entry exists, and its saved position is reapplied after town and dungeon details change."
+  },
+  {
+    "date": "2026-12-08",
     "title": "Keep charged ability icons colored in town",
     "summary": "F, G, and H icons now reflect their charge or cooldown state independently of town use restrictions. Fully charged artwork stays in color while the existing activation guards continue to prohibit those abilities in town."
   },
