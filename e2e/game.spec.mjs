@@ -1334,7 +1334,7 @@ test('Character frame shows only the portrait and applicable vital bars @ui', as
   await expect(frame.locator('[data-portrait-resource-text]')).toHaveText('Combo 2 / 5');
 });
 
-test('enemy frame mirrors the transparent character frame and hides optional details without reserved space @ui', async ({ page }) => {
+test('enemy frame mirrors character meters and hides optional details without reserved space @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
@@ -1347,10 +1347,12 @@ test('enemy frame mirrors the transparent character frame and hides optional det
     const sprite = document.createElement('canvas'); sprite.width = sprite.height = 96;
     const ctx = sprite.getContext('2d'); ctx.fillStyle = '#9a3424'; ctx.fillRect(20, 10, 56, 80);
     window.__enemyFrameFixture = (rank) => {
-      const enemy = { name: `${rank} Ashen Warden with a long descriptive name`, team: 'enemy', rank, level: 42, hp: 640, maxHp: 1000, dmg: 75, speed: 1.3, el: 'physical', area: 'Castle', affixes: rank === 'normal' ? [] : ['strong'], dungeonAffixIds: [], res: { fire: .25 }, spriteImage: () => sprite };
+      const enemy = { name: `${rank} Ashen Warden with a long descriptive name`, team: 'enemy', rank, level: 42, hp: 640, maxHp: 1000, dmg: 75, speed: 1.3, el: 'physical', area: 'Castle', affixes: rank === 'normal' ? [] : ['strong'], dungeonAffixIds: [], res: { fire: .25 }, ...(rank === 'normal' ? { primaryResource: { name: 'Mana', current: 35, max: 60 }, secondaryResource: { name: 'Focus', current: 8, max: 12, color: '#7ccfff' } } : {}), spriteImage: () => sprite };
+      window.__activeEnemyFrame = enemy;
       G.hover = enemy; G.world.creatures.push(enemy); HUD.updateTarget();
     };
     G.world.creatures = [];
+    window.__refreshEnemyFrame = () => HUD.updateTarget();
     window.__enemyFrameFixture('normal');
     G.settings.showEnemyInformation = true; HUD.applyVisibilitySettings();
     document.body.classList.add('actionbar-keybind-panels');
@@ -1358,6 +1360,13 @@ test('enemy frame mirrors the transparent character frame and hides optional det
   await expect(frame).toBeVisible();
   await expect(frame).toHaveClass(/r-normal/);
   await expect(frame.locator('#tb-level')).toHaveText('42');
+  await expect(frame.locator('#tb-hp-text')).toHaveText('640 / 1,000');
+  await expect(frame.locator('#tb-resources .tb-resource-track')).toHaveCount(2);
+  await expect(frame.locator('[data-resource-text="primary-resource"]')).toHaveText('35 / 60');
+  await expect(frame.locator('[data-resource-text="focus"]')).toHaveText('8 / 12');
+  await page.evaluate(() => { window.__activeEnemyFrame.primaryResource.current = 12; window.__activeEnemyFrame.secondaryResource.current = 3; window.__refreshEnemyFrame(); });
+  await expect(frame.locator('[data-resource-text="primary-resource"]')).toHaveText('12 / 60');
+  await expect(frame.locator('[data-resource-text="focus"]')).toHaveText('3 / 12');
   await expect(frame.locator('#tb-sub')).not.toContainText('Level');
   await expect(frame.locator('#tb-history-details')).toContainText('Resistances');
   const full = await frame.evaluate((root) => {
@@ -1369,14 +1378,31 @@ test('enemy frame mirrors the transparent character frame and hides optional det
   expect(full.border).toBe('0px');
   expect(full.shadow).toBe('none');
   expect(full.health.right).toBeLessThanOrEqual(full.portrait.left);
+  const healthMatches = await page.evaluate(() => {
+    const player = document.querySelector('#character-portrait-hud .character-portrait-meter.health').getBoundingClientRect();
+    const enemy = document.querySelector('#tb-track').getBoundingClientRect();
+    return { player: { width: player.width, height: player.height }, enemy: { width: enemy.width, height: enemy.height }, slotStyle: getComputedStyle(document.querySelector('#hud-buttons .hbtn')).backgroundImage };
+  });
+  expect(healthMatches.enemy).toEqual(healthMatches.player);
+  expect(healthMatches.slotStyle).toContain('slot-interior-original.webp');
+  const scaledMatch = await page.evaluate(() => {
+    document.documentElement.style.setProperty('--interface-scale', '0.82');
+    const player = document.querySelector('#character-portrait-hud .character-portrait-meter.health').getBoundingClientRect();
+    const enemy = document.querySelector('#tb-track').getBoundingClientRect();
+    document.documentElement.style.setProperty('--interface-scale', '1');
+    return { player: { width: player.width, height: player.height }, enemy: { width: enemy.width, height: enemy.height } };
+  });
+  expect(scaledMatch.enemy).toEqual(scaledMatch.player);
   expect(full.height).toBeGreaterThan(72);
-  await page.screenshot({ path: 'test-results/enemy-frame-normal-info.png' });
+  await frame.screenshot({ path: 'test-results/enemy-frame-normal-info.png' });
+  await page.locator('#hud-buttons').screenshot({ path: 'test-results/menu-buttons-slot-frame.png' });
   await page.evaluate(() => window.__enemyFrameFixture('champion'));
   await expect(frame).toHaveClass(/r-champion/);
-  await page.screenshot({ path: 'test-results/enemy-frame-elite-info.png' });
+  await expect(frame.locator('#tb-resources .tb-resource-track')).toHaveCount(0);
+  await frame.screenshot({ path: 'test-results/enemy-frame-elite-info.png' });
   await page.evaluate(() => window.__enemyFrameFixture('boss'));
   await expect(frame).toHaveClass(/r-boss/);
-  await page.screenshot({ path: 'test-results/enemy-frame-boss-info.png' });
+  await frame.screenshot({ path: 'test-results/enemy-frame-boss-info.png' });
 
   await page.locator('#hud-buttons [data-act="configuration"]').click({ force: true });
   const settings = page.locator('.settings-dialog');
@@ -1396,7 +1422,6 @@ test('enemy frame mirrors the transparent character frame and hides optional det
   expect(compact.health.right).toBeLessThanOrEqual(compact.portrait.left);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('velscour_settings_v1') || '{}').showEnemyInformation)).toBe(false);
   await page.evaluate(() => document.body.classList.remove('actionbar-keybind-panels'));
-  await page.screenshot({ path: 'test-results/enemy-frame-no-info-compact.png' });
 });
 
 test('Legacy pages fit the responsive window and Class Mastery follows the active character @legacy @ui', async ({ page }) => {

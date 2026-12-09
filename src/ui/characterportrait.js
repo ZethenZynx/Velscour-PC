@@ -5,6 +5,7 @@ import { fmtInt } from '../core/util.js';
 import { heroPortrait } from '../core/gearart.js';
 import { UILayoutCustomizer } from './layoutcustomizer.js';
 import { equipmentTierOf } from '../data/items.js';
+import { applyLiquidMeterTexture } from './liquid-meter-texture.mjs';
 
 const BASE_W = 270, BASE_H = 72;
 const HEAD_CROP_H = 100;
@@ -52,6 +53,7 @@ export const CharacterPortrait = {
   lastResourceText: null,
   lastResourcePct: null,
   lastResourceLabel: null,
+  lastLiquidTextureKey: '',
   elementsRoot: null,
   resizeListener: null,
   init(host) {
@@ -77,6 +79,7 @@ export const CharacterPortrait = {
     this.artRetryAt = 0;
     this.lastLevel = this.lastHealth = this.lastHealthPct = this.lastMana = this.lastManaPct = null;
     this.lastResourceKind = this.lastResourceText = this.lastResourcePct = this.lastResourceLabel = null;
+    this.lastLiquidTextureKey = '';
     this.resizeListener ||= () => {
       if (UILayoutCustomizer.hasSavedPosition('character-portrait')) UILayoutCustomizer.applyElement('character-portrait', this.root);
       else this.clampPosition(true);
@@ -175,6 +178,18 @@ export const CharacterPortrait = {
     const resourceText = extra ? `${extra.label} ${fmtInt(extra.current)} / ${fmtInt(extra.max)}` : '';
     const resourcePct = extra ? `${clamp(extra.max ? extra.current / extra.max * 100 : 0, 0, 100)}%` : '0%';
     const e = this.elements;
+    const buildId = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const version = buildId ? `?v=${encodeURIComponent(buildId)}` : '';
+    const liquidKey = `${c.classId}|${extra?.kind || ''}`;
+    if (liquidKey !== this.lastLiquidTextureKey) {
+      this.lastLiquidTextureKey = liquidKey;
+      applyLiquidMeterTexture(e.healthFill, `assets/ui/hud-orb-life.webp${version}`);
+      applyLiquidMeterTexture(e.manaFill, `assets/ui/hud-orb-mana.webp${version}`, { classId: c.classId, tint: true });
+      if (extra) applyLiquidMeterTexture(e.resourceFill, `assets/ui/hud-orb-mana.webp${version}`, {
+        classId: c.classId, tint: true,
+        color: extra.kind === 'rage' ? '#e06b20' : extra.kind === 'combo' ? '#c51f39' : null,
+      });
+    }
     if (level !== this.lastLevel) { e.level.textContent = level; this.lastLevel = level; }
     if (health !== this.lastHealth) { e.healthText.textContent = health; this.lastHealth = health; }
     if (healthPct !== this.lastHealthPct) { e.healthFill.style.width = healthPct; this.lastHealthPct = healthPct; }

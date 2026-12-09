@@ -26,7 +26,7 @@ test('the eight primary buttons keep their approved order, names, and unique art
     assert.equal(data.toString('ascii', 8, 12), 'WEBP', `${item.icon} is a WebP file`);
     assert.ok(data.length > 1000, `${item.icon} contains the new artwork`);
   }
-  const frame = await readFile(resolve(root, 'assets/ui/menu-button-frame.webp'));
+  const frame = await readFile(resolve(root, 'assets/ui/actionbar-theme/slot-frame-gritty.webp'));
   assert.equal(frame.toString('ascii', 0, 4), 'RIFF');
   assert.equal(frame.toString('ascii', 8, 12), 'WEBP');
 });
@@ -37,7 +37,8 @@ test('button presentation reuses an equal square action-slot frame at desktop an
   assert.match(css, /body\.touch \.hbtn\s*\{[^}]*width:\s*38px;[^}]*height:\s*38px/s);
   assert.match(css, /body\.touch\.portrait \.hbtn\s*\{[^}]*width:\s*32px;[^}]*height:\s*32px/s);
   assert.match(css, /\.hbtn img\s*\{[^}]*width:\s*90%;[^}]*height:\s*90%;[^}]*object-fit:\s*contain/s);
-  assert.match(css, /menu-button-frame\.webp/);
+  assert.match(css, /\.hbtn\s*\{[^}]*background-image:\s*var\(--actionbar-slot-interior/s);
+  assert.match(css, /\.hbtn::before\s*\{[^}]*background:\s*var\(--actionbar-slot-frame/s);
 });
 
 test('Configuration, Paused, Settings, and the customizable HUD element use their distinct names', async () => {

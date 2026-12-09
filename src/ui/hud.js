@@ -9,6 +9,8 @@ import { UI, $, droppable } from './ui.js';
 import { skillIconURL, buffIconURL } from './icons.js';
 import { CLASSES } from '../data/classes.js';
 import { applyManaTexture } from './mana-pool-texture.mjs';
+import { applyLiquidMeterTexture } from './liquid-meter-texture.mjs';
+import { enemyResourcePools } from './enemy-resources.mjs';
 import { ACTION_BAR_ASSETS, actionBarLayout, actionBarSvg } from './actionbar-theme.mjs';
 import { potionDescription, potionName } from '../data/items.js';
 import { latestPotionRank } from '../game/potionpurchase.js';
@@ -1223,7 +1225,47 @@ export const HUD = {
       for (const name of v.trim().split(/\s+/)) if (name) box.classList.add(name);
     });
     set('tbName', t.name || '???', (v) => { $('#tb-name').textContent = v; box.title = v; });
-    set('tbHp', dead ? 0 : Math.ceil(clamp(t.hp / t.maxHp, 0, 1) * 100), (v) => { $('#tb-fill').style.width = v + '%'; });
+    const hpNow = Math.max(0, Number(t.hp) || 0), hpMax = Math.max(0, Number(t.maxHp) || 0);
+    const hpPct = dead || !hpMax ? 0 : Math.ceil(clamp(hpNow / hpMax, 0, 1) * 100);
+    set('tbHp', `${hpPct}|${hpNow}|${hpMax}`, () => {
+      $('#tb-fill').style.width = hpPct + '%';
+      $('#tb-hp-text').textContent = `${fmtInt(hpNow)} / ${fmtInt(hpMax)}`;
+      $('#tb-track').setAttribute('aria-label', `Health: ${fmtInt(hpNow)} of ${fmtInt(hpMax)}`);
+    });
+    const resources = enemyResourcePools(t);
+    const resourceStructure = JSON.stringify(resources.map((item) => [item.kind, item.name, item.color || '', t.classId || '']));
+    if (this.last.tbResourceStructure !== resourceStructure) {
+      this.last.tbResourceStructure = resourceStructure;
+      const holder = $('#tb-resources');
+      holder.replaceChildren();
+      const build = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+      const version = build ? `?v=${encodeURIComponent(build)}` : '';
+      for (const resource of resources) {
+        const track = document.createElement('div');
+        track.className = 'character-portrait-meter tb-resource-track';
+        track.dataset.resourceKind = resource.kind;
+        track.title = resource.name;
+        track.setAttribute('aria-label', resource.name);
+        const fill = document.createElement('i'), text = document.createElement('b');
+        fill.dataset.resourceFill = resource.kind;
+        text.dataset.resourceText = resource.kind;
+        track.append(fill, text); holder.append(track);
+        const fallbackColor = resource.kind === 'rage' ? '#e06b20' : resource.kind.includes('combo') ? '#c51f39' : resource.color;
+        applyLiquidMeterTexture(fill, `assets/ui/hud-orb-mana.webp${version}`, {
+          classId: t.classId || 'wizard', tint: true, color: fallbackColor || null,
+        });
+      }
+    }
+    const resourceValues = JSON.stringify(resources.map((item) => [item.kind, item.current, item.max]));
+    set('tbResourceValues', resourceValues, () => {
+      for (const resource of resources) {
+        const track = $(`#tb-resources [data-resource-kind="${resource.kind}"]`);
+        if (!track) continue;
+        track.querySelector('i').style.width = `${clamp(resource.current / resource.max * 100, 0, 100)}%`;
+        track.querySelector('b').textContent = `${fmtInt(resource.current)} / ${fmtInt(resource.max)}`;
+        track.setAttribute('aria-label', `${resource.name}: ${fmtInt(resource.current)} of ${fmtInt(resource.max)}`);
+      }
+    });
     const rank = { champion: 'Champion', unique: 'Unique', boss: 'Boss' }[t.rank] || '';
     const prefix = historical ? `Recorded · Depth ${t.depth || '\u2014'}` : '';
     set('tbLevel', t.level ? String(t.level) : '', (v) => { $('#tb-level').textContent = v; });

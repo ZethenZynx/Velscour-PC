@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-08",
+    "title": "Unify character, enemy, and menu frame artwork",
+    "summary": "Character and enemy portraits and menu buttons now reuse the empty action-slot texture and frame. Enemy health and available resource bars mirror the character meters, show current values, and use the painted globe liquid textures without displaying absent resources."
+  },
+  {
+    "date": "2026-12-08",
     "title": "Hide the minimap bezel in compact mode",
     "summary": "Compact Action Bar mode now removes the minimap's decorative ring while preserving the circular map, markers, size and saved position. Standard mode restores the ring immediately."
   },
