@@ -308,6 +308,8 @@ test('ring replacement evaluates all four loadouts, protects locked rings, and a
     const tip = itemGearTip(candidate);
     assert.match(tip.compareHtml, /Best replacement: Ring 2/);
     assert.match(tip.compareHtml, /Estimated whole-loadout change/);
+    assert.doesNotMatch(tip.compareHtml, /effectiveness/);
+    assert.match(tip.compareHtml, /Estimated whole-loadout change:<\/div>|Estimated whole-loadout change: <span class="tt-loadout-/);
   } finally { G.char = previousCharacter; }
 });
 

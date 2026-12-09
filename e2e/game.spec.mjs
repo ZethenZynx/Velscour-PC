@@ -1030,7 +1030,9 @@ test('generated ring and necklace upgrades keep recommendation, comparison toolt
   await expect(page.locator('#tooltip-compare')).toContainText('Estimated whole-loadout change:');
   await expect(page.locator('#tooltip-compare')).not.toContainText('This comparison uses class-relevant');
   await expect(page.locator('#tooltip-compare')).not.toContainText('This is the same slot comparison');
-  await expect(page.locator('#tooltip-compare .tt-loadout-change')).toHaveClass(/tt-loadout-(?:neutral|minor-up|moderate-up|major-up)/);
+  await expect(page.locator('#tooltip-compare .tt-loadout-change')).toContainText('Estimated whole-loadout change:');
+  await expect(page.locator('#tooltip-compare .tt-loadout-change')).not.toContainText('effectiveness');
+  await expect(page.locator('#tooltip-compare .tt-loadout-change > span')).toHaveClass(/tt-loadout-(?:neutral|minor-up|moderate-up|major-up)/);
   await page.evaluate(() => document.querySelector('.first-skill-tutorial-guide')?.remove());
   await page.locator('#tooltip-compare').screenshot({ path:'test-results/equipment-comparison-tooltip.png', animations:'disabled' });
   await page.keyboard.up('Shift'); await first.click({button:'right',force:true});

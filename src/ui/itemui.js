@@ -248,7 +248,7 @@ function jewelryReplacementTooltip(item, choice, character) {
   const heading = current ? `Best replacement: ${number}` : `Fill empty ${number} slot`;
   const metrics = current ? equipmentComparisonMetrics(current, item) : '';
   const currentDescription = current ? `<b>Replace ${escapeHtml(itemName(current))}</b>` : '<div class="dim">No jewelry is currently equipped in this slot.</div>';
-  return `<div class="tt-compare-heading">${heading}</div><section class="tt-compare-item">${currentDescription}${metrics}<div class="tt-loadout-change tt-loadout-${changeBand}">Estimated whole-loadout change: ${delta} effectiveness.</div>${statLines ? `<div class="tt-sep"></div><b>Net item stat changes</b>${statLines}` : ''}${setLines ? `<div class="tt-sep"></div><b>Set bonus changes</b>${setLines}` : ''}</section>`;
+  return `<div class="tt-compare-heading">${heading}</div><section class="tt-compare-item">${currentDescription}${metrics}<div class="tt-loadout-change">Estimated whole-loadout change: <span class="tt-loadout-${changeBand}">${delta}</span></div>${statLines ? `<div class="tt-sep"></div><b>Net item stat changes</b>${statLines}` : ''}${setLines ? `<div class="tt-sep"></div><b>Set bonus changes</b>${setLines}` : ''}</section>`;
 }
 
 function cmp(other, item, kind) {
