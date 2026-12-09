@@ -3,7 +3,7 @@ import { G } from '../state.js';
 import { el, escapeHtml, fmtInt, fmtDmg } from '../core/util.js';
 import { shownWeapon, shownDmg, heroDmgLevel } from '../data/depth.js';
 import { SKILLS, effLevel } from '../data/skills.js';
-import { itemName, itemBaseLine, itemColor, itemStats, itemDmg, itemArmor, statLabel, EQUIPMENT_TIERS, equipmentTierOf, socketCapacityOf, GEMS, gemStats, gemName, LEGENDARY, legendaryDesc, powerLevel, legendaryPowerLevel, itemSellValue, SLOT_NAMES, potionDescription, MAX_GEM_TIER, augTarget, itemReqStat, charEffectiveStat, STAT_NAMES, slotFor, RING_SLOTS, equipmentClassIds } from '../data/items.js';
+import { itemName, itemBaseLine, itemColor, itemDmg, itemArmor, statLabel, EQUIPMENT_TIERS, equipmentTierOf, socketCapacityOf, GEMS, gemStats, gemName, LEGENDARY, legendaryDesc, powerLevel, legendaryPowerLevel, itemSellValue, SLOT_NAMES, potionDescription, MAX_GEM_TIER, augTarget, itemReqStat, charEffectiveStat, STAT_NAMES, equipmentClassIds } from '../data/items.js';
 import { AUGMENTS, describeAugment } from '../data/rings.js';
 import { elem } from '../gfx/vfx.js';
 import { CLASSES } from '../data/classes.js';
@@ -14,7 +14,7 @@ import { readSheet, sheetTempo } from '../data/tabs.js';
 import { keyName } from '../data/melodies.js';
 import { RELIC_COLORS, RELIC_NAMES, SIGILS, SIGIL_MAX, sigilStats, sigilCap, sigilMinDepth } from '../data/items.js';
 import { COVENANT_BY_ID, PIECE_BY_ID, POWERS, GLYPHWORDS, glyphOf, wornSets, relicBonuses, powerText, lineValue, TUNE } from '../data/relics.js';
-import { bestJewelryReplacement, canRecreateGlyphword, equipmentChangeBand, equipmentStatsWithoutSocketedGemBonuses } from '../game/equipment-recommendations.js';
+import { bestEquipmentReplacement, canRecreateGlyphword, equipmentChangeBand, equipmentStatsWithoutSocketedGemBonuses } from '../game/equipment-recommendations.js';
 
 // weapon figures (an item's Damage, flat weapon damage) on the weapon scale of the hero's depth (data/depth.js); thorns
 // are already on the shown scale (combat.js)
@@ -132,8 +132,8 @@ export function itemTooltip(item, opts = {}) {
       }
       const fin = finishOf(item), gfx = gearFxOf(item);
       if (fin || gfx) h += `<div class="dim" style="font-style:italic">${fin ? escapeHtml(fin.name) + ' finish' : ''}${fin && gfx ? ' · ' : ''}${gfx ? 'Aura: ' + escapeHtml(gfx.name) : ''}</div>`;
-      if (item.dmg) { const [a, b] = itemDmg(item); h += `<div>Damage: <b>${shown(a)}–${shown(b)}</b>${cmp(opts.compare, item, 'dmg')}</div>`; }
-      if (item.armor) h += `<div>Armor: <b>${fmtInt(itemArmor(item))}</b>${cmp(opts.compare, item, 'armor')}</div>`;
+      if (item.dmg) { const [a, b] = itemDmg(item); h += `<div>Damage: <b>${shown(a)}–${shown(b)}</b></div>`; }
+      if (item.armor) h += `<div>Armor: <b>${fmtInt(itemArmor(item))}</b></div>`;
       if (item.upg) h += `<div style="color:#ffd34a">Upgraded +${item.upg}</div>`;
       const req = item.req || 1;
       h += `<div style="color:${p && p.char.level < req ? '#ff5050' : '#a8977c'}">Requires Level ${req}</div>`;
@@ -188,25 +188,13 @@ export function itemGearTip(item, opts = {}) {
   if (!item) return { html: '' };
   const c = G.char;
   const canCompare = item.type === 'gear' && !item.unid;
-  const multiSlots = item.slot === 'ring' ? RING_SLOTS : item.slot === 'trinket' ? ['trinket1', 'trinket2'] : null;
-  const jewelryChoice = canCompare && ['ring', 'necklace'].includes(item.slot) && c?.equip ? bestJewelryReplacement(c, item) : null;
-  const equippedSlot = canCompare && item.slot && c?.equip && !multiSlots ? slotFor(c.equip, item, c.classId) : null;
-  const compareSlots = multiSlots && c?.equip ? multiSlots.filter((slot) => c.equip[slot]) : null;
-  const equipped = item.slot === 'ring'
-    ? jewelryChoice?.equipped || null
-    : compareSlots ? compareSlots.map((slot) => c.equip[slot]) : equippedSlot ? c.equip[equippedSlot] : null;
-  const compare = opts.compare !== undefined ? opts.compare : equipped;
+  const replacement = canCompare && c?.equip ? bestEquipmentReplacement(c, item) : null;
+  const compare = opts.compare !== undefined ? opts.compare : replacement?.equipped || null;
   const tooltipOpts = { ...opts };
   delete tooltipOpts.compare;
-  if (opts.compare === undefined && item.slot === 'ring' && jewelryChoice?.equipped) tooltipOpts.compareSlots = [jewelryChoice.slot];
-  else if (opts.compare === undefined && compareSlots) tooltipOpts.compareSlots = compareSlots;
-  const compareHtml = jewelryChoice
-    ? jewelryReplacementTooltip(item, jewelryChoice, c)
-    : compare && (Array.isArray(compare) ? compare.length : compare.type === 'gear')
-      ? `<div class="tt-compare-heading">Currently Equipped${Array.isArray(compare) ? ` (${compare.length} compatible items)` : ''}</div>${(Array.isArray(compare) ? compare : [compare]).filter((equippedItem) => equippedItem && equippedItem !== item).map((equippedItem, index) => { const slot = tooltipOpts.compareSlots?.[index]; const label = slot?.startsWith('ring') ? `Ring ${slot.slice(4)}` : slot?.startsWith('trinket') ? `Trinket ${slot.slice(-1)}` : ''; return `<section class="tt-compare-item">${label ? `<b>${label}: </b>` : ''}<b>${escapeHtml(itemName(equippedItem))}</b>${equipmentComparisonMetrics(equippedItem, item)}${itemTooltip(equippedItem)}</section>`; }).join('')}`
-      : '';
+  const compareHtml = replacement ? equipmentReplacementTooltip(item, replacement, c) : '';
   return {
-    html: itemTooltip(item, { ...tooltipOpts, compare }) + (compare && (Array.isArray(compare) ? compare.length : compare.type === 'gear')
+    html: itemTooltip(item, tooltipOpts) + (compare && (Array.isArray(compare) ? compare.length : compare.type === 'gear')
       ? '<div class="tt-compare-hint">Hold Shift to compare equipped gear</div>'
       : ''),
     compareHtml,
@@ -224,57 +212,52 @@ function equipmentComparisonMetrics(equipped, replacement) {
   return rows.map(([label, before, after]) => `<div class="tt-compare-metric">${label}: ${escapeHtml(before)} → ${escapeHtml(after)}</div>`).join('');
 }
 
-function jewelryReplacementTooltip(item, choice, character) {
+function equipmentReplacementTooltip(item, choice, character) {
   const current = choice.equipped;
-  const statChanges = new Map();
-  for (const [stat, value] of equipmentStatsWithoutSocketedGemBonuses(item, character.classId)) statChanges.set(stat, (statChanges.get(stat) || 0) + Number(value || 0));
-  if (current) for (const [stat, value] of equipmentStatsWithoutSocketedGemBonuses(current, character.classId)) statChanges.set(stat, (statChanges.get(stat) || 0) - Number(value || 0));
-  const equipWith = (ring) => ({ ...character.equip, [choice.slot]: ring });
-  const beforeSetStats = new Map(), afterSetStats = new Map();
-  for (const [stat, value] of relicBonuses(equipWith(current)).stats) beforeSetStats.set(stat, (beforeSetStats.get(stat) || 0) + Number(value || 0));
-  for (const [stat, value] of relicBonuses(equipWith(item)).stats) afterSetStats.set(stat, (afterSetStats.get(stat) || 0) + Number(value || 0));
-  const allSetStats = new Set([...beforeSetStats.keys(), ...afterSetStats.keys()]);
-  const setChanges = [...allSetStats].map((stat) => [stat, (afterSetStats.get(stat) || 0) - (beforeSetStats.get(stat) || 0)]).filter(([, value]) => Math.abs(value) > 0.001);
+  const changes = new Map();
+  const addItemStats = (candidate, sign) => {
+    for (const [stat, value] of equipmentStatsWithoutSocketedGemBonuses(candidate, character.classId)) changes.set(stat, (changes.get(stat) || 0) + sign * Number(value || 0));
+  };
+  addItemStats(item, 1);
+  if (current) addItemStats(current, -1);
+  const armorDelta = itemArmor(item) - (current ? itemArmor(current) : 0);
+  if (Math.abs(armorDelta) > 0.001) changes.set('$armor', armorDelta);
+  const weaponDamage = (candidate) => candidate?.dmg ? (itemDmg(candidate)[0] + itemDmg(candidate)[1]) / 2 : 0;
+  const damageDelta = weaponDamage(item) - weaponDamage(current);
+  if (Math.abs(damageDelta) > 0.001) changes.set('$damage', damageDelta);
+
+  const equipmentWith = (candidate) => ({ ...character.equip, [choice.slot]: candidate || null });
+  const beforeSetStats = new Map(relicBonuses(equipmentWith(current)).stats), afterSetStats = new Map(relicBonuses(equipmentWith(item)).stats);
+  for (const stat of new Set([...beforeSetStats.keys(), ...afterSetStats.keys()])) {
+    const delta = (Number(afterSetStats.get(stat)) || 0) - (Number(beforeSetStats.get(stat)) || 0);
+    if (Math.abs(delta) > 0.001) changes.set(`$covenant:${stat}`, (changes.get(`$covenant:${stat}`) || 0) + delta);
+  }
   const trees = CLASSES[character.classId]?.trees || null;
   const signedLabel = (stat, value) => {
-    const magnitude = statLabel(stat, Math.abs(value), trees).replace(/^\+\s*/, '');
-    return `${value > 0 ? '+' : '-'}${magnitude}`;
+    const sign = value > 0 ? '+' : '-';
+    if (stat === '$armor') return `${sign}${fmtInt(Math.abs(value))} Armor`;
+    if (stat === '$damage') return `${sign}${shown(Math.abs(value))} Weapon Damage (average)`;
+    if (stat.startsWith('$covenant:')) return `${sign}${label(stat.slice(10), Math.abs(value), trees)} Covenant set bonus`;
+    return `${sign}${label(stat, Math.abs(value), trees).replace(/^\+\s*/, '')}`;
   };
-  const statLines = [...statChanges].filter(([, value]) => Math.abs(value) > 0.001).map(([stat, value]) => `<div class="tt-stat-change ${value > 0 ? 'tt-stat-up' : 'tt-stat-down'}">${escapeHtml(signedLabel(stat, value))}</div>`).join('');
-  const setLines = setChanges.map(([stat, value]) => `<div class="tt-stat-change ${value > 0 ? 'tt-stat-up' : 'tt-stat-down'}">${escapeHtml(signedLabel(stat, value))} <span class="dim">(set bonus change)</span></div>`).join('');
-  const number = choice.slot.startsWith('ring') ? `Ring ${choice.slot.slice(4)}` : 'Necklace';
+  const statLines = [...changes].filter(([, value]) => Math.abs(value) > 0.001).map(([stat, value]) => `<div class="tt-stat-change ${value > 0 ? 'tt-stat-up' : 'tt-stat-down'}">${escapeHtml(signedLabel(stat, value))}</div>`).join('');
+  const slotName = choice.slot.startsWith('ring') ? `Ring ${choice.slot.slice(4)}` : choice.slot.startsWith('trinket') ? `Trinket ${choice.slot.slice(-1)}` : SLOT_NAMES[choice.slot] || choice.slot;
   const delta = `${choice.delta >= 0 ? '+' : ''}${choice.delta.toFixed(4)}`;
   const changeBand = equipmentChangeBand(choice.delta, choice.currentScore);
-  const heading = current ? `Best replacement: ${number}` : `Fill empty ${number} slot`;
+  const heading = current ? `Best replacement: ${slotName}` : `Fill empty ${slotName} slot`;
   const metrics = current ? equipmentComparisonMetrics(current, item) : '';
-  const currentDescription = current ? `<b>Replace ${escapeHtml(itemName(current))}</b>` : '<div class="dim">No jewelry is currently equipped in this slot.</div>';
-  return `<div class="tt-compare-heading">${heading}</div><section class="tt-compare-item">${currentDescription}${metrics}<div class="tt-loadout-change">Estimated whole-loadout change: <span class="tt-loadout-${changeBand}">${delta}</span></div>${statLines ? `<div class="tt-sep"></div><b>Net item stat changes</b>${statLines}` : ''}${setLines ? `<div class="tt-sep"></div><b>Set bonus changes</b>${setLines}` : ''}</section>`;
+  const currentDescription = current ? `<b>Replace ${escapeHtml(itemName(current))}</b>` : `<div class="dim">${escapeHtml(slotName)} is empty.</div>`;
+  const powerName = (candidate) => candidate?.legendary ? LEGENDARY[candidate.legendary]?.name || candidate.legendary : 'None';
+  const effectChanges = [];
+  if (powerName(current) !== powerName(item)) effectChanges.push(`Special effect: ${powerName(current)} → ${powerName(item)}`);
+  const setName = (candidate) => candidate?.cset ? COVENANT_BY_ID[candidate.cset]?.name || candidate.cset : 'None';
+  if (setName(current) !== setName(item)) effectChanges.push(`Covenant set: ${setName(current)} → ${setName(item)}`);
+  const augmentText = (candidate) => (candidate?.aug || []).map((a) => `${AUGMENTS[a.id]?.name || a.id} — ${describeAugment(a, { itemLevel:candidate.ilvl })}`).join('; ') || 'None';
+  if (augmentText(current) !== augmentText(item)) effectChanges.push(`Skill augments: ${augmentText(current)} → ${augmentText(item)}`);
+  const effectLines = effectChanges.map((line) => `<div class="tt-compare-metric">${escapeHtml(line)}</div>`).join('');
+  const statSection = `<div class="tt-sep"></div><b>Net item stat changes</b>${statLines || '<div class="dim">No numerical changes.</div>'}`;
+  return `<div class="tt-compare-heading">${heading}</div><section class="tt-compare-item">${currentDescription}${metrics}<div class="tt-loadout-change">Estimated whole-loadout change: <span class="tt-loadout-${changeBand}">${delta}</span></div>${statSection}${effectLines ? `<div class="tt-sep"></div><b>Special effect changes</b>${effectLines}` : ''}</section>`;
 }
-
-function cmp(other, item, kind) {
-  if (Array.isArray(other)) {
-    const score = (candidate) => {
-      if (!candidate) return Infinity;
-      const stats = itemStats(candidate, G.char?.classId || null);
-      const statScore = stats.reduce((sum, [stat, value]) => sum + Number(value || 0) * (['dmgPct','lifePct','armorPct','critChance','critDmg','skillsAll'].includes(stat) ? 8 : 1), 0);
-      return statScore + itemArmor(candidate) + (candidate.dmg ? (candidate.dmg[0] + candidate.dmg[1]) / 2 : 0);
-    };
-    other = other.filter(Boolean).sort((a, b) => score(a) - score(b))[0] || null;
-  }
-  if (!other || other === item) return '';
-  if (kind === 'dmg' && other.dmg) {
-    const a = itemDmg(item), b = itemDmg(other);
-    const d = (a[0] + a[1]) / 2 - (b[0] + b[1]) / 2;
-    return Math.abs(shownWeapon(d, heroDmgLevel(G.char))) >= 0.05 ? ` <span class="${d > 0 ? 'cmp-up' : 'cmp-down'}">(${d > 0 ? '+' : ''}${shown(d)})</span>` : '';
-  }
-  if (kind === 'armor' && other.armor !== undefined) {
-    const d = itemArmor(item) - itemArmor(other);
-    return d ? ` <span class="${d > 0 ? 'cmp-up' : 'cmp-down'}">(${d > 0 ? '+' : ''}${fmtInt(d)})</span>` : '';
-  }
-  return '';
-}
-
-export { itemStats };
 
 /** Covenant set list and bonuses, Glyphword lines and power (data/relics.js). */
 function relicLines(item, trees) {

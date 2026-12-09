@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement, bestJewelryReplacement, equipmentChangeBand, equipmentStatsWithoutSocketedGemBonuses, canRecreateGlyphword } from '../../src/game/equipment-recommendations.js';
-import { itemGearTip } from '../../src/ui/itemui.js';
+import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement, bestJewelryReplacement, bestEquipmentReplacement, equipmentChangeBand, equipmentStatsWithoutSocketedGemBonuses, canRecreateGlyphword } from '../../src/game/equipment-recommendations.js';
+import { itemGearTip, itemTooltip } from '../../src/ui/itemui.js';
 import { equipFromBag } from '../../src/ui/inventory.js';
 import { COVENANT_BY_ID, GLYPHWORDS } from '../../src/data/relics.js';
 import { SKILLS } from '../../src/data/skills.js';
@@ -479,6 +479,40 @@ test('socket capacity affects jewelry potential and Shift comparison reports Gly
     G.char = c;
     assert.match(itemGearTip(replacement).compareHtml, /Glyphword: Kindle → cannot be recreated/);
   } finally { G.char = previousCharacter; }
+});
+
+test('all equippable item types share full-loadout Shift comparisons and regular tooltips omit relative deltas', () => {
+  const c = character();
+  c.equip.weapon = gear('weapon', 40, 0, { dmg:[24,36], affixes:[{s:'dmgPct',v:5}], sockets:1, maxSockets:1 });
+  c.equip.head = gear('head', 40, 120, { affixes:[{s:'armorPct',v:4}] });
+  c.equip.trinket1 = gear('trinket', 60, 0, { equipmentTier:5, legendary:'thunder', affixes:[{s:'critChance',v:2}] });
+  c.equip.trinket2 = gear('trinket', 55, 0, { equipmentTier:5, legendary:'phoenix', affixes:[{s:'lifePct',v:2}] });
+  c.equip.classRelic = gear('classRelic', 60, 0, { equipmentTier:5, classId:'paladin', legendary:'classrelic_paladin_0_0_damage' });
+  const cases = [
+    ['weapon', gear('weapon', 41, 0, { dmg:[30,44], affixes:[{s:'dmgPct',v:8}], equipmentTier:1, sockets:2, maxSockets:2 })],
+    ['head', gear('head', 41, 155, { affixes:[{s:'armorPct',v:7}], equipmentTier:1 })],
+    ['trinket1', gear('trinket', 61, 0, { equipmentTier:6, legendary:'echo', affixes:[{s:'critChance',v:4}] })],
+    ['classRelic', gear('classRelic', 61, 0, { equipmentTier:6, classId:'paladin', legendary:'classrelic_paladin_0_0_damage' })],
+  ];
+  const previous = G.char;
+  try {
+    G.char = c;
+    for (const [slot, candidate] of cases) {
+      const choice = bestEquipmentReplacement(c, candidate);
+      assert.equal(choice?.slot, slot, `${slot} resolves to its actual replacement slot`);
+      const tooltip = itemGearTip(candidate);
+      assert.match(tooltip.compareHtml, /Best replacement:/, `${slot} has the shared Shift comparison`);
+      assert.match(tooltip.compareHtml, /Estimated whole-loadout change: <span class="tt-loadout-/, `${slot} shows a scored loadout change`);
+      assert.match(tooltip.compareHtml, /Net item stat changes/);
+      assert.doesNotMatch(tooltip.compareHtml, /effectiveness/);
+    }
+    const weapon = cases[0][1];
+    assert.match(itemGearTip(weapon).compareHtml, /Weapon Damage \(average\)/);
+    assert.match(itemGearTip(cases[1][1]).compareHtml, /Armor/);
+    assert.match(itemGearTip(cases[2][1]).compareHtml, /Special effect:/);
+    const regularTooltip = itemTooltip(cases[1][1], { compare:c.equip.head });
+    assert.ok(!regularTooltip.includes('Armor: <b>155</b> (+'), 'regular tooltip omits comparison deltas');
+  } finally { G.char = previous; }
 });
 
 test('tier progression does not replace a genuinely superior lower-tier ring', () => {

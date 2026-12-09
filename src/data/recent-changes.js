@@ -3,8 +3,8 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-09",
-    "title": "Clarify whole-loadout equipment comparisons",
-    "summary": "Jewelry Shift comparisons now show only changed tier, item level and socket values, color the effectiveness delta by magnitude, and format stat gains/losses cleanly. Ring and necklace evaluation excludes transferable gem bonuses while retaining socket potential and reporting whether an equipped Glyphword fits the replacement's socket capacity."
+    "title": "Unify equipment comparison across all slots",
+    "summary": "Shift tooltips, upgrade highlights and smart equipping now share a whole-loadout replacement evaluation across weapons, armor, jewelry, trinkets and class relics. Regular item tooltips show intrinsic stats without relative deltas, and comparison stats exclude transferable gem bonuses while retaining socket and Glyphword compatibility."
   },
   {
     "date": "2026-12-09",

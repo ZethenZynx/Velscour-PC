@@ -31,7 +31,7 @@ import { bagRows, nextRowCost, buyBagRow, BAG_MAX_ROWS, gemBagRows, nextGemBagRo
 import { Stash } from './stash.js';
 import { Reliquary } from './reliquary.js';
 import { keepSocket, keepUpgrade } from '../game/keep.js';
-import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_UPGRADE_EPSILON, inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement, bestJewelryReplacement } from '../game/equipment-recommendations.js';
+import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_UPGRADE_EPSILON, inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestEquipmentReplacement } from '../game/equipment-recommendations.js';
 import { recordLegacyEvent, recordLegacyEquipmentState } from '../game/legacy.mjs';
 import { potionStockSummary } from '../game/potionpurchase.js';
 
@@ -93,34 +93,14 @@ export function equipFromBag(idx, slot) {
   if (it.unid) { UI.log('Identify it first (buy it from the Gambler).', '#ff8080'); return false; }
   if ((it.req || 1) > c.level) { UI.log(`Requires level ${it.req}.`, '#ff8080'); sfx('error'); return false; }
   let to = slot && fitsSlot(it, slot, c.classId) ? slot : null;
-  if (!slot && it.slot === 'ring') {
-    // Empty compatible slots are always preferred. When all four are occupied,
-    // share the same whole-loadout comparison used by recommendations/tooltips.
-    to = RING_SLOTS.find((target) => !c.equip[target] && fitsSlot(it, target, c.classId) && canEquipItem(c, it, target)) || null;
-    if (!to) {
-      const replacement = bestRingReplacement(c, it);
-      if (replacement?.equipped && replacement.delta > EQUIPMENT_UPGRADE_EPSILON) to = replacement.slot;
-      else {
-        UI.log(replacement?.equipped ? 'This ring is not a meaningful upgrade over your equipped rings.' : 'No unlocked compatible ring slot is available.', '#c8b89c');
-        return false;
-      }
-    }
-  } else if (!slot && it.slot === 'necklace') {
-    const replacement = bestJewelryReplacement(c, it);
+  if (!to) {
+    const replacement = bestEquipmentReplacement(c, it);
     if (!replacement) return false;
-    if (!replacement.equipped || replacement.delta > EQUIPMENT_UPGRADE_EPSILON) to = replacement.slot;
-    else {
-      UI.log('This necklace is not a meaningful upgrade over your equipped necklace.', '#c8b89c');
+    if ((it.slot === 'ring' || it.slot === 'necklace') && replacement.equipped && replacement.delta <= EQUIPMENT_UPGRADE_EPSILON) {
+      UI.log(`This ${it.slot} is not a meaningful upgrade over your equipped ${it.slot === 'ring' ? 'rings' : 'necklace'}.`, '#c8b89c');
       return false;
     }
-  } else if (!slot) to = slotFor(c.equip, it, c.classId);
-  if (!to && !slot && (it.slot === 'ring' || it.slot === 'trinket')) {
-    const choices = (it.slot === 'ring' ? RING_SLOTS : ['trinket1', 'trinket2']).filter((target) => c.equip[target] && !c.equip[target].locked);
-    const label = (target) => `${target.startsWith('ring') ? `Ring ${target.slice(4)}` : `Trinket ${target.slice(-1)}`}: ${itemName(c.equip[target])}`;
-    const buttons = choices.map((target) => ({ label: label(target), fn: () => equipFromBag(idx, target) }));
-    buttons.push({ label: 'Cancel' });
-    UI.dialog({ title: `Replace an equipped ${it.slot}?`, html: `<p>All compatible slots are occupied. Choose which item to replace.</p>`, buttons });
-    return false;
+    to = replacement.slot;
   }
   if (!to) return false;
   const weaponReason = armsReason(c.classId, it, to);

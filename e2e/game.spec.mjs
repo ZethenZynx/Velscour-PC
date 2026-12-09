@@ -1051,6 +1051,32 @@ test('generated ring and necklace upgrades keep recommendation, comparison toolt
   await expect(downgrade).toHaveClass(/equipment-recommendation-red/);
   await downgrade.click({button:'right',force:true});
   expect(await page.evaluate(()=>({equipped:window.VELSCOUR.G.char.equip.necklace.uid,bag:window.VELSCOUR.G.char.bag[5]?.uid}))).toEqual({equipped:'necklace-upgrade',bag:'necklace-downgrade'});
+
+  await page.evaluate(async () => {
+    const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'';
+    const load=(path)=>import(stamp.startsWith('pages-')?`${path}?v=${stamp}`:path);
+    const [{G},{UI},{rollItem}]=await Promise.all([load('./src/state.js'),load('./src/ui/ui.js'),load('./src/data/items.js')]);
+    const generated=(slot,tier,uid,armor)=>{const item=rollItem(80,{slot,equipmentTier:tier,generic:true});item.uid=uid;item.req=1;item.reqStat=null;item.armor=armor;item.dmg=slot==='weapon'?(uid==='weapon-upgrade'?[40,50]:[20,30]):undefined;item.affixes=[{s:slot==='weapon'?'dmgPct':'armorPct',v:slot==='weapon'?5:4}];item.enchant=[];item.gems=[];item.aug=[];item.sockets=0;return item;};
+    G.char.equip.weapon=generated('weapon',0,'worn-weapon',0);
+    G.char.equip.head=generated('head',0,'worn-head',100);
+    G.char.bag[6]=generated('weapon',1,'weapon-upgrade',0);
+    G.char.bag[7]=generated('head',1,'head-upgrade',160);
+    G.player.recompute(); UI.refresh();
+  });
+  const weapon=page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="6"]');
+  await weapon.hover(); await page.keyboard.down('Shift');
+  await expect(page.locator('#tooltip-compare')).toContainText('Best replacement: Weapon');
+  await expect(page.locator('#tooltip-compare')).toContainText('Weapon Damage (average)');
+  await expect(page.locator('#tooltip')).not.toContainText(/Damage:.*\(\+/);
+  await page.keyboard.up('Shift'); await weapon.click({button:'right',force:true});
+  expect(await page.evaluate(()=>window.VELSCOUR.G.char.equip.weapon.uid)).toBe('weapon-upgrade');
+  const helmet=page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="7"]');
+  await helmet.hover(); await page.keyboard.down('Shift');
+  await expect(page.locator('#tooltip-compare')).toContainText('Best replacement: Helmet');
+  await expect(page.locator('#tooltip-compare')).toContainText('Armor');
+  await expect(page.locator('#tooltip')).not.toContainText(/Armor:.*\(\+/);
+  await page.keyboard.up('Shift'); await helmet.click({button:'right',force:true});
+  expect(await page.evaluate(()=>window.VELSCOUR.G.char.equip.head.uid)).toBe('head-upgrade');
   expect(issues).toEqual([]);
 });
 
