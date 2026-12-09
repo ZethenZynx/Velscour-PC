@@ -507,12 +507,29 @@ test('all equippable item types share full-loadout Shift comparisons and regular
       assert.doesNotMatch(tooltip.compareHtml, /effectiveness/);
     }
     const weapon = cases[0][1];
-    assert.match(itemGearTip(weapon).compareHtml, /Weapon Damage \(average\)/);
+    assert.match(itemGearTip(weapon).compareHtml, /\+.*Minimum Weapon Damage/);
+    assert.match(itemGearTip(weapon).compareHtml, /\+.*Maximum Weapon Damage/);
     assert.match(itemGearTip(cases[1][1]).compareHtml, /Armor/);
     assert.match(itemGearTip(cases[2][1]).compareHtml, /Special effect:/);
+    assert.doesNotMatch(itemGearTip(cases[1][1]).compareHtml, /Currently Equipped|Requires Level|Vendor value/);
     const regularTooltip = itemTooltip(cases[1][1], { compare:c.equip.head });
     assert.ok(!regularTooltip.includes('Armor: <b>155</b> (+'), 'regular tooltip omits comparison deltas');
+    const regularWeapon = itemTooltip(weapon, { compare:c.equip.weapon });
+    assert.doesNotMatch(regularWeapon, /Damage: <b>[^<]+<\/b> \(/, 'regular weapon tooltip omits relative damage deltas');
   } finally { G.char = previous; }
+});
+
+test('comparison reports capacity only when maximum socket capacity changes', () => {
+  const c = character();
+  c.equip.necklace = gear('necklace', 40, 0, { equipmentTier:0, sockets:0, affixes:[{s:'critDmg',v:10}] });
+  const sameCapacity = gear('necklace', 41, 0, { equipmentTier:0, sockets:1, affixes:[{s:'critDmg',v:12}] });
+  const largerCapacity = gear('necklace', 41, 0, { equipmentTier:2, sockets:1, affixes:[{s:'critDmg',v:12}] });
+  const previousCharacter = G.char;
+  try {
+    G.char = c;
+    assert.doesNotMatch(itemGearTip(sameCapacity).compareHtml, /Socket Capacity:/, 'unlocked socket occupancy is not capacity');
+    assert.match(itemGearTip(largerCapacity).compareHtml, /Socket Capacity: 1 → 2/);
+  } finally { G.char = previousCharacter; }
 });
 
 test('tier progression does not replace a genuinely superior lower-tier ring', () => {

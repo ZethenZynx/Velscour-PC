@@ -205,7 +205,7 @@ function equipmentComparisonMetrics(equipped, replacement) {
   const rows = [
     ['Equipment Tier', EQUIPMENT_TIERS[equipmentTierOf(equipped)]?.name, EQUIPMENT_TIERS[equipmentTierOf(replacement)]?.name],
     ['Item Level', String(Number(equipped.ilvl) || 0), String(Number(replacement.ilvl) || 0)],
-    ['Sockets', `${Number(equipped.sockets) || 0}/${socketCapacityOf(equipped)}`, `${Number(replacement.sockets) || 0}/${socketCapacityOf(replacement)}`],
+    ['Socket Capacity', String(socketCapacityOf(equipped)), String(socketCapacityOf(replacement))],
   ].filter(([, before, after]) => before !== after);
   const glyph = glyphOf(equipped);
   if (glyph && !canRecreateGlyphword(replacement, equipped)) rows.push(['Glyphword', glyph.name, 'cannot be recreated']);
@@ -222,9 +222,12 @@ function equipmentReplacementTooltip(item, choice, character) {
   if (current) addItemStats(current, -1);
   const armorDelta = itemArmor(item) - (current ? itemArmor(current) : 0);
   if (Math.abs(armorDelta) > 0.001) changes.set('$armor', armorDelta);
-  const weaponDamage = (candidate) => candidate?.dmg ? (itemDmg(candidate)[0] + itemDmg(candidate)[1]) / 2 : 0;
-  const damageDelta = weaponDamage(item) - weaponDamage(current);
-  if (Math.abs(damageDelta) > 0.001) changes.set('$damage', damageDelta);
+  const previousDamage = current?.dmg ? itemDmg(current) : [0, 0];
+  const replacementDamage = item?.dmg ? itemDmg(item) : [0, 0];
+  for (const [index, name] of [[0, 'Minimum Weapon Damage'], [1, 'Maximum Weapon Damage']]) {
+    const delta = replacementDamage[index] - previousDamage[index];
+    if (Math.abs(delta) > 0.001) changes.set(`$damage-${index}`, delta);
+  }
 
   const equipmentWith = (candidate) => ({ ...character.equip, [choice.slot]: candidate || null });
   const beforeSetStats = new Map(relicBonuses(equipmentWith(current)).stats), afterSetStats = new Map(relicBonuses(equipmentWith(item)).stats);
@@ -236,7 +239,8 @@ function equipmentReplacementTooltip(item, choice, character) {
   const signedLabel = (stat, value) => {
     const sign = value > 0 ? '+' : '-';
     if (stat === '$armor') return `${sign}${fmtInt(Math.abs(value))} Armor`;
-    if (stat === '$damage') return `${sign}${shown(Math.abs(value))} Weapon Damage (average)`;
+    if (stat === '$damage-0') return `${sign}${shown(Math.abs(value))} Minimum Weapon Damage`;
+    if (stat === '$damage-1') return `${sign}${shown(Math.abs(value))} Maximum Weapon Damage`;
     if (stat.startsWith('$covenant:')) return `${sign}${label(stat.slice(10), Math.abs(value), trees)} Covenant set bonus`;
     return `${sign}${label(stat, Math.abs(value), trees).replace(/^\+\s*/, '')}`;
   };

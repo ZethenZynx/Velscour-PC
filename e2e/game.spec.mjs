@@ -1066,7 +1066,8 @@ test('generated ring and necklace upgrades keep recommendation, comparison toolt
   const weapon=page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="6"]');
   await weapon.hover(); await page.keyboard.down('Shift');
   await expect(page.locator('#tooltip-compare')).toContainText('Best replacement: Weapon');
-  await expect(page.locator('#tooltip-compare')).toContainText('Weapon Damage (average)');
+  await expect(page.locator('#tooltip-compare')).toContainText('Minimum Weapon Damage');
+  await expect(page.locator('#tooltip-compare')).toContainText('Maximum Weapon Damage');
   await expect(page.locator('#tooltip')).not.toContainText(/Damage:.*\(\+/);
   await page.keyboard.up('Shift'); await weapon.click({button:'right',force:true});
   expect(await page.evaluate(()=>window.VELSCOUR.G.char.equip.weapon.uid)).toBe('weapon-upgrade');
@@ -1077,6 +1078,29 @@ test('generated ring and necklace upgrades keep recommendation, comparison toolt
   await expect(page.locator('#tooltip')).not.toContainText(/Armor:.*\(\+/);
   await page.keyboard.up('Shift'); await helmet.click({button:'right',force:true});
   expect(await page.evaluate(()=>window.VELSCOUR.G.char.equip.head.uid)).toBe('head-upgrade');
+
+  await page.evaluate(async () => {
+    const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'';
+    const load=(path)=>import(stamp.startsWith('pages-')?`${path}?v=${stamp}`:path);
+    const [{G},{UI},{rollItem}]=await Promise.all([load('./src/state.js'),load('./src/ui/ui.js'),load('./src/data/items.js')]);
+    const item=(slot,uid,extra={})=>{const it=rollItem(80,{slot,equipmentTier:6,generic:true,classId:G.char.classId,relicClassId:G.char.classId,...extra});it.uid=uid;it.req=1;it.reqStat=null;it.enchant=[];it.gems=[];it.aug=[];return it;};
+    G.char.equip.trinket1=item('trinket','worn-trinket-one',{legendary:'thunder'});
+    G.char.equip.trinket2=item('trinket','worn-trinket-two',{legendary:'phoenix'});
+    G.char.equip.classRelic=item('classRelic','worn-class-relic');
+    G.char.bag[8]=item('trinket','trinket-candidate',{legendary:'echo'});
+    G.char.bag[9]=item('classRelic','class-relic-candidate');
+    G.player.recompute(); UI.refresh();
+  });
+  const trinket=page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="8"]');
+  await trinket.hover(); await page.keyboard.down('Shift');
+  await expect(page.locator('#tooltip-compare')).toContainText('Best replacement: Trinket');
+  await expect(page.locator('#tooltip-compare')).not.toContainText(/Requires Level|Vendor value|Natural core|Sockets:/);
+  await page.keyboard.up('Shift');
+  const relic=page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="9"]');
+  await relic.hover(); await page.keyboard.down('Shift');
+  await expect(page.locator('#tooltip-compare')).toContainText('Best replacement: Class Relic');
+  await expect(page.locator('#tooltip-compare')).not.toContainText(/Requires Level|Vendor value|Natural core|Sockets:/);
+  await page.keyboard.up('Shift');
   expect(issues).toEqual([]);
 });
 

@@ -3,8 +3,8 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-09",
-    "title": "Unify equipment comparison across all slots",
-    "summary": "Shift tooltips, upgrade highlights and smart equipping now share a whole-loadout replacement evaluation across weapons, armor, jewelry, trinkets and class relics. Regular item tooltips show intrinsic stats without relative deltas, and comparison stats exclude transferable gem bonuses while retaining socket and Glyphword compatibility."
+    "title": "Refine universal equipment comparison summaries",
+    "summary": "Every gear type uses the same concise Shift comparison instead of repeating the equipped item's full tooltip. Weapon minimum and maximum damage are listed separately, socket capacity appears only when maximum capacity changes, and ordinary item tooltips contain intrinsic values without comparison deltas."
   },
   {
     "date": "2026-12-09",
