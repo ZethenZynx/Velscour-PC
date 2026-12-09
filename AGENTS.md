@@ -26,7 +26,7 @@
 - `npm run test:node` runs all Node regression tests. For a focused standalone regression, run `node tools/tests/<test-file>.mjs`; Node's built-in test files can also be selected with `node --test <file>`.
 - `npm run test:browser` runs the complete source browser suite. Use `npx playwright test --grep '@ui'` (or the relevant tag) for a focused source run.
 - `npm run test:browser:production:smoke` checks the stamped local Pages artifact. To test selected production cases, set `VELSCOUR_TEST_ARTIFACT=<artifact>` and run `npm run test:browser:production -- --grep '@ui'` (replace the tag with the relevant area).
-- `npm run test:browser:production:regular` runs non-performance production regressions with two workers. `npm run test:browser:production:performance` runs performance tests serially. Use both for full production validation.
+- `npm run test:browser:production:regular` runs non-performance production regressions serially by default and excludes the live-only `@release-smoke`; CI may shard a full suite across isolated one-worker runners. `npm run test:browser:production:performance` runs performance tests serially. Use both for full production validation.
 - For gameplay/UI changes, test the exact stamped artifact produced by `tools/pages_build.py`, not only source files. GitHub Actions performs one lightweight smoke check against the published site after deployment.
 
 ## Test isolation and failure review
@@ -35,7 +35,9 @@
 - Keep Playwright and browser binaries development/CI-only. Do not include test files or dependencies in the published Pages artifact.
 - Keep tests deterministic, focused, and reasonably quick. Reuse test helpers/fixtures; avoid duplicating the same setup and assertion across unit, pre-deployment, and post-deployment tests unless each layer verifies a distinct boundary.
 - Preserve failure screenshots, traces, and reports in CI. Review browser page errors and same-origin failed requests; document deliberately excluded third-party requests or coverage gaps.
-- Do not weaken or remove meaningful regression coverage to reduce runtime. Select tests by risk and cache dependencies/browser downloads. Keep Playwright browser tests serial: a measured two-worker run of the UI regressions took 2m18s versus 1m54s serially due to rendering contention. Node test files run through Node's test runner and can execute independently.
+- Do not weaken or remove meaningful regression coverage to reduce runtime. Select tests by risk and cache dependencies/browser downloads. Keep browser tests serial within each runner to avoid rendering contention. For full critical CI runs only, distribute the complete production browser suite across four isolated runners with one worker each; let Playwright shard individual tests, while keeping performance tests serial on a separate runner. Do not increase local browser workers based on CI results.
+- Reuse one commit-stamped production artifact across all pre-deployment browser jobs and deployment; do not rebuild it per shard. Full pre-deployment regressions exclude `@release-smoke` because the live post-deployment smoke is the distinct release-boundary check. Preserve failure screenshots, traces and reports; upload diagnostics only from failed shards.
+- Keep ordinary deployments risk-scoped. For full runs, use bounded per-job timeouts sized from observed shard durations and retain the existing five-minute active remote workflow monitoring cap. Review actual workflow logs before changing shard count, retries or timeouts; do not blindly rerun a failed workflow. Node test files run through Node's test runner and can execute independently.
 - Every fix for a reproducible browser bug must add or update a focused Playwright regression test that reproduces the failure and verifies the correction.
 
 ## Performance engineering

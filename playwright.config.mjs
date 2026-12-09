@@ -6,7 +6,9 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:4173/';
 export default defineConfig({
   testDir: './e2e',
   testMatch: ['**/game.spec.mjs', '**/release-smoke.spec.mjs'],
-  fullyParallel: false,
+  // CI shards run on isolated runners; parallelize test assignment across
+  // shards while keeping each runner serial to avoid browser rendering contention.
+  fullyParallel: process.env.CI === 'true',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   workers: 1,

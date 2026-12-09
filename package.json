@@ -6,7 +6,7 @@
     "test:browser": "playwright test",
     "test:browser:production": "playwright test --config=playwright.production.config.mjs",
     "test:browser:production:smoke": "playwright test --config=playwright.production.config.mjs e2e/release-smoke.spec.mjs",
-    "test:browser:production:regular": "playwright test --config=playwright.production.config.mjs --grep-invert @performance --workers=1",
+    "test:browser:production:regular": "playwright test --config=playwright.production.config.mjs --grep-invert \"@performance|@release-smoke\" --workers=1",
     "test:browser:production:performance": "playwright test --config=playwright.production.config.mjs --grep @performance --workers=1",
     "test:browser:live": "playwright test --config=playwright.live.config.mjs",
     "test:browser:perf": "playwright test --grep \"@performance|Tessariel Keep\"",

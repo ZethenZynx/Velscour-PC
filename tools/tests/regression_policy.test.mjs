@@ -143,9 +143,20 @@ test('Pages coalesces stale pushes, skips documentation-only publishes, and boun
   const workflow = readFileSync(new URL('../../.github/workflows/pages.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   assert.match(workflow, /paths-ignore:[\s\S]*?'\*\*\/\*\.md'[\s\S]*?'docs\/\*\*'[\s\S]*?'wiki\/\*\*'/);
   assert.match(workflow, /group: github-pages-\$\{\{ github\.ref \}\}[\s\S]*?cancel-in-progress: true/);
-  assert.match(workflow, /timeout-minutes: 45/);
+  assert.match(workflow, /prepare:[\s\S]*?timeout-minutes: 15/);
+  assert.match(workflow, /shard: \[1, 2, 3, 4\]/);
+  assert.match(workflow, /timeout-minutes: 18/);
+  assert.match(workflow, /compression-level: 0/);
+  assert.match(workflow, /name: github-pages-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/);
   assert.match(workflow, /Deploy Pages\n\s+id: deployment\n\s+timeout-minutes: 5/);
   assert.match(workflow, /Smoke-test the deployed Pages build\n\s+timeout-minutes: 5/);
+  assert.match(workflow, /Run shard serially on its isolated runner/);
+  assert.match(workflow, /npm run test:browser:production:regular -- --shard=\$\{\{ matrix\.shard \}\}\/4/);
+  assert.doesNotMatch(workflow, /test:browser:production:smoke/);
+  const packageJson = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.match(packageJson.scripts['test:browser:production:regular'], /--grep-invert "@performance\|@release-smoke"/);
+  const playwrightConfig = readFileSync(new URL('../../playwright.config.mjs', import.meta.url), 'utf8');
+  assert.match(playwrightConfig, /fullyParallel: process\.env\.CI === 'true'/);
 });
 
 test('changed Playwright scenarios select their tagged areas without treating test content as infrastructure', () => {

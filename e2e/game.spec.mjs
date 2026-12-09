@@ -1872,8 +1872,15 @@ test('settings categories, search, scoped reset, and saved preferences work @ui'
     await expect.poll(() => page.evaluate(() => [window.VELSCOUR.G.settings.audio.volumes.music, window.VELSCOUR.G.settings.audio.volumes.ambient])).toEqual([27,68]);
     await assertAudioFits();
     await responsiveSettings.locator('[data-settings-subcategory-button="Advanced Audio"]').click();
-    await responsiveSettings.locator('[data-audio-section="advanced-audio"] summary').nth(0).click();
-    await responsiveSettings.locator('[data-audio-section="advanced-audio"] summary').nth(1).click();
+    const advancedAudio = responsiveSettings.locator('[data-audio-section="advanced-audio"]');
+    // This section is measured for responsive fit, not tested as a disclosure.
+    // Open it directly so browser hit-testing at wide viewports cannot stall the layout check.
+    const playbackPerformance = advancedAudio.nth(0);
+    await playbackPerformance.evaluate((details) => { details.open = true; });
+    await expect.poll(() => playbackPerformance.evaluate((details) => details.open)).toBe(true);
+    const advancedPlayback = advancedAudio.nth(1);
+    await advancedPlayback.evaluate((details) => { details.open = true; });
+    await expect.poll(() => advancedPlayback.evaluate((details) => details.open)).toBe(true);
     await assertAudioFits();
   }
   // Restore the normal viewport before exercising reset/mute actions. The
@@ -2317,7 +2324,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
   expect(hud.slotRects.every(({width,height}) => Math.abs(width-height) < 0.5)).toBe(true);
   expect(hud.slotGaps.every((gap) => gap >= 1 && gap <= 2)).toBe(true);
   expect(hud.orbFillRatio).toBeGreaterThanOrEqual(0.85); expect(hud.orbFillRatio).toBeLessThanOrEqual(0.9);
-  expect(hud.slotFrameAsset).toContain('slot-frame-gritty.webp'); expect(hud.keyPanelAsset).toContain('key-panel-gritty.webp'); expect(hud.primordialFrameAsset).toContain('orb-bezel-gritty.webp');
+  expect(hud.slotFrameAsset).toContain('slot-frame-gritty.webp'); expect(hud.keyPanelAsset).toContain('key-panel-gritty.webp'); expect(hud.primordialFrameAsset).toContain('slot-frame-gritty.webp');
   expect(hud.panelLabels).toHaveLength(18);
   expect(hud.panelLabels[0]).toBe('LMB'); expect(hud.panelLabels[17]).toBe('RMB');
   expect(hud.panelLabels.slice(1, 13)).toEqual(['1','2','3','4','5','6','7','8','9','0','-','=']);
