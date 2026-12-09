@@ -2549,6 +2549,54 @@ test('ranked potion artwork loads with alpha and rank-specific icons @potions @u
   expect(failures).toEqual([]);
 });
 
+test('secondary ability icon color follows readiness in both action bar modes @actionbar', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 60_000 });
+  await createIsolatedHero(page, `PWREADY${Date.now().toString().slice(-5)}`);
+
+  const setCharge = (charge) => page.evaluate(async (value) => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const { HUD } = await import(stamp.startsWith('pages-') ? `./src/ui/hud.js?v=${stamp}` : './src/ui/hud.js');
+    const { G } = window.VELSCOUR;
+    G.world.kind = 'dungeon'; G.player.dead = false;
+    G.char.madness = value; G.char.madT = 0; G.char.smite = value; G.char.hearth = value;
+    HUD.update(0);
+    return [...document.querySelectorAll('#special-actions .special-btn')].map((button) => {
+      const icon = getComputedStyle(button.querySelector('.special-icon'));
+      return { state: button.dataset.iconState, filter: icon.filter, opacity: icon.opacity };
+    });
+  }, charge);
+
+  for (const mode of ['standard', 'compact']) {
+    if (mode === 'compact') {
+      await page.locator('#hud-buttons [data-act="configuration"]').click();
+      await expect(page.locator('.settings-dialog')).toBeVisible();
+      await page.locator('.settings-dialog [data-settings-category-button="interface"]').click({ force: true });
+      await page.locator('.settings-dialog [data-settings-subcategory-button="HUD and Action Bar"]').click({ force: true });
+      await page.locator('.settings-dialog [data-k="showActionBarKeybindPanels"]').uncheck({ force: true });
+      await expect.poll(() => page.locator('body').evaluate((body) => body.classList.contains('actionbar-keybind-panels'))).toBe(false);
+      await page.keyboard.press('Escape');
+    }
+    const ready = await setCharge(1);
+    expect(ready).toHaveLength(3);
+    expect(ready.every((entry) => entry.state === 'available' && entry.filter === 'none' && entry.opacity === '1')).toBeTruthy();
+    const unavailable = await setCharge(0.25);
+    expect(unavailable.every((entry) => entry.state === 'unavailable' && entry.filter.includes('grayscale(1)') && entry.filter.includes('brightness(0.58)') && entry.opacity === '0.82')).toBeTruthy();
+    const staleCorrection = await page.evaluate(async () => {
+      const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+      const { HUD } = await import(stamp.startsWith('pages-') ? `./src/ui/hud.js?v=${stamp}` : './src/ui/hud.js');
+      for (const button of document.querySelectorAll('#special-actions .special-btn')) button.dataset.iconState = 'available';
+      HUD.update(0);
+      return [...document.querySelectorAll('#special-actions .special-btn')].map((button) => button.dataset.iconState);
+    });
+    expect(staleCorrection).toEqual(['unavailable', 'unavailable', 'unavailable']);
+    const recharged = await setCharge(1);
+    expect(recharged.every((entry) => entry.state === 'available' && entry.filter === 'none' && entry.opacity === '1')).toBeTruthy();
+  }
+});
+
 test('globe depletion masks stay inside both liquid circles at every fill level @actionbar', async ({ page }, testInfo) => {
   test.setTimeout(75_000);
   const errors = [];

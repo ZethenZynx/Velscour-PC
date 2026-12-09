@@ -219,7 +219,8 @@ body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block;
 .special-btn.hearth.ready .special-status { background: linear-gradient(#0e3a58, #041828); border-color: #7fd8ff; color: #d8f6ff; }
 .special-btn.hidden, .special-btn.charging { display: flex !important; pointer-events: auto; }
 .vertical-stack { flex-direction: column !important; gap: 2px !important; }
-.special-btn.hidden .special-icon, .special-btn.charging .special-icon, .special-btn.active .special-icon { opacity: 0.82; filter: grayscale(1) brightness(0.58); }
+.special-btn .special-icon { opacity: 1; filter: none; }
+.special-btn[data-icon-state="unavailable"] .special-icon { opacity: 0.82; filter: grayscale(1) brightness(0.58); }
 .special-btn.ready { box-shadow: 0 0 16px rgba(0, 0, 0, 0.95); animation: specialReadyPulse 1.8s ease-in-out infinite; }
 .special-btn.ready::after { content: ''; position: absolute; inset: 2px; border: 1px solid rgba(255,220,150,.45); border-radius: 1px; pointer-events: none; animation: specialRingAura 2s ease-in-out infinite; }
 .special-btn.smite.ready::after { box-shadow: 0 0 14px 2px rgba(255, 204, 51, 0.65); }
@@ -232,7 +233,6 @@ body:not(.actionbar-keybind-panels) .actionbar-shortcut-corner { display: block;
   100% { transform: scale(1); }
 }
 @keyframes specialRingAura { 0%, 100% { opacity: 0.45; transform: scale(0.98); } 50% { opacity: 1; transform: scale(1.08); } }
-.special-btn.ready .special-icon, .special-btn.smite.armed .special-icon { opacity: 1; filter: none; }
 .special-btn.smite.ready { border-color: #ffe680; box-shadow: 0 0 16px rgba(255, 190, 40, 0.7), inset 0 0 8px rgba(255, 220, 100, 0.45); }
 .special-btn.madness.ready { border-color: #ff5098; box-shadow: 0 0 18px rgba(255, 30, 110, 0.75), inset 0 0 8px rgba(255, 60, 140, 0.45); }
 @keyframes specialReadyPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }

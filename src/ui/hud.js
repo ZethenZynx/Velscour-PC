@@ -77,6 +77,11 @@ import { initLegacyUI } from './legacy.mjs';
 const POTIONS = ['hp', 'mp', 'rejuv', 'fury'];
 const potionSlotLabel = (kind) => ({ hp: 'Health Potion', mp: 'Mana Potion', rejuv: 'Rejuvenation Potion', fury: 'Elixir of Fury' })[kind] || 'Potion';
 const MENU_PANEL_BY_ACTION = Object.freeze({ character: 'character', inventory: 'inventory', skills: 'tree', talents: 'talents', quest: 'quest', achievements: 'legacy' });
+function setSpecialIconAvailability(button, available) {
+  if (!button) return;
+  const state = available ? 'available' : 'unavailable';
+  if (button.dataset.iconState !== state) button.dataset.iconState = state;
+}
 let menuTipTimer = 0;
 function menuTooltip(button, item) {
   const code = item.shortcutAction ? getKeyBinding(item.shortcutAction) : null;
@@ -679,6 +684,7 @@ export const HUD = {
     set('lt', `${fmt(Math.max(0, p.hp))}/${fmt(p.maxHp)}`, (v) => { $('#life-text').textContent = v; });
     set('mt', `${fmt(p.mana)}/${fmt(p.maxMana)}`, (v) => { $('#mana-text').textContent = v; });
     const ready = madnessReady(), on = madnessOn();
+    setSpecialIconAvailability($('#madness-btn'), ready);
     const madPct = on ? clamp((c.madT || 0) / 30, 0, 1) : clamp(c.madness || 0, 0, 1);
     const madK = Math.round(madPct * 1000) / 10;
     set('mad', madK, (v) => {
@@ -722,6 +728,7 @@ export const HUD = {
     // CLASS ULTIMATE (game/smite.js): the round F button wears the class's ultimate
     const ult = getUltimate(c.classId);
     const sReady = smiteReady(), sArmed = smiteArmed();
+    setSpecialIconAvailability($('#smite-btn'), sReady);
     const smitePct = clamp(c.smite || 0, 0, 1);
     set('ultCls', c.classId, (cls) => {
       const u = getUltimate(cls);
@@ -770,6 +777,7 @@ export const HUD = {
     if (G.canvas) G.canvas.classList.toggle('aiming', sArmed);
     // HEARTHSTONE (game/hearth.js): the round H button
     const hReady = hearthReady(), hChan = hearthChanneling(), hVal = hearthOf(c);
+    setSpecialIconAvailability($('#hearth-btn'), hReady && !hChan);
     set('hearth', Math.round(clamp(hVal, 0, 1) * 1000) / 10, (v) => {
       const ringFill = $('#hearth-btn .ring-fill');
       if (ringFill) ringFill.style.strokeDashoffset = (100 * (1 - v / 100)).toFixed(1);

@@ -9,7 +9,7 @@ export const RECENT_CHANGES = [
   {
     "date": "2026-12-08",
     "title": "Refine secondary action bar indicators",
-    "summary": "Secondary buttons now sit close above primary slots. Standard mode keeps F/G/H above the buttons and moves status text inside; Compact mode places keys inside the icons and hides text labels. Available icons stay vivid, while unavailable abilities use darkened grayscale artwork and their colored perimeter progress remains visible."
+    "summary": "Secondary buttons now sit close above primary slots. Standard mode keeps F/G/H above the buttons and moves status text inside; Compact mode places keys inside the icons and hides text labels. Their shared icon state now follows each ability's actual readiness, restoring full-color art immediately when usable and dimming it only while unavailable; colored perimeter progress remains visible."
   },
   {
     "date": "2026-12-08",

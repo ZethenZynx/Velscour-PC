@@ -75,8 +75,13 @@ for (const mode of ['standard','compact']) { const geo=actionBarLayout(mode); ge
 assert.match(css, /\.special-btn \.special-status\s*\{[^}]*bottom:\s*3px/);
 assert.match(css, /body:not\(\.actionbar-keybind-panels\) \.special-btn \.special-badge\s*\{[^}]*top:\s*3px[^}]*right:\s*4px/);
 assert.match(css, /body:not\(\.actionbar-keybind-panels\) \.special-btn \.special-status\s*\{\s*display:\s*none/);
-assert.match(css, /\.special-btn\.hidden \.special-icon, \.special-btn\.charging \.special-icon, \.special-btn\.active \.special-icon\s*\{[^}]*grayscale\(1\) brightness\(0\.58\)/);
-assert.match(css, /\.special-btn\.ready \.special-icon, \.special-btn\.smite\.armed \.special-icon\s*\{[^}]*filter:\s*none/);
+assert.match(hud, /function setSpecialIconAvailability\(button, available\)/, 'shared readiness renderer controls icon coloration');
+assert.match(hud, /setSpecialIconAvailability\(\$\('#madness-btn'\), ready\)/, 'MADNESS icon tracks its actual ready condition');
+assert.match(hud, /setSpecialIconAvailability\(\$\('#smite-btn'\), sReady\)/, 'ultimate icon tracks its actual ready condition');
+assert.match(hud, /setSpecialIconAvailability\(\$\('#hearth-btn'\), hReady && !hChan\)/, 'Hearthstone stays dim while channeling');
+assert.match(html, /data-icon-state="unavailable"/, 'special icons start safely in their unavailable visual state');
+assert.match(css, /\.special-btn \.special-icon\s*\{[^}]*opacity:\s*1;\s*filter:\s*none/);
+assert.match(css, /\.special-btn\[data-icon-state="unavailable"\] \.special-icon\s*\{[^}]*grayscale\(1\) brightness\(0\.58\)/);
 assert.match(css, /\.special-btn \.special-icon\s*\{[^}]*transition:\s*none/);
 assert.doesNotMatch(css, /@keyframes (?:specialJustReadyPop|smiteAimPulse)[^}]*filter:/, 'ready-state effects do not tint or delay the ability artwork');
 for (const key of ['specialSmite','specialMadness','specialHearth']) assert.ok(ACTION_BAR_ASSETS[key].includes(`special-${key === 'specialSmite' ? 'ultimate-strike' : key === 'specialMadness' ? 'madness' : 'hearthstone'}.webp`));
