@@ -268,7 +268,8 @@ jobs:
       contains(fromJSON('["success","skipped"]'), needs.browser-performance.result) &&
       contains(fromJSON('["success","skipped"]'), needs.browser-selected.result)
     needs: [prepare, browser-full, browser-performance, browser-selected]
-    timeout-minutes: 10
+    # Includes the 20-minute Pages deployment plus artifact setup and live verification.
+    timeout-minutes: 45
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -321,10 +322,11 @@ jobs:
 
       - name: Deploy Pages
         id: deployment
-        timeout-minutes: 5
+        timeout-minutes: 25
         uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          timeout: 1200000
 
       - name: Set up Node.js for live smoke test
         uses: actions/setup-node@v4
@@ -342,7 +344,7 @@ jobs:
       - name: Install Chromium runtime dependencies
         run: npx playwright install --with-deps chromium
       - name: Smoke-test the deployed Pages build
-        timeout-minutes: 5
+        timeout-minutes: 10
         env:
           CI: true
           PLAYWRIGHT_BASE_URL: ${{ steps.deployment.outputs.page_url }}
