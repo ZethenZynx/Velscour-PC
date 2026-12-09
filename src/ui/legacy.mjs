@@ -131,6 +131,11 @@ function secretArt(entry) {
   return { kind: 'skill', skill: Object.values(SKILLS)[stableIndex(entry.id, Object.keys(SKILLS).length)] };
 }
 export function achievementArt(entry) {
+  if (entry.iconKind === 'creature-discovery') {
+    const id = legacySnapshot().discoveries.creatures.at(-1) || MIMIC_ART.id;
+    if (id.startsWith('treasure_imp_')) return { kind: 'image', src: stampedIconAssetURL(IMP_SPRITE_PATH(id.slice('treasure_imp_'.length))) };
+    return { kind: 'creature', id };
+  }
   if (entry.collectionKind === 'creature' && entry.creature?.treasureImp || entry.iconKind === 'creature' && String(entry.creatureId || '').startsWith('treasure_imp_')) {
     const id = entry.collectionId || entry.creatureId;
     return { kind: 'image', src: stampedIconAssetURL(IMP_SPRITE_PATH(id.replace(/^treasure_imp_/, ''))), silhouette: entry.collectionKind === 'creature' ? !entry.discovered : !!entry.hidden && !legacyAchievementProgress(entry).complete };
@@ -422,15 +427,50 @@ function refreshDefaultNotificationAnchor() {
   document.documentElement.style.setProperty('--legacy-notification-default-left', `${rect.left + rect.width / 2}px`);
   document.documentElement.style.setProperty('--legacy-notification-default-top', `${top}px`);
 }
+function setAchievementNotificationArt(achievement, host) {
+  const art = host.querySelector('.legacy-notification-art');
+  const resolved = achievementArt(achievement);
+  const showImage = (src) => {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.loading = 'eager';
+    image.src = src;
+    art.replaceChildren(image);
+  };
+  if (resolved.kind === 'creature') {
+    const paint = () => {
+      if (notificationActiveId !== achievement.id) return true;
+      const source = enemyImage(resolved.id);
+      if (!source?.width || !source?.height) return false;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 64;
+      const scale = Math.min(56 / source.width, 56 / source.height);
+      const width = source.width * scale, height = source.height * scale;
+      canvas.getContext('2d').drawImage(source, (64 - width) / 2, (64 - height) / 2, width, height);
+      showImage(canvas.toDataURL('image/png'));
+      return true;
+    };
+    art.replaceChildren();
+    if (!paint()) loadArtFor([resolved.id]).then(() => {
+      let frames = 0;
+      const retry = () => { if (!paint() && ++frames < 120) requestAnimationFrame(retry); };
+      retry();
+    }).catch(() => {});
+    return;
+  }
+  const src = resolved.kind === 'skill' && resolved.skill ? skillIconURL(resolved.skill)
+    : resolved.kind === 'image' ? resolved.src : achievement.icon;
+  showImage(src || 'assets/ui/menu_legacy.webp');
+}
 function displayNextNotification() {
   if(notificationBusy||notificationPreviewing)return;
   const ids=pendingLegacyNotifications(), id=ids[0];
   if(!id)return;
   const achievement=cardById(id);if(!achievement){acknowledgeLegacyNotification(id);displayNextNotification();return;}
   notificationBusy=true;
-  const host=ensureNotificationHost(), preset=legacyCelebrationPreset(achievement.points), art=host.querySelector('.legacy-notification-art');
+  const host=ensureNotificationHost(), preset=legacyCelebrationPreset(achievement.points);
   notificationActiveId=id;notificationHovered=false;host.classList.remove('legacy-fading');
-  art.innerHTML=`<img src="${escapeHtml(achievement.icon||'assets/ui/menu_legacy.webp')}" alt="">`;
+  setAchievementNotificationArt(achievement, host);
   host.querySelector('.legacy-notification-category').textContent=LEGACY_CATEGORIES.find((entry)=>entry.id===achievement.category)?.name||'Legacy';
   host.querySelector('.legacy-notification-name').textContent=achievement.name;
   host.querySelector('.legacy-notification-description').textContent=achievement.description;

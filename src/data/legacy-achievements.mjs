@@ -157,7 +157,7 @@ const creatureRows = new Map();
 for (const art of BESTIARY) if (art?.id && art.arch && ARCH[art.arch] && !art.chestOnly && !art.air && !art.breach && !art.disabled) creatureRows.set(art.id,art);
 creatureRows.set(MIMIC_ART.id,MIMIC_ART);
 for (const imp of TREASURE_IMPS) creatureRows.set(`treasure_imp_${imp.id}`,{id:`treasure_imp_${imp.id}`,name:imp.name,arch:'treasure_imp',treasureImp:true});
-for (const [target,points] of [[1,5],[10,10],[25,25],[50,50],[100,100],[250,250]]) add(`bestiary.discoveries.${target}`,'bestiary',`A Growing Bestiary: ${target}`,`Discover ${target} different hostile creatures by defeating them.`,points,'bestiary.discoveredCount',target,{icon:'assets/ui/endgame-awards/beasts/01.webp'});
+for (const [target,points] of [[1,5],[10,10],[25,25],[50,50],[100,100],[250,250]]) add(`bestiary.discoveries.${target}`,'bestiary',`A Growing Bestiary: ${target}`,`Discover ${target} different hostile creatures by defeating them.`,points,'bestiary.discoveredCount',target,{iconKind:'creature-discovery'});
 for (const [target,points] of [[1,10],[10,25],[25,50],[50,100],[100,250]]) add(`bestiary.mastered.${target}`,'bestiary',`Names in the Bestiary: ${target}`,`Reach Mastery with ${target} different eligible creatures.`,points,'bestiary.masteredCount',target,{icon:'assets/ui/endgame-awards/beasts/09.webp'});
 
 // Each registered creature appearance is a one-time discovery collection entry.

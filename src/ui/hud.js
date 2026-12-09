@@ -75,6 +75,7 @@ import { GAME_BUILD_ID } from '../data/build-version.js';
 import { MENU_BUTTONS } from './menu-button-config.js';
 import { bindLegacyGameEvents, initLegacy } from '../game/legacy.mjs';
 import { initLegacyUI } from './legacy.mjs';
+import { IMP_SPRITE_PATH, TREASURE_IMPS } from '../data/treasureimps.js';
 
 const POTIONS = ['hp', 'mp', 'rejuv', 'fury'];
 const potionSlotLabel = (kind) => ({ hp: 'Health Potion', mp: 'Mana Potion', rejuv: 'Rejuvenation Potion', fury: 'Elixir of Fury' })[kind] || 'Potion';
@@ -1144,6 +1145,7 @@ export const HUD = {
     const snapshot = {
       key: target._enemyHistoryKey,
       name: target.name || 'Unknown Enemy', arch: target.arch || '', art: target.art || '', swap: target.swap || null,
+      impVariant: target.impVariant || TREASURE_IMPS.find((imp) => imp.name === target.name)?.id || '',
       classId: target.classId || '', classPal: target.classPal || null,
       sprite: target.sprite || '', pal: target.pal || null, rank: target.rank || 'normal', level: target.level || 1,
       hp: target.hp || 0, maxHp: target.maxHp || 0, dmg: target.dmg || 0, speed: target.speed || 0,
@@ -1174,6 +1176,19 @@ export const HUD = {
     this.updateTarget();
   },
   historyImage(record) {
+    const impVariant = record.impVariant || TREASURE_IMPS.find((imp) => imp.name === record.name)?.id;
+    if (impVariant) {
+      let img = this.enemyHistoryImages.get(record.key);
+      if (!img) {
+        img = new Image();
+        img.onload = () => { if (this.enemyHistoryReviewing && this.enemyHistory[this.enemyHistoryIndex]?.key === record.key) this.updateTarget(); };
+        img.src = IMP_SPRITE_PATH(impVariant);
+        this.enemyHistoryImages.set(record.key, img);
+        while (this.enemyHistoryImages.size > 12) this.enemyHistoryImages.delete(this.enemyHistoryImages.keys().next().value);
+      }
+      if (img.complete && img.naturalWidth) return img;
+      return null;
+    }
     if (record.thumbnail) {
       let img = this.enemyHistoryImages.get(record.key);
       if (!img) {
@@ -1281,7 +1296,9 @@ export const HUD = {
     set('tbResists', `Resistances: ${resistText}`, (v) => { $('#tb-resists').textContent = v; });
     if (targetContentChanged) G.uiLayoutCustomizer?.refreshElement?.('current-enemy');
     if (noPic || (dead && !historical)) return; // preserve the live target's last living art; history keeps its recorded artwork
-    const img = historical ? this.historyImage(historical) : t.spriteImage && t.spriteImage();
+    const img = historical ? this.historyImage(historical) : t.impVariant && t.artFrame
+      ? (t.artFrame()?.img || (t.spriteImage && t.spriteImage()))
+      : (t.spriteImage && t.spriteImage());
     const imageKey = historical ? historical.key : t;
     const busy = effects.length > 6 || particles.length > 250;
     const sameImage = this.tbImg === img && this.tbFor === imageKey;

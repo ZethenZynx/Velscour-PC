@@ -643,6 +643,72 @@ test('Treasure Imp gem trails use reduced frequencies and per-encounter limits @
   expect(policy).toEqual({ jewelLimit:2, mysticLimit:1, mixedLimit:1, jewelInterval:[1.5,2.25], mysticInterval:[2.5,3.5], mixedGemChance:0.02, treasureLimit:0 });
 });
 
+test('creature discovery notices and Treasure Imp target history use matching portraits @ui @gameplay', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWART${Date.now().toString().slice(-5)}`);
+
+  const result = await page.evaluate(async () => {
+    const [{ G }, { HUD }, legacyData, legacyUI, legacyGame, impData] = await Promise.all([
+      import('./src/state.js'), import('./src/ui/hud.js'), import('./src/data/legacy-achievements.mjs'),
+      import('./src/ui/legacy.mjs'), import('./src/game/legacy.mjs'), import('./src/data/treasureimps.js'),
+    ]);
+    const creature = legacyData.LEGACY_CREATURES.find((entry) => !entry.treasureImp);
+    const discovery = legacyData.LEGACY_ACHIEVEMENTS.find((entry) => entry.id === `bestiary.${creature.id}.discovered`);
+    const discoveryArt = legacyUI.achievementArt(discovery);
+    G.settings.legacyNotifications = true;
+    legacyGame.recordLegacyEvent('creatureDefeat', { artId: creature.id, arch: creature.arch });
+    const discoveryMilestone = legacyData.LEGACY_ACHIEVEMENTS.find((entry) => entry.id === 'bestiary.discoveries.1');
+    const milestoneArt = legacyUI.achievementArt(discoveryMilestone);
+    const impAchievementArt = impData.TREASURE_IMPS.map((imp) => {
+      const entry = legacyData.LEGACY_ACHIEVEMENTS.find((row) => row.id === `loot.imp.${imp.id}`);
+      return { id: imp.id, src: legacyUI.achievementArt(entry).src };
+    });
+    const impResults = [];
+    G.settings.showTargetBox = true;
+    const genericImage = new Image(); genericImage.src = new URL(impData.IMP_SPRITE_PATH('treasure'), document.baseURI).href; await genericImage.decode();
+    for (const imp of impData.TREASURE_IMPS) {
+      const src = impData.IMP_SPRITE_PATH(imp.id);
+      const assetUrl = new URL(src, document.baseURI).href;
+      const response = await fetch(assetUrl);
+      if (!response.ok) throw new Error(`Missing ${imp.name} portrait: ${src}`);
+      const image = new Image(); image.src = assetUrl; await image.decode();
+      const target = {
+        team: 'enemy', impVariant: imp.id, name: imp.name, rank: 'unique', level: 20, hp: 100, maxHp: 100,
+        dmg: 5, speed: 3, affixes: [], dungeonAffixes: [], artFrame: () => ({ img: image, frame: 0, cw: image.naturalWidth, ch: image.naturalHeight }),
+        spriteImage: () => genericImage,
+      };
+      G.hover = target;
+      HUD.updateTarget();
+      const currentSrc = HUD.tbImg?.src || '';
+      const record = HUD.enemyHistory.find((entry) => entry.impVariant === imp.id && entry.name === imp.name);
+      HUD.historyImage(record);
+      const cachedHistoryImage = HUD.enemyHistoryImages.get(record.key);
+      await cachedHistoryImage.decode();
+      const historySrc = HUD.historyImage(record)?.src || '';
+      impResults.push({ id: imp.id, current: currentSrc.endsWith(`/${src}`), history: historySrc.endsWith(`/${src}`) });
+    }
+    G.hover = null;
+    return { discovery: { id: creature.id, name: creature.name, kind: discoveryArt.kind, artId: discoveryArt.id },
+      milestone: { kind: milestoneArt.kind, artId: milestoneArt.id }, impAchievementArt, impResults };
+  });
+  for (let attempt = 0; attempt < 6; attempt++) {
+    if ((await page.locator('#legacy-notification .legacy-notification-name').textContent())?.includes(result.discovery.name)) break;
+    await page.evaluate(() => document.querySelector('#legacy-notification')?.click());
+    await page.waitForTimeout(350);
+  }
+  await expect(page.locator('#legacy-notification .legacy-notification-name')).toContainText(result.discovery.name, { timeout: 5_000 });
+  await expect.poll(() => page.locator('#legacy-notification .legacy-notification-art img').getAttribute('src')).toMatch(/^data:image\/png/);
+  expect(result.discovery.kind).toBe('creature');
+  expect(result.discovery.artId).toBe(result.discovery.id);
+  expect(result.milestone).toEqual({ kind: 'creature', artId: result.discovery.id });
+  expect(result.impAchievementArt).toHaveLength(20);
+  expect(result.impAchievementArt.every((row) => row.src.includes(`/treasure-imps/${row.id}.png`))).toBe(true);
+  expect(result.impResults).toHaveLength(20);
+  expect(result.impResults.every((row) => row.current && row.history)).toBe(true);
+});
+
 test('Velscour becomes clickable and eligible for summoned creature attacks when phase one begins @gameplay @critical', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);

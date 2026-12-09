@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-09",
+    "title": "Use creature portraits in discovery and enemy history",
+    "summary": "Creature discovery notices now use the discovered creature's portrait. Current and previous enemy frames preserve the correct generated artwork for each of the 20 Treasure Imp variants."
+  },
+  {
+    "date": "2026-12-09",
     "title": "Synchronize comparison scores and equipment upgrades",
     "summary": "Positive whole-loadout comparisons now drive Direct Upgrade highlighting and smart equip at the same threshold, even when an item's tier or level is lower. Neutral or negative results do not trigger automatic smart equip; situational legendary trinkets still cannot rank higher from tier alone."
   },
