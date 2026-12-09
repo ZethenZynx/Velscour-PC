@@ -48,6 +48,7 @@ export const G = {
     showActionBarKeybindPanels: true, // decorative labels below action-bar slots; off uses compact corner labels
     autoSummon: true, // re-raise pets, totems and turrets on the skill bar the moment one is missing (Player.autoSummon)
     autoEquip: true, // equip received gear when a matching equipment slot is empty
+    inventorySortMode: 'tier', // selected Sort-button mode; backpack sorting is user initiated
     inventoryEquipmentRecommendationGlows: true, // color-coded, read-only gear recommendations in the backpack
     inventoryEquipmentRecommendationCategories: { green: true, yellow: true, orange: true, blue: true, purple: true, red: true },
     dkBlade: 'sprite', // the Death Knight's flying sword: 'sprite' (his sword as a 2D object), 'model' (live three.js), 'runeblade'

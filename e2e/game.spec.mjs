@@ -2324,7 +2324,7 @@ test('settings categories, search, scoped reset, and saved preferences work @ui 
   expect(audit.unmapped).toBe(0);
 });
 
-test('Inventory Sort applies the class-aware hierarchy, protects locks, and persists sorted stacks @inventory @ui', async ({ page }) => {
+test('Inventory Sort cycles all modes, protects locks, consolidates stacks, and persists preference @inventory @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
@@ -2351,7 +2351,9 @@ test('Inventory Sort applies the class-aware hierarchy, protects locks, and pers
     [11, 2, 29, 4, 20, 17, 9, 13, 25].forEach((index, i) => { G.char.bag[index] = items[i]; });
   });
   await page.locator('#hud-buttons [data-act="inventory"]').click({ force: true });
-  await page.locator('.panel[data-panel="inventory"] button[title^="Sort equipment"]').click();
+  const sortButton = page.locator('.panel[data-panel="inventory"] button[data-inventory-sort]');
+  await expect(page.locator('.inventory-sort-mode')).toHaveText('By Tier');
+  await sortButton.click();
   const sorted = await page.evaluate(() => {
     const { G } = window.VELSCOUR;
     return {
@@ -2360,15 +2362,29 @@ test('Inventory Sort applies the class-aware hierarchy, protects locks, and pers
       gemCount: G.char.bag.find((item) => item?.gem === 'ruby')?.count,
     };
   });
+  expect(await page.locator('.inventory-sort-mode').textContent()).toBe('By Item Type');
   expect(sorted.bag.slice(0, 4)).toEqual(['class-mace', 'foreign-bow', 'head-higher-ilvl', 'head-lower-ilvl']);
   expect(sorted.bag.slice(4, 6)).toEqual(['sigil', 'ruby-a']);
   expect(sorted.gemCount).toBe(7);
   expect(sorted.lockIndex).toBe(13);
   await page.evaluate(() => window.VELSCOUR.G.ui.vendor.open('weapons'));
   await expect(page.locator('.panel[data-panel="vendor"]')).toBeVisible();
-  await page.locator('.panel[data-panel="inventory"] button[title^="Sort equipment"]').click();
+  await sortButton.click();
+  await expect(page.locator('.inventory-sort-mode')).toHaveText('By Item Level');
   const vendorSort = await page.evaluate(() => window.VELSCOUR.G.char.bag.filter(Boolean).map((item) => item.uid));
-  expect(vendorSort).toEqual(sorted.bag);
+  await sortButton.click();
+  await expect(page.locator('.inventory-sort-mode')).toHaveText('By Class Relevance');
+  const classSort = await page.evaluate(() => window.VELSCOUR.G.char.bag.filter(Boolean).map((item) => item.uid));
+  await sortButton.click();
+  await expect(page.locator('.inventory-sort-mode')).toHaveText('By Set');
+  const setSort = await page.evaluate(() => window.VELSCOUR.G.char.bag.filter(Boolean).map((item) => item.uid));
+  await sortButton.click();
+  await expect(page.locator('.inventory-sort-mode')).toHaveText('By Value');
+  const valueSort = await page.evaluate(() => window.VELSCOUR.G.char.bag.filter(Boolean).map((item) => item.uid));
+  await sortButton.click();
+  await expect(page.locator('.inventory-sort-mode')).toHaveText('By Tier');
+  const tierSort = await page.evaluate(() => window.VELSCOUR.G.char.bag.filter(Boolean).map((item) => item.uid));
+  expect(new Set([vendorSort, classSort, setSort, valueSort, tierSort].map((order) => JSON.stringify(order))).size).toBeGreaterThan(1);
 
   const persistence = await page.evaluate(async () => {
     const { G, game } = window.VELSCOUR;
@@ -2378,7 +2394,8 @@ test('Inventory Sort applies the class-aware hierarchy, protects locks, and pers
     return { id: G.char.id, saved: !!saved, ids: record?.bag?.filter(Boolean).map((item) => item.uid), counts: record?.bag?.filter((item) => item?.gem === 'ruby').map((item) => item.count) };
   });
   expect(persistence.saved).toBeTruthy();
-  expect(persistence.ids).toEqual(sorted.bag);
+  expect(await page.evaluate(() => window.VELSCOUR.G.settings.inventorySortMode)).toBe('tier');
+  expect(persistence.ids).toEqual(tierSort);
   expect(persistence.counts).toEqual([7]);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
@@ -2387,8 +2404,10 @@ test('Inventory Sort applies the class-aware hierarchy, protects locks, and pers
     const record = listSaves().find((entry) => entry.id === id);
     return record?.bag?.filter(Boolean).map((item) => [item.uid, item.count || 1]);
   }, persistence.id);
-  expect(reloaded?.map(([uid]) => uid)).toEqual(sorted.bag);
+  expect(reloaded?.map(([uid]) => uid)).toEqual(tierSort);
   expect(reloaded?.find(([uid]) => uid === 'ruby-a')?.[1]).toBe(7);
+  const storedMode = await page.evaluate(() => JSON.parse(localStorage.getItem('velscour_settings_v1') || '{}').inventorySortMode);
+  expect(storedMode).toBe('tier');
 });
 
 test('boots, exercises an isolated character, covers Deep Rail Mines and benchmarks Tessariel Keep @gameplay @performance', async ({ page }, testInfo) => {

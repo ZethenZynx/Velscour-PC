@@ -35,6 +35,20 @@ import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_C
 import { recordLegacyEvent, recordLegacyEquipmentState } from '../game/legacy.mjs';
 import { potionStockSummary } from '../game/potionpurchase.js';
 
+export const INVENTORY_SORT_MODES = Object.freeze([
+  Object.freeze({ id: 'tier', label: 'By Tier' }),
+  Object.freeze({ id: 'type', label: 'By Item Type' }),
+  Object.freeze({ id: 'itemLevel', label: 'By Item Level' }),
+  Object.freeze({ id: 'class', label: 'By Class Relevance' }),
+  Object.freeze({ id: 'set', label: 'By Set' }),
+  Object.freeze({ id: 'value', label: 'By Value' }),
+]);
+const INVENTORY_SORT_MODE_IDS = new Set(INVENTORY_SORT_MODES.map(({ id }) => id));
+export function normalizeInventorySortMode(mode) { return INVENTORY_SORT_MODE_IDS.has(mode) ? mode : 'tier'; }
+export function nextInventorySortMode(mode) {
+  const index = INVENTORY_SORT_MODES.findIndex(({ id }) => id === normalizeInventorySortMode(mode));
+  return INVENTORY_SORT_MODES[(index + 1) % INVENTORY_SORT_MODES.length].id;
+}
 export const DOLL = { shoulders:[1,1], head:[2,1], necklace:[4,1], weapon:[1,2], body:[2,2], offhand:[3,2], ring1:[4,2], bracers:[1,3], belt:[2,3], cloak:[3,3], ring2:[4,3], hands:[1,4], legs:[2,4], trinket1:[3,4], ring3:[4,4], classRelic:[1,5], feet:[2,5], trinket2:[3,5], ring4:[4,5] };
 let activeEquipmentRecommendations = new Map();
 
@@ -1175,10 +1189,21 @@ export function renderInventory(body, panel) {
   titleRow.appendChild(label);
   const actions = el('div', 'inv-title-actions');
 
+  const sortControl = el('div', 'inventory-sort-control');
   const sortBtn = el('button', 'btn small', 'Sort');
-  sortBtn.title = 'Sort equipment by slot, class suitability, tier and item level; then group sigils, gems, potions and other items. Locked items stay in place.';
-  sortBtn.onclick = () => { sortBag(); sfx('ui'); };
-  actions.appendChild(sortBtn);
+  const sortMode = normalizeInventorySortMode(G.settings.inventorySortMode);
+  const sortModeLabel = INVENTORY_SORT_MODES.find(({ id }) => id === sortMode)?.label || 'By Tier';
+  sortBtn.dataset.inventorySort = 'true';
+  sortBtn.title = `Sort inventory; next mode: ${INVENTORY_SORT_MODES.find(({ id }) => id === nextInventorySortMode(sortMode))?.label}. Locked items stay in place.`;
+  sortBtn.onclick = () => {
+    G.settings.inventorySortMode = nextInventorySortMode(G.settings.inventorySortMode);
+    saveSettings();
+    sortBag(G.settings.inventorySortMode);
+    sfx('ui');
+  };
+  sortControl.append(sortBtn, el('span', 'inventory-sort-mode', sortModeLabel));
+  sortControl.querySelector('.inventory-sort-mode').title = 'Current inventory sorting mode';
+  actions.appendChild(sortControl);
 
   const recoveredItems = Array.isArray(c.equipmentRecovery) ? c.equipmentRecovery.length : 0;
   if (recoveredItems) {
@@ -1444,28 +1469,53 @@ function consolidateInventoryStacks(items) {
   return result;
 }
 
-function compareInventoryItems(a, b, classId) {
+function compareInventoryItems(a, b, mode, character, evaluationCache) {
+  const sellValue = (item) => {
+    if (!evaluationCache.values.has(item)) {
+      const sellBonusPct = Number(character?.sellBonusPct ?? G.player?.st?.markSell) || 0;
+      evaluationCache.values.set(item, itemVendorSellPrice(item, { sellBonusPct, quantity: Math.max(1, Number(item.count ?? item.quantity) || 1) }));
+    }
+    return evaluationCache.values.get(item);
+  };
+  const replacement = (item) => {
+    if (!evaluationCache.replacements.has(item)) evaluationCache.replacements.set(item, bestEquipmentReplacement(character, item));
+    return evaluationCache.replacements.get(item);
+  };
+  if (mode === 'value') {
+    const byValue = sellValue(b) - sellValue(a);
+    if (byValue) return byValue;
+  }
   const group = inventoryItemGroup(a) - inventoryItemGroup(b);
   if (group) return group;
   if (a.type === 'gear' && b.type === 'gear') {
-    const slot = (INVENTORY_EQUIPMENT_SLOT_ORDER[a.slot] ?? 99) - (INVENTORY_EQUIPMENT_SLOT_ORDER[b.slot] ?? 99);
-    if (slot) return slot;
-    const classFit = inventoryClassFit(a, classId) - inventoryClassFit(b, classId);
-    if (classFit) return classFit;
-    const tier = equipmentTierOf(b) - equipmentTierOf(a);
-    if (tier) return tier;
-    const itemLevel = (Number(b.ilvl) || 0) - (Number(a.ilvl) || 0);
-    if (itemLevel) return itemLevel;
-    const set = String(a.cset || '').localeCompare(String(b.cset || ''));
-    if (set) return set;
-    const aDamage = Array.isArray(a.dmg) ? a.dmg.reduce((sum, value) => sum + (Number(value) || 0), 0) : 0;
-    const bDamage = Array.isArray(b.dmg) ? b.dmg.reduce((sum, value) => sum + (Number(value) || 0), 0) : 0;
-    return (Number(b.upg) || 0) - (Number(a.upg) || 0) ||
-      bDamage - aDamage || itemArmor(b) - itemArmor(a) ||
-      (Number(b.sockets) || 0) - (Number(a.sockets) || 0) ||
-      String(a.base || '').localeCompare(String(b.base || '')) ||
-      String(itemName(a) || '').localeCompare(String(itemName(b) || '')) ||
-      inventoryItemIdentity(a).localeCompare(inventoryItemIdentity(b));
+    const slot = () => (INVENTORY_EQUIPMENT_SLOT_ORDER[a.slot] ?? 99) - (INVENTORY_EQUIPMENT_SLOT_ORDER[b.slot] ?? 99);
+    const classFit = () => inventoryClassFit(a, character?.classId) - inventoryClassFit(b, character?.classId);
+    const tier = () => equipmentTierOf(b) - equipmentTierOf(a);
+    const itemLevel = () => (Number(b.ilvl) || 0) - (Number(a.ilvl) || 0);
+    const setName = () => String(a.cset || '').localeCompare(String(b.cset || ''));
+    const damage = () => {
+      const aDamage = Array.isArray(a.dmg) ? a.dmg.reduce((sum, value) => sum + (Number(value) || 0), 0) : 0;
+      const bDamage = Array.isArray(b.dmg) ? b.dmg.reduce((sum, value) => sum + (Number(value) || 0), 0) : 0;
+      return bDamage - aDamage;
+    };
+    const stableGear = () => (Number(b.upg) || 0) - (Number(a.upg) || 0) || damage() || itemArmor(b) - itemArmor(a) ||
+      (Number(b.sockets) || 0) - (Number(a.sockets) || 0) || String(a.base || '').localeCompare(String(b.base || '')) ||
+      String(itemName(a) || '').localeCompare(String(itemName(b) || '')) || inventoryItemIdentity(a).localeCompare(inventoryItemIdentity(b));
+    if (mode === 'value') return slot() || classFit() || tier() || itemLevel() || setName() || stableGear();
+    if (mode === 'set') {
+      const aSet = a.cset ? 0 : 1, bSet = b.cset ? 0 : 1;
+      return aSet - bSet || setName() || slot() || tier() || itemLevel() || classFit() || stableGear();
+    }
+    if (mode === 'class') {
+      const aReplacement = replacement(a);
+      const bReplacement = replacement(b);
+      const aEligible = aReplacement ? 0 : 1, bEligible = bReplacement ? 0 : 1;
+      return aEligible - bEligible || classFit() ||
+        ((Number(bReplacement?.delta) || 0) - (Number(aReplacement?.delta) || 0)) || tier() || itemLevel() || slot() || setName() || stableGear();
+    }
+    if (mode === 'itemLevel') return itemLevel() || tier() || slot() || classFit() || setName() || stableGear();
+    if (mode === 'type') return slot() || classFit() || tier() || itemLevel() || setName() || stableGear();
+    return tier() || slot() || classFit() || itemLevel() || setName() || stableGear();
   }
   if (a.type === 'gem' && b.type === 'gem') {
     const type = String(a.gem || '').localeCompare(String(b.gem || ''));
@@ -1490,22 +1540,24 @@ function compareInventoryItems(a, b, classId) {
 }
 
 /** Sort unlocked backpack items predictably; locked objects remain in their original slots. */
-export function sortBag() {
+export function sortBag(mode = G.settings.inventorySortMode) {
   const c = G.char;
   if (!c) return;
+  mode = normalizeInventorySortMode(mode);
   if (!Array.isArray(c.bag)) c.bag = Array(60).fill(null);
   const original = c.bag;
   const lockedIndices = new Set();
   const unlocked = [];
+  const evaluationCache = { values: new WeakMap(), replacements: new WeakMap() };
   for (let index = 0; index < original.length; index++) {
     const item = original[index];
     if (!item) continue;
     if (item.locked) lockedIndices.add(index);
     else unlocked.push(item);
   }
-  unlocked.sort((a, b) => compareInventoryItems(a, b, c.classId));
+  unlocked.sort((a, b) => compareInventoryItems(a, b, mode, c, evaluationCache));
   const items = consolidateInventoryStacks(unlocked);
-  items.sort((a, b) => compareInventoryItems(a, b, c.classId));
+  items.sort((a, b) => compareInventoryItems(a, b, mode, c, evaluationCache));
   const bagLen = Math.max(60, original.length, items.length + lockedIndices.size);
   let next = 0;
   c.bag = Array.from({ length: bagLen }, (_, index) => {
@@ -1521,15 +1573,16 @@ export function sortGemBag() {
   if (!Array.isArray(c.gemBag)) c.gemBag = Array(30).fill(null);
   const original = c.gemBag;
   const lockedIndices = new Set(), unlocked = [];
+  const evaluationCache = { values: new WeakMap(), replacements: new WeakMap() };
   for (let index = 0; index < original.length; index++) {
     const item = original[index];
     if (!item) continue;
     if (item.locked) lockedIndices.add(index);
     else unlocked.push(item);
   }
-  unlocked.sort((a, b) => compareInventoryItems(a, b, c.classId));
+  unlocked.sort((a, b) => compareInventoryItems(a, b, 'tier', c, evaluationCache));
   const items = consolidateInventoryStacks(unlocked);
-  items.sort((a, b) => compareInventoryItems(a, b, c.classId));
+  items.sort((a, b) => compareInventoryItems(a, b, 'tier', c, evaluationCache));
   const gemLen = Math.max(30, original.length, items.length + lockedIndices.size);
   let next = 0;
   c.gemBag = Array.from({ length: gemLen }, (_, index) => {

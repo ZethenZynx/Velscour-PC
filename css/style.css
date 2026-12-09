@@ -2197,6 +2197,8 @@ body:not(.touch) .inv-wrap.bag-view { display: block; }
 
 .inv-title-label { display: inline-flex; align-items: baseline; gap: 6px; color: #f1cc89; font: 700 12px var(--font-head); letter-spacing: 1.1px; text-transform: uppercase; }
 .inv-title-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.inventory-sort-control { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.inventory-sort-mode { color: #c8b17a; font-size: 10px; line-height: 1.1; }
 .inv-title-actions .btn, .inv-section-title .btn { font-size: 11px; padding: 2px 8px; margin-left: 0; line-height: 1.2; }
 .inv-wrap > .col { min-width: 0; }
 .inv-section-title { display: flex; justify-content: space-between; align-items: center; min-height: 24px; margin: 0 0 5px; padding: 0 1px 5px; border-bottom: 1px solid #6b4b29; color: #f1cc89; font: 700 12px var(--font-head); letter-spacing: 1.1px; text-transform: uppercase; }

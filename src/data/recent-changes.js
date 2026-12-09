@@ -232,9 +232,9 @@ export const RECENT_CHANGES = [
     "summary": "Equipment socket limits now follow the approved equipment-slot and Tier 1–20 table. Saved excess gems and Sigils are recovered safely, special gear follows the same caps, and the Jeweler no longer lists the removed legacy limits."
   },
   {
-    "date": "2026-12-04",
-    "title": "Sort Inventory by item type, class, and progression",
-    "summary": "The Sort action now groups equipment by slot and class fit before tier and item level, orders sigils and gems by type and rank, sorts potions by type and rank, consolidates compatible stacks within their limits, and leaves locked items in their original slots."
+    "date": "2026-12-09",
+    "title": "Add six persistent Inventory sorting modes",
+    "summary": "The Inventory Sort button cycles through tier, item type, item level, class relevance, Covenant set, and vendor value ordering. Sorting stays deterministic, consolidates compatible stacks within limits, pins locked items, and remembers the selected mode.",
   },
   {
     "date": "2026-12-03",

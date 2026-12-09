@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { G } from '../../src/state.js';
 import { compareEquipmentForStorage } from '../../src/data/items.js';
 import { UI } from '../../src/ui/ui.js';
-import { sortBag, sortGemBag } from '../../src/ui/inventory.js';
+import { INVENTORY_SORT_MODES, nextInventorySortMode, normalizeInventorySortMode, sortBag, sortGemBag } from '../../src/ui/inventory.js';
 import { sortStash } from '../../src/ui/stash.js';
 
 const testStorage = new Map();
@@ -49,7 +49,7 @@ try {
   const snapshots = new Map(bagItems.map((item) => [item, JSON.stringify(item)]));
   G.char = { classId: 'paladin', equip: {}, bag: placedBag(bagItems.map((item, index) => ({ item, index: (index * 3 + 4) % 60 }))) };
   const lockedIndex = G.char.bag.indexOf(locked);
-  sortBag();
+  sortBag('type');
   const sorted = G.char.bag.filter(Boolean);
   const sortedGear = sorted.filter((item) => item.type === 'gear' && !item.locked);
   assert.deepEqual(sortedGear.slice(0, 3), [paladinMace, paladinMaceLowerTier, rangerBow], 'within the weapon slot, class-compatible choices come first, then tiers descend');
@@ -64,8 +64,40 @@ try {
   assert.equal(new Set(sorted).size, bagItems.length, 'sorting does not duplicate object references');
   for (const item of bagItems) assert.equal(JSON.stringify(item), snapshots.get(item), `sorting preserves item data for ${item.uid}`);
   const firstSort = JSON.stringify(G.char.bag);
-  sortBag();
+  sortBag('type');
   assert.equal(JSON.stringify(G.char.bag), firstSort, 'repeated sorting without content changes is deterministic');
+
+  assert.deepEqual(INVENTORY_SORT_MODES.map(({ id }) => id), ['tier', 'type', 'itemLevel', 'class', 'set', 'value'], 'six documented sorting modes are available');
+  assert.equal(normalizeInventorySortMode('unknown'), 'tier', 'invalid persisted modes recover to By Tier');
+  let cycle = 'tier';
+  const cycled = [];
+  for (let i = 0; i < INVENTORY_SORT_MODES.length; i++) { cycle = nextInventorySortMode(cycle); cycled.push(cycle); }
+  assert.deepEqual(cycled, ['type', 'itemLevel', 'class', 'set', 'value', 'tier'], 'mode cycling wraps from Value to Tier');
+
+  const modeItems = [
+    gear('tier-2', { slot: 'body', equipmentTier: 2, ilvl: 30, cset: 'zeta', armor: 30 }),
+    gear('tier-5-low-level', { slot: 'head', equipmentTier: 5, ilvl: 10, cset: 'alpha', armor: 10 }),
+    gear('tier-1-high-level', { slot: 'weapon', equipmentTier: 1, ilvl: 90, dmg: [30, 40], classId: 'paladin' }),
+    gear('foreign-class', { slot: 'weapon', equipmentTier: 9, ilvl: 100, dmg: [999, 999], classId: 'ranger' }),
+    { uid: 'cheap-gem', type: 'gem', gem: 'ruby', tier: 1, count: 1 },
+  ];
+  const sortMode = (mode, character = { classId: 'paladin', equip: {}, bag: [] }) => {
+    G.char = { ...character, classId: 'paladin', equip: character.equip || {}, bag: placedBag(modeItems.map((item, index) => ({ item, index: index * 2 }))) };
+    sortBag(mode);
+    return G.char.bag.filter(Boolean).map((item) => item.uid);
+  };
+  assert.deepEqual(sortMode('tier').slice(0, 4), ['foreign-class', 'tier-5-low-level', 'tier-2', 'tier-1-high-level'], 'By Tier sorts eligible and ineligible equipment by descending tier');
+  assert.deepEqual(sortMode('type').slice(0, 4), ['tier-1-high-level', 'foreign-class', 'tier-5-low-level', 'tier-2'], 'By Item Type groups gear by slot');
+  assert.deepEqual(sortMode('itemLevel').slice(0, 4), ['foreign-class', 'tier-1-high-level', 'tier-2', 'tier-5-low-level'], 'By Item Level sorts descending within equipment');
+  const relevanceOrder = sortMode('class');
+  assert.ok(relevanceOrder.indexOf('foreign-class') > relevanceOrder.indexOf('tier-1-high-level') && relevanceOrder.indexOf('foreign-class') < relevanceOrder.indexOf('cheap-gem'), 'By Class Relevance puts class-ineligible gear behind eligible equipment');
+  assert.deepEqual(relevanceOrder.slice(0, 3).sort(), ['tier-1-high-level', 'tier-2', 'tier-5-low-level'], 'By Class Relevance compares all eligible equipment');
+  assert.deepEqual(sortMode('set').slice(0, 2), ['tier-5-low-level', 'tier-2'], 'By Set groups Covenant pieces by set before non-set equipment');
+  const valueOrder = sortMode('value');
+  assert.equal(valueOrder[0], 'foreign-class', 'By Value places the item with the highest merchant sell value first');
+  const classEquip = { weapon: gear('equipped-paladin', { slot: 'weapon', equipmentTier: 1, ilvl: 40, classId: 'paladin', dmg: [10, 10] }) };
+  const classRelevant = sortMode('class', { classId: 'paladin', equip: classEquip, skills: [], bar: [] });
+  assert.ok(classRelevant.indexOf('foreign-class') > classRelevant.indexOf('tier-1-high-level'), 'By Class Relevance keeps class-ineligible gear behind the eligible weapon even with an equipped loadout');
 
   const gemA = { uid: 'stack-a', type: 'gem', gem: 'ruby', tier: 2, count: 3 };
   const gemB = { uid: 'stack-b', type: 'gem', gem: 'ruby', tier: 2, count: 4 };
