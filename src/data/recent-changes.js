@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-08",
+    "title": "Hide the minimap bezel in compact mode",
+    "summary": "Compact Action Bar mode now removes the minimap's decorative ring while preserving the circular map, markers, size and saved position. Standard mode restores the ring immediately."
+  },
+  {
+    "date": "2026-12-08",
     "title": "Preserve Environment Information placement across sessions",
     "summary": "Environment Information now retains legacy saved coordinates when an empty grouped layout entry exists, and its saved position is reapplied after town and dungeon details change."
   },

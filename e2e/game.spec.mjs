@@ -2681,6 +2681,67 @@ test('ranked potion artwork loads with alpha and rank-specific icons @potions @u
   expect(failures).toEqual([]);
 });
 
+test('compact action bar removes only the minimap ring and restores it in standard mode @ui @actionbar', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 60_000 });
+  await createIsolatedHero(page, `PWMAP${Date.now().toString().slice(-6)}`);
+  const saveMinimapPosition = () => page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const url = stamp.startsWith('pages-') ? `./src/state.js?v=${stamp}` : './src/state.js';
+    const { G, saveSettings } = await import(url);
+    G.settings.uiLayouts.activeProfile = 'default'; G.settings.uiLayouts.characterSpecific = false;
+    Object.assign(G.settings.uiLayouts.profiles.default.layouts.minimap ||= {}, { x: .82, y: .04, scale: 90 });
+    saveSettings(); G.uiLayoutCustomizer.applyAll();
+  });
+  await saveMinimapPosition();
+  const readMinimap = () => page.evaluate(() => {
+    const wrap = document.querySelector('#minimap-wrap'), map = document.querySelector('#minimap'), ring = document.querySelector('#minimap-ring');
+    const rect = (node) => { const r = node.getBoundingClientRect(); return { x:r.x, y:r.y, width:r.width, height:r.height }; };
+    return { wrap:rect(wrap), map:rect(map), ringDisplay:getComputedStyle(ring).display,
+      mapVisible:getComputedStyle(map).display !== 'none' && map.width > 0 && map.height > 0,
+      mapRadius:getComputedStyle(map).borderRadius, saved:window.VELSCOUR.G.settings.uiLayouts.profiles.default.layouts.minimap };
+  });
+  const standard = await readMinimap();
+  const unchangedGeometry = (actual, expected) => {
+    for (const key of ['x','y','width','height']) expect(Math.abs(actual[key] - expected[key]), `minimap ${key} remains stable`).toBeLessThan(2);
+  };
+  expect(standard.ringDisplay).not.toBe('none');
+  expect(standard.mapVisible).toBe(true);
+  expect(standard.mapRadius).toBe('50%');
+  expect(standard.saved).toMatchObject({ x:.82, y:.04, scale:90 });
+  await page.screenshot({ path:'test-results/minimap-border-standard.png', animations:'disabled' });
+
+  const setMode = async (compact) => {
+    await page.locator('#hud-buttons [data-act="configuration"]').click();
+    await expect(page.locator('.settings-dialog')).toBeVisible();
+    await page.locator('.settings-dialog [data-settings-category-button="interface"]').click({ force:true });
+    await page.locator('.settings-dialog [data-settings-subcategory-button="HUD and Action Bar"]').click({ force:true });
+    const checkbox = page.locator('.settings-dialog [data-k="showActionBarKeybindPanels"]');
+    if (compact) await checkbox.uncheck({ force:true }); else await checkbox.check({ force:true });
+    await expect.poll(() => page.locator('body').evaluate((body) => body.classList.contains('actionbar-keybind-panels'))).toBe(!compact);
+    await page.keyboard.press('Escape');
+  };
+  await setMode(true);
+  const compact = await readMinimap();
+  expect(compact.ringDisplay).toBe('none');
+  expect(compact.mapVisible).toBe(true);
+  expect(compact.mapRadius).toBe('50%');
+  unchangedGeometry(compact.wrap, standard.wrap);
+  unchangedGeometry(compact.map, standard.map);
+  expect(compact.saved).toMatchObject({ x:.82, y:.04, scale:90 });
+  await page.screenshot({ path:'test-results/minimap-border-compact.png', animations:'disabled' });
+
+  await setMode(false);
+  const restored = await readMinimap();
+  expect(restored.ringDisplay).not.toBe('none');
+  expect(restored.mapVisible).toBe(true);
+  unchangedGeometry(restored.wrap, standard.wrap);
+  unchangedGeometry(restored.map, standard.map);
+  expect(restored.saved).toMatchObject({ x:.82, y:.04, scale:90 });
+});
+
 test('secondary ability icon color follows readiness in both action bar modes @actionbar', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
