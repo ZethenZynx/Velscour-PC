@@ -86,6 +86,16 @@ export function canRecreateGlyphword(replacement, equippedItem) {
   try { return socketCapacityOf(replacement) >= glyph.sig.length; } catch { return false; }
 }
 
+function equipmentProgressionValue(item) {
+  if (!item) return 0;
+  let value = 0;
+  try {
+    value += Math.min(10, socketCapacityOf(item)) * 0.00025;
+    value += Math.min(10, Math.max(0, Number(item.sockets) || 0)) * 0.00015;
+  } catch { /* legacy items can lack socket metadata */ }
+  return value + equipmentTier(item) * 0.0002 + Math.max(0, Math.min(100, Number(item.ilvl) || 0)) * 0.000002;
+}
+
 // Equipment value is a marginal utility over the resulting complete loadout.
 // Formula caps and class/skill relevance mirror Player.stat setup; stat families
 // are normalized independently so unrelated raw values are not simply added.
@@ -114,11 +124,7 @@ export function equipmentLoadoutScore(character, replacementSlot, replacementIte
   for (const slot of SLOTS) {
     const equipped = equipment[slot];
     if (!equipped) continue;
-    try {
-      equipmentProgression += Math.min(10, socketCapacityOf(equipped)) * 0.00025;
-      equipmentProgression += Math.min(10, Math.max(0, Number(equipped.sockets) || 0)) * 0.00015;
-    } catch { /* legacy items can lack socket metadata */ }
-    equipmentProgression += equipmentTier(equipped) * 0.0002 + Math.max(0, Math.min(100, Number(equipped.ilvl) || 0)) * 0.000002;
+    equipmentProgression += equipmentProgressionValue(equipped);
   }
   // Set bonuses are part of the resulting loadout. Including their actual
   // stat lines prevents a ring swap from being recommended on isolated item
@@ -263,8 +269,14 @@ export function bestEquipmentReplacement(character, item) {
   if (!slots.length) return null;
   const choices = slots.filter((slot) => !character.equip[slot] || !character.equip[slot].locked).map((slot) => {
     const equipped = character.equip[slot] || null;
-    const currentScore = equipmentLoadoutScore(character, slot, equipped);
-    const candidateScore = equipmentLoadoutScore(character, slot, item);
+    let currentScore = equipmentLoadoutScore(character, slot, equipped);
+    let candidateScore = equipmentLoadoutScore(character, slot, item);
+    if (item.slot === 'trinket' && equipped?.legendary && item.legendary !== equipped.legendary) {
+      // A different named legendary is a situational choice. Do not let tier,
+      // level, or socket progression alone make its whole-loadout delta positive.
+      currentScore -= equipmentProgressionValue(equipped);
+      candidateScore -= equipmentProgressionValue(item);
+    }
     return { slot, equipped, currentScore, candidateScore, delta:candidateScore-currentScore,
       socketDelta:Math.max(0,socketCapacityOf(item)-(item.gems?.length||0))-Math.max(0,socketCapacityOf(equipped)-(equipped?.gems?.length||0)),
       tierDelta:equipmentTier(item)-equipmentTier(equipped), levelDelta:(Number(item.ilvl)||0)-(Number(equipped?.ilvl)||0) };
@@ -299,7 +311,7 @@ function bestOpportunity(character, item, slots) {
     const equipped = replacement.equipped;
     // Distinct legendary trinket powers are situational build choices; don't
     // award a universal glow simply because their numeric stat bundles differ.
-    if (item.slot === 'trinket' && equipped?.legendary && item.legendary !== equipped.legendary) continue;
+    if (item.slot === 'trinket' && equipped?.legendary && item.legendary !== equipped.legendary && replacement.delta <= EQUIPMENT_UPGRADE_EPSILON) continue;
     const ilvl = Math.max(0, Number(item.ilvl) || 0);
     const oldIlvl = Math.max(0, Number(equipped?.ilvl) || 0);
     const tier = equipmentTier(item);
@@ -308,17 +320,15 @@ function bestOpportunity(character, item, slots) {
     const candidate = { kind:'effectiveness', value:replacement.candidateScore };
     let type = null, score = 0;
     const delta = candidate && current ? candidate.value - current.value : 0;
-    if (!equipped && candidate && current) {
-      // The shared selector always prefers a compatible empty slot.
-      type = 'green'; score = Math.max(1, delta / Math.max(0.01, Math.abs(current.value)));
-    }
-    else if (!equipped && candidate?.value > 0) { type = 'green'; score = candidate.value; }
-    else if (equipped && candidate && current && candidate.kind === current.kind) {
+    if (candidate && current && candidate.kind === current.kind && delta > EQUIPMENT_UPGRADE_EPSILON) {
+      // The Shift tooltip's magnitude band and Direct Upgrade highlight use
+      // the same positive whole-loadout threshold, independent of tier/ilvl.
+      type = 'green';
+      score = delta / Math.max(0.01, Math.abs(current.value));
+    } else if (equipped && candidate && current && candidate.kind === current.kind) {
       const relativeDelta = delta / Math.max(0.01, Math.abs(current.value));
       const levelDelta = ilvl - oldIlvl, tierDelta = tier - oldTier;
-      if (delta > EQUIPMENT_UPGRADE_EPSILON && levelDelta >= 0 && tierDelta >= 0) { type = 'green'; score = relativeDelta; }
-      else if (delta > EQUIPMENT_UPGRADE_EPSILON) { type = 'yellow'; score = relativeDelta - Math.max(0, -levelDelta) / Math.max(1, oldIlvl) * 0.001 - Math.max(0, -tierDelta) * 0.002; }
-      else if ((levelDelta > 0 || tierDelta > 0) && delta <= EQUIPMENT_UPGRADE_EPSILON) {
+      if ((levelDelta > 0 || tierDelta > 0) && delta <= EQUIPMENT_UPGRADE_EPSILON) {
         type = 'orange';
         const progressionGain = Math.max(0, levelDelta) / Math.max(1, oldIlvl) + Math.max(0, tierDelta) / Math.max(1, oldTier + 1) * 0.15;
         score = progressionGain - Math.max(0, -relativeDelta) * 0.001;
@@ -402,7 +412,7 @@ function formatNumber(value) {
 function upgradeReason(type, opportunity, character) {
   const name = opportunity.equipped?.uname || opportunity.equipped?.rname || opportunity.equipped?.baseName || opportunity.equipped?.base || 'empty slot';
   const delta = opportunity.candidate && opportunity.current ? opportunity.candidate.value - opportunity.current.value : opportunity.candidate?.value || 0;
-  const statLabel = opportunity.candidate?.kind === 'damage' ? 'weapon DPS' : opportunity.candidate?.kind === 'effectiveness' ? 'overall accessory effectiveness' : 'armor';
+  const statLabel = opportunity.candidate?.kind === 'damage' ? 'weapon DPS' : opportunity.candidate?.kind === 'effectiveness' ? 'whole-loadout value' : 'armor';
   const target = opportunity.slot.startsWith('ring') ? `Ring ${opportunity.slot.slice(4)}` : opportunity.slot === 'necklace' ? 'Necklace' : opportunity.slot;
   const levelDelta = opportunity.ilvl - opportunity.oldIlvl;
   const tierDelta = opportunity.tier - opportunity.oldTier;
@@ -454,7 +464,7 @@ function downgradeCandidate(item, opportunity, synergy, setMatch) {
     type: 'red', score: (1 - statRatio) + Math.max(0, opportunity.oldIlvl - opportunity.ilvl) / Math.max(1, opportunity.oldIlvl) + Math.max(0, -tierDelta) / Math.max(1, opportunity.oldTier + 1), slot: opportunity.slot,
     equipped: opportunity.equipped, current: opportunity.current, candidate: opportunity.candidate,
     ilvl: opportunity.ilvl, oldIlvl: opportunity.oldIlvl,
-    reason: `Worst Downgrade - ${formatNumber(opportunity.current.value - opportunity.candidate.value)} lower ${opportunity.current.kind === 'damage' ? 'weapon DPS' : opportunity.current.kind === 'effectiveness' ? 'overall accessory effectiveness' : 'armor'}; ${opportunity.oldIlvl - opportunity.ilvl} lower item level and ${opportunity.oldTier - opportunity.tier} lower equipment tier vs. ${opportunity.equipped.uname || opportunity.equipped.baseName || opportunity.equipped.base || 'equipped item'}.`,
+    reason: `Worst Downgrade - ${formatNumber(opportunity.current.value - opportunity.candidate.value)} lower ${opportunity.current.kind === 'damage' ? 'weapon DPS' : opportunity.current.kind === 'effectiveness' ? 'whole-loadout value' : 'armor'}; ${opportunity.oldIlvl - opportunity.ilvl} lower item level and ${opportunity.oldTier - opportunity.tier} lower equipment tier vs. ${opportunity.equipped.uname || opportunity.equipped.baseName || opportunity.equipped.base || 'equipped item'}.`,
   };
 }
 
@@ -496,6 +506,11 @@ function calculate(character, categories = DEFAULT_EQUIPMENT_RECOMMENDATION_CATE
     const progression = progressionContext(character, item, opportunity, slots);
     if (setMatch && categories.purple) byColor.purple.push({ type: 'purple', index, group, slot: opportunity?.slot || slots[0], score: setMatch.score, reason: `Class Set - ${COVENANT_BY_ID[item.cset].name} is designed for ${CLASSES[character.classId]?.name || character.classId}${setMatch.nextBonus ? `; advances toward its ${setMatch.nextBonus}-piece bonus` : ''}. ${progression}` });
     if (synergy && categories.blue) byColor.blue.push({ type: 'blue', index, group, slot: opportunity?.slot || slots[0], tier: equipmentTier(item), ilvl: Number(item.ilvl) || 0, score: synergy.score, reason: `${skillReason(synergy)} ${progression}` });
+    if (opportunity?.type === 'green' && categories.yellow && (opportunity.tier < opportunity.oldTier || opportunity.ilvl < opportunity.oldIlvl)) {
+      // Keep Stat Upgrade independently selectable when Direct Upgrade is off;
+      // with both enabled the green result wins by the established priority.
+      byColor.yellow.push({ ...opportunity, type:'yellow', index, group, reason:upgradeReason('yellow', opportunity, character) });
+    }
     if (opportunity && categories[opportunity.type]) {
       byColor[opportunity.type].push({ ...opportunity, index, group, reason: upgradeReason(opportunity.type, opportunity, character) });
     }

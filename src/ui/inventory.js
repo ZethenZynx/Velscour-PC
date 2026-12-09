@@ -96,8 +96,8 @@ export function equipFromBag(idx, slot) {
   if (!to) {
     const replacement = bestEquipmentReplacement(c, it);
     if (!replacement) return false;
-    if ((it.slot === 'ring' || it.slot === 'necklace') && replacement.equipped && replacement.delta <= EQUIPMENT_UPGRADE_EPSILON) {
-      UI.log(`This ${it.slot} is not a meaningful upgrade over your equipped ${it.slot === 'ring' ? 'rings' : 'necklace'}.`, '#c8b89c');
+    if (replacement.delta <= EQUIPMENT_UPGRADE_EPSILON) {
+      UI.log('This item does not meaningfully improve your equipped loadout. Drag it onto an equipment slot to equip it manually.', '#c8b89c');
       return false;
     }
     to = replacement.slot;

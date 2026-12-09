@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement, bestJewelryReplacement, bestEquipmentReplacement, equipmentChangeBand, equipmentStatsWithoutSocketedGemBonuses, canRecreateGlyphword } from '../../src/game/equipment-recommendations.js';
+import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement, bestJewelryReplacement, bestEquipmentReplacement, equipmentChangeBand, equipmentStatsWithoutSocketedGemBonuses, canRecreateGlyphword, EQUIPMENT_UPGRADE_EPSILON } from '../../src/game/equipment-recommendations.js';
 import { itemGearTip, itemTooltip } from '../../src/ui/itemui.js';
 import { equipFromBag } from '../../src/ui/inventory.js';
 import { COVENANT_BY_ID, GLYPHWORDS } from '../../src/data/relics.js';
@@ -33,7 +33,7 @@ function fillRingSlots(c) {
   for (const slot of ['ring1','ring2','ring3','ring4']) c.equip[slot] ||= gear('ring', 30, 0, { affixes: [{ s:'dmgPct', v:1 }] });
 }
 
-test('selects at most one item per category, prevents multi-color items, and observes priority', () => {
+test('keeps item recommendations exclusive and observes category priority per equipment group', () => {
   const c = character();
   const templar = COVENANT_BY_ID.templar;
   const oldClass = templar.classId;
@@ -51,13 +51,16 @@ test('selects at most one item per category, prevents multi-color items, and obs
     const result = inventoryEquipmentRecommendations(c);
     const colors = [...result.values()].map(({ type }) => type);
     assert.equal(result.size, 6);
-    assert.deepEqual(new Set(colors), new Set(['purple', 'blue', 'green', 'yellow', 'orange', 'red']));
+    assert.deepEqual(new Set(colors), new Set(['purple', 'blue', 'green', 'orange', 'red']));
     assert.equal(new Set([...result.keys()]).size, result.size);
-    for (const type of colors) assert.equal(colors.filter((value) => value === type).length, 1);
+    for (const type of new Set(colors)) {
+      const groups = [...result.values()].filter((value) => value.type === type).map((value) => value.group);
+      assert.equal(new Set(groups).size, groups.length, `${type} is limited to one recommendation per equipment group`);
+    }
     assert.match(result.get(0).reason, /Class Set/);
     assert.match(result.get(1).reason, /Holy Bolt/);
     assert.match(result.get(2).reason, /Direct Upgrade/);
-    assert.match(result.get(3).reason, /Stat Upgrade/);
+    assert.match(result.get(3).reason, /Direct Upgrade/);
     assert.match(result.get(4).reason, /Progression Upgrade/);
     assert.match(result.get(5).reason, /Worst Downgrade/);
   } finally {
@@ -173,18 +176,21 @@ test('weapon comparisons use damage ranges and the catalog attack-speed factor',
   assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'green');
 });
 
-test('direct and stat upgrades compare stored equipment tier separately from item level and rarity', () => {
+test('direct upgrade follows positive whole-loadout value even when item tier or level is lower', () => {
   const c = character();
   c.equip.head = gear('head', 100, 100, { tier: 9, equipmentTier: 4, rarity: 4 });
   c.bag = [gear('head', 100, 250, { tier: 8, equipmentTier: 3, rarity: 3 })];
-  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'yellow', 'higher armor cannot be green when tier is lower');
+  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'green', 'a positive loadout change qualifies regardless of lower tier');
   assert.match(inventoryEquipmentRecommendations(c).get(0).reason, /\+0 item level, -1 equipment tier/);
 
   c.bag = [gear('head', 99, 250, { tier: 9, equipmentTier: 4, rarity: 4 })];
-  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'yellow', 'higher armor with a lower item level is a stat trade-off');
+  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'green', 'a positive score is a direct upgrade with lower item level too');
 
   c.bag = [gear('head', 100, 250, { tier: 9, equipmentTier: 4, rarity: 4 })];
-  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'green', 'rarity does not substitute for equal or higher equipment tier');
+  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'green', 'rarity does not affect positive whole-loadout classification');
+  c.bag = [gear('head', 100, 250, { tier: 8, equipmentTier: 3, rarity: 3 })];
+  const statOnly = inventoryEquipmentRecommendations(c, true, { green:false, yellow:true, orange:false, blue:false, purple:false, red:false });
+  assert.equal(statOnly.get(0)?.type, 'yellow', 'the Stat Upgrade filter remains usable independently when Direct Upgrade is disabled');
 });
 
 test('progression glows account for either higher item level or higher stored equipment tier', () => {
@@ -202,7 +208,7 @@ test('progression glows account for either higher item level or higher stored eq
   assert.match(result.get(0).reason, /\+1 item level, \+0 equipment tier/);
 });
 
-test('tier alone is not a red downgrade, and a lower-tier ring with stronger effectiveness is yellow', () => {
+test('tier alone is not a downgrade, while a stronger lower-tier ring is a direct upgrade', () => {
   const c = character();
   c.equip.head = gear('head', 100, 100, { tier: 9, equipmentTier: 9 });
   c.bag = [gear('head', 100, 100, { tier: 8, equipmentTier: 8 })];
@@ -214,8 +220,41 @@ test('tier alone is not a red downgrade, and a lower-tier ring with stronger eff
   c.equip.ring4 = gear('ring', 100, 0, { tier: 9, equipmentTier: 9, affixes: [{ s: 'dmgPct', v: 4 }] });
   c.bag = [gear('ring', 100, 0, { tier: 8, equipmentTier: 8, affixes: [{ s: 'dmgPct', v: 12 }] })];
   const ring = inventoryEquipmentRecommendations(c).get(0);
-  assert.equal(ring?.type, 'yellow');
+  assert.equal(ring?.type, 'green');
   assert.match(ring.reason, /-1 equipment tier/);
+});
+
+test('positive tooltip score, Direct Upgrade highlight and smart equipping share one threshold', () => {
+  const c = character();
+  const equipped = gear('head', 100, 100, { equipmentTier:10 });
+  const candidate = gear('head', 99, 250, { equipmentTier:9 });
+  c.equip.head = equipped; c.bag = [candidate];
+  const previousCharacter = G.char, previousStorage = globalThis.localStorage;
+  const storage = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:{ getItem:(key)=>storage.get(key) ?? null, setItem:(key,value)=>storage.set(key,String(value)), removeItem:(key)=>storage.delete(key) } });
+  try {
+    G.char = c;
+    const choice = bestEquipmentReplacement(c, candidate);
+    assert.ok(choice.delta > EQUIPMENT_UPGRADE_EPSILON);
+    assert.match(itemGearTip(candidate).compareHtml, /tt-loadout-(?:minor|moderate|major)-up/);
+    const recommendation = inventoryEquipmentRecommendations(c).get(0);
+    assert.equal(recommendation?.type, 'green');
+    assert.equal(recommendation?.slot, choice.slot);
+    assert.equal(equipFromBag(0), true);
+    assert.equal(c.equip.head, candidate);
+    assert.equal(c.bag[0], equipped);
+
+    const neutral = gear('head', 99, 100, { equipmentTier:9 });
+    c.bag = [neutral]; invalidateEquipmentRecommendations();
+    assert.equal(bestEquipmentReplacement(c, neutral).delta <= EQUIPMENT_UPGRADE_EPSILON, true);
+    assert.equal(inventoryEquipmentRecommendations(c).has(0), false, 'neutral candidates receive no upgrade glow');
+    assert.equal(equipFromBag(0), false, 'smart equip rejects the same non-positive result');
+  } finally {
+    G.char = previousCharacter;
+    if (previousStorage === undefined) delete globalThis.localStorage;
+    else Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:previousStorage });
+    invalidateEquipmentRecommendations();
+  }
 });
 
 test('red selects the worst real downgrade without an arbitrary severity cutoff', () => {
@@ -575,6 +614,15 @@ test('distinct legendary trinket powers remain unranked instead of being promote
   c.equip.trinket2 = gear('trinket', 40, 0, { equipmentTier: 8, legendary: 'phoenix' });
   c.bag = [gear('trinket', 80, 0, { equipmentTier: 18, legendary: 'orbit' })];
   assert.equal(inventoryEquipmentRecommendations(c).has(0), false, 'tier alone does not claim a different situational power is better');
+
+  c.bag = [gear('trinket', 40, 0, { equipmentTier: 8, legendary: 'orbit', affixes:[{s:'dmgPct',v:80}] })];
+  invalidateEquipmentRecommendations();
+  const replacement = bestEquipmentReplacement(c, c.bag[0]);
+  assert.ok(replacement.delta > EQUIPMENT_UPGRADE_EPSILON, 'real statistical gains can still make a different-power trinket a positive comparison');
+  assert.equal(inventoryEquipmentRecommendations(c).get(0)?.type, 'green', 'a displayed positive result receives Direct Upgrade');
+  const previousCharacter = G.char;
+  try { G.char = c; assert.match(itemGearTip(c.bag[0]).compareHtml, /tt-loadout-(?:minor|moderate|major)-up/); }
+  finally { G.char = previousCharacter; }
 });
 
 test('accessory effectiveness accounts for character-relevant capped stats and skill bonuses', () => {

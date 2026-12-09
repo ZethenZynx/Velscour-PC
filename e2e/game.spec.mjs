@@ -998,7 +998,7 @@ test('right-click ring equip fills an empty slot, chooses the best full-loadout 
   expect(issues).toEqual([]);
 });
 
-test('generated ring and necklace upgrades keep recommendation, comparison tooltip, and smart equip in sync @inventory @gameplay', async ({ page }) => {
+test('equipment comparison score, Direct Upgrade glow, and smart equip stay in sync @inventory @gameplay', async ({ page }) => {
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
   await awakenTestTitle(page);
@@ -1101,6 +1101,23 @@ test('generated ring and necklace upgrades keep recommendation, comparison toolt
   await expect(page.locator('#tooltip-compare')).toContainText('Best replacement: Class Relic');
   await expect(page.locator('#tooltip-compare')).not.toContainText(/Requires Level|Vendor value|Natural core|Sockets:/);
   await page.keyboard.up('Shift');
+
+  await page.evaluate(async () => {
+    const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'';
+    const load=(path)=>import(stamp.startsWith('pages-')?`${path}?v=${stamp}`:path);
+    const [{G},{UI},{rollItem}]=await Promise.all([load('./src/state.js'),load('./src/ui/ui.js'),load('./src/data/items.js')]);
+    const gear=(tier,ilvl,armor,uid)=>{const it=rollItem(ilvl,{slot:'head',equipmentTier:tier,generic:true,classId:G.char.classId});it.uid=uid;it.req=1;it.reqStat=null;it.armor=armor;it.affixes=[];it.gems=[];it.enchant=[];it.aug=[];return it;};
+    G.char.equip.head=gear(10,80,100,'high-tier-helmet');
+    G.char.bag[10]=gear(9,79,250,'positive-lower-tier-helmet');
+    G.player.recompute(); UI.refresh();
+  });
+  const lowerTierUpgrade=page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="10"]');
+  await expect(lowerTierUpgrade).toHaveClass(/equipment-recommendation-green/);
+  await lowerTierUpgrade.hover(); await page.keyboard.down('Shift');
+  await expect(page.locator('#tooltip-compare')).toContainText('Best replacement: Helmet');
+  await expect(page.locator('#tooltip-compare .tt-loadout-change > span')).toHaveClass(/tt-loadout-(?:minor|moderate|major)-up/);
+  await page.keyboard.up('Shift'); await lowerTierUpgrade.click({button:'right',force:true});
+  expect(await page.evaluate(()=>window.VELSCOUR.G.char.equip.head.uid)).toBe('positive-lower-tier-helmet');
   expect(issues).toEqual([]);
 });
 

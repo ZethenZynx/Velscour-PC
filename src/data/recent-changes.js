@@ -3,8 +3,8 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-09",
-    "title": "Refine universal equipment comparison summaries",
-    "summary": "Every gear type uses the same concise Shift comparison instead of repeating the equipped item's full tooltip. Weapon minimum and maximum damage are listed separately, socket capacity appears only when maximum capacity changes, and ordinary item tooltips contain intrinsic values without comparison deltas."
+    "title": "Synchronize comparison scores and equipment upgrades",
+    "summary": "Positive whole-loadout comparisons now drive Direct Upgrade highlighting and smart equip at the same threshold, even when an item's tier or level is lower. Neutral or negative results do not trigger automatic smart equip; situational legendary trinkets still cannot rank higher from tier alone."
   },
   {
     "date": "2026-12-09",
