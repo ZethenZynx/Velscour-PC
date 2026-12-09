@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { potionDescription, potionEffects, potionName, potionRankAtDepth, potionRankForCharacter, potionRankForDrop, potionRankDropDistribution, potionRankPrice, POTION_RANK_MAX } from '../../src/data/potions.mjs';
-import { changePotionCount, consumePotion, ensurePotionStocks, highestDiscoveredPotionRank, highestPotionRank, latestPotionRank, potionLabelCanCollect, potionRankCount, potionStockSummary, setPotionCounts, potionPurchaseQuote } from '../../src/game/potionpurchase.js';
+import { changePotionCount, collectPotion, consumePotion, ensurePotionStocks, highestDiscoveredPotionRank, highestPotionRank, latestPotionRank, potionLabelCanCollect, potionRankCount, potionStockSummary, setPotionCounts, potionPurchaseQuote } from '../../src/game/potionpurchase.js';
 import { LEGACY_ACHIEVEMENTS } from '../../src/data/legacy-achievements.mjs';
 import { potionItem } from '../../src/data/items.js';
 
@@ -104,13 +104,75 @@ test('belt capacity, label eligibility, and rank-aware stock display use total h
   changePotionCount(character, 'hp', 29, 1);
   changePotionCount(character, 'hp', 1, 20);
   assert.equal(character.potions.hp, 30);
-  assert.equal(potionLabelCanCollect(character, 'hp'), false);
+  assert.equal(potionLabelCanCollect(character, 'hp'), true);
   assert.equal(potionPurchaseQuote(character.potions.hp, 9999, potionRankPrice(25, 20), 1).canBuy, false);
   assert.equal(potionStockSummary(character, 'hp'), 'Rank 20: 1, Rank 1: 29');
   consumePotion(character, 'hp');
   assert.equal(character.potions.hp, 29);
   assert.equal(potionLabelCanCollect(character, 'hp'), true);
   assert.equal(potionPurchaseQuote(29, 9999, potionRankPrice(25, 20), 1).total, 63);
+});
+
+test('ground collection replaces the oldest lowest-rank potion at capacity for all four belt slots', () => {
+  for (const kind of ['hp', 'mp', 'rejuv', 'fury']) {
+    const character = { potions: { hp: 0, mp: 0, rejuv: 0, fury: 0 } };
+    // Oldest-to-newest order: two rank-4 copies, then rank 7/12, then higher-rank stock.
+    changePotionCount(character, kind, 2, 4);
+    changePotionCount(character, kind, 1, 7);
+    changePotionCount(character, kind, 1, 12);
+    changePotionCount(character, kind, 26, 8);
+    assert.equal(character.potions[kind], 30);
+
+    // Even a lower-ranked incoming potion is accepted; the oldest tied minimum is removed.
+    assert.equal(collectPotion(character, kind, 1), true);
+    assert.equal(character.potions[kind], 30);
+    assert.equal(potionRankCount(character, kind, 4), 1);
+    assert.equal(potionRankCount(character, kind, 1), 1);
+    assert.equal(character.potionAcquisitionOrder[kind][0], 4, 'the second-oldest copy of the minimum rank remains');
+    assert.equal(latestPotionRank(character, kind), 1, 'the collected potion becomes the next LIFO consumption');
+    assert.equal(potionLabelCanCollect(character, kind), true, 'full belt remains visibly collectible');
+    assert.equal(consumePotion(character, kind), 1);
+    assert.equal(character.potions[kind], 29);
+    assert.equal(consumePotion(character, kind), 8, 'after the newly collected potion, consumption resumes from the prior LIFO order');
+    assert.equal(character.potionAcquisitionOrder[kind].length, 28);
+  }
+});
+
+test('equal-rank collection evicts the oldest copy, preserves ordering across save/load, and leaves merchant capacity rules intact', () => {
+  const character = { potions: { hp: 0, mp: 0, rejuv: 0, fury: 0 } };
+  changePotionCount(character, 'hp', 30, 5);
+  const before = character.potionAcquisitionOrder.hp.slice();
+  assert.equal(collectPotion(character, 'hp', 5), true);
+  assert.deepEqual(character.potionAcquisitionOrder.hp, [...before.slice(1), 5]);
+  const loaded = JSON.parse(JSON.stringify(character));
+  ensurePotionStocks(loaded);
+  assert.equal(latestPotionRank(loaded, 'hp'), 5);
+  assert.equal(consumePotion(loaded, 'hp'), 5);
+  assert.equal(loaded.potions.hp, 29);
+  assert.equal(potionPurchaseQuote(30, 9999, 10, 1).canBuy, false, 'merchant capacity remains capped');
+});
+
+test('partial collection and equal-rank replacement preserve LIFO order and acquisition history for every potion type', () => {
+  for (const kind of ['hp', 'mp', 'rejuv', 'fury']) {
+    const partial = { potions: { hp: 0, mp: 0, rejuv: 0, fury: 0 } };
+    changePotionCount(partial, kind, 1, 6);
+    assert.equal(collectPotion(partial, kind, 2), true);
+    assert.equal(partial.potions[kind], 2);
+    assert.equal(latestPotionRank(partial, kind), 2);
+    assert.equal(consumePotion(partial, kind), 2);
+    assert.equal(consumePotion(partial, kind), 6);
+
+    const full = { potions: { hp: 0, mp: 0, rejuv: 0, fury: 0 } };
+    changePotionCount(full, kind, 30, 5);
+    const priorOrder = full.potionAcquisitionOrder[kind].slice();
+    assert.equal(collectPotion(full, kind, 5), true);
+    assert.deepEqual(full.potionAcquisitionOrder[kind], [...priorOrder.slice(1), 5]);
+    const loaded = JSON.parse(JSON.stringify(full));
+    ensurePotionStocks(loaded);
+    assert.equal(latestPotionRank(loaded, kind), 5);
+    assert.equal(consumePotion(loaded, kind), 5);
+    assert.equal(loaded.potions[kind], 29);
+  }
 });
 
 test('rank scaling remains bounded, class-independent and accurately described', () => {

@@ -4,22 +4,17 @@ import { POTION_RANK_MAX, potionRankForCharacter } from '../data/potions.mjs';
 export const POTION_BELT_CAPACITY = 30;
 export const POTION_KINDS = Object.freeze(['hp', 'mp', 'rejuv', 'fury']);
 
-const potionAvailabilityVersions = new WeakMap();
-const potionAvailabilityCache = new WeakMap();
-
-/** The single capacity source used by pickup, purchase, and ground-label rules. */
+/** The single belt-capacity source used by purchases; ground loot can replace stock at capacity. */
 export function potionCapacity(_character, _kind) {
   return POTION_BELT_CAPACITY;
 }
 
-/** Call after a capacity-affecting stat/equipment recomputation. */
+/** Compatibility hook retained for existing stat/equipment recomputation callers. */
 export function invalidatePotionAvailability(character) {
-  if (character && typeof character === 'object') {
-    potionAvailabilityVersions.set(character, (potionAvailabilityVersions.get(character) || 0) + 1);
-  }
+  // Kept as a compatibility hook for callers that recompute capacity-related stats.
 }
 
-/** Change potion counts through this helper so cached ground-label eligibility stays current. */
+/** Change ranked stock and its saved acquisition-order record together. */
 export function setPotionCounts(character, updates) {
   if (!character || !updates || typeof updates !== 'object') return false;
   ensurePotionStocks(character);
@@ -152,6 +147,42 @@ export function changePotionCount(character, kind, amount, rank = null, source =
   return true;
 }
 
+/** Collect a ground potion, evicting the oldest potion at the lowest held rank when full. */
+export function collectPotion(character, kind, rank = null, amount = 1) {
+  if (!character || !POTION_KINDS.includes(kind) || !Number.isFinite(Number(amount))) return false;
+  const stocks = ensurePotionStocks(character);
+  if (!stocks) return false;
+  const quantity = Math.max(0, Math.floor(Number(amount)));
+  if (!quantity) return false;
+  const incomingRank = Math.max(1, Math.min(POTION_RANK_MAX, Math.floor(Number(rank) || potionRankForCharacter(character))));
+  const order = character.potionAcquisitionOrder[kind];
+  const capacity = potionCapacity(character, kind);
+
+  for (let i = 0; i < quantity; i++) {
+    const held = Math.max(0, Math.floor(Number(character.potions[kind]) || 0));
+    if (held >= capacity) {
+      const lowestRank = Math.min(...order);
+      const oldestLowestIndex = order.indexOf(lowestRank);
+      if (Number.isFinite(lowestRank) && oldestLowestIndex >= 0) {
+        order.splice(oldestLowestIndex, 1);
+        stocks[kind][lowestRank] = Math.max(0, (Number(stocks[kind][lowestRank]) || 0) - 1);
+        if (!stocks[kind][lowestRank]) delete stocks[kind][lowestRank];
+        character.potions[kind] = Math.max(0, held - 1);
+      }
+    }
+    stocks[kind][incomingRank] = (Number(stocks[kind][incomingRank]) || 0) + 1;
+    order.push(incomingRank);
+    character.potions[kind] = Math.max(0, Math.floor(Number(character.potions[kind]) || 0)) + 1;
+  }
+
+  const discovered = new Set(character.potionDiscoveredRanks[kind]);
+  discovered.add(incomingRank);
+  character.potionDiscoveredRanks[kind] = [...discovered].sort((a, b) => a - b);
+  invalidatePotionAvailability(character);
+  if (character === G.char) G.ui?.hud?.refreshStatic?.();
+  return true;
+}
+
 export function consumePotion(character, kind) {
   const stocks = ensurePotionStocks(character);
   const order = character?.potionAcquisitionOrder?.[kind];
@@ -160,21 +191,9 @@ export function consumePotion(character, kind) {
   return changePotionCount(character, kind, -1, rank) ? rank : 0;
 }
 
-/** Cached once per count/capacity change, then a constant-time lookup per label pass. */
+/** Potion labels remain collectible at full capacity because collection replaces old stock. */
 export function potionLabelCanCollect(character, kind) {
-  if (!character || !POTION_KINDS.includes(kind)) return true;
-  const version = potionAvailabilityVersions.get(character) || 0;
-  let entry = potionAvailabilityCache.get(character);
-  if (!entry || entry.version !== version) {
-    const available = Object.create(null);
-    for (const potionKind of POTION_KINDS) {
-      const held = Math.max(0, Number(character.potions?.[potionKind]) || 0);
-      available[potionKind] = held < potionCapacity(character, potionKind);
-    }
-    entry = { version, available };
-    potionAvailabilityCache.set(character, entry);
-  }
-  return entry.available[kind];
+  return true;
 }
 
 /** Quote one fixed purchase or an all-or-nothing purchase to belt capacity. */

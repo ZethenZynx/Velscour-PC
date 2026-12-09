@@ -337,8 +337,8 @@ export class GroundItem {
         return false;
       } else recordEndgameLootAccounting(world, this, 'failed');
     }
-    // When auto-loot is off, filtered, or capacity-limited, leave the item on
-    // accessible ground beside the player instead of deleting or hiding it.
+    // When auto-loot is off, filtered, or pickup otherwise fails, leave the item
+    // on accessible ground beside the player instead of deleting or hiding it.
     if (magnetArrived) recordEndgameLootAccounting(world, this, 'deposited');
     if (Number.isFinite(this._lootExpiryAt) && world.time >= this._lootExpiryAt) return false;
     if (this.kind.startsWith('orb')) addLight(this.x, this.y, 1.8, 0.7);

@@ -31,7 +31,7 @@ import { MAX_TEMPORARY_BUFF_SECONDS, normalizeTemporaryBuff } from './buffdurati
 import { bardCompose, bardUpdate, harmonyMul } from './bard.js';
 import { ASTRONOMER, astroAfterCast, astroUpdate } from './astronomer.js';
 import { sigCast, sigHit, sigUpdate } from './signature.js';
-import { changePotionCount, consumePotion, invalidatePotionAvailability, potionCapacity } from './potionpurchase.js';
+import { collectPotion, consumePotion, invalidatePotionAvailability } from './potionpurchase.js';
 import { bladeOnBack } from './sigs/deathknight.js';
 import { rogueHit, rogueUpdate } from './rogue.js';
 import { ninjaHit, ninjaUpdate } from './ninja.js';
@@ -675,8 +675,8 @@ export class Player extends Creature {
         return true;
       }
       case 'potion':
-        if ((c.potions[g.item.kind] || 0) >= potionCapacity(c, g.item.kind)) { if (g.t > 0.6 && !g.warned) { g.warned = true; floatText(this.x, this.y, 50, 'Potion belt full', '#ccc', 11); G.ui?.event?.({ category: 'loot.inventoryFull', text: 'Potion belt full.', color: '#ff7777', meta: { important: true } }); } return false; }
-        changePotionCount(c, g.item.kind, 1, g.item.rank || 1); sfx('pickup');
+        if (!collectPotion(c, g.item.kind, g.item.rank || 1)) return false;
+        sfx('pickup');
         if (G.world?.phobosExpedition?.stats) G.world.phobosExpedition.stats.otherRewardsCollected++;
         G.ui?.event?.({ category: 'loot.consumable', text: `Picked up ${g.item.name || g.item.kind}.` });
         G.ui && G.ui.refresh();

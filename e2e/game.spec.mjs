@@ -2628,6 +2628,8 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
     changePotionCount(c, 'hp', 1, 4);
     changePotionCount(c, 'hp', 1, 17);
     HUD.refreshStatic(); HUD.update(0); await HUD.refreshManaPoolTexture(G.player.classId);
+    const initialHpRank = latestPotionRank(c, 'hp');
+    const initialHpMatchesLatest = document.querySelector('.potion-slot[data-potion="hp"] img.icon').src === art.potionIcon('red', 64, initialHpRank).toDataURL();
     const hp = document.querySelector('.potion-slot[data-potion="hp"]');
     const fury = document.querySelector('.potion-slot[data-potion="fury"]');
     const hpIcon = hp.querySelector('img.icon');
@@ -2636,8 +2638,19 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
     const reboundPanelKey = hpPanel.textContent;
     keybinds.setKeyBinding('healthPotion', 'KeyZ');
     const panelLabels = [...document.querySelectorAll('.actionbar-shortcut-panel-label')].map((node) => node.textContent);
+    changePotionCount(c, 'hp', -c.potions.hp);
+    changePotionCount(c, 'hp', 30, 1);
+    const acceptedFullBeltPickup = G.player.pickup({ kind: 'potion', item: { kind: 'hp', rank: 2, name: 'Healing Potion - Rank II' } });
+    const replacementBelt = {
+      accepted: acceptedFullBeltPickup,
+      total: c.potions.hp,
+      rankOneCount: c.potionStocks.hp[1],
+      newestRank: latestPotionRank(c, 'hp'),
+      visibleIconMatches: hpIcon.src === art.potionIcon('red', 64, 2).toDataURL(),
+    };
     return {
-      hpRank: latestPotionRank(c, 'hp'), hpMatchesLatest: hpIcon.src === art.potionIcon('red', 64, 17).toDataURL(),
+      replacementBelt,
+      hpRank: initialHpRank, hpMatchesLatest: initialHpMatchesLatest,
       hpDisplay: getComputedStyle(hpIcon).display, hpOpacity: getComputedStyle(hpIcon).opacity,
       furyDisplay: getComputedStyle(fury.querySelector('img.icon')).display,
       furyCount: fury.querySelector('.count').textContent, furyCountHidden: fury.querySelector('.count').hidden,
@@ -2664,6 +2677,7 @@ test('potion belt renders latest ranked art, empty slots, Alchemist controls and
     };
   });
   expect(hud).toMatchObject({ hpRank: 17, hpMatchesLatest: true, hpDisplay: 'block', hpOpacity: '1', furyDisplay: 'none', furyCount: '', furyCountHidden: true, furyOpacity: '1', slotCount: 18, reboundPanelKey:'Q', restoredPanelKey:'Z', resourceCoverFull:'0%', resourceTintClass:'paladin', frameAssetsLoaded:true, continuousTrayAbsent:true, emptyStatusChipsHidden:true });
+  expect(hud.replacementBelt).toEqual({ accepted: true, total: 30, rankOneCount: 29, newestRank: 2, visibleIconMatches: true });
   expect(hud.resourceBase).toContain('assets/ui/hud-orb-mana.webp'); expect(hud.lifeTexture).toContain('assets/ui/hud-orb-life.webp');
   expect(hud.slotInteriorAsset).toContain('slot-interior-original.webp');
   expect(hud.slotRects.every(({width,height}) => Math.abs(width-height) < 0.5)).toBe(true);

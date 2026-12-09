@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-09",
+    "title": "Replace the oldest low-rank potion when the belt is full",
+    "summary": "Ground potion pickups now always enter the front of the LIFO belt queue. At capacity, the oldest potion of the lowest held rank is discarded without compensation; all four categories keep their newest artwork and remain collectible."
+  },
+  {
+    "date": "2026-12-09",
     "title": "Use creature portraits in discovery and enemy history",
     "summary": "Creature discovery notices now use the discovered creature's portrait. Current and previous enemy frames preserve the correct generated artwork for each of the 20 Treasure Imp variants."
   },
