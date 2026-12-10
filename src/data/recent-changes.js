@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-09",
+    "title": "Simplify equipment special effect comparisons",
+    "summary": "Shift equipment comparisons now list concise special effect and ability names, with red removals and green acquisitions; full descriptions remain in regular item tooltips."
+  },
+  {
+    "date": "2026-12-09",
     "title": "Add independent HUD panel transparency settings",
     "summary": "Character Stats and Damage Meter backgrounds can now be hidden independently while preserving their contents, layout, and saved settings."
   },

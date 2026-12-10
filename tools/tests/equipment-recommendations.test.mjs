@@ -558,6 +558,64 @@ test('all equippable item types share full-loadout Shift comparisons and regular
   } finally { G.char = previous; }
 });
 
+test('special effect comparisons list concise names with red removals and green acquisitions', () => {
+  const c = character();
+  c.equip.necklace = gear('necklace', 40, 0, { legendary: 'thunder', aug: [{ id: 'meteor', sk: 'paladin.0.0', pow: 1 }] });
+  const replacement = gear('necklace', 41, 0, { legendary: 'echo', aug: [{ id: 'blood', sk: 'paladin.0.0', pow: 1 }] });
+  const previous = G.char;
+  try {
+    G.char = c; invalidateEquipmentRecommendations();
+    const html = itemGearTip(replacement).compareHtml;
+    assert.match(html, /Special effect changes/);
+    assert.match(html, /tt-effect-removed">Thunderstruck — Player hits/);
+    assert.match(html, /tt-effect-gained">The Remembering — Compatible active skills/);
+    assert.match(html, /tt-effect-removed">Starfall — Holy Bolt/);
+    assert.match(html, /tt-effect-gained">Blood Pact — Holy Bolt/);
+    assert.doesNotMatch(html, /chance on hit|of the hit|stacks|cast twice/i, 'comparison omits full effect descriptions');
+  } finally { G.char = previous; invalidateEquipmentRecommendations(); }
+});
+
+test('special effect comparison uses None for gains and losses and omits unchanged effects', () => {
+  const c = character();
+  c.equip.necklace = gear('necklace', 40, 0, { legendary: 'thunder' });
+  const withoutPower = gear('necklace', 41, 0);
+  const samePower = gear('necklace', 41, 0, { legendary: 'thunder' });
+  const withPower = gear('necklace', 41, 0, { legendary: 'echo' });
+  const previous = G.char;
+  try {
+    G.char = c; invalidateEquipmentRecommendations();
+    assert.match(itemGearTip(withoutPower).compareHtml, /tt-effect-removed">Thunderstruck — Player hits<\/span> → <span class="tt-effect-none">None/);
+    assert.doesNotMatch(itemGearTip(samePower).compareHtml, /Special effect changes/);
+    c.equip.necklace = gear('necklace', 40, 0);
+    invalidateEquipmentRecommendations();
+    assert.match(itemGearTip(withPower).compareHtml, /tt-effect-none">None<\/span> → <span class="tt-effect-gained">The Remembering/);
+  } finally { G.char = previous; invalidateEquipmentRecommendations(); }
+});
+
+test('Covenant threshold and Class Relic changes use names rather than descriptions', async () => {
+  const c = character();
+  c.equip.head = gear('head', 30, 0, { relic: 'cov', cset: 'templar', rid: 'templar-head' });
+  c.equip.necklace = gear('necklace', 30, 0, { relic: 'cov', cset: 'templar', rid: 'templar-neck' });
+  const plainNecklace = gear('necklace', 31, 0);
+  const previous = G.char;
+  try {
+    G.char = c; invalidateEquipmentRecommendations();
+    const covenantHtml = itemGearTip(plainNecklace).compareHtml;
+    assert.match(covenantHtml, /tt-effect-removed">Vows of the Ashen Templar — 2-piece bonus<\/span> → <span class="tt-effect-none">None/);
+
+    const relicIds = Object.keys((await import('../../src/data/items.js')).LEGENDARY)
+      .filter((id) => id.startsWith('classrelic_paladin_') && id.endsWith('_damage'));
+    assert.ok(relicIds.length > 1);
+    c.equip.classRelic = gear('classRelic', 60, 0, { classId: 'paladin', abilityId: 'paladin.0.0', legendary: relicIds[0] });
+    const relicReplacement = gear('classRelic', 61, 0, { classId: 'paladin', abilityId: 'paladin.0.0', legendary: relicIds[1] });
+    invalidateEquipmentRecommendations();
+    const relicHtml = itemGearTip(relicReplacement).compareHtml;
+    assert.match(relicHtml, /Class Relic effect:/);
+    assert.match(relicHtml, /tt-effect-removed">.* — .*<\/span> → <span class="tt-effect-gained">/);
+    assert.doesNotMatch(relicHtml, /deals \+|cooldown faster/);
+  } finally { G.char = previous; invalidateEquipmentRecommendations(); }
+});
+
 test('comparison reports capacity only when maximum socket capacity changes', () => {
   const c = character();
   c.equip.necklace = gear('necklace', 40, 0, { equipmentTier:0, sockets:0, affixes:[{s:'critDmg',v:10}] });

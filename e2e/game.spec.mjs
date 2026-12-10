@@ -144,6 +144,39 @@ test('character stats and damage meter backgrounds are independently transparent
   expect(saved).toEqual([true, true, false]);
 });
 
+test('Shift equipment comparison renders concise special effect names and status colors @equipment', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWEFFECT${Date.now().toString().slice(-6)}`);
+  await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const moduleUrl = (path) => `./${path}${stamp.startsWith('pages-') ? `?v=${stamp}` : ''}`;
+    const [{ itemGearTip }, { UI }, { G }] = await Promise.all([
+      import(moduleUrl('src/ui/itemui.js')), import(moduleUrl('src/ui/ui.js')),
+    ]).then(([itemui, ui]) => [itemui, ui, { G: window.VELSCOUR.G }]);
+    const current = { type:'gear', slot:'necklace', base:'necklace', baseName:'Old Pendant', ilvl:40, req:1, tier:0, equipmentTier:0,
+      rarity:0, upg:0, armor:0, affixes:[], gems:[], aug:[{ id:'meteor', sk:'paladin.0.0', pow:1 }], sockets:0, legendary:'thunder' };
+    const candidate = { ...current, baseName:'New Pendant', ilvl:41, aug:[{ id:'blood', sk:'paladin.0.0', pow:1 }], legendary:'echo' };
+    G.char.equip.necklace = current;
+    document.querySelector('.first-skill-tutorial-guide')?.remove();
+    UI.shiftDown = true;
+    UI.showTip(itemGearTip(candidate), 320, 180);
+    UI.updateCompareTip();
+  });
+  const compare = page.locator('#tooltip-compare');
+  await expect(compare).toBeVisible();
+  await expect(compare).toContainText('Starfall — Holy Bolt');
+  await expect(compare).toContainText('Blood Pact — Holy Bolt');
+  await expect(compare).toContainText('Thunderstruck — Player hits');
+  await expect(compare).toContainText('The Remembering — Compatible active skills');
+  await expect(compare).not.toContainText('chance on hit');
+  const colors = await compare.locator('.tt-effect-removed, .tt-effect-gained').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).color));
+  expect(colors).toContain('rgb(255, 128, 119)');
+  expect(colors).toContain('rgb(131, 232, 160)');
+  await page.screenshot({ path:'test-results/equipment-special-effects-compare.png', animations:'disabled' });
+});
+
 test('skill stun tooltips show only base effect, chance and duration across classes @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });

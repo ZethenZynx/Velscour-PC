@@ -210,6 +210,77 @@ function equipmentComparisonMetrics(equipped, replacement) {
   return rows.map(([label, before, after]) => `<div class="tt-compare-metric">${label}: ${escapeHtml(before)} → ${escapeHtml(after)}</div>`).join('');
 }
 
+function comparisonEffectRecords(equipment) {
+  const groups = new Map();
+  const add = (group, id, label, count = true) => {
+    if (!groups.has(group)) groups.set(group, new Map());
+    const records = groups.get(group);
+    const record = records.get(id) || { label, count: 0 };
+    record.count = count ? record.count + 1 : 1;
+    records.set(id, record);
+  };
+  for (const item of Object.values(equipment || {})) {
+    if (!item || item.type !== 'gear') continue;
+    if (item.legendary && LEGENDARY[item.legendary]) {
+      const effect = LEGENDARY[item.legendary];
+      add(item.slot === 'classRelic' ? 'classRelic' : 'legendary', item.legendary,
+        [effect.name, effect.affected].filter(Boolean).join(' — '));
+    }
+    for (const augment of item.aug || []) {
+      const augmentName = AUGMENTS[augment.id]?.name || augment.id;
+      const target = augTarget(augment);
+      add('augment', `${augment.id}:${augment.sk || augment.kind || 'all'}`, [augmentName, target].filter(Boolean).join(' — '));
+    }
+    if (item.relic === 'cov' && item.cset) {
+      const covenant = COVENANT_BY_ID[item.cset];
+      if (covenant) add('covenantSet', item.cset,
+        [covenant.name, POWERS[covenant.power]?.name].filter(Boolean).join(' — '), false);
+    }
+    const glyphword = glyphOf(item);
+    if (glyphword) add('glyphword', glyphword.id,
+      [glyphword.name, POWERS[glyphword.power]?.name].filter(Boolean).join(' — '));
+  }
+  for (const [setId, worn] of Object.entries(wornSets(equipment))) {
+    const covenant = COVENANT_BY_ID[setId];
+    if (!covenant) continue;
+    const lastPieceBonus = Math.min(worn.n, covenant.bonus.length + 1);
+    for (let pieces = 2; pieces <= lastPieceBonus; pieces++) {
+      add('covenantBonus', `${setId}:${pieces}`, `${covenant.name} — ${pieces}-piece bonus`, false);
+    }
+    if (worn.n >= 5 && covenant.power) {
+      add('covenantBonus', `${setId}:power`, `${covenant.name} — ${POWERS[covenant.power]?.name || 'Set power'}`, false);
+    }
+  }
+  return groups;
+}
+
+function equipmentSpecialEffectChanges(before, after) {
+  const beforeGroups = comparisonEffectRecords(before), afterGroups = comparisonEffectRecords(after);
+  const labels = {
+    legendary: 'Special effect', classRelic: 'Class Relic effect', augment: 'Skill augment',
+    covenantSet: 'Covenant set', covenantBonus: 'Covenant bonus', glyphword: 'Glyphword',
+  };
+  const rows = [];
+  for (const group of Object.keys(labels)) {
+    const oldRecords = beforeGroups.get(group) || new Map(), newRecords = afterGroups.get(group) || new Map();
+    const removed = [], gained = [];
+    for (const [id, record] of oldRecords) {
+      const count = Math.max(0, record.count - (newRecords.get(id)?.count || 0));
+      for (let i = 0; i < count; i++) removed.push(record.label);
+    }
+    for (const [id, record] of newRecords) {
+      const count = Math.max(0, record.count - (oldRecords.get(id)?.count || 0));
+      for (let i = 0; i < count; i++) gained.push(record.label);
+    }
+    if (!removed.length && !gained.length) continue;
+    const format = (entries, cls) => entries.length
+      ? entries.map((name) => `<span class="${cls}">${escapeHtml(name)}</span>`).join(', ')
+      : '<span class="tt-effect-none">None</span>';
+    rows.push(`<div class="tt-compare-metric tt-special-effect-change"><span class="dim">${labels[group]}:</span> ${format(removed, 'tt-effect-removed')} → ${format(gained, 'tt-effect-gained')}</div>`);
+  }
+  return rows.join('');
+}
+
 function equipmentReplacementTooltip(item, choice, character) {
   const current = choice.equipped;
   const changes = new Map();
@@ -228,6 +299,7 @@ function equipmentReplacementTooltip(item, choice, character) {
   }
 
   const equipmentWith = (candidate) => ({ ...character.equip, [choice.slot]: candidate || null });
+  const effectLines = equipmentSpecialEffectChanges(equipmentWith(current), equipmentWith(item));
   const beforeSetStats = new Map(relicBonuses(equipmentWith(current)).stats), afterSetStats = new Map(relicBonuses(equipmentWith(item)).stats);
   for (const stat of new Set([...beforeSetStats.keys(), ...afterSetStats.keys()])) {
     const delta = (Number(afterSetStats.get(stat)) || 0) - (Number(beforeSetStats.get(stat)) || 0);
@@ -249,14 +321,6 @@ function equipmentReplacementTooltip(item, choice, character) {
   const heading = current ? `Best replacement: ${slotName}` : `Fill empty ${slotName} slot`;
   const metrics = current ? equipmentComparisonMetrics(current, item) : '';
   const currentDescription = current ? `<b>Replace ${escapeHtml(itemName(current))}</b>` : `<div class="dim">${escapeHtml(slotName)} is empty.</div>`;
-  const powerName = (candidate) => candidate?.legendary ? LEGENDARY[candidate.legendary]?.name || candidate.legendary : 'None';
-  const effectChanges = [];
-  if (powerName(current) !== powerName(item)) effectChanges.push(`Special effect: ${powerName(current)} → ${powerName(item)}`);
-  const setName = (candidate) => candidate?.cset ? COVENANT_BY_ID[candidate.cset]?.name || candidate.cset : 'None';
-  if (setName(current) !== setName(item)) effectChanges.push(`Covenant set: ${setName(current)} → ${setName(item)}`);
-  const augmentText = (candidate) => (candidate?.aug || []).map((a) => `${AUGMENTS[a.id]?.name || a.id} — ${describeAugment(a, { itemLevel:candidate.ilvl })}`).join('; ') || 'None';
-  if (augmentText(current) !== augmentText(item)) effectChanges.push(`Skill augments: ${augmentText(current)} → ${augmentText(item)}`);
-  const effectLines = effectChanges.map((line) => `<div class="tt-compare-metric">${escapeHtml(line)}</div>`).join('');
   const statSection = `<div class="tt-sep"></div><b>Net item stat changes</b>${statLines || '<div class="dim">No numerical changes.</div>'}`;
   return `<div class="tt-compare-heading">${heading}</div><section class="tt-compare-item">${currentDescription}${metrics}<div class="tt-loadout-change">Estimated whole-loadout change: <span class="tt-loadout-${changeBand}">${delta}</span></div>${statSection}${effectLines ? `<div class="tt-sep"></div><b>Special effect changes</b>${effectLines}` : ''}</section>`;
 }
