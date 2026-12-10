@@ -1,6 +1,76 @@
 import { test, expect } from '@playwright/test';
 import { MANA_POOL_COLORS } from '../src/data/mana-pool-colors.js';
 
+test('chat auto-follows new messages, preserves manual reading, and resumes at the bottom @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWCHAT${Date.now().toString().slice(-7)}`);
+  await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const { GameChat } = await import(stamp.startsWith('pages-') ? `./src/ui/chat.js?v=${stamp}` : './src/ui/chat.js');
+    GameChat.prefs.autoFade = false; GameChat.wake();
+  });
+  const isFollowing = () => page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const { GameChat } = await import(stamp.startsWith('pages-') ? `./src/ui/chat.js?v=${stamp}` : './src/ui/chat.js');
+    return GameChat.followingTail;
+  });
+  const send = async (count, prefix, waitForRows = true) => {
+    await page.evaluate(async ({ count, prefix }) => {
+      const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+      const { UI } = await import(stamp.startsWith('pages-') ? `./src/ui/ui.js?v=${stamp}` : './src/ui/ui.js');
+      for (let i = 0; i < count; i++) UI.log(`${prefix} ${i}`, '#eee0c8', { category: 'system.notification' });
+    }, { count, prefix });
+    if (waitForRows) await expect.poll(() => page.locator('#game-chat .gc-message').filter({ hasText: prefix }).count()).toBeGreaterThanOrEqual(count);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  };
+
+  const root = page.locator('#game-chat');
+  const list = page.locator('#game-chat .gc-message-list');
+  await root.evaluate((element) => { element.style.height = '250px'; element.style.setProperty('--gc-opacity', '1'); });
+  await send(45, 'Autofollow seed');
+  await expect.poll(() => list.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
+  const seededBottom = await list.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight);
+  expect(seededBottom).toBeLessThan(2);
+
+  await list.evaluate((element) => { element.scrollTop = 35; element.dispatchEvent(new Event('scroll')); });
+  await expect.poll(isFollowing).toBe(false);
+  const readingPosition = await list.evaluate((element) => element.scrollTop);
+  await send(4, 'While reading');
+  expect(await list.evaluate((element) => element.scrollTop)).toBeCloseTo(readingPosition, 0);
+  expect(await isFollowing()).toBe(false);
+  await expect(page.locator('#game-chat .gc-unread')).toBeVisible();
+
+  await list.evaluate((element) => { element.scrollTop = element.scrollHeight; element.dispatchEvent(new Event('scroll')); });
+  await expect(page.locator('#game-chat .gc-unread')).toBeHidden();
+  await expect.poll(isFollowing).toBe(true);
+  await send(16, 'Rapid arrival');
+  expect(await list.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight)).toBeLessThan(2);
+
+  const atTail = await list.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight);
+  await root.evaluate((element) => { element.style.height = '290px'; });
+  await expect.poll(() => list.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight)).toBeLessThan(2);
+  await list.evaluate((element) => { element.scrollTop = 25; element.dispatchEvent(new Event('scroll')); });
+  const beforeResize = await list.evaluate((element) => element.scrollTop);
+  await root.evaluate((element) => { element.style.height = '270px'; });
+  await expect.poll(() => list.evaluate((element) => Math.abs(element.scrollTop - 25))).toBeLessThanOrEqual(1);
+  expect(atTail).toBeLessThan(2);
+  expect(await list.evaluate((element) => element.scrollTop)).toBeCloseTo(beforeResize, 0);
+
+  await send(2, 'Reopen backlog');
+  const beforeHide = await list.evaluate((element) => element.scrollTop);
+  await page.locator('#game-chat .gc-minimize').click();
+  await send(3, 'While minimized', false);
+  await page.getByRole('button', { name: 'Open game messages' }).click();
+  await expect(root).toBeVisible();
+  await expect.poll(() => page.locator('#game-chat .gc-message').filter({ hasText: 'While minimized' }).count()).toBe(3);
+  expect(await list.evaluate((element) => element.scrollTop)).toBeCloseTo(beforeHide, 0);
+  await list.evaluate((element) => { element.scrollTop = element.scrollHeight; element.dispatchEvent(new Event('scroll')); });
+  await send(1, 'Follow resumed');
+  expect(await list.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight)).toBeLessThan(2);
+});
+
 test('skill stun tooltips show only base effect, chance and duration across classes @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });

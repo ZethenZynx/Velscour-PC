@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-09",
+    "title": "Keep chat history pinned to new messages",
+    "summary": "The Adventurer's Log now follows incoming messages until you scroll back, preserves your reading position through updates and reopening, and resumes at the bottom after a resize or return to the latest message."
+  },
+  {
+    "date": "2026-12-09",
     "title": "Simplify stun descriptions in skill tooltips",
     "summary": "Skill and Aptitude Morph stun descriptions now show the base effect, applicable chance, and duration without matchup-specific PvP or boss reductions; stun mechanics are unchanged."
   },
