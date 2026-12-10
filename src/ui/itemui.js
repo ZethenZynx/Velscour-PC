@@ -39,7 +39,9 @@ export function itemCell(item) {
   const img = new Image();
   img.src = itemIconURL(item);
   img.draggable = false;
-  img.style.width = '100%'; img.style.height = '100%'; img.style.imageRendering = 'pixelated';
+  const orbFrameScale = item.type === 'orb' ? 578 / 418 : 1;
+  img.style.width = `${orbFrameScale * 100}%`; img.style.height = `${orbFrameScale * 100}%`; img.style.imageRendering = item.type === 'orb' ? 'auto' : 'pixelated';
+  if (item.type === 'orb') { img.style.flex = '0 0 auto'; img.style.maxWidth = 'none'; img.style.maxHeight = 'none'; }
   d.appendChild(img);
   if (item.type === 'gem' && (item.count || 1) > 1) d.appendChild(el('span', 'stack', 'x' + item.count));
   if (item.upg) d.appendChild(el('span', 'upg', '+' + item.upg));

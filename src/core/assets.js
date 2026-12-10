@@ -345,15 +345,20 @@ export function orbIcon(kind, rank = 1, size = 48, colors = null) {
   if (!canonicalKind) return null;
   const r = Math.max(1, Math.min(20, Math.floor(Number(rank) || 1)));
   const s = Math.max(1, Math.floor(Number(size) || 48));
+  // Frame sources include 80px of transparent artwork gutter around a 418px
+  // cell. Expand the returned canvas by the same source-space ratio, keeping
+  // the liquid core at its former diameter and centered on the same ground point.
+  const frameSize = Math.round(s * 578 / 418);
   const [primary, secondary] = orbCoreColors(canonicalKind, colors);
-  const key = orbCoreCacheKey(canonicalKind, r, s, [primary, secondary]);
+  const key = `${orbCoreCacheKey(canonicalKind, r, s, [primary, secondary])}|frame:${frameSize}`;
   const cached = orbCanvasCache.get(key);
   if (cached) { orbCanvasCache.delete(key); orbCanvasCache.set(key, cached); return cached; }
   const frame = orbFrame(r);
-  const canvas = makeCanvas(s, s), ctx = canvas.getContext('2d');
-  drawOrbCore(ctx, s, primary, secondary);
-  if (frame?.complete && frame.naturalWidth) ctx.drawImage(frame, 0, 0, s, s);
-  else drawOrbFallbackFrame(ctx, s);
+  const canvas = makeCanvas(frameSize, frameSize), ctx = canvas.getContext('2d');
+  const coreOffset = (frameSize - s) / 2;
+  ctx.save(); ctx.translate(coreOffset, coreOffset); drawOrbCore(ctx, s, primary, secondary); ctx.restore();
+  if (frame?.complete && frame.naturalWidth) ctx.drawImage(frame, 0, 0, frameSize, frameSize);
+  else { ctx.save(); ctx.translate(coreOffset, coreOffset); drawOrbFallbackFrame(ctx, s); ctx.restore(); }
   orbCanvasCache.set(key, canvas);
   if (orbCanvasCache.size > ORB_CANVAS_CACHE_LIMIT) orbCanvasCache.delete(orbCanvasCache.keys().next().value);
   return canvas;

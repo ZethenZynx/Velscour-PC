@@ -48,6 +48,10 @@ test('rank restoration and Fury duration stay bounded and use established potion
 test('orb artwork manifest registers exactly twenty shared transparent base frames', () => {
   const manifest = JSON.parse(readFileSync(resolve(root, 'assets/ui/orbs/artwork-manifest.json'), 'utf8'));
   assert.equal(manifest.version, 2);
+  assert.equal(manifest.sourceCell, 418);
+  assert.equal(manifest.transparentPadding, 80);
+  assert.equal(manifest.frameSize, 133);
+  assert.deepEqual(manifest.frameSourceOrder, [1,10,11,2,4,3,5,6,12,13,14,7,15,16,8,17,18,19,9,20]);
   assert.equal(manifest.coreTexture.path, 'assets/ui/actionbar-theme/orb-liquid-grit.webp');
   assert.equal(manifest.coreTexture.sharedAcrossRanksAndTypes, true);
   assert.ok(existsSync(resolve(root, manifest.coreTexture.path)), 'all orb types and ranks share the existing gritty globe texture');
@@ -59,10 +63,12 @@ test('orb artwork manifest registers exactly twenty shared transparent base fram
     const bytes = readFileSync(resolve(root, entry.path));
     assert.equal(existsSync(resolve(root, entry.path)), true);
     assert.deepEqual([...bytes.subarray(0, 8)], [137,80,78,71,13,10,26,10]);
-    assert.equal(bytes.readUInt32BE(16), 96);
-    assert.equal(bytes.readUInt32BE(20), 96);
+    assert.equal(bytes.readUInt32BE(16), manifest.frameSize);
+    assert.equal(bytes.readUInt32BE(20), manifest.frameSize);
     assert.equal(bytes[25], 6, `${entry.path} must use PNG RGBA color type`);
     assert.equal(entry.alpha, true);
+    assert.ok(entry.core.radius < 0.235, 'frame padding keeps the center core at its original rendered diameter');
+    assert.equal(entry.sourceRank, manifest.frameSourceOrder[entry.rank - 1]);
   }
   assert.deepEqual(Object.keys(ORB_KIND_BY_TYPE), ['health','mana','rejuvenation','fury']);
   assert.equal(Object.keys(ORB_COLORS).length, 4);

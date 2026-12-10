@@ -3963,8 +3963,8 @@ test('orb progression uses 20 stamped shared frames with single- and split-color
     }
     const split = art.orbIcon('orb_hp', 1, 96, ['#ef3028', '#2769ea']);
     const pixels = split.getContext('2d', { willReadFrequently: true });
-    const left = [...pixels.getImageData(36, 48, 1, 1).data];
-    const right = [...pixels.getImageData(60, 48, 1, 1).data];
+    const left = [...pixels.getImageData(43, 59, 1, 1).data];
+    const right = [...pixels.getImageData(75, 59, 1, 1).data];
     return {
       names: kinds.map((kind) => data.orbName(kind, 20)), descriptions,
       splitKey: data.orbCoreCacheKey('orb_hp', 1, 96, ['#ef3028', '#2769ea']),
@@ -3980,12 +3980,16 @@ test('orb progression uses 20 stamped shared frames with single- and split-color
     if (!response.ok()) return { rank, status: response.status(), valid: false };
     const decoded = await page.evaluate(async (src) => {
       const image = new Image(); image.src = src; await image.decode();
-      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 96;
+      const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
       const context = canvas.getContext('2d', { willReadFrequently: true }); context.drawImage(image, 0, 0);
-      const pixels = context.getImageData(0, 0, 96, 96).data;
-      let clear = false, visible = false;
-      for (let i = 3; i < pixels.length; i += 4) { if (pixels[i] === 0) clear = true; if (pixels[i] > 0) visible = true; }
-      return { width: image.naturalWidth, height: image.naturalHeight, alpha: clear, visible };
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let clear = false, visible = false, minX = canvas.width, minY = canvas.height, maxX = -1, maxY = -1;
+      for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {
+        const alpha = pixels[(y * canvas.width + x) * 4 + 3];
+        if (alpha === 0) clear = true;
+        if (alpha > 0) { visible = true; minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); }
+      }
+      return { width: image.naturalWidth, height: image.naturalHeight, alpha: clear, visible, padding: [minX, minY, canvas.width - 1 - maxX, canvas.height - 1 - maxY] };
     }, url);
     return { rank, status: response.status(), stamped: !!new URL(url).searchParams.get('v'), ...decoded };
   }));
@@ -3997,30 +4001,41 @@ test('orb progression uses 20 stamped shared frames with single- and split-color
     const typeIcons = ['orb_hp','orb_mp','orb_rejuv','orb_fury'].map((kind) => art.orbIcon(kind, 4, 48).toDataURL());
     const gallery = document.createElement('section');
     gallery.id = 'orb-artwork-review-grid';
-    Object.assign(gallery.style, { position:'fixed', top:'12px', left:'12px', zIndex:'100000', display:'grid', gridTemplateColumns:'repeat(4, 76px)', gap:'3px', maxHeight:'calc(100vh - 24px)', overflow:'auto', padding:'8px', background:'rgba(9,9,11,.84)', border:'1px solid #6a5943', color:'#eee0c8', font:'10px sans-serif' });
+    Object.assign(gallery.style, { position:'fixed', top:'12px', left:'12px', zIndex:'100000', display:'grid', gridTemplateColumns:'repeat(4, 96px)', gap:'3px', maxHeight:'calc(100vh - 24px)', overflow:'auto', padding:'8px', background:'rgba(9,9,11,.84)', border:'1px solid #6a5943', color:'#eee0c8', font:'10px sans-serif' });
     const names = ['Health','Mana','Rejuvenation','Fury'];
     const colors = ['#301719','#172337','#1b2821','#382519'];
     for (let index = 0; index < 4; index++) {
       const column = document.createElement('div');
-      Object.assign(column.style, { display:'grid', gridTemplateRows:'20px repeat(20, 58px)', gap:'2px' });
+      Object.assign(column.style, { display:'grid', gridTemplateRows:'20px repeat(20, 74px)', gap:'2px' });
       const heading = document.createElement('div'); heading.textContent = names[index]; heading.style.textAlign = 'center'; column.append(heading);
       const kind = Object.values(data.ORB_KIND_BY_TYPE)[index];
       for (let rank = 1; rank <= 20; rank++) {
         const cell = document.createElement('div');
         Object.assign(cell.style, { display:'flex', alignItems:'center', justifyContent:'space-between', padding:'2px 5px', background:`${colors[index]}bb`, borderRadius:'3px' });
         const label = document.createElement('span'); label.textContent = String(rank).padStart(2,'0');
-        const icon = document.createElement('img'); icon.width = 48; icon.height = 48; icon.alt = `${names[index]} rank ${rank}`; icon.src = art.orbIcon(kind, rank, 48).toDataURL();
+        const frame = art.orbIcon(kind, rank, 48);
+        const icon = document.createElement('img'); icon.width = frame.width; icon.height = frame.height; icon.alt = `${names[index]} rank ${rank}`; icon.src = frame.toDataURL();
         cell.append(label, icon); column.append(cell);
       }
       gallery.append(column);
     }
     document.body.prepend(gallery);
     const textured = art.orbIcon('orb_hp', 1, 96);
-    const px = textured.getContext('2d', { willReadFrequently:true }).getImageData(44, 44, 8, 8).data;
+    const px = textured.getContext('2d', { willReadFrequently:true }).getImageData(55, 55, 8, 8).data;
     const luminance = [];
     for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 0) luminance.push(px[i] * .2126 + px[i + 1] * .7152 + px[i + 2] * .0722);
     const variance = luminance.length ? luminance.reduce((sum, value) => sum + (value - luminance.reduce((a,b)=>a+b,0) / luminance.length) ** 2, 0) / luminance.length : 0;
-    return { ready: Object.values(art.orbArtworkStatus()).every((status) => status === 'ready'), ranks, typeIcons, variance };
+    const [{ GroundItem }] = await Promise.all([import('./src/game/loot.js')]);
+    const { G } = window.VELSCOUR;
+    const player = G.player, world = G.world;
+    G.char.lootFilter.enabled.orbs = false;
+    const dropped = ['orb_hp','orb_mp','orb_rejuv','orb_fury'].map((kind, index) => {
+      const item = new GroundItem(player.x + 3.2 + index * 1.0, player.y + 2.8, kind, { rank: [12, 15, 18, 20][index], dropped: true });
+      const grounded = world.addLoot(item);
+      if (grounded) { item.t = 2; item.vx = item.vy = item.vz = 0; item.z = 0; }
+      return grounded;
+    });
+    return { ready: Object.values(art.orbArtworkStatus()).every((status) => status === 'ready'), ranks, typeIcons, variance, dropped: world.loot.filter((item) => dropped.includes(item)).map(({kind, rank}) => ({kind,rank})), labelsDisabled: G.char.lootFilter.enabled.orbs === false };
     async function expectOrbFrames(module) {
       const until = performance.now() + 15_000;
       while (Object.keys(module.orbArtworkStatus()).length < 20 || Object.values(module.orbArtworkStatus()).some((status) => status === 'loading')) {
@@ -4047,12 +4062,14 @@ test('orb progression uses 20 stamped shared frames with single- and split-color
   expect(initial.left[0]).toBeGreaterThan(initial.left[2]); expect(initial.right[2]).toBeGreaterThan(initial.right[0]);
   expect(initial.names).toHaveLength(4); expect(initial.descriptions['orb_fury:20']).toContain('24.5 seconds');
   expect(results).toHaveLength(20);
-  expect(results.every((entry) => entry.status === 200 && entry.stamped && entry.width === 96 && entry.height === 96 && entry.alpha && entry.visible)).toBeTruthy();
+  expect(results.every((entry) => entry.status === 200 && entry.stamped && entry.width === 133 && entry.height === 133 && entry.alpha && entry.visible && entry.padding.every((edge) => edge >= 3))).toBeTruthy();
   expect(afterLoad.ready).toBeTruthy();
   expect(liquidTextureRequested).toBeTruthy();
   expect(afterLoad.variance).toBeGreaterThan(20);
   expect(new Set(afterLoad.ranks).size).toBe(20);
   expect(new Set(afterLoad.typeIcons).size).toBe(4);
+  expect(afterLoad.dropped).toEqual([{kind:'orb_hp',rank:12},{kind:'orb_mp',rank:15},{kind:'orb_rejuv',rank:18},{kind:'orb_fury',rank:20}]);
+  expect(afterLoad.labelsDisabled).toBeTruthy();
   await page.screenshot({ path:'test-results/orb-artwork-gameplay-ranks-01-14.png', animations:'disabled' });
   await page.locator('#orb-artwork-review-grid').evaluate((node) => { node.scrollTop = node.scrollHeight; });
   await page.screenshot({ path:'test-results/orb-artwork-gameplay-ranks-15-20.png', animations:'disabled' });

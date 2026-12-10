@@ -1,6 +1,31 @@
 {
   "version": 2,
   "description": "Twenty generated, transparent orb frames with independently colored cores textured by the shared gritty globe liquid.",
+  "sourceCell": 418,
+  "transparentPadding": 80,
+  "frameSize": 133,
+  "frameSourceOrder": [
+    1,
+    10,
+    11,
+    2,
+    4,
+    3,
+    5,
+    6,
+    12,
+    13,
+    14,
+    7,
+    15,
+    16,
+    8,
+    17,
+    18,
+    19,
+    9,
+    20
+  ],
   "coreTexture": {
     "path": "assets/ui/actionbar-theme/orb-liquid-grit.webp",
     "sharedAcrossRanksAndTypes": true,
@@ -14,10 +39,11 @@
   "ranks": [
     {
       "rank": 1,
+      "sourceRank": 1,
       "id": "orb-frame:rank-01",
       "path": "assets/ui/orbs/frames/rank-01.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -25,7 +51,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -35,10 +61,11 @@
     },
     {
       "rank": 2,
+      "sourceRank": 10,
       "id": "orb-frame:rank-02",
       "path": "assets/ui/orbs/frames/rank-02.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -46,7 +73,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -56,10 +83,11 @@
     },
     {
       "rank": 3,
+      "sourceRank": 11,
       "id": "orb-frame:rank-03",
       "path": "assets/ui/orbs/frames/rank-03.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -67,7 +95,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -77,10 +105,11 @@
     },
     {
       "rank": 4,
+      "sourceRank": 2,
       "id": "orb-frame:rank-04",
       "path": "assets/ui/orbs/frames/rank-04.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -88,7 +117,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -98,10 +127,11 @@
     },
     {
       "rank": 5,
+      "sourceRank": 4,
       "id": "orb-frame:rank-05",
       "path": "assets/ui/orbs/frames/rank-05.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -109,7 +139,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -119,10 +149,11 @@
     },
     {
       "rank": 6,
+      "sourceRank": 3,
       "id": "orb-frame:rank-06",
       "path": "assets/ui/orbs/frames/rank-06.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -130,7 +161,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -140,10 +171,11 @@
     },
     {
       "rank": 7,
+      "sourceRank": 5,
       "id": "orb-frame:rank-07",
       "path": "assets/ui/orbs/frames/rank-07.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -151,7 +183,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -161,10 +193,11 @@
     },
     {
       "rank": 8,
+      "sourceRank": 6,
       "id": "orb-frame:rank-08",
       "path": "assets/ui/orbs/frames/rank-08.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -172,7 +205,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -182,10 +215,11 @@
     },
     {
       "rank": 9,
+      "sourceRank": 12,
       "id": "orb-frame:rank-09",
       "path": "assets/ui/orbs/frames/rank-09.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -193,7 +227,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -203,10 +237,11 @@
     },
     {
       "rank": 10,
+      "sourceRank": 13,
       "id": "orb-frame:rank-10",
       "path": "assets/ui/orbs/frames/rank-10.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -214,7 +249,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -224,10 +259,11 @@
     },
     {
       "rank": 11,
+      "sourceRank": 14,
       "id": "orb-frame:rank-11",
       "path": "assets/ui/orbs/frames/rank-11.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -235,7 +271,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -245,10 +281,11 @@
     },
     {
       "rank": 12,
+      "sourceRank": 7,
       "id": "orb-frame:rank-12",
       "path": "assets/ui/orbs/frames/rank-12.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -256,7 +293,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -266,10 +303,11 @@
     },
     {
       "rank": 13,
+      "sourceRank": 15,
       "id": "orb-frame:rank-13",
       "path": "assets/ui/orbs/frames/rank-13.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -277,7 +315,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -287,10 +325,11 @@
     },
     {
       "rank": 14,
+      "sourceRank": 16,
       "id": "orb-frame:rank-14",
       "path": "assets/ui/orbs/frames/rank-14.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -298,7 +337,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -308,10 +347,11 @@
     },
     {
       "rank": 15,
+      "sourceRank": 8,
       "id": "orb-frame:rank-15",
       "path": "assets/ui/orbs/frames/rank-15.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -319,7 +359,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -329,10 +369,11 @@
     },
     {
       "rank": 16,
+      "sourceRank": 17,
       "id": "orb-frame:rank-16",
       "path": "assets/ui/orbs/frames/rank-16.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -340,7 +381,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -350,10 +391,11 @@
     },
     {
       "rank": 17,
+      "sourceRank": 18,
       "id": "orb-frame:rank-17",
       "path": "assets/ui/orbs/frames/rank-17.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -361,7 +403,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -371,10 +413,11 @@
     },
     {
       "rank": 18,
+      "sourceRank": 19,
       "id": "orb-frame:rank-18",
       "path": "assets/ui/orbs/frames/rank-18.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -382,7 +425,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -392,10 +435,11 @@
     },
     {
       "rank": 19,
+      "sourceRank": 9,
       "id": "orb-frame:rank-19",
       "path": "assets/ui/orbs/frames/rank-19.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -403,7 +447,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"
@@ -413,10 +457,11 @@
     },
     {
       "rank": 20,
+      "sourceRank": 20,
       "id": "orb-frame:rank-20",
       "path": "assets/ui/orbs/frames/rank-20.png",
-      "width": 96,
-      "height": 96,
+      "width": 133,
+      "height": 133,
       "format": "png",
       "alpha": true,
       "core": {
@@ -424,7 +469,7 @@
           0.5,
           0.5
         ],
-        "radius": 0.235,
+        "radius": 0.16994809688581314,
         "modes": [
           "single-color",
           "split-color"

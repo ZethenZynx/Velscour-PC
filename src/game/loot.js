@@ -377,7 +377,12 @@ export class GroundItem {
       ctx.globalAlpha = priorAlpha * alpha;
       ctx.globalCompositeOperation = 'source-over';
       const orb = orbIcon(this.kind, this.rank || 1, 24, this.coreColors || null);
-      if (orb) { ctx.drawImage(orb, px - 12, py - 22 - Math.sin(this.t * 4) * 2); ctx.globalAlpha = priorAlpha; return; }
+      if (orb) {
+        // orbIcon includes transparent ornament gutter; keep its liquid core
+        // centered at the original world position and preserve its diameter.
+        ctx.drawImage(orb, px - orb.width / 2, py - 10 - Math.sin(this.t * 4) * 2 - orb.height / 2);
+        ctx.globalAlpha = priorAlpha; return;
+      }
       ctx.fillStyle = c; ctx.beginPath(); ctx.arc(px, py - 10 - Math.sin(this.t * 4) * 2, 4.5, 0, TAU); ctx.fill();
       ctx.fillStyle = '#ffffff'; ctx.fillRect(px - 2, py - 13 - Math.sin(this.t * 4) * 2, 2, 2);
       ctx.globalAlpha = priorAlpha; return;
