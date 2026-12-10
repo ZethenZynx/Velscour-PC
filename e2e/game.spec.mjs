@@ -184,6 +184,85 @@ test('mouse release, cancellation and focus loss clear held attack input @gamepl
   expect(quickClick).toEqual([false, true]);
 });
 
+test('Wizard Teleport arcs Lightning once along a successful path and shows its damage @gameplay', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWTELE${Date.now().toString().slice(-6)}`, 'wizard');
+
+  const result = await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const url = (path) => `./${path}${stamp.startsWith('pages-') ? `?v=${stamp}` : ''}`;
+    const [{ G }, { BIOME_BY_ID }, { CLASS_SKILLS, describe }, { castSkill }, { makeMonster }, { skillDetail }, { effects }] = await Promise.all([
+      import(url('src/state.js')), import(url('src/data/biomes.js')), import(url('src/data/skills.js')),
+      import(url('src/game/skillrun.js')), import(url('src/game/monster.js')), import(url('src/ui/skills.js')), import(url('src/gfx/vfx.js')),
+    ]);
+    await G.game.teleportToBiome(BIOME_BY_ID.catacombs, { ignoreLevelGate: true, depthOverride: 1 });
+    const p = G.player, world = G.world, skill = CLASS_SKILLS.wizard.find((entry) => entry.name === 'Teleport');
+    if (!skill || skill.id !== 'wizard.2.2' || !skill.m.arcDamage) throw new Error('Wizard Teleport Lightning arc configuration is missing');
+    G.godMode = false;
+    G.char.skills[skill.id] = 1;
+    const stormSynergy = CLASS_SKILLS.wizard.find((entry) => entry.id === 'wizard.2.1');
+    G.char.skills[stormSynergy.id] = 5;
+    p.recompute(); p.st.critChance = 0;
+    const cx = world.map.w / 2, cy = world.map.h / 2;
+    p.x = cx; p.y = cy;
+    // Keep geometry deterministic while retaining real castSkill, World queries,
+    // makeMonster and combat.hit processing in this isolated browser character.
+    world.map.positionFree = () => true; world.map.walkable = () => true; world.map.circleFree = () => true;
+    world.creatures.splice(0, world.creatures.length, p); world.rebuildGrid();
+    const enemy = (x, y) => {
+      const creature = makeMonster(world, 'slime', world.biome, 1, 'normal', x, y);
+      creature.hp = creature.maxHp = 1e9; creature.res = {}; creature.status = {}; creature.curses = {};
+      world.add(creature); creature.x = x; creature.y = y; creature.hp = 1e9; creature.maxHp = 1e9;
+      return creature;
+    };
+    const onPathA = enemy(cx + 1.2, cy), onPathB = enemy(cx + 2.8, cy), offPath = enemy(cx + 1.5, cy + 1.2);
+    world.rebuildGrid();
+    const before = [onPathA.hp, onPathB.hp, offPath.hp];
+    const baseDamage = p.skillDamage(skill, 1);
+    const description = describe(skill, 1, baseDamage);
+    const detail = skillDetail(skill).textContent;
+    const success = castSkill(p, skill, 1, cx + 4.5, cy);
+    const losses = [before[0] - onPathA.hp, before[1] - onPathB.hp, before[2] - offPath.hp];
+    const arcVisual = effects.some((effect) => effect.constructor.name === 'Bolt' && effect.color === '#a8ccff' &&
+      effect.x0 === cx && effect.y0 === cy && effect.x1 === p.x && effect.y1 === p.y);
+
+    p.x = cx; p.y = cy;
+    const rank4Target = enemy(cx + 1.5, cy); world.rebuildGrid();
+    G.char.skills[skill.id] = 4; p.recompute(); p.st.critChance = 0;
+    const rank4BaseDamage = p.skillDamage(skill, 4), rank4Position = [cx + 4.5, cy];
+    castSkill(p, skill, 4, ...rank4Position);
+    const rank4Loss = 1e9 - rank4Target.hp;
+
+    const blocked = enemy(p.x, p.y + 1.5);
+    world.rebuildGrid();
+    const beforeBlocked = blocked.hp, oldPosition = [p.x, p.y];
+    world.map.walkable = () => false; world.map.positionFree = () => false;
+    const failed = castSkill(p, skill, 1, cx + 4.5, cy + 3);
+    const failedLoss = beforeBlocked - blocked.hp, positionAfterFailure = [p.x, p.y];
+    return { success, losses, damageRank1: baseDamage, rank4BaseDamage, rank4Loss, arcVisual, description, detail, synergy: p.synergy(skill),
+      failed, failedLoss, oldPosition, positionAfterFailure };
+  });
+
+  expect(result.success).toBe(true);
+  expect(result.arcVisual).toBe(true);
+  expect(result.description).toBe('Teleport to the target location, unleashing an arc of lightning that damages enemies along your path.');
+  expect(result.detail).toContain('Lightning damage:');
+  expect(result.detail).toContain('Next level:');
+  expect(result.detail).toContain('Mana:');
+  expect(result.detail).toContain('Cooldown:');
+  expect(result.synergy).toBeGreaterThan(1);
+  expect(result.losses[0]).toBeGreaterThan(0);
+  expect(result.losses[1]).toBeGreaterThan(0);
+  expect(result.losses[2]).toBe(0);
+  expect(result.rank4BaseDamage[1]).toBeGreaterThan(result.damageRank1[1]);
+  expect(result.rank4Loss).toBeGreaterThan(0);
+  expect(result.failed).toBe(true);
+  expect(result.failedLoss).toBe(0);
+  expect(result.positionAfterFailure).toEqual(result.oldPosition);
+});
+
 test('Velscour hover tooltip and failed passwords use death dialogue without death effects @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);

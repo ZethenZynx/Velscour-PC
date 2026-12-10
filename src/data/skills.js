@@ -359,7 +359,9 @@ export function describe(sk, L, dmg, stunOptions = {}) {
     case 'whirl': s = `Spin through enemies for ${m.dur || 2}s, striking all around you for ${D} per tick.`; break;
     case 'leap': s = `Leap to the target and crash down for ${D} in an area.`; break;
     case 'dash': s = `${n > 1 ? `Dash ${n} times` : 'Dash forward'}, striking everything in your path for ${D}.`; break;
-    case 'blink': s = `Teleport to the target location${m.nova ? `, releasing a burst for ${D}` : ''}.`; break;
+    case 'blink': s = m.arcDamage
+      ? 'Teleport to the target location, unleashing an arc of lightning that damages enemies along your path.'
+      : `Teleport to the target location${m.nova ? `, releasing a burst for ${D}` : ''}.`; break;
     case 'summon': {
       const S = SUMMONS[m.sum];
       const MD = S && S.pool ? (dmg ? `<b>${dmg[0]}–${dmg[1]}</b> damage of their own element` : 'damage') : D; // a mixed band casts its own elements

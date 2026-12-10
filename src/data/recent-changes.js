@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-09",
+    "title": "Add a lightning arc to Wizard Teleport",
+    "summary": "Wizard Teleport now strikes each enemy along a successful teleport path once with its rank- and modifier-scaled Lightning damage, with an instantaneous arc visual and an updated damage-range tooltip."
+  },
+  {
+    "date": "2026-12-09",
     "title": "Keep chat history pinned to new messages",
     "summary": "The Adventurer's Log now follows incoming messages until you scroll back, preserves your reading position through updates and reopening, and resumes at the bottom after a resize or return to the latest message."
   },

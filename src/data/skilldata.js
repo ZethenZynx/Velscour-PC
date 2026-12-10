@@ -111,7 +111,7 @@ export const SKILLDATA = {
     [
       'Charged Bolt|proj|light|spark|free wc=0.65 n=5 rand spd=0.85 range=1.2 bounce=1 wander',
       'Lightning Bolt|beam|light|lightning|range=1.2',
-      'Teleport|blink|light|lightning|range=1.5 cd=1',
+      'Teleport|blink|light|lightning|range=1.5 cd=1 arcDamage',
       'Chain Lightning|chain|light|lightning|n=5',
       'Ball Lightning|proj|light|orb|pierce spd=0.6 r=1.5',
       'Static Field|nova|light|lightning|r=1.35 static=25 dmg=0.55 cd=1.5',

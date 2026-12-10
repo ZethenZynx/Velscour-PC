@@ -8,7 +8,7 @@ import { GroundItem } from './loot.js';
 import { explosionFx } from '../gfx/shapes.js';
 import { hit, aoe, chainHit } from './combat.js';
 import { applyStun } from './stun.mjs';
-import { Projectile, Delayed, Area, makeWall, Orbit, Whirl, Leap, Dash, cursorDashLength, NovaWave, BeamCh, Trap, Rain, Fissure, AuraFx, explode, coneTargets } from './hazards.js';
+import { Projectile, Delayed, Area, makeWall, Orbit, Whirl, Leap, Dash, cursorDashLength, NovaWave, BeamCh, Trap, Rain, Fissure, AuraFx, explode, lineTargets, coneTargets } from './hazards.js';
 import { buffAmount, curseAmount, skillDuration, skillStunDuration, skillDurationLimit, spearBarrageAreas, ricochetCount, RICOCHET_BLAST, whirlwindRageRate } from '../data/skills.js';
 import { createSummon } from './monster.js';
 import { GRUB_MAX, grubCount, rouseBrood } from './carriongrubs.js';
@@ -361,10 +361,19 @@ export function castSkill(p, sk, L, tx, ty, opts = {}) {
       // so Blink must use its walk map and keep the whole player body on deck.
       const from = w.map.hgt ? w.map.tileIdx(p.x, p.y) : undefined;
       const canLand = (x, y) => w.map.walkable(x, y) && w.map.circleFree(x, y, bodyR(p), from);
+      const sx = p.x, sy = p.y;
       const [x, y] = clampTarget(w, p, tx, ty, 6.5 * (m.range ?? 1), canLand);
-      smoke(p.x, p.y, 10, fx === 'smoke' || fx === 'shadow' ? '#201820' : E.dark, 6, 8);
-      sparkle(p.x, p.y, 20, E.glow, 10, 0.4);
-      if (fx === 'lightning') addEffect(Bolt(p.x, p.y, 20, x, y, 20, E.glow, 0.25, 3));
+      const teleported = Math.hypot(x - sx, y - sy) > 1e-4;
+      smoke(sx, sy, 10, fx === 'smoke' || fx === 'shadow' ? '#201820' : E.dark, 6, 8);
+      sparkle(sx, sy, 20, E.glow, 10, 0.4);
+      if (teleported && (fx === 'lightning' || m.arcDamage)) addEffect(Bolt(sx, sy, 20, x, y, 20, m.arcDamage ? '#a8ccff' : E.glow, 0.25, 3));
+      if (teleported && m.arcDamage) {
+        // One segment query after a successful landing; lineTargets returns each
+        // hostile once and no persistent hazard or warning is created.
+        for (const target of lineTargets(w, p.team, sx, sy, x, y, 0.18)) {
+          hit(p, target, roll(dmg), 'light', { ...o, noArc: true });
+        }
+      }
       p.x = x; p.y = y; p.path = null; p.moveTarget = null; w.map.rememberPosition(p);
       sparkle(x, y, 20, E.glow, 14, 0.5);
       addEffect(new Ring(x, y, 0.1, 1.2, 0.3, E.glow, 3));

@@ -212,7 +212,7 @@ export function skillDetail(sk) {
   h += `<p style="margin:6px 0">${describe(effSk, showL, dmg, { baseSkill: sk, effectiveCooldown: currentEffCd > 0 ? currentEffCd : 2, internalCooldown: currentEffCd > 0 ? 0 : 2, comboPoints: p.rogue?.cp || 0 })}</p>`;
   h += aptitudeMorphTooltip(morph);
   const rc = rageCost(sk, showL), effCd = effectiveSkillCooldown(p, sk, morph);
-  h += `<div class="dim">${rc || (sk.classId === 'barbarian' && sk.kind === 'whirl') ? 'Rage' : 'Mana'}: <b style="color:${rc || (sk.classId === 'barbarian' && sk.kind === 'whirl') ? '#ff9933' : '#8fb4ff'}">${resourceCostLabel(sk, showL)}</b>${effCd ? ` · Cooldown: <b>${effCd.toFixed(1)}s</b>` : ''}</div>`;
+  h += `<div class="dim">${rc || (sk.classId === 'barbarian' && sk.kind === 'whirl') ? 'Rage' : 'Mana'}: <b style="color:${rc || (sk.classId === 'barbarian' && sk.kind === 'whirl') ? '#ff9933' : '#8fb4ff'}">${resourceCostLabel(sk, showL)}</b>${effCd ? ` · Cooldown: <b>${effCd.toFixed(1)}s</b>` : ''}${sk.m.arcDamage ? ` · Lightning damage: <b>${dmg[0]}-${dmg[1]}</b>` : ''}</div>`;
   if (base < MAX_SKILL_LEVEL) {
     const nd = skillDmg(sk, Math.max(1, L + 1));
     h += `<div class="dim" style="margin-top:4px;font-size:12px">Next level: ${nd[0]}–${nd[1]} damage, ${resourceCostLabel(sk, L + 1)}</div>`;
