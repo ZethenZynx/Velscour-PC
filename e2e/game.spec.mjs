@@ -706,6 +706,37 @@ test('Forbidden Sanctum portal is reachable and clickable on elevated cv085 @gam
   expect(result).toEqual({created:true,reachable:true,selected:true,used:true});
 });
 
+test('saved Act II Mage selections replace stale Depths Edge before dungeon generation @gameplay', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWCAVE${Date.now().toString().slice(-6)}`, 'wizard');
+
+  await page.evaluate(async () => {
+    const { G, game } = window.VELSCOUR;
+    G.char.level = 66;
+    G.char.depth = 32;
+    G.char.deepest = 32;
+    G.char.nextBiome = 'depths_edge'; // a previously valid selection retained by an Act II save
+    if (!game.autosave()) throw new Error('Failed to persist the isolated legacy Mage save');
+    const savedCharacter = JSON.parse(JSON.stringify(G.char));
+    await game.loadChar(savedCharacter);
+  });
+  await page.waitForFunction(() => window.VELSCOUR.G.world?.kind === 'town' && document.querySelector('#loading').classList.contains('hidden'), null, { timeout: 45_000 });
+  const entry = await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `./${path}?v=${stamp}` : `./${path}`);
+    const [{ G }, { campaignBiomeForDepth }] = await Promise.all([load('src/state.js'), load('src/data/biomes.js')]);
+    const { game } = window.VELSCOUR;
+    const scheduled = campaignBiomeForDepth(32);
+    const entered = await game.enterDungeon('town-depth-portal');
+    for (let attempt = 0; attempt < 600 && G.world?.kind !== 'dungeon'; attempt++) await new Promise((resolve) => setTimeout(resolve, 50));
+    return { entered, depth: G.world?.depth, biome: G.world?.biome?.id, scheduled, stale: G.char.nextBiome === 'depths_edge' };
+  });
+  expect(entry).toEqual({ entered: true, depth: 32, biome: entry.scheduled, scheduled: expect.any(String), stale: false });
+  expect(entry.biome).not.toBe('depths_edge');
+});
+
 test('campaign-exclusive Spires and physical walk-only Castle Velscour crossings @gameplay', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
