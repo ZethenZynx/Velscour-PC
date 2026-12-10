@@ -1,6 +1,11 @@
 {
-  "version": 1,
-  "description": "Twenty generated, transparent orb frames with an independently rendered single/split-color core.",
+  "version": 2,
+  "description": "Twenty generated, transparent orb frames with independently colored cores textured by the shared gritty globe liquid.",
+  "coreTexture": {
+    "path": "assets/ui/actionbar-theme/orb-liquid-grit.webp",
+    "sharedAcrossRanksAndTypes": true,
+    "rendering": "cached canvas layer; palette remains independently colorable"
+  },
   "sources": [
     "orb-frames-ranks-01-09.png",
     "orb-frames-ranks-10-18.png",

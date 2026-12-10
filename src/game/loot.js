@@ -347,7 +347,7 @@ export class GroundItem {
     // on accessible ground beside the player instead of deleting or hiding it.
     if (magnetArrived) recordEndgameLootAccounting(world, this, 'deposited');
     if (Number.isFinite(this._lootExpiryAt) && world.time >= this._lootExpiryAt) return false;
-    if (this.kind.startsWith('orb')) addLight(this.x, this.y, 1.8, 0.7);
+    if (this.kind.startsWith('orb')) addLight(this.x, this.y, 1.55, 0.56);
     return true;
   }
   icon() {
@@ -370,9 +370,11 @@ export class GroundItem {
     ctx.globalAlpha = priorAlpha * alpha;
     if (ORB_COLOR[this.kind]) {
       const c = ORB_COLOR[this.kind];
-      const b = 8 + Math.sin(this.t * 6) * 1.5;
+      const b = 6.5 + Math.sin(this.t * 6) * 0.9;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(glowSprite(c), px - b * 2.2, py - 10 - b * 2.2, b * 4.4, b * 4.4);
+      ctx.globalAlpha *= 0.76;
+      ctx.drawImage(glowSprite(c), px - b * 1.8, py - 10 - b * 1.8, b * 3.6, b * 3.6);
+      ctx.globalAlpha = priorAlpha * alpha;
       ctx.globalCompositeOperation = 'source-over';
       const orb = orbIcon(this.kind, this.rank || 1, 24, this.coreColors || null);
       if (orb) { ctx.drawImage(orb, px - 12, py - 22 - Math.sin(this.t * 4) * 2); ctx.globalAlpha = priorAlpha; return; }

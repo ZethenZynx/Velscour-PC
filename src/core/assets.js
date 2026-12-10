@@ -335,6 +335,8 @@ const orbFrameImages = new Map();
 const orbCanvasCache = new Map();
 const ORB_CANVAS_CACHE_LIMIT = 128;
 const orbAssetRevisionListeners = new Set();
+let orbLiquidImage = null;
+let orbLiquidLoadStarted = false;
 
 /** Lazy, cached orb layers. One frame asset serves every orb type and any single/split core palette. */
 export function orbIcon(kind, rank = 1, size = 48, colors = null) {
@@ -375,7 +377,11 @@ function orbFrame(rank) {
 }
 
 export function onOrbArtworkLoad(callback) { if (typeof callback === 'function') orbAssetRevisionListeners.add(callback); }
-export function orbArtworkStatus() { return Object.fromEntries([...orbFrameImages].map(([rank, record]) => [rank, record.failed ? 'failed' : record.image.complete && record.image.naturalWidth ? 'ready' : 'loading'])); }
+export function orbArtworkStatus() {
+  const frames = Object.fromEntries([...orbFrameImages].map(([rank, record]) => [rank, record.failed ? 'failed' : record.image.complete && record.image.naturalWidth ? 'ready' : 'loading']));
+  frames.liquid = !orbLiquidLoadStarted ? 'loading' : orbLiquidImage?.complete && orbLiquidImage.naturalWidth ? 'ready' : orbLiquidImage?.complete ? 'failed' : 'loading';
+  return frames;
+}
 
 function drawOrbCore(ctx, size, primary, secondary) {
   const center = size * 0.5, radius = size * 0.235;
@@ -384,10 +390,37 @@ function drawOrbCore(ctx, size, primary, secondary) {
   const base = ctx.createLinearGradient(center - radius, center, center + radius, center);
   base.addColorStop(0, primary); base.addColorStop(0.49, primary); base.addColorStop(0.51, secondary); base.addColorStop(1, secondary);
   ctx.fillStyle = base; ctx.fillRect(center - radius, center - radius, radius * 2, radius * 2);
-  const shade = ctx.createRadialGradient(center - radius * 0.28, center - radius * 0.35, radius * 0.08, center, center, radius * 1.12);
-  shade.addColorStop(0, 'rgba(255,255,255,0.68)'); shade.addColorStop(0.32, 'rgba(255,255,255,0.10)'); shade.addColorStop(0.78, 'rgba(15,10,20,0.10)'); shade.addColorStop(1, 'rgba(8,5,12,0.64)');
+  const liquid = orbLiquidTexture();
+  if (liquid?.complete && liquid.naturalWidth) {
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = 0.78;
+    ctx.drawImage(liquid, center - radius, center - radius, radius * 2, radius * 2);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // Keep the core spherical without the broad, glossy highlight that made the old fill
+  // look plastic at ground-loot size. The shared grayscale liquid artwork supplies texture.
+  const shade = ctx.createRadialGradient(center - radius * 0.22, center - radius * 0.3, radius * 0.12, center, center, radius * 1.05);
+  shade.addColorStop(0, 'rgba(255,255,255,0.22)'); shade.addColorStop(0.28, 'rgba(255,255,255,0.06)'); shade.addColorStop(0.72, 'rgba(12,9,13,0.12)'); shade.addColorStop(1, 'rgba(5,4,7,0.56)');
   ctx.fillStyle = shade; ctx.fillRect(center - radius, center - radius, radius * 2, radius * 2);
   ctx.restore();
+}
+
+function orbLiquidTexture() {
+  if (orbLiquidImage) return orbLiquidImage;
+  if (orbLiquidLoadStarted) return null;
+  orbLiquidLoadStarted = true;
+  const image = new Image();
+  image.onload = () => {
+    orbCanvasCache.clear();
+    for (const listener of orbAssetRevisionListeners) { try { listener(0); } catch (error) { console.warn('Orb liquid texture refresh failed.', error); } }
+    G.ui?.hud?.refreshStatic?.();
+    G.ui?.refresh?.();
+  };
+  image.onerror = () => { orbCanvasCache.clear(); };
+  image.src = `assets/ui/actionbar-theme/orb-liquid-grit.webp?v=${encodeURIComponent(GAME_BUILD_ID)}`;
+  orbLiquidImage = image;
+  return null;
 }
 
 function drawOrbFallbackFrame(ctx, size) {

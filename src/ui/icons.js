@@ -419,7 +419,7 @@ onPotionArtworkLoad((kind) => {
   for (const key of itemUrlCache.keys()) if (key.startsWith(`p|${kind}|`)) itemUrlCache.delete(key);
 });
 onOrbArtworkLoad((rank) => {
-  for (const key of itemUrlCache.keys()) if (key.startsWith(`o|${rank}|`)) itemUrlCache.delete(key);
+  for (const key of itemUrlCache.keys()) if (key.startsWith('o|') && (!rank || key.startsWith(`o|${rank}|`))) itemUrlCache.delete(key);
 });
 export function itemIconURL(item) {
   const resolvedArtId = item.type === 'gear' ? (resolveEquipmentArtworkId(item) || item.artId) : null;

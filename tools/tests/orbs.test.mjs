@@ -47,6 +47,10 @@ test('rank restoration and Fury duration stay bounded and use established potion
 
 test('orb artwork manifest registers exactly twenty shared transparent base frames', () => {
   const manifest = JSON.parse(readFileSync(resolve(root, 'assets/ui/orbs/artwork-manifest.json'), 'utf8'));
+  assert.equal(manifest.version, 2);
+  assert.equal(manifest.coreTexture.path, 'assets/ui/actionbar-theme/orb-liquid-grit.webp');
+  assert.equal(manifest.coreTexture.sharedAcrossRanksAndTypes, true);
+  assert.ok(existsSync(resolve(root, manifest.coreTexture.path)), 'all orb types and ranks share the existing gritty globe texture');
   assert.equal(manifest.ranks.length, 20);
   assert.deepEqual(manifest.ranks.map((entry) => entry.rank), Array.from({ length: 20 }, (_, index) => index + 1));
   assert.equal(new Set(manifest.ranks.map((entry) => entry.id)).size, 20);

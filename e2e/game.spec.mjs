@@ -3926,10 +3926,12 @@ test('action bar text and secondary ability states remain correct in both modes 
 test('orb progression uses 20 stamped shared frames with single- and split-color cores @orbs @ui @gameplay', async ({ page }) => {
   test.setTimeout(60_000);
   const requested = new Map();
+  let liquidTextureRequested = false;
   page.on('request', (request) => {
     const url = new URL(request.url());
     const match = /\/assets\/ui\/orbs\/frames\/rank-(\d{2})\.png$/.exec(url.pathname);
     if (match) requested.set(Number(match[1]), request.url());
+    if (url.pathname.endsWith('/assets/ui/actionbar-theme/orb-liquid-grit.webp')) liquidTextureRequested = true;
   });
   const failures = [];
   const excludedThirdPartyFailures = [];
@@ -3944,8 +3946,9 @@ test('orb progression uses 20 stamped shared frames with single- and split-color
     else excludedThirdPartyFailures.push(`HTTP ${response.status()} ${response.url()}`);
   });
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
-  const gate = page.locator('.title-gate');
-  if (await gate.isVisible().catch(() => false)) await gate.click();
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 30_000 });
+  await createIsolatedHero(page, `PWORB${Date.now().toString().slice(-7)}`);
   try { await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 30_000 }); }
   catch { throw new Error(`Game startup remained blocked: ${JSON.stringify(failures)}`); }
 
@@ -3988,10 +3991,36 @@ test('orb progression uses 20 stamped shared frames with single- and split-color
   }));
   const afterLoad = await page.evaluate(async () => {
     const art = await import('./src/core/assets.js');
+    const data = await import('./src/data/orbs.mjs');
     await expectOrbFrames(art);
     const ranks = Array.from({ length: 20 }, (_, index) => art.orbIcon('orb_hp', index + 1, 48).toDataURL());
     const typeIcons = ['orb_hp','orb_mp','orb_rejuv','orb_fury'].map((kind) => art.orbIcon(kind, 4, 48).toDataURL());
-    return { ready: Object.values(art.orbArtworkStatus()).every((status) => status === 'ready'), ranks, typeIcons };
+    const gallery = document.createElement('section');
+    gallery.id = 'orb-artwork-review-grid';
+    Object.assign(gallery.style, { position:'fixed', top:'12px', left:'12px', zIndex:'100000', display:'grid', gridTemplateColumns:'repeat(4, 76px)', gap:'3px', maxHeight:'calc(100vh - 24px)', overflow:'auto', padding:'8px', background:'rgba(9,9,11,.84)', border:'1px solid #6a5943', color:'#eee0c8', font:'10px sans-serif' });
+    const names = ['Health','Mana','Rejuvenation','Fury'];
+    const colors = ['#301719','#172337','#1b2821','#382519'];
+    for (let index = 0; index < 4; index++) {
+      const column = document.createElement('div');
+      Object.assign(column.style, { display:'grid', gridTemplateRows:'20px repeat(20, 58px)', gap:'2px' });
+      const heading = document.createElement('div'); heading.textContent = names[index]; heading.style.textAlign = 'center'; column.append(heading);
+      const kind = Object.values(data.ORB_KIND_BY_TYPE)[index];
+      for (let rank = 1; rank <= 20; rank++) {
+        const cell = document.createElement('div');
+        Object.assign(cell.style, { display:'flex', alignItems:'center', justifyContent:'space-between', padding:'2px 5px', background:`${colors[index]}bb`, borderRadius:'3px' });
+        const label = document.createElement('span'); label.textContent = String(rank).padStart(2,'0');
+        const icon = document.createElement('img'); icon.width = 48; icon.height = 48; icon.alt = `${names[index]} rank ${rank}`; icon.src = art.orbIcon(kind, rank, 48).toDataURL();
+        cell.append(label, icon); column.append(cell);
+      }
+      gallery.append(column);
+    }
+    document.body.prepend(gallery);
+    const textured = art.orbIcon('orb_hp', 1, 96);
+    const px = textured.getContext('2d', { willReadFrequently:true }).getImageData(44, 44, 8, 8).data;
+    const luminance = [];
+    for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 0) luminance.push(px[i] * .2126 + px[i + 1] * .7152 + px[i + 2] * .0722);
+    const variance = luminance.length ? luminance.reduce((sum, value) => sum + (value - luminance.reduce((a,b)=>a+b,0) / luminance.length) ** 2, 0) / luminance.length : 0;
+    return { ready: Object.values(art.orbArtworkStatus()).every((status) => status === 'ready'), ranks, typeIcons, variance };
     async function expectOrbFrames(module) {
       const until = performance.now() + 15_000;
       while (Object.keys(module.orbArtworkStatus()).length < 20 || Object.values(module.orbArtworkStatus()).some((status) => status === 'loading')) {
@@ -4020,8 +4049,13 @@ test('orb progression uses 20 stamped shared frames with single- and split-color
   expect(results).toHaveLength(20);
   expect(results.every((entry) => entry.status === 200 && entry.stamped && entry.width === 96 && entry.height === 96 && entry.alpha && entry.visible)).toBeTruthy();
   expect(afterLoad.ready).toBeTruthy();
+  expect(liquidTextureRequested).toBeTruthy();
+  expect(afterLoad.variance).toBeGreaterThan(20);
   expect(new Set(afterLoad.ranks).size).toBe(20);
   expect(new Set(afterLoad.typeIcons).size).toBe(4);
+  await page.screenshot({ path:'test-results/orb-artwork-gameplay-ranks-01-14.png', animations:'disabled' });
+  await page.locator('#orb-artwork-review-grid').evaluate((node) => { node.scrollTop = node.scrollHeight; });
+  await page.screenshot({ path:'test-results/orb-artwork-gameplay-ranks-15-20.png', animations:'disabled' });
   expect(integration.label).toContain('Rank XX'); expect(integration.description).toContain('49.25%');
   expect(integration.count).toBe(1); expect(integration.bestRank).toBe(20);
   expect(integration.rankAchievements).toEqual(['loot.orbs.health.rank.5','loot.orbs.health.rank.10','loot.orbs.health.rank.15','loot.orbs.health.rank.20']);
