@@ -450,7 +450,7 @@ function bagTip(idx) {
         : G.ui.reliquary && G.ui.reliquary.active
           ? 'Right-click or double-tap to store in Reliquary'
           : it.type === 'gear'
-            ? 'Right-click or double-tap to equip'
+            ? ''
             : it.type === 'gem'
               ? 'Drag onto gear to socket'
               : it.type === 'banner_kit'
@@ -510,7 +510,6 @@ function equipTip(slot) {
   const acts = getEquipActions(slot);
   return {
     html: itemTooltip(it, {
-      hint: 'Right-click or double-tap to unequip',
       actions: acts,
     }),
     actions: acts,

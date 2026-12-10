@@ -1461,6 +1461,44 @@ test('equipment comparison score, Direct Upgrade glow, and smart equip stay in s
   expect(issues).toEqual([]);
 });
 
+test('equipment tooltips omit generation budgets and equip prompts but retain requirements, sockets, and comparison guidance @inventory @ui', async ({ page }) => {
+  test.setTimeout(90_000);
+  const issues = watchBrowser(page);
+  await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout:90_000 });
+  await createIsolatedHero(page, `GearTipPW${Date.now().toString().slice(-6)}`);
+  await page.locator('#hud-buttons [data-act="inventory"]').click({ force:true });
+  await expect(page.locator('.panel[data-panel="inventory"]')).toBeVisible();
+  const rendered = await page.evaluate(async () => {
+    const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'';
+    const load=(path)=>import(stamp.startsWith('pages-')?`${path}?v=${stamp}`:path);
+    const [{G},{itemTooltip},{rollItem}]=await Promise.all([load('./src/state.js'),load('./src/ui/itemui.js'),load('./src/data/items.js')]);
+    const gear=(uid,req)=>{const item=rollItem(8,{slot:'head',equipmentTier:1,generic:true});item.uid=uid;item.req=req;item.reqStat=null;item.affixes=[{s:'vit',v:8}];item.enchant=[{s:'str',v:3}];item.gems=[{gem:'ruby',tier:0}];item.sockets=1;item.aug=[];return item;};
+    G.char.level=5; G.char.equip.head=gear('worn-helmet',1);
+    return {
+      underlevelled:itemTooltip(gear('candidate-helmet',25),{hint:'Right-click or double-tap to equip<br>Hold Shift to compare equipped gear'}),
+      equipped:itemTooltip(G.char.equip.head,{hint:'Right-click or double-tap to unequip'}),
+    };
+  });
+  const forbidden=/Natural core|Perks \d|Socket capacity \d|Enchanter \d|Skill augment \d|Legendary powers \d|Right-click or double-tap to (equip|unequip)/i;
+  expect(rendered.underlevelled).toContain('Requires Level 25');
+  expect(rendered.underlevelled).toContain('Sockets: 1/2');
+  expect(rendered.underlevelled).toContain('Hold Shift to compare equipped gear');
+  expect(rendered.underlevelled).toContain('Enchanter: +3 Strength');
+  expect(rendered.underlevelled).toMatch(/Chipped Ruby/);
+  expect(rendered.underlevelled).not.toMatch(forbidden);
+  expect(rendered.equipped).not.toMatch(/Requires Level/);
+  expect(rendered.equipped).not.toMatch(forbidden);
+  expect(rendered.equipped).toContain('Sockets: 1/2');
+  const tooltip=page.locator('#tooltip');
+  for (const [name,html] of [['unequipped',rendered.underlevelled],['equipped',rendered.equipped]]) {
+    await tooltip.evaluate((node,content)=>{node.className='';node.innerHTML=content;Object.assign(node.style,{display:'block',visibility:'visible',opacity:'1',position:'fixed',zIndex:'10000',left:'260px',top:'180px'});},html);
+    await tooltip.screenshot({ path:`test-results/equipment-tooltip-${name}.png`, animations:'disabled' });
+  }
+  expect(issues).toEqual([]);
+});
+
 test('vendors retain isolated buyback stock in-zone and support exact partial stack repurchases @inventory @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
   await awakenTestTitle(page);

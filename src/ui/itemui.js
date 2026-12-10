@@ -7,7 +7,6 @@ import { itemName, itemBaseLine, itemColor, itemDmg, itemArmor, statLabel, EQUIP
 import { AUGMENTS, describeAugment } from '../data/rings.js';
 import { elem } from '../gfx/vfx.js';
 import { CLASSES } from '../data/classes.js';
-import { equipmentProfile } from '../data/equipment-progression.js';
 import { itemIconURL } from './icons.js';
 import { finishOf, gearFxOf } from '../core/gearart.js';
 import { readSheet, sheetTempo } from '../data/tabs.js';
@@ -118,10 +117,6 @@ export function itemTooltip(item, opts = {}) {
         : `<span title="Item level plus its equipment tier's power contribution">Power ${powerLevel(item.ilvl, equipmentTierOf(item))}</span>`;
       h += `<div class="tt-base">${escapeHtml(itemBaseLine(item))} · ${qualityLabel} ${SLOT_NAMES[item.slot]} · iLvl ${item.ilvl} · ${powerLabel}</div>`;
       if (item.slot === 'classRelic') h += `<div class="dim">Class Relic · Requires ${escapeHtml(CLASSES[item.classId]?.name || 'its bound class')} · Named ability: ${escapeHtml(LEGENDARY[item.legendary]?.affected || 'unknown')}</div>`;
-      if (!item.relic && !item.cset && !item.setId && !gw) {
-        const budget = equipmentProfile(item.slot, equipmentTierOf(item));
-        h += `<div class="dim">Natural core ${budget.coreStats} · Perks ${budget.regularAffixes} · Socket capacity ${budget.socketCapacity} · Enchanter ${budget.enchanterStats} · Skill augment ${budget.skillAugments} · Legendary powers ${budget.legendaryPowers}</div>`;
-      }
       if (item.slot === 'weapon' || item.slot === 'offhand') {
         const equipClasses = equipmentClassIds(item).filter((id) => CLASSES[id]);
         if (equipClasses.length) {
@@ -136,7 +131,7 @@ export function itemTooltip(item, opts = {}) {
       if (item.armor) h += `<div>Armor: <b>${fmtInt(itemArmor(item))}</b></div>`;
       if (item.upg) h += `<div style="color:#ffd34a">Upgraded +${item.upg}</div>`;
       const req = item.req || 1;
-      h += `<div style="color:${p && p.char.level < req ? '#ff5050' : '#a8977c'}">Requires Level ${req}</div>`;
+      if (p?.char && Number(p.char.level || 0) < req) h += `<div style="color:#ff5050">Requires Level ${req}</div>`;
       const reqStat = itemReqStat(item);
       if (reqStat) {
         const cur = p && p.char ? charEffectiveStat(p.char, reqStat.stat, item.slot) : 0;
@@ -171,7 +166,10 @@ export function itemTooltip(item, opts = {}) {
     h += `<div class="tt-price">Vendor value: ${fmtInt(itemSellValue(item))} gold${stackNote}</div>`;
   }
   if (opts.price) h += `<div class="tt-price">${opts.priceLabel || 'Price'}: ${fmtInt(opts.price)} gold</div>`;
-  if (opts.hint) h += `<div class="dim" style="margin-top:4px;font-size:12px">${opts.hint}</div>`;
+  const hint = typeof opts.hint === 'string'
+    ? opts.hint.replace(/Right-click or double-tap to (?:un)?equip/gi, '').replace(/(?:<br\s*\/?\s*>\s*)+/gi, '<br>').trim()
+    : opts.hint;
+  if (hint && (typeof hint !== 'string' || hint.replace(/<[^>]*>/g, '').trim())) h += `<div class="dim" style="margin-top:4px;font-size:12px">${hint}</div>`;
   if (opts.actions && opts.actions.length) {
     h += '<div class="tt-actions">';
     for (let i = 0; i < opts.actions.length; i++) {
