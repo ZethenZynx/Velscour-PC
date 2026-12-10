@@ -193,9 +193,10 @@ test('Wizard Teleport arcs Lightning once along a successful path and shows its 
   const result = await page.evaluate(async () => {
     const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
     const url = (path) => `./${path}${stamp.startsWith('pages-') ? `?v=${stamp}` : ''}`;
-    const [{ G }, { BIOME_BY_ID }, { CLASS_SKILLS, describe }, { castSkill }, { makeMonster }, { skillDetail }, { effects }] = await Promise.all([
+    const [{ G }, { BIOME_BY_ID }, { CLASS_SKILLS, describe }, { castSkill }, { makeMonster }, { skillDetail, skillTooltip }, { effects }, { fmtDmg }, { shownDmg, heroDmgLevel }] = await Promise.all([
       import(url('src/state.js')), import(url('src/data/biomes.js')), import(url('src/data/skills.js')),
       import(url('src/game/skillrun.js')), import(url('src/game/monster.js')), import(url('src/ui/skills.js')), import(url('src/gfx/vfx.js')),
+      import(url('src/core/util.js')), import(url('src/data/depth.js')),
     ]);
     await G.game.teleportToBiome(BIOME_BY_ID.catacombs, { ignoreLevelGate: true, depthOverride: 1 });
     const p = G.player, world = G.world, skill = CLASS_SKILLS.wizard.find((entry) => entry.name === 'Teleport');
@@ -222,7 +223,15 @@ test('Wizard Teleport arcs Lightning once along a successful path and shows its 
     const before = [onPathA.hp, onPathB.hp, offPath.hp];
     const baseDamage = p.skillDamage(skill, 1);
     const description = describe(skill, 1, baseDamage);
-    const detail = skillDetail(skill).textContent;
+    const detailBox = skillDetail(skill);
+    const detailLines = Array.from(detailBox.children).map((node) => node.textContent.trim());
+    const damageLine = Array.from(detailBox.children).find((node) => /^Damage:/.test(node.textContent.trim()));
+    const tooltip = skillTooltip(skill);
+    const expectedRange = p.skillDamage(skill, 1).map((value) => fmtDmg(shownDmg(value, heroDmgLevel(G.char))));
+    const liveTooltip = document.createElement('div');
+    liveTooltip.id = 'tooltip'; liveTooltip.innerHTML = tooltip.html; liveTooltip.style.display = 'block'; liveTooltip.style.visibility = 'visible'; liveTooltip.style.opacity = '1'; liveTooltip.style.zIndex = '999999'; liveTooltip.style.position = 'fixed'; liveTooltip.style.left = '24px'; liveTooltip.style.top = '24px'; document.body.append(liveTooltip);
+    const visibleDamage = [...liveTooltip.querySelectorAll('.dim')].find((node) => node.textContent.trim().startsWith('Damage:'));
+    const damageColor = visibleDamage ? getComputedStyle(visibleDamage.querySelector('b')).color : ''; 
     const success = castSkill(p, skill, 1, cx + 4.5, cy);
     const losses = [before[0] - onPathA.hp, before[1] - onPathB.hp, before[2] - offPath.hp];
     const arcVisual = effects.some((effect) => effect.constructor.name === 'Bolt' && effect.color === '#a8ccff' &&
@@ -241,17 +250,24 @@ test('Wizard Teleport arcs Lightning once along a successful path and shows its 
     world.map.walkable = () => false; world.map.positionFree = () => false;
     const failed = castSkill(p, skill, 1, cx + 4.5, cy + 3);
     const failedLoss = beforeBlocked - blocked.hp, positionAfterFailure = [p.x, p.y];
-    return { success, losses, damageRank1: baseDamage, rank4BaseDamage, rank4Loss, arcVisual, description, detail, synergy: p.synergy(skill),
+    return { success, losses, damageRank1: baseDamage, rank4BaseDamage, rank4Loss, arcVisual, description,
+      detailLines, tooltip, expectedRange, damageColor, synergy: p.synergy(skill),
       failed, failedLoss, oldPosition, positionAfterFailure };
   });
 
   expect(result.success).toBe(true);
   expect(result.arcVisual).toBe(true);
   expect(result.description).toBe('Teleport to the target location, unleashing an arc of lightning that damages enemies along your path.');
-  expect(result.detail).toContain('Lightning damage:');
-  expect(result.detail).toContain('Next level:');
-  expect(result.detail).toContain('Mana:');
-  expect(result.detail).toContain('Cooldown:');
+  const damageIndex = result.detailLines.findIndex((line) => line.startsWith('Damage:'));
+  const manaIndex = result.detailLines.findIndex((line) => line.startsWith('Mana:'));
+  expect(damageIndex).toBeGreaterThanOrEqual(0);
+  expect(manaIndex).toBe(damageIndex + 1);
+  expect(result.detailLines[damageIndex]).toContain(`${result.expectedRange[0]}-${result.expectedRange[1]} Lightning damage`);
+  expect(result.detailLines[manaIndex]).toContain('Cooldown:');
+  expect(result.tooltip.html.replace(/<[^>]*>/g, "")).toContain(`Damage: ${result.expectedRange[0]}-${result.expectedRange[1]} Lightning damage`);
+  await page.screenshot({ path: 'test-results/teleport-current-damage-tooltip.png' });
+  expect(result.detailLines.join(' ')).toContain('Next level:');
+  expect(result.damageColor).toBe('rgb(168, 204, 255)');
   expect(result.synergy).toBeGreaterThan(1);
   expect(result.losses[0]).toBeGreaterThan(0);
   expect(result.losses[1]).toBeGreaterThan(0);
@@ -3799,3 +3815,9 @@ test('orb progression uses 20 stamped shared frames with single- and split-color
   if (excludedThirdPartyFailures.length) console.log('Excluded third-party responses (recorded; not game asset failures):', JSON.stringify(excludedThirdPartyFailures));
   expect(failures).toEqual([]);
 });
+
+
+
+
+
+

@@ -13,6 +13,10 @@ assert.ok(skillBaseDamage(teleport, 20) > skillBaseDamage(teleport, 1), 'Telepor
 const movement = Object.values(CLASS_SKILLS).flat().filter((skill) => skill.kind === 'blink' && skill.id !== teleport.id);
 assert.ok(movement.length > 0);
 for (const skill of movement) assert.doesNotMatch(describe(skill, 1, [10, 20]), /arc of lightning/, `${skill.name} retains its own blink description`);
+for (const skill of Object.values(CLASS_SKILLS).flat().filter((entry) => ['blink', 'dash', 'leap'].includes(entry.kind) && !entry.m.arcDamage)) {
+  const text = describe(skill, 1, [113, 127]);
+  assert.match(text, /113(?:–|-)127/, `${skill.name} already exposes its current damage range in its movement description`);
+}
 
 const runtime = await readFile(new URL('../../src/game/skillrun.js', import.meta.url), 'utf8');
 const blink = runtime.slice(runtime.indexOf("case 'blink': {"), runtime.indexOf("case 'summon':", runtime.indexOf("case 'blink': {")));
@@ -22,5 +26,7 @@ assert.match(blink, /hit\(p, target, roll\(dmg\), 'light', \{ \.\.\.o, noArc: tr
 assert.match(runtime, /lineTargets, coneTargets/);
 
 const ui = await readFile(new URL('../../src/ui/skills.js', import.meta.url), 'utf8');
-assert.match(ui, /Lightning damage: <b>\$\{dmg\[0\]\}-\$\{dmg\[1\]\}<\/b>/, 'skill details show the current damage range');
+assert.match(ui, /const currentDamageLine = \(sk, dmg, E\) => sk\?\.m\?\.arcDamage && dmg/, 'only Teleport needs a separate line because its approved description is non-numeric');
+assert.match(ui, /Damage: <b style="color:\$\{E\.glow\}"\>\$\{dmg\[0\]\}-\$\{dmg\[1\]\} \$\{escapeHtml\(E\.name\)\} damage<\/b>/, 'current damage range uses the same calculated range and elemental damage color');
+assert.equal((ui.match(/currentDamageLine\(sk, dmg,/g) || []).length, 3, 'skill details, tree tooltips, and action-bar skill tooltips show current Teleport damage');
 console.log('Wizard Teleport Lightning description, rank scaling, successful-path gating and damage tooltip verified.');
