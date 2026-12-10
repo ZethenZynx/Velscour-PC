@@ -63,7 +63,9 @@ assert.match(css, /\.slot \.cdtext:empty, \.slot \.count:empty\s*\{\s*display:\s
 assert.match(css, /\.orb-cover\.hud-orb-fill|\.orb-cover \.hud-orb-fill/);
 assert.match(css, /\.orb-empty\s*\{[^}]*z-index:\s*2/);
 assert.match(css, /body:not\(\.actionbar-keybind-panels\) \.actionbar-shortcut-corner/);
-assert.match(css, /body:not\(\.actionbar-keybind-panels\) #minimap-ring\s*\{\s*display:\s*none;\s*\}/, 'compact mode hides only the decorative minimap ring');
+assert.doesNotMatch(css, /body:not\(\.actionbar-keybind-panels\) #minimap-ring/, 'minimap bezel remains visible in compact mode');
+assert.match(hud, /ring\.src = ACTION_BAR_ASSETS\.orbBezel/, 'minimap reuses the globe bezel artwork');
+assert.match(hud, /Number\(r\.frameScale\) \|\| 1/, 'minimap frame can scale around its transparent aperture without resizing the map');
 assert.doesNotMatch(css, /body:not\(\.actionbar-keybind-panels\) #special-actions/, 'special ability labels remain available in both action-bar modes');
 assert.match(css, /#special-actions \{ position: absolute; inset: 0;[\s\S]*pointer-events: none/);
 assert.match(css, /\.special-btn::before[\s\S]*var\(--actionbar-slot-frame\)/, 'special buttons reuse the primary square slot frame');

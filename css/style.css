@@ -346,7 +346,6 @@ body.touch.portrait #hud-btncol { display: contents; }
 #minimap-wrap { position: relative; flex: 0 0 210px; width: 210px; height: 210px; aspect-ratio: 1; margin: 0 60px 0 0; }
 #minimap { position: absolute; width: auto; height: auto; border-radius: 50%; background: rgba(0,0,0,.6); cursor: pointer; }
 #minimap-ring { position: absolute; height: auto; pointer-events: none; filter: drop-shadow(0 2px 6px #000); }
-body:not(.actionbar-keybind-panels) #minimap-ring { display: none; }
 #hud-buttons { display: flex; gap: 2px; }
 .hbtn { position: relative; flex: 0 0 52px; width: 52px; height: 52px; box-sizing: border-box; border: 0; border-radius: 0; background-color: #111213; background-image: var(--actionbar-slot-interior, url('../assets/ui/actionbar-theme/slot-interior-original.webp')); background-position: center; background-size: 100% 100%; cursor: pointer; padding: 0; display: grid; place-items: center; pointer-events: auto; }
 .hbtn::before { content: ""; position: absolute; inset: 0; background: var(--actionbar-slot-frame, url('../assets/ui/actionbar-theme/slot-frame-gritty.webp')) center / 100% 100% no-repeat; filter: drop-shadow(0 2px 3px #000); transition: filter .12s; pointer-events: none; }

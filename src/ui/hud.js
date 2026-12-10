@@ -340,8 +340,10 @@ export const HUD = {
     const r = geo.ring, wrap = $('#minimap-wrap');
     if (!r || !wrap) return;
     const h = r.hole, ring = $('#minimap-ring'), cvs = $('#minimap');
+    ring.src = ACTION_BAR_ASSETS.orbBezel;
     const width = wrap.clientWidth || 210, height = wrap.clientHeight || width;
-    const scale = Math.min(width / r.w, height / r.h), artW = r.w * scale, artH = r.h * scale;
+    const fitScale = Math.min(width / r.w, height / r.h);
+    const scale = fitScale * (Number(r.frameScale) || 1), artW = r.w * scale, artH = r.h * scale;
     const artX = (width - artW) / 2, artY = (height - artH) / 2;
     ring.style.width = `${artW / width * 100}%`;
     ring.style.left = `${artX / width * 100}%`;

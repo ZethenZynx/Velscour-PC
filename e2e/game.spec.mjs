@@ -3379,7 +3379,7 @@ test('ranked potion artwork loads with alpha and rank-specific icons @potions @u
   expect(failures).toEqual([]);
 });
 
-test('compact action bar removes only the minimap ring and restores it in standard mode @ui @actionbar', async ({ page }) => {
+test('minimap reuses the globe bezel in standard and compact modes without changing map size @ui @actionbar', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
@@ -3397,7 +3397,8 @@ test('compact action bar removes only the minimap ring and restores it in standa
   const readMinimap = () => page.evaluate(() => {
     const wrap = document.querySelector('#minimap-wrap'), map = document.querySelector('#minimap'), ring = document.querySelector('#minimap-ring');
     const rect = (node) => { const r = node.getBoundingClientRect(); return { x:r.x, y:r.y, width:r.width, height:r.height }; };
-    return { wrap:rect(wrap), map:rect(map), ringDisplay:getComputedStyle(ring).display,
+    return { wrap:rect(wrap), map:rect(map), ring:rect(ring), ringDisplay:getComputedStyle(ring).display,
+      ringSrc:ring.currentSrc, globeFrame:document.querySelector('#life-orb-frame')?.src,
       mapVisible:getComputedStyle(map).display !== 'none' && map.width > 0 && map.height > 0,
       mapRadius:getComputedStyle(map).borderRadius, saved:window.VELSCOUR.G.settings.uiLayouts.profiles.default.layouts.minimap };
   });
@@ -3406,6 +3407,7 @@ test('compact action bar removes only the minimap ring and restores it in standa
     for (const key of ['x','y','width','height']) expect(Math.abs(actual[key] - expected[key]), `minimap ${key} remains stable`).toBeLessThan(2);
   };
   expect(standard.ringDisplay).not.toBe('none');
+  expect(standard.ringSrc).toBe(standard.globeFrame);
   expect(standard.mapVisible).toBe(true);
   expect(standard.mapRadius).toBe('50%');
   expect(standard.saved).toMatchObject({ x:.82, y:.04, scale:90 });
@@ -3423,20 +3425,24 @@ test('compact action bar removes only the minimap ring and restores it in standa
   };
   await setMode(true);
   const compact = await readMinimap();
-  expect(compact.ringDisplay).toBe('none');
+  expect(compact.ringDisplay).not.toBe('none');
+  expect(compact.ringSrc).toBe(compact.globeFrame);
   expect(compact.mapVisible).toBe(true);
   expect(compact.mapRadius).toBe('50%');
   unchangedGeometry(compact.wrap, standard.wrap);
   unchangedGeometry(compact.map, standard.map);
+  unchangedGeometry(compact.ring, standard.ring);
   expect(compact.saved).toMatchObject({ x:.82, y:.04, scale:90 });
   await page.screenshot({ path:'test-results/minimap-border-compact.png', animations:'disabled' });
 
   await setMode(false);
   const restored = await readMinimap();
   expect(restored.ringDisplay).not.toBe('none');
+  expect(restored.ringSrc).toBe(restored.globeFrame);
   expect(restored.mapVisible).toBe(true);
   unchangedGeometry(restored.wrap, standard.wrap);
   unchangedGeometry(restored.map, standard.map);
+  unchangedGeometry(restored.ring, standard.ring);
   expect(restored.saved).toMatchObject({ x:.82, y:.04, scale:90 });
 });
 
