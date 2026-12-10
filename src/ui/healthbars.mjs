@@ -57,12 +57,18 @@ const PLAYER_BAR_CLASS = Object.freeze({ id: 'player', label: 'Player', color: '
 
 export const DEFAULT_HEALTH_BAR_SETTINGS = Object.freeze({
   theme: 'velscour',
-  overhead: Object.freeze({ width: 60, height: 100, opacity: 100, verticalOffset: 0, decorativeBorders: true, smoothHealthDepletion: true, visibility: 'always' }),
+  overhead: Object.freeze({ width: 60, height: 60, opacity: 100, verticalOffset: 0, decorativeBorders: true, smoothHealthDepletion: true, visibility: 'always' }),
   target: Object.freeze({ width: 100, height: 100, opacity: 100, verticalOffset: 0, decorativeBorders: true, smoothHealthDepletion: true, visibility: 'always' }),
   imp: Object.freeze({ visibility: 'always' }),
   classes: Object.freeze({ normal: true, champion: true, unique: true, boss: true, nemesis: true, imp: true, companion: true, player: false }),
   info: Object.freeze({ showEnemyName: false, showEnemyLevel: false, showHealthPercentage: false, showNumericalHealth: false, showAffixIcons: true, showStatusEffectIcons: true, showClassificationIconsOverhead: false }),
 });
+
+/** Top edge of an overhead bar anchored a small scaled gap above a stable sprite top. */
+export function overheadHealthBarTop(anchorTop, barHeight, scale = 1, verticalOffset = 0) {
+  const zoom = Number.isFinite(Number(scale)) && Number(scale) > 0 ? Number(scale) : 1;
+  return Number(anchorTop) - Math.max(0, Number(barHeight) || 0) - Math.max(1, 2 * zoom) + (Number(verticalOffset) || 0);
+}
 
 const VISIBILITY = new Set(['always', 'damaged', 'combat', 'targeted', 'hidden']);
 const STATUS_COLORS = [['burn', '#ff7040'], ['poison', '#83d64d'], ['bleed', '#bd2028'], ['chill', '#8eeaff'], ['freeze', '#b2f6ff'], ['stun', '#ffdc65'], ['fear', '#bd80ef']];

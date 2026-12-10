@@ -15,7 +15,7 @@ import { isPlayerHostile } from './targeting.js';
 import { MAX_TEMPORARY_BUFF_SECONDS, normalizeTemporaryBuff } from './buffduration.mjs';
 import { RectGrid } from './rectgrid.mjs';
 import { goesOver, sheerCount } from '../gfx/sheer.js';
-import { drawOverheadHealthBar, healthBarSettings, healthBarVisible, overheadHealthBarDrawEligible, overheadHealthBarEligible } from '../ui/healthbars.mjs';
+import { drawOverheadHealthBar, healthBarSettings, healthBarVisible, overheadHealthBarDrawEligible, overheadHealthBarEligible, overheadHealthBarTop } from '../ui/healthbars.mjs';
 
 // Bounds for the visible sprite after its local flip/rotation/scale transforms.
 // Kept in world-pixel coordinates and projected by render.js with the current camera.
@@ -480,7 +480,7 @@ export class Creature {
       const px = isoX(this.x, this.y);
       const top = Number.isFinite(this.screenTop) ? this.screenTop : isoY(this.x, this.y) - 32 * (this.scale || 1);
       const barWidth = Number.isFinite(this.screenBarWidth) ? this.screenBarWidth : 32 * (this.scale || 1);
-      this.drawOverhead(ctx, px, top - 4, barWidth);
+      this.drawOverhead(ctx, px, top, barWidth);
       return;
     }
     const art = this.artFrame && this.artFrame();
@@ -498,8 +498,10 @@ export class Creature {
     else if (this.spawnT < 0.3) { const k = this.spawnT / 0.3; w *= k; h *= k; }
     let bob, squash, sx = 1, sy = 1, rot = 0, lean = 0;
     const isHero = !!this.isPlayer;
+    let overheadBobClearance = 0.6;
     if (isHero) {
       const running = this.moving && ((this.speed * (this.speedMul ? this.speedMul() : 1) > 5.5) || (this.char && this.char.madT > 0));
+      overheadBobClearance = this.moving ? (running ? 4.2 : 2.8) : 0.6;
       const f = running ? 13 : 9;
       if (this.moving) {
         bob = Math.abs(Math.sin(this.animT * f)) * (running ? 4.2 : 2.8);
@@ -516,6 +518,7 @@ export class Creature {
       }
       squash = sy;
     } else {
+      overheadBobClearance = this.hop ? 7 * (this.scale || 1) : this.moving ? 2.2 : 0.6;
       bob = this.moving ? Math.abs(Math.sin(this.animT * 9)) * 2.2 : Math.sin(this.animT * 2) * 0.6;
       squash = this.moving ? 1 + Math.sin(this.animT * 18) * 0.03 : 1;
       if (this.hop) { // slimes: stretch in the air, splat on landing; a slow wobble at rest
@@ -587,8 +590,10 @@ export class Creature {
       }
     }
     ctx.restore();
-    this.screenTop = py - h - z; // for overhead UI
-    this.drawOverhead(ctx, px, py - h - z - 4, w);
+    // Use the upper animation envelope instead of following idle bob, so the
+    // bar remains steady while still clearing the sprite at its highest point.
+    this.screenTop = py - h - this.z - (this.fly ? 20 : 0) - overheadBobClearance;
+    this.drawOverhead(ctx, px, this.screenTop, w);
   }
 
   /** Draw an animal or humanoid summon from its dedicated animation atlas. */
@@ -628,9 +633,9 @@ export class Creature {
       ctx.drawImage(a.img, a.sx, a.sy, a.cw, a.ch, dx, dy, dw, dh);
     }
     ctx.restore();
-    const top = py - z - rest;
+    const top = py - this.z - (this.fly ? 20 : 0) - rest - (this.moving ? 2.2 : 0.6);
     this.screenTop = top;
-    this.drawOverhead(ctx, px, top - 4, rest);
+    this.drawOverhead(ctx, px, top, rest);
   }
 
   /**
@@ -712,9 +717,9 @@ export class Creature {
     // Use the exact rendered artwork anchor, not Creature.spriteH: custom
     // artFrame entities may not define spriteH (Treasure Imps are one such
     // family), which previously produced a NaN overhead-bar Y coordinate.
-    const top = where.y + dy;
+    const top = where.y + dy + bob + az;
     this.screenTop = top;
-    this.drawOverhead(ctx, px, top - 4, w * 0.6);
+    this.drawOverhead(ctx, px, top, w * 0.6);
   }
 
   drawOverhead(ctx, px, py, w) {
@@ -761,7 +766,7 @@ export class Creature {
       bh = 12 * appearance.height / 100;
       const kb = G.barK || 1;
       bw *= kb; bh *= kb;
-      const x = px - bw / 2, y = py - 4 * kb - bh + appearance.verticalOffset;
+      const x = px - bw / 2, y = overheadHealthBarTop(py, bh, kb, appearance.verticalOffset);
       this.barTop = y; this.barHeight = bh;
       if (xray.on) {
         const outline = xray.n && xray.list[xray.n - 1];

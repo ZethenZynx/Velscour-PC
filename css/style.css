@@ -410,10 +410,10 @@ body:not(.actionbar-keybind-panels) #minimap-ring { display: none; }
 #boss-bar.classic.healthbar-companion #boss-fill { background-image:linear-gradient(#65e8df,#11777a); }
 #boss-bar.classic #boss-name { top:12%;left:4%;right:4%; }
 #boss-bar.classic #boss-sub { top:69%; }
-#boss-bar.classic.healthbar-boss #boss-name { top:12%;left:4%;right:4%;height:auto;line-height:1.05; }
+#boss-bar.classic.healthbar-boss #boss-name { top:12%;left:var(--hb-boss-name-left);right:var(--hb-boss-name-right);height:auto;line-height:1.05; }
 #boss-bar.classic.healthbar-boss #boss-track { top:41%;height:20%;left:4%;right:4%;border:2px solid #6a1a10; }
-#boss-bar.classic.healthbar-boss #boss-sub { top:69%;left:24%;right:12%; }
-#boss-bar.classic.healthbar-boss #boss-extra { top:82%;left:24%;right:12%; }
+#boss-bar.classic.healthbar-boss #boss-sub { top:69%;left:var(--hb-boss-name-left);right:var(--hb-boss-name-right); }
+#boss-bar.classic.healthbar-boss #boss-extra { top:82%;left:var(--hb-boss-name-left);right:var(--hb-boss-name-right); }
 #boss-bar.no-frame:not(.classic) #boss-frame { display:none; }
 #boss-track { position: absolute; }
 .boss-mark { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #ffd890; box-shadow: 0 0 4px #000; }

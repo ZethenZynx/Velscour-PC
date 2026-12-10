@@ -48,6 +48,11 @@ function redrawTargetHealthBarFrame() {
     const frameBounds = bossFrameTrackBounds(rootRect.width, rootRect.height * BOSS_HEALTH_LAYOUT.frameHeight, emblemRight);
     bar.style.setProperty('--hb-boss-track-left', `${frameBounds.left}px`);
     bar.style.setProperty('--hb-boss-track-right', `${rootRect.width - frameBounds.right}px`);
+    // Center title and rank text over the rendered health track, including
+    // classic/no-frame layouts and any changes to the emblem's available area.
+    const trackStyle = getComputedStyle($('#boss-track'));
+    bar.style.setProperty('--hb-boss-name-left', trackStyle.left);
+    bar.style.setProperty('--hb-boss-name-right', trackStyle.right);
   }
   if (bar.classList.contains('classic') || bar.classList.contains('no-frame')) return;
   const rect = canvas.getBoundingClientRect(), dpr = Math.max(1, Number(G.dpr) || 1);
@@ -861,7 +866,7 @@ export const HUD = {
     const barTarget = activeBoss && healthBarVisible(activeBoss, 'target') ? activeBoss
       : targetedBoss && healthBarVisible(targetedBoss, 'target') ? targetedBoss : null;
     const barClass = barTarget === activeBoss ? HEALTH_BAR_CLASSES.find((entry) => entry.id === 'boss') : healthBarClass(barTarget);
-    set('boss', barTarget ? `${barTarget.id}|${barClass.id}|${barSettings.theme}|${barSettings.target.width}|${barSettings.target.height}|${barSettings.target.opacity}|${barSettings.target.verticalOffset}|${barSettings.target.decorativeBorders}|${barSettings.target.smoothHealthDepletion}|${G.W}|${G.H}|${G.dpr}` : '', () => {
+    set('boss', barTarget ? `${barTarget.id}|${barClass.id}|${barSettings.theme}|${barSettings.target.width}|${barSettings.target.height}|${barSettings.target.opacity}|${barSettings.target.verticalOffset}|${barSettings.target.decorativeBorders}|${barSettings.target.smoothHealthDepletion}|${G.settings?.interfaceScale || 1}|${G.W}|${G.H}|${G.dpr}` : '', () => {
       const bar = $('#boss-bar'), visible = !!barTarget;
       bar.classList.toggle('hidden', !visible);
       for (const id of ['normal', 'champion', 'unique', 'boss', 'nemesis', 'imp', 'companion']) bar.classList.toggle(`healthbar-${id}`, visible && id === barClass.id);

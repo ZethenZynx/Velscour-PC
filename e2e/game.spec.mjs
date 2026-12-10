@@ -279,6 +279,69 @@ test('Wizard Teleport arcs Lightning once along a successful path and shows its 
   expect(result.positionAfterFailure).toEqual(result.oldPosition);
 });
 
+test('Overhead health bars stay close to characters and boss text follows the health track @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWHBAR${Date.now().toString().slice(-6)}`, 'paladin');
+
+  const result = await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const url = (path) => `./${path}${stamp.startsWith('pages-') ? `?v=${stamp}` : ''}`;
+    const [{ G }, { Creature }, { camera }, { HUD }, { normalizeHealthBarSettings }] = await Promise.all([
+      import(url('src/state.js')), import(url('src/game/creature.js')), import(url('src/core/view.js')),
+      import(url('src/ui/hud.js')), import(url('src/ui/healthbars.mjs')),
+    ]);
+    const p = G.player, world = G.world;
+    const defaults = normalizeHealthBarSettings();
+    const customized = normalizeHealthBarSettings({ overhead: { height: 127 } });
+    G.settings.healthBars = normalizeHealthBarSettings({ overhead: { visibility: 'always' }, classes: { player: true } });
+    G.ctx.save(); camera.apply(G.ctx); p.draw(G.ctx); G.ctx.restore();
+    const playerGap = p.screenTop - (p.barTop + p.barHeight);
+    const expectedGap = Math.max(1, 2 * (G.barK || 1));
+    const boss = new Creature({ x: p.x + 2, y: p.y + 2, z: 0, team: 'enemy', rank: 'boss', name: 'Alignment Test Boss', level: 42,
+      hp: 500, maxHp: 1000, targetable: true, awake: true, spawnT: 1, sprite: 'demon', update() {} });
+    boss.world = world; world.boss = boss;
+    let measurePass = 0;
+    const measure = (hideEmblem, theme, decorativeBorders) => {
+      document.querySelector('#boss-emblem').style.display = hideEmblem ? 'none' : '';
+      G.settings.healthBars.theme = theme;
+      G.settings.healthBars.target.decorativeBorders = decorativeBorders;
+      G.settings.healthBars.target.width = 100 + measurePass++;
+      HUD.update(1 / 60);
+      const track = document.querySelector('#boss-track').getBoundingClientRect();
+      return ['#boss-name', '#boss-sub', '#boss-extra'].map((selector) => {
+        const text = document.querySelector(selector).getBoundingClientRect();
+        return Math.max(Math.abs(text.left - track.left), Math.abs(text.right - track.right));
+      });
+    };
+    const withPortrait = measure(false, 'velscour', true);
+    const withoutPortrait = measure(true, 'velscour', true);
+    const classicWithoutPortrait = measure(true, 'classic', true);
+    const frameless = measure(false, 'velscour', false);
+    const wasMoving = p.moving, oldAnimT = p.animT, oldSpeed = p.speed;
+    p.moving = true; p.speed = 1; p.animT = 0;
+    G.ctx.save(); camera.apply(G.ctx); p.draw(G.ctx); G.ctx.restore();
+    const animatedTopA = p.barTop;
+    p.animT = 1.7;
+    G.ctx.save(); camera.apply(G.ctx); p.draw(G.ctx); G.ctx.restore();
+    const animatedTopB = p.barTop;
+    p.moving = wasMoving; p.animT = oldAnimT; p.speed = oldSpeed;
+    return { defaultHeight: defaults.overhead.height, customizedHeight: customized.overhead.height, playerBarHeight: p.barHeight,
+      expectedDefaultBarHeight: 12 * .6 * (G.barK || 1), playerGap, expectedGap,
+      animationTopDelta: Math.abs(animatedTopA - animatedTopB), withPortrait, withoutPortrait, classicWithoutPortrait, frameless };
+  });
+  expect(result.defaultHeight).toBe(60);
+  expect(result.customizedHeight).toBe(127);
+  expect(result.playerBarHeight).toBeCloseTo(result.expectedDefaultBarHeight, 4);
+  expect(result.playerGap).toBeCloseTo(result.expectedGap, 4);
+  expect(result.animationTopDelta).toBe(0);
+  for (const bounds of [result.withPortrait, result.withoutPortrait, result.classicWithoutPortrait, result.frameless]) {
+    expect(bounds.every((error) => error < 0.75)).toBe(true);
+  }
+  await page.screenshot({ path: 'test-results/healthbar-boss-alignment.png' });
+});
+
 test('Velscour hover tooltip and failed passwords use death dialogue without death effects @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);

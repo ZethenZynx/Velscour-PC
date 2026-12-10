@@ -27,6 +27,7 @@ async function run() {
       const { GroundItem, drawLootLabels } = await import('/src/game/loot.js');
       const { drawBehindOwner } = await import('/src/game/render.js');
       const { normalizeHealthBarSettings } = await import('/src/ui/healthbars.mjs');
+      const { HUD } = await import('/src/ui/hud.js');
       const { rollItem, rollSigil, potionItem } = await import('/src/data/items.js');
       const { camera, isoX, isoY } = await import('/src/core/view.js');
 
@@ -74,6 +75,29 @@ async function run() {
       });
       creature.world = world;
       world.creatures.push(creature);
+
+      // Run the live boss-banner layout in portrait, no-portrait and classic
+      // modes; every text row must share the health track's actual bounds.
+      const bossBar = document.querySelector('#boss-bar'), bossEmblem = document.querySelector('#boss-emblem');
+      creature.rank = 'boss'; creature.awake = true; world.boss = creature;
+      const bossTextAlignment = (iconVisible) => {
+        bossEmblem.style.display = iconVisible ? '' : 'none';
+        HUD.update(1 / 60);
+        const track = document.querySelector('#boss-track').getBoundingClientRect();
+        return ['#boss-name', '#boss-sub', '#boss-extra'].map((selector) => {
+          const text = document.querySelector(selector).getBoundingClientRect();
+          return Math.max(Math.abs(text.left - track.left), Math.abs(text.right - track.right));
+        });
+      };
+      const bossWithIcon = bossTextAlignment(true);
+      G.settings.healthBars.theme = 'classic';
+      const bossClassicWithoutIcon = bossTextAlignment(false);
+      G.settings.healthBars.theme = 'velscour';
+      G.settings.healthBars.target.decorativeBorders = false;
+      const bossFrameless = bossTextAlignment(true);
+      G.settings.healthBars.target.decorativeBorders = true;
+      bossEmblem.style.display = '';
+      HUD.update(1 / 60);
 
       // Mixed representative loot uses production item construction and the
       // production label pass, including the normal filter and hitbox path.
@@ -144,6 +168,12 @@ async function run() {
       camera.apply(G.ctx);
       creature.draw(G.ctx);
       G.ctx.restore();
+      G.ctx.save();
+      camera.apply(G.ctx);
+      p.draw(G.ctx);
+      G.ctx.restore();
+      const playerBarGap = p.screenTop - (p.barTop + p.barHeight);
+      const expectedBarGap = Math.max(1, 2 * (G.barK || 1));
       const center = camera.toScreen(isoX(creature.x, creature.y), creature.barTop);
       const bx = Math.max(0, Math.floor((center[0] - 100) * dpr)), by = Math.max(0, Math.floor((center[1] - 12) * dpr));
       const bw = Math.min(canvas.width - bx, Math.ceil(200 * dpr)), bh = Math.min(canvas.height - by, Math.ceil(24 * dpr));
@@ -155,6 +185,8 @@ async function run() {
 
       return {
         creatureBarQueuedAndAnchored: beastDrawCalls > 0 && Number.isFinite(creature.barTop) && creature.barHeight > 0,
+        playerBarGap, expectedBarGap,
+        bossWithIcon, bossClassicWithoutIcon, bossFrameless,
         redHealthPixels,
         labelCount: named.length,
         lootCandidates: world.queryLootRect(p.x - 14, p.y - 14, p.x + 14, p.y + 14, []).length,
@@ -167,8 +199,14 @@ async function run() {
       };
     });
 
+    fs.mkdirSync(path.join(root, 'test-results'), { recursive: true });
+    await page.screenshot({ path: path.join(root, 'test-results', 'healthbar-layout.png') });
     console.log('render regression details:', JSON.stringify(result), errors);
     assert(result.creatureBarQueuedAndAnchored, 'shared 3D creature reaches the live overhead bar path with finite bounds');
+    assert(Math.abs(result.playerBarGap - result.expectedBarGap) < 0.05, `player overhead bar stays ${result.expectedBarGap}px above the rendered character head (${result.playerBarGap}px)`);
+    for (const [mode, errors] of Object.entries({ bossWithIcon: result.bossWithIcon, bossClassicWithoutIcon: result.bossClassicWithoutIcon, bossFrameless: result.bossFrameless })) {
+      assert(errors.every((error) => error < 0.75), `boss name, rank, and status text align to the health track in ${mode} (${errors})`);
+    }
     assert(result.redHealthPixels > 0, `the in-game canvas contains health-bar pixels (${result.redHealthPixels})`);
     assert(result.labelCount >= 4, `the in-game renderer names mixed ground loot (${result.labelCount})`);
     assert(result.labelsNamed.every(Boolean), `equipment, gold, potion and Sigil labels all have live hitboxes (${result.labelsNamed})`);
