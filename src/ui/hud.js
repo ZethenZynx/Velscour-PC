@@ -1355,8 +1355,10 @@ export const HUD = {
   applyVisibilitySettings() {
     const stats = $('#hero-stats');
     if (stats) stats.classList.toggle('hidden', G.settings.showHeroStats === false);
+    if (stats) stats.classList.toggle('transparent-background', G.settings.transparentHeroStatsBackground === true);
     const meter = $('#damage-meter');
     if (meter) meter.classList.toggle('hidden', G.settings.showHeroStats === false);
+    if (meter) meter.classList.toggle('transparent-background', G.settings.transparentDamageMeterBackground === true);
     const box = $('#target-box');
     if (box) {
       box.classList.toggle('no-pic', G.settings.showTargetSprite === false);

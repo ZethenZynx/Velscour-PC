@@ -592,6 +592,8 @@ const SETTINGS_SEARCH_TERMS = {
   showActionBarKeybindPanels: 'action bar hotbar ability shortcut key label compact mode',
   dmgNumbers: 'floating damage numbers combat text hits',
   showHeroStats: 'character stats damage meter damage per second dps',
+  transparentHeroStatsBackground: 'transparent character stats background border plaque',
+  transparentDamageMeterBackground: 'transparent damage meter background border',
   showTargetBox: 'target enemy portrait health information', showTargetSprite: 'target enemy portrait artwork', showEnemyInformation: 'enemy target name rarity rank depth statistics affixes resistances',
   tickerSize: 'message ticker notification size', tkWarn: 'combat warning notifications', tkQuest: 'quest progression notifications',
   tkLoot: 'loot notifications', tkAuto: 'automatic play notifications', tkInfo: 'general messages notifications',
@@ -1121,6 +1123,8 @@ export function settingsDialog() {
       <label>General messages in ticker</label><input type="checkbox" data-k="tkInfo" ${st.tkInfo === true ? 'checked' : ''}>
       <label>Health bar design and visibility</label><button type="button" class="btn small" data-health-bars-open>Customize Health Bars</button>
       <label>Character Stats and Damage Meter</label><input type="checkbox" data-k="showHeroStats" ${st.showHeroStats !== false ? 'checked' : ''}>
+      <label>Transparent Character Stats Background</label><input type="checkbox" data-k="transparentHeroStatsBackground" ${st.transparentHeroStatsBackground === true ? 'checked' : ''}>
+      <label>Transparent Damage Meter Background</label><input type="checkbox" data-k="transparentDamageMeterBackground" ${st.transparentDamageMeterBackground === true ? 'checked' : ''}>
       <label>Target info box</label><input type="checkbox" data-k="showTargetBox" ${st.showTargetBox !== false ? 'checked' : ''}>
       <label>Target portrait sprite</label><input type="checkbox" data-k="showTargetSprite" ${st.showTargetSprite !== false ? 'checked' : ''}>
       <label>Show Enemy Information</label><input type="checkbox" data-k="showEnemyInformation" ${st.showEnemyInformation !== false ? 'checked' : ''}>
@@ -1539,7 +1543,7 @@ export function settingsDialog() {
       if (k === 'skipCutscenes' || k === 'zoom') camera.computeZoom();
       if (k === 'tabMapTransparency') d.box.querySelector('[data-map-opacity]').textContent = `${st[k]}%`;
       if (k === 'tickerSize') d.box.querySelector('[data-ticker-size]').textContent = `${Math.round(st[k] * 100)}%`;
-      if ((k === 'showHeroStats' || k === 'showTargetBox' || k === 'showTargetSprite' || k === 'showEnemyInformation') && UI.hud && UI.hud.applyVisibilitySettings) UI.hud.applyVisibilitySettings();
+      if ((k === 'showHeroStats' || k === 'transparentHeroStatsBackground' || k === 'transparentDamageMeterBackground' || k === 'showTargetBox' || k === 'showTargetSprite' || k === 'showEnemyInformation') && UI.hud && UI.hud.applyVisibilitySettings) UI.hud.applyVisibilitySettings();
       if (k === 'showActionBarKeybindPanels') UI.hud?.applyActionBarKeybindMode?.();
       if (k === 'inventoryEquipmentRecommendationGlows') UI.refresh();
       applyVolumes();

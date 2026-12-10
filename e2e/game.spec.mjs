@@ -71,6 +71,79 @@ test('chat auto-follows new messages, preserves manual reading, and resumes at t
   expect(await list.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight)).toBeLessThan(2);
 });
 
+test('character stats and damage meter backgrounds are independently transparent in both HUD modes @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWTRANSP${Date.now().toString().slice(-6)}`);
+  const initial = await page.evaluate(() => ({
+    settings: [window.VELSCOUR.G.settings.transparentHeroStatsBackground, window.VELSCOUR.G.settings.transparentDamageMeterBackground],
+    panels: ['#hero-stats', '#damage-meter'].map((selector) => {
+      const element = document.querySelector(selector), style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return { background: style.backgroundImage, border: style.borderTopColor, shadow: style.boxShadow,
+        width: rect.width, height: rect.height, childCount: element.children.length };
+    }),
+  }));
+  expect(initial.settings).toEqual([false, false]);
+  expect(initial.panels.every((panel) => panel.background !== 'none' && panel.border !== 'rgba(0, 0, 0, 0)' && panel.shadow !== 'none')).toBe(true);
+  expect(initial.panels.every((panel) => panel.width > 0 && panel.height > 0 && panel.childCount > 0)).toBe(true);
+
+  const openSettings = async () => {
+    if (await page.locator('.settings-dialog').count()) return;
+    await page.locator('#hud-buttons [data-act="configuration"]').click();
+    await expect(page.locator('.settings-dialog')).toBeVisible();
+    await page.locator('.settings-dialog [data-settings-category-button="interface"]').click({ force: true });
+    await page.locator('.settings-dialog [data-settings-subcategory-button="HUD and Action Bar"]').click({ force: true });
+  };
+  const set = async (key, value) => {
+    const checkbox = page.locator(`.settings-dialog [data-k="${key}"]`);
+    if (value) await checkbox.check({ force: true }); else await checkbox.uncheck({ force: true });
+  };
+  const inspect = async (transparentStats, transparentMeter) => page.evaluate((expected) => {
+    const settings = window.VELSCOUR.G.settings;
+    const panels = ['#hero-stats', '#damage-meter'].map((selector) => {
+      const element = document.querySelector(selector), style = getComputedStyle(element), rect = element.getBoundingClientRect();
+      return { transparent: style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.backgroundImage === 'none' &&
+          style.borderTopColor === 'rgba(0, 0, 0, 0)' && style.boxShadow === 'none',
+        width: rect.width, height: rect.height, childCount: element.children.length };
+    });
+    return { values: [settings.transparentHeroStatsBackground, settings.transparentDamageMeterBackground], panels, expected };
+  }, [transparentStats, transparentMeter]);
+
+  const mode = async (compact) => {
+    await openSettings();
+    await set('showActionBarKeybindPanels', !compact);
+    await expect.poll(() => page.locator('body').evaluate((body) => body.classList.contains('actionbar-keybind-panels'))).toBe(!compact);
+    for (const [stats, meter] of [[true, false], [false, true], [true, true], [false, false]]) {
+      await set('transparentHeroStatsBackground', stats);
+      await set('transparentDamageMeterBackground', meter);
+      const result = await inspect(stats, meter);
+      expect(result.values).toEqual([stats, meter]);
+      for (const [index, panel] of result.panels.entries()) {
+        expect(panel.transparent).toBe(index === 0 ? stats : meter);
+        expect(panel.width).toBeGreaterThan(0);
+        expect(panel.height).toBeGreaterThan(0);
+        expect(panel.childCount).toBeGreaterThan(0);
+      }
+    }
+    await set('transparentHeroStatsBackground', true);
+    await set('transparentDamageMeterBackground', true);
+    await page.keyboard.press('Escape');
+    await page.mouse.move(5, 5);
+    await expect(page.locator('.settings-dialog')).toBeHidden();
+    await page.screenshot({ path: `test-results/hud-panel-transparency-${compact ? 'compact' : 'standard'}.png`, animations: 'disabled' });
+  };
+  await mode(false);
+  await mode(true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const saved = await page.evaluate(() => {
+    const settings = JSON.parse(localStorage.getItem('velscour_settings_v1') || '{}');
+    return [settings.transparentHeroStatsBackground, settings.transparentDamageMeterBackground, settings.showActionBarKeybindPanels];
+  });
+  expect(saved).toEqual([true, true, false]);
+});
+
 test('skill stun tooltips show only base effect, chance and duration across classes @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });

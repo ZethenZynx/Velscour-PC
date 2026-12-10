@@ -1,6 +1,11 @@
-// Snapshot of notable changes through 2026-12-08.
+// Snapshot of notable changes through 2026-12-09.
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
+  {
+    "date": "2026-12-09",
+    "title": "Add independent HUD panel transparency settings",
+    "summary": "Character Stats and Damage Meter backgrounds can now be hidden independently while preserving their contents, layout, and saved settings."
+  },
   {
     "date": "2026-12-09",
     "title": "Add a lightning arc to Wizard Teleport",
