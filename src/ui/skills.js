@@ -13,6 +13,7 @@ import { MAX_MASTERY, masteryNeed, masteryMul, masteryTier, TIER_NAMES } from '.
 import { AUGMENTS } from '../data/rings.js';
 import { skillUp } from './skillup.js';
 import { skillMorphFor, applySkillMorph } from '../data/talents.js';
+import { aptitudeMorphTooltip } from './aptitude-morph-tooltip.mjs';
 import { effectiveSkillCooldown } from '../game/player.js';
 import { recordLegacyEvent, recordLegacySkillState } from '../game/legacy.mjs';
 
@@ -209,9 +210,7 @@ export function skillDetail(sk) {
   h += `<div class="dim" style="margin:4px 0">Level ${base}${L > base ? ` <span style="color:#8fb4ff">(+${L - base})</span>` : ''} / ${MAX_SKILL_LEVEL} · Requires character level ${sk.reqLevel}${sk.prereq ? ` · Requires ${escapeHtml(SKILLS[sk.prereq].name)}` : ''}</div>`;
   const currentEffCd = effectiveSkillCooldown(p, sk, morph);
   h += `<p style="margin:6px 0">${describe(effSk, showL, dmg, { baseSkill: sk, effectiveCooldown: currentEffCd > 0 ? currentEffCd : 2, internalCooldown: currentEffCd > 0 ? 0 : 2, comboPoints: p.rogue?.cp || 0 })}</p>`;
-  if (morph && morph.labels && morph.labels.length) {
-    h += `<div style="margin:4px 0;font-size:12px;color:#ffb86c">Aptitude Morphs: <b>${morph.labels.map(escapeHtml).join(', ')}</b></div>`;
-  }
+  h += aptitudeMorphTooltip(morph);
   const rc = rageCost(sk, showL), effCd = effectiveSkillCooldown(p, sk, morph);
   h += `<div class="dim">${rc || (sk.classId === 'barbarian' && sk.kind === 'whirl') ? 'Rage' : 'Mana'}: <b style="color:${rc || (sk.classId === 'barbarian' && sk.kind === 'whirl') ? '#ff9933' : '#8fb4ff'}">${resourceCostLabel(sk, showL)}</b>${effCd ? ` · Cooldown: <b>${effCd.toFixed(1)}s</b>` : ''}</div>`;
   if (base < MAX_SKILL_LEVEL) {
@@ -264,6 +263,7 @@ export function skillBriefTip(sk, extra = '') {
     <div><div class="tt-name" style="color:var(--gold-bright)">${escapeHtml(sk.name)}</div>
     <div class="dim" style="font-size:12px">Level ${base}${L > base ? ` <span style="color:#8fb4ff">(+${L - base})</span>` : ''} · ${escapeHtml(elem(effSk.el).name)} ${escapeHtml(sk.kind)}</div></div>
   </div>${extra}<div style="margin:4px 0;line-height:1.4">${describe(effSk, L, dmg, { baseSkill: sk, effectiveCooldown: effCd > 0 ? effCd : 2, internalCooldown: effCd > 0 ? 0 : 2, comboPoints: p.rogue?.cp || 0 })}</div>
+  ${aptitudeMorphTooltip(morph)}
   <div class="dim" style="font-size:12.5px">Cost: <b>${cost}</b>${effCd ? ` · Cooldown: <b>${effCd.toFixed(1)}s</b>` : ''}</div>`;
 }
 
@@ -288,9 +288,7 @@ export function skillTooltip(sk) {
   h += `<div class="dim" style="font-size:12px;margin:3px 0">Level <b style="color:#f3e5c8">${base}</b>${L > base ? ` <span style="color:#8fb4ff">(+${L - base})</span>` : ''} / ${MAX_SKILL_LEVEL} · Req. Lv ${sk.reqLevel}${sk.prereq ? ` · Needs ${escapeHtml(SKILLS[sk.prereq].name)}` : ''}</div>`;
   const currentEffCd = effectiveSkillCooldown(p, sk, morph);
   h += `<div style="margin:6px 0;line-height:1.4">${describe(effSk, showL, dmg, { baseSkill: sk, effectiveCooldown: currentEffCd > 0 ? currentEffCd : 2, internalCooldown: currentEffCd > 0 ? 0 : 2, comboPoints: p.rogue?.cp || 0 })}</div>`;
-  if (morph && morph.labels && morph.labels.length) {
-    h += `<div style="margin:4px 0;font-size:12px;color:#ffb86c">Aptitude Morphs: <b>${morph.labels.map(escapeHtml).join(', ')}</b></div>`;
-  }
+  h += aptitudeMorphTooltip(morph);
   const rc = rageCost(sk, showL), effCd = effectiveSkillCooldown(p, sk, morph);
   h += `<div class="dim" style="font-size:13px">${rc || (sk.classId === 'barbarian' && sk.kind === 'whirl') ? 'Rage' : 'Mana'}: <b style="color:${rc || (sk.classId === 'barbarian' && sk.kind === 'whirl') ? '#ff9933' : '#8fb4ff'}">${resourceCostLabel(sk, showL)}</b>${effCd ? ` · Cooldown: <b>${effCd.toFixed(1)}s</b>` : ''}</div>`;
   if (base < MAX_SKILL_LEVEL) {

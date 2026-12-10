@@ -314,7 +314,7 @@ export function skillMorphFor(player, sk) {
     }
     if (mp.label) {
       const text = typeof mp.label === 'function' ? mp.label(r) : mp.label;
-      out.labels.push({ name: entry.name, el: entry.el, text });
+      out.labels.push({ name: entry.name, el: entry.el, rank: r, text });
     }
   }
 

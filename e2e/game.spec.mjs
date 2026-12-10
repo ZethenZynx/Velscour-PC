@@ -2949,6 +2949,45 @@ test('highest potion rank stays visible through full pickup, merchant replacemen
   await expect(page.locator('#tooltip')).toContainText('Rank II');
 });
 
+test('skill tooltips show named, ranked Aptitude Morph effects @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWMORPH${Date.now().toString().slice(-6)}`);
+  const result = await page.evaluate(async () => {
+    const id = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(id.startsWith('pages-') ? `${path}?v=${id}` : path);
+    const [{ G }, talentData, skillsData, skillUi] = await Promise.all([
+      load('./src/state.js'), load('./src/data/talents.js'), load('./src/data/skills.js'), load('./src/ui/skills.js'),
+    ]);
+    const c = G.char, p = G.player;
+    const node = Object.values(talentData.TALENTS).find((entry) => entry.classId === c.classId && entry.morph &&
+      typeof entry.morph.label === 'function' && (skillsData.CLASS_SKILLS[c.classId] || []).some((skill) => talentData.morphMatchesSkill(entry.morph, skill)));
+    if (!node) throw new Error(`No labeled skill morph found for ${c.classId}`);
+    const skill = skillsData.CLASS_SKILLS[c.classId].find((entry) => talentData.morphMatchesSkill(node.morph, entry));
+    const rank = Math.min(2, node.maxRank || 1);
+    const effect = node.morph.label(rank);
+    c.level = Math.max(c.level, node.reqLevel);
+    c.talents[node.id] = rank;
+    c.skills[skill.id] = 5;
+    p.recompute();
+    return {
+      name: node.name,
+      rank: `Rank ${rank}`,
+      effect: effect.replace(/&amp;/g, '&'),
+      full: skillUi.skillTooltip(skill).html,
+      brief: skillUi.skillBriefTip(skill),
+      detail: skillUi.skillDetail(skill).innerHTML,
+    };
+  });
+  for (const field of ['full', 'brief', 'detail']) {
+    expect(result[field]).toContain(result.name);
+    expect(result[field]).toContain(result.rank);
+    expect(result[field].replace(/&amp;/g, '&')).toContain(result.effect);
+    expect(result[field]).not.toMatch(/\[object Object\]|\bundefined\b|\bNaN\b/);
+  }
+});
+
 test('ranked potion artwork loads with alpha and rank-specific icons @potions @ui', async ({ page }) => {
   test.setTimeout(120_000);
   const requested = new Map();

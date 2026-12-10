@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-09",
+    "title": "Show named Aptitude Morph effects in skill tooltips",
+    "summary": "Skill tooltips now show each applicable Aptitude Morph's name, current rank, and rank-scaled effect in a readable list across the full, detail, and action-bar views."
+  },
+  {
+    "date": "2026-12-09",
     "title": "Unify ground loot filtering and pickup eligibility",
     "summary": "The unified Loot Filter now treats Orb ground labels as a visual preference only. All orb types and ranks remain manually collectible, while the separate automatic pickup setting still controls automatic collection."
   },
