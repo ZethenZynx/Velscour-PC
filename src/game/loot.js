@@ -1099,7 +1099,7 @@ function drawLabel(ctx, spr, sx, sy, w, h, hover) {
 }
 
 export function drawLootLabels(ctx, world, mouse) {
-  const boxes = [], silent = [], cand = [], labelGrid = new Map();
+  const boxes = [], silent = [], hiddenOrbPickups = [], cand = [], labelGrid = new Map();
   const p = world.player, S = G.settings, all = S.allItemNames;
   const labelScale = Math.max(0.8, Math.min(1.35, (Number(S.interfaceFontScale) || 100) / 100));
   const font = `${Math.round(12 * labelScale * G.dpr)}px "Alegreya Sans", sans-serif`;
@@ -1112,7 +1112,13 @@ export function drawLootLabels(ctx, world, mouse) {
     if (l.kind !== 'item' && l.kind !== 'potion' && l.kind !== 'key' && !ORB_COLOR[l.kind] && !(l.kind === 'gold' && l.amount > 0)) continue;
     const dx = p ? p.x - l.x : 0, dy = p ? p.y - l.y : 0, d2 = dx * dx + dy * dy;
     if (d2 > 196) continue;
-    if (!lootLabelAllows(l)) { l.named = false; l._lootFilterSuppressed = true; continue; }
+    if (!lootLabelAllows(l)) {
+      l.named = false; l._lootFilterSuppressed = true;
+      // Hidden orb labels are still manually targetable. Keep the invisible
+      // pickup hitbox separate from `silent`, which may reveal a name on hover.
+      if (ORB_COLOR[l.kind]) hiddenOrbPickups.push(l);
+      continue;
+    }
     l._lootFilterSuppressed = false;
     const d = Math.sqrt(d2);
     const r = labelRank(l);
@@ -1174,6 +1180,12 @@ export function drawLootLabels(ctx, world, mouse) {
     shown = true;
     const [sx, sy] = camera.tileToScreen(l.x, l.y, 26), spr = labelSprite(l.label, l.color, font), w = spr.tw / G.dpr + 10;
     drawLabel(ctx, spr, sx, sy, w, h, true);
+  }
+  // Labels are a visual preference; they must not remove manual interaction.
+  // Automatic pickup still follows its independent category setting.
+  for (const l of hiddenOrbPickups) {
+    const [x, y] = camera.tileToScreen(l.x, l.y, 6);
+    boxes.push({ x, y, w: 30 * z, h: 24 * z, loot: l, invisible: true });
   }
   return boxes;
 }

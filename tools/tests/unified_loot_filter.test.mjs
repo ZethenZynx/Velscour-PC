@@ -91,7 +91,8 @@ test('filtered ground items cannot be auto-collected, targeted, or magnet-recove
     readFile(new URL('../../src/game/world.js', import.meta.url), 'utf8'),
   ]);
   assert.match(loot, /const auto = lootAllowed &&/);
-  assert.match(loot, /if \(!lootLabelAllows\(l\)\) \{ l\.named = false; l\._lootFilterSuppressed = true; continue; \}/);
+  assert.match(loot, /if \(!lootLabelAllows\(l\)\) \{[\s\S]*?if \(ORB_COLOR\[l\.kind\]\) hiddenOrbPickups\.push\(l\);[\s\S]*?continue;\s*\}/);
+  assert.match(loot, /for \(const l of hiddenOrbPickups\)[\s\S]*?boxes\.push\(\{ x, y, w: 30 \* z, h: 24 \* z, loot: l, invisible: true \}\)/);
   assert.match(loot, /if \(lootAllowed && !this\._lootLandingArc[\s\S]*?p\.pickup\(this\)/);
   assert.match(loot, /lootAllowed && this\.endgameDungeonMagnet/);
   assert.match(player, /pickup\(g\)\s*\{\s*const c = this\.char;\s*if \(!lootFilterAllows\(g\)\) return false;/);

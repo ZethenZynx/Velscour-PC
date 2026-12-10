@@ -2131,6 +2131,56 @@ test('Customize UI keeps the Barbarian resource visible through zoom, transforms
   expect(persisted).toMatchObject({ x: .99, y: .99, scale: 200 });
 });
 
+test('hidden orb labels keep manual and automatic pickup working in gameplay @loot @orbs @gameplay', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWORBPICK${Date.now().toString().slice(-6)}`);
+  const manual = await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `${path}?v=${stamp}` : path);
+    const [{ G }, filters, { GroundItem }, { camera }] = await Promise.all([
+      load('./src/state.js'), load('./src/game/lootfilter.js'), load('./src/game/loot.js'), load('./src/core/view.js'),
+    ]);
+    const filter = filters.lootFilter();
+    filter.enabled.orbs = false;
+    filter.automatic.orbs = false;
+    filters.saveLootFilterSettings();
+    const orb = new GroundItem(G.player.x + 0.2, G.player.y, 'orb_hp', { rank: 20 });
+    orb.z = 0; orb.vz = 0; orb.t = 1;
+    G.world.addLoot(orb);
+    window.__hiddenLabelOrb = orb;
+    const [x, y] = camera.tileToScreen(orb.x, orb.y, 6);
+    return { x, y };
+  });
+  await expect.poll(() => page.evaluate(() => {
+    const orb = window.__hiddenLabelOrb;
+    return { label: orb?.named === true, hitbox: (window.VELSCOUR.G.lootBoxes || []).some((box) => box.loot === orb) };
+  })).toEqual({ label: false, hitbox: true });
+  await page.mouse.click(manual.x, manual.y);
+  await expect.poll(() => page.evaluate(() => !window.VELSCOUR.G.world.loot.includes(window.__hiddenLabelOrb))).toBe(true);
+
+  await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `${path}?v=${stamp}` : path);
+    const [{ G }, filters, { GroundItem }] = await Promise.all([
+      load('./src/state.js'), load('./src/game/lootfilter.js'), load('./src/game/loot.js'),
+    ]);
+    filters.lootFilter().automatic.orbs = true;
+    filters.saveLootFilterSettings();
+    const orb = new GroundItem(G.player.x, G.player.y, 'orb_mp', { rank: 20 });
+    orb.z = 0; orb.vz = 0; orb.t = 1;
+    G.world.addLoot(orb);
+    window.__hiddenAutoOrb = orb;
+  });
+  await expect.poll(() => page.evaluate(() => !window.VELSCOUR.G.world.loot.includes(window.__hiddenAutoOrb))).toBe(true);
+  expect(await page.evaluate(() => ({
+    label: window.__hiddenAutoOrb.named === true,
+    labelsDisabled: window.VELSCOUR.G.char.lootFilter.enabled.orbs === false,
+    autoEnabled: window.VELSCOUR.G.char.lootFilter.automatic.orbs === true,
+  }))).toEqual({ label: false, labelsDisabled: true, autoEnabled: true });
+});
+
 test('settings categories, search, scoped reset, and saved preferences work @ui @loot', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
