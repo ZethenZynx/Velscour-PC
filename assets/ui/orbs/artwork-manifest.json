@@ -6,9 +6,9 @@
   "frameSize": 133,
   "frameSourceOrder": [
     1,
+    2,
     10,
     11,
-    2,
     4,
     3,
     5,
@@ -61,7 +61,7 @@
     },
     {
       "rank": 2,
-      "sourceRank": 10,
+      "sourceRank": 2,
       "id": "orb-frame:rank-02",
       "path": "assets/ui/orbs/frames/rank-02.png",
       "width": 133,
@@ -83,7 +83,7 @@
     },
     {
       "rank": 3,
-      "sourceRank": 11,
+      "sourceRank": 10,
       "id": "orb-frame:rank-03",
       "path": "assets/ui/orbs/frames/rank-03.png",
       "width": 133,
@@ -105,7 +105,7 @@
     },
     {
       "rank": 4,
-      "sourceRank": 2,
+      "sourceRank": 11,
       "id": "orb-frame:rank-04",
       "path": "assets/ui/orbs/frames/rank-04.png",
       "width": 133,

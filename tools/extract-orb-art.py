@@ -28,7 +28,7 @@ SOURCES = [
 # Visual complexity order: source frame IDs from simplest to most prestigious.
 # The generated source sheets reset at frame 10, so assign those existing
 # designs to the rank sequence by visible detail rather than source position.
-FRAME_SOURCE_ORDER = [1, 10, 11, 2, 4, 3, 5, 6, 12, 13, 14, 7, 15, 16, 8, 17, 18, 19, 9, 20]
+FRAME_SOURCE_ORDER = [1, 2, 10, 11, 4, 3, 5, 6, 12, 13, 14, 7, 15, 16, 8, 17, 18, 19, 9, 20]
 
 def remove_neighbour_fragments(alpha: np.ndarray) -> None:
     """Keep the frame and detached effects, but discard adjacent-grid artwork.

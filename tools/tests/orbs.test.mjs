@@ -51,7 +51,7 @@ test('orb artwork manifest registers exactly twenty shared transparent base fram
   assert.equal(manifest.sourceCell, 418);
   assert.equal(manifest.transparentPadding, 80);
   assert.equal(manifest.frameSize, 133);
-  assert.deepEqual(manifest.frameSourceOrder, [1,10,11,2,4,3,5,6,12,13,14,7,15,16,8,17,18,19,9,20]);
+  assert.deepEqual(manifest.frameSourceOrder, [1,2,10,11,4,3,5,6,12,13,14,7,15,16,8,17,18,19,9,20]);
   assert.equal(manifest.coreTexture.path, 'assets/ui/actionbar-theme/orb-liquid-grit.webp');
   assert.equal(manifest.coreTexture.sharedAcrossRanksAndTypes, true);
   assert.ok(existsSync(resolve(root, manifest.coreTexture.path)), 'all orb types and ranks share the existing gritty globe texture');
