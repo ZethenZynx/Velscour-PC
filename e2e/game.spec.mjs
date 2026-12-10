@@ -1,6 +1,48 @@
 import { test, expect } from '@playwright/test';
 import { MANA_POOL_COLORS } from '../src/data/mana-pool-colors.js';
 
+test('skill stun tooltips show only base effect, chance and duration across classes @ui', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  const result = await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const url = (path) => `./${path}${stamp.startsWith('pages-') ? `?v=${stamp}` : ''}`;
+    const [{ CLASS_SKILLS, describe, cooldown }, { CLASSES }, { SUMMONS }, { TALENTS }] = await Promise.all([
+      import(url('src/data/skills.js')), import(url('src/data/classes.js')),
+      import(url('src/data/summons.js')), import(url('src/data/talents.js')),
+    ]);
+    const issues = [], seen = [];
+    const isStun = (sk) => !!sk.m.stun || (sk.m.curse || []).includes('stun') ||
+      (sk.classId === 'ninja' && ['iai', 'drop', 'grapple', 'chucks'].includes(sk.m.nin)) ||
+      (sk.classId === 'rogue' && sk.m.rog === 'kidney') ||
+      (sk.kind === 'summon' && !!SUMMONS[sk.m.sum]?.atk?.stun);
+    for (const [classId, skills] of Object.entries(CLASS_SKILLS)) for (const skill of skills) {
+      if (!isStun(skill)) continue;
+      const text = describe(skill, 1, null, { baseSkill: skill, effectiveCooldown: cooldown(skill) || 2, comboPoints: 0 });
+      const summary = text.slice(text.lastIndexOf('Stun:'));
+      if (!/^Stun: .*\d+(?:\.\d+)?s/.test(summary)) issues.push(`${classId}/${skill.id}: missing concise stun duration (${text})`);
+      if (/PvE|PvP|boss(?:es)?|player stun|internal stun cooldown|hit-stun chance/i.test(summary)) issues.push(`${classId}/${skill.id}: contains excluded matchup details (${summary})`);
+      if (skill.classId === 'ninja' && skill.m.nin === 'chucks' && !/30% chance on the final hit/.test(summary)) issues.push(`${skill.id}: missing actual activation chance`);
+      if (skill.classId === 'ninja' && skill.m.nin === 'drop' && !/0\.9s on impact/.test(summary)) issues.push(`${skill.id}: incorrect base impact duration`);
+      seen.push(skill.id);
+    }
+    const morphs = Object.values(TALENTS).filter((node) => node.morph?.stun);
+    for (const node of morphs) {
+      const strings = [node.morph.label?.(1), node.desc?.(1)].filter((value) => typeof value === 'string');
+      if (strings.some((value) => /PvE|PvP|reduced.{0,35}stun.{0,20}(?:boss|player)|(?:boss|player).{0,35}reduced.{0,20}stun/i.test(value))) {
+        issues.push(`${node.id}: Morph description includes matchup-specific stun reduction`);
+      }
+    }
+    return { issues, classCount: Object.keys(CLASSES).length, stunCount: seen.length, morphCount: morphs.length,
+      chucks: Object.values(CLASS_SKILLS).flat().some((skill) => skill.classId === 'ninja' && skill.m.nin === 'chucks') };
+  });
+  expect(result.classCount).toBe(19);
+  expect(result.stunCount).toBeGreaterThan(0);
+  expect(result.chucks).toBe(true);
+  expect(result.morphCount).toBeGreaterThan(0);
+  expect(result.issues).toEqual([]);
+});
+
 test('mouse release, cancellation and focus loss clear held attack input @gameplay', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });

@@ -158,7 +158,7 @@ export const TALENT_DATA_1 = {
           morph: {
             skills: ['Smite', 'Holy Shield', 'Bastion of Faith'],
             stun: true, dmgPct: 28,
-            label: () => 'Crushing Blow: +28% Damage & heavy Boss Stun pressure',
+            label: () => 'Crushing Blow: +28% Damage & Stun',
           },
           desc: () => `<b>Keystone:</b> +35% Boss Damage, +20% Physical Damage, and +10% Block Chance. Smite, Holy Shield, and Bastion of Faith deal +28% damage with relentless stun lockdown.`,
         },

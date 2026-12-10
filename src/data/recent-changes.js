@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-09",
+    "title": "Simplify stun descriptions in skill tooltips",
+    "summary": "Skill and Aptitude Morph stun descriptions now show the base effect, applicable chance, and duration without matchup-specific PvP or boss reductions; stun mechanics are unchanged."
+  },
+  {
+    "date": "2026-12-09",
     "title": "Keep orb pickup independent from ground labels",
     "summary": "Orbs remain clickable when labels are hidden, and their separate automatic pickup setting continues to control automatic collection."
   },

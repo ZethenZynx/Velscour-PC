@@ -1,4 +1,4 @@
-// Automated global stun duration / PvP / anti-lock regression.
+// Automated global stun mechanics and concise-tooltip regression.
 // Run with the game served from the repository root at BASE_URL.
 const { openGame, report } = require('./harness');
 
@@ -37,7 +37,10 @@ const { openGame, report } = require('./harness');
           if (summonAttack && rank1 > 1.5 + 1e-9) problems.push(`${sk.id} summon stun exceeds its 2s internal cooldown cap`);
           const options = { baseSkill: sk, effectiveCooldown: stunCd, internalCooldown: summonAttack ? 2 : 0, comboPoints: 0 };
           const text = describe(sk, 20, null, options), rankOneText = describe(sk, 1, null, options);
-          if (!text.includes('PvP')) problems.push(`${sk.id} tooltip omits its PvP stun duration`);
+          const tooltipStun = text.slice(text.indexOf('Stun:'));
+          if (/PvE|PvP|boss(?:es)?|internal stun cooldown|hit-stun chance/i.test(tooltipStun)) problems.push(`${sk.id} tooltip contains hidden PvP/boss/internal-cooldown details: ${tooltipStun}`);
+          if (!/Stun: .*\d+(?:\.\d+)?s/.test(tooltipStun) && !(sk.classId === 'ninja' && sk.m.nin === 'drop')) problems.push(`${sk.id} tooltip omits its stun duration`);
+          if (sk.classId === 'ninja' && sk.m.nin === 'chucks' && !/30% chance on the final hit/.test(tooltipStun)) problems.push(`${sk.id} tooltip omits its actual stun chance`);
           const summary = (value) => value.slice(value.indexOf('Stun:'));
           if (summary(text) !== summary(rankOneText)) problems.push(`${sk.id} tooltip stun duration changes with rank`);
           const bossDuration = skillStunDuration(sk, { boss: true, effectiveCooldown: stunCd });

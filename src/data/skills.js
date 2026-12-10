@@ -161,32 +161,25 @@ function stunSummary(sk, { baseSkill = sk, effectiveCooldown = Infinity, interna
   const m = sk.m || {}, base = baseSkill.m || {};
   const rankOneSkill = { ...baseSkill, m: { ...base, ...(m.stun ? { stun: true } : {}), ...((m.curse || []).includes('stun') ? { curse: ['stun'] } : {}) } };
   const seconds = (n) => `${Number(n.toFixed(2)).toString()}s`;
-  const pv = (duration) => `${seconds(duration)} PvE / ${seconds(duration * 0.5)} PvP`;
+  const stun = (duration, chance) => `Stun: ${seconds(duration)}${chance ? ` (${chance})` : ''}.`;
   if ((m.curse || []).includes('stun')) {
-    const normal = skillStunDuration(rankOneSkill, { effectiveCooldown });
-    const boss = skillStunDuration(rankOneSkill, { boss: true, effectiveCooldown });
-    const internal = internalCooldown > 0 ? `; ${internalCooldown}s internal stun cooldown per target` : '';
-    return `Stun: ${pv(normal)}${boss < normal ? `; bosses ${seconds(boss)} / ${seconds(boss * 0.5)} PvP (25% chance)` : ''}${internal}.`;
+    return stun(skillStunDuration(rankOneSkill, { effectiveCooldown }));
   }
   if (baseSkill.classId === 'rogue' && base.rog === 'kidney') {
     const normal = skillStunDuration(baseSkill, { effectiveCooldown, comboPoints });
-    const boss = skillStunDuration(baseSkill, { boss: true, effectiveCooldown });
-    const internal = internalCooldown > 0 ? `; ${internalCooldown}s internal stun cooldown per target` : '';
-    return `Stun: ${seconds(normal)} PvE / ${seconds(normal * 0.5)} PvP at ${comboPoints} Combo Points (1.1s plus 0.45s per point, capped by 75% of effective cooldown); bosses ${seconds(boss)} / ${seconds(boss * 0.5)} PvP, with the existing 2.25% hit-stun chance${internal}.`;
+    return stun(normal, comboPoints > 0 ? `at ${comboPoints} Combo Points` : 'at 0 Combo Points');
   }
   if (baseSkill.classId === 'ninja' && base.nin === 'iai') {
-    const normal = skillStunDuration(baseSkill, { effectiveCooldown }), boss = skillStunDuration(baseSkill, { boss: true, effectiveCooldown });
-    return `Stun: ${pv(normal)}; bosses ${seconds(boss)} / ${seconds(boss * 0.5)} PvP${internalCooldown > 0 ? `; ${internalCooldown}s internal stun cooldown per target` : ''}.`;
+    return stun(skillStunDuration(baseSkill, { effectiveCooldown }));
   }
   if (baseSkill.classId === 'ninja' && base.nin === 'grapple') {
-    const normal = skillStunDuration(baseSkill, { effectiveCooldown }), boss = skillStunDuration(baseSkill, { boss: true, effectiveCooldown });
-    return `Stun: ${pv(normal)}; bosses ${seconds(boss)} / ${seconds(boss * 0.5)} PvP${internalCooldown > 0 ? `; ${internalCooldown}s internal stun cooldown per target` : ''}.`;
+    return stun(skillStunDuration(baseSkill, { effectiveCooldown }));
   }
-  if (baseSkill.classId === 'ninja' && base.nin === 'chucks') return `The final hit has a 30% chance to stun for ${pv(skillStunDuration(baseSkill, { effectiveCooldown }))}; bosses are immune to this stun${internalCooldown > 0 ? `; ${internalCooldown}s internal stun cooldown per target` : ''}.`;
-  if (baseSkill.classId === 'ninja' && base.nin === 'drop') return `Holds the seized target stunned during the lift; the impact stun is ${pv(skillStunDuration(rankOneSkill, { effectiveCooldown }))} (2.25% chance vs. bosses)${internalCooldown > 0 ? `; ${internalCooldown}s internal stun cooldown per target` : ''}.`;
-  if (sk.kind === 'summon' && SUMMONS[m.sum]?.atk?.stun) return `Its melee attacks stun for ${pv(1.1)} with a 2s internal stun cooldown per target.`;
-  if (m.stun && !base.stun && internalCooldown > 0) return `Stun: ${pv(skillStunDuration(rankOneSkill, { effectiveCooldown: internalCooldown }))}; 2s internal stun cooldown per target.`;
-  if (m.stun || base.stun) return `Stun: ${pv(skillStunDuration(rankOneSkill, { effectiveCooldown }))} (2.25% chance vs. bosses)${internalCooldown > 0 ? `; ${internalCooldown}s internal stun cooldown per target` : ''}.`;
+  if (baseSkill.classId === 'ninja' && base.nin === 'chucks') return stun(skillStunDuration(baseSkill, { effectiveCooldown }), '30% chance on the final hit');
+  if (baseSkill.classId === 'ninja' && base.nin === 'drop') return `Stun: 0.9s on impact; the target is held during the lift.`;
+  if (sk.kind === 'summon' && SUMMONS[m.sum]?.atk?.stun) return stun(1.1);
+  if (m.stun && !base.stun && internalCooldown > 0) return stun(skillStunDuration(rankOneSkill, { effectiveCooldown: internalCooldown }));
+  if (m.stun || base.stun) return stun(skillStunDuration(rankOneSkill, { effectiveCooldown }));
   return '';
 }
 
