@@ -4025,6 +4025,12 @@ test('orb progression uses 20 stamped shared frames with single- and split-color
     const luminance = [];
     for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 0) luminance.push(px[i] * .2126 + px[i + 1] * .7152 + px[i + 2] * .0722);
     const variance = luminance.length ? luminance.reduce((sum, value) => sum + (value - luminance.reduce((a,b)=>a+b,0) / luminance.length) ** 2, 0) / luminance.length : 0;
+    const groundOrb = art.orbIcon('orb_hp', 1, 24);
+    const groundPixels = groundOrb.getContext('2d', { willReadFrequently:true }).getImageData(11, 11, 12, 12).data;
+    const groundLuminance = [];
+    for (let i = 0; i < groundPixels.length; i += 4) if (groundPixels[i + 3] > 0) groundLuminance.push(groundPixels[i] * .2126 + groundPixels[i + 1] * .7152 + groundPixels[i + 2] * .0722);
+    const groundAverage = groundLuminance.length ? groundLuminance.reduce((sum, value) => sum + value, 0) / groundLuminance.length : 0;
+    const groundVariance = groundLuminance.length ? groundLuminance.reduce((sum, value) => sum + (value - groundAverage) ** 2, 0) / groundLuminance.length : 0;
     const [{ GroundItem }] = await Promise.all([import('./src/game/loot.js')]);
     const { G } = window.VELSCOUR;
     const player = G.player, world = G.world;
@@ -4035,7 +4041,7 @@ test('orb progression uses 20 stamped shared frames with single- and split-color
       if (grounded) { item.t = 2; item.vx = item.vy = item.vz = 0; item.z = 0; }
       return grounded;
     });
-    return { ready: Object.values(art.orbArtworkStatus()).every((status) => status === 'ready'), ranks, typeIcons, variance, dropped: world.loot.filter((item) => dropped.includes(item)).map(({kind, rank}) => ({kind,rank})), labelsDisabled: G.char.lootFilter.enabled.orbs === false };
+    return { ready: Object.values(art.orbArtworkStatus()).every((status) => status === 'ready'), ranks, typeIcons, variance, groundVariance, dropped: world.loot.filter((item) => dropped.includes(item)).map(({kind, rank}) => ({kind,rank})), labelsDisabled: G.char.lootFilter.enabled.orbs === false };
     async function expectOrbFrames(module) {
       const until = performance.now() + 15_000;
       while (Object.keys(module.orbArtworkStatus()).length < 20 || Object.values(module.orbArtworkStatus()).some((status) => status === 'loading')) {
@@ -4066,6 +4072,7 @@ test('orb progression uses 20 stamped shared frames with single- and split-color
   expect(afterLoad.ready).toBeTruthy();
   expect(liquidTextureRequested).toBeTruthy();
   expect(afterLoad.variance).toBeGreaterThan(20);
+  expect(afterLoad.groundVariance).toBeGreaterThan(100);
   expect(new Set(afterLoad.ranks).size).toBe(20);
   expect(new Set(afterLoad.typeIcons).size).toBe(4);
   expect(afterLoad.dropped).toEqual([{kind:'orb_hp',rank:12},{kind:'orb_mp',rank:15},{kind:'orb_rejuv',rank:18},{kind:'orb_fury',rank:20}]);

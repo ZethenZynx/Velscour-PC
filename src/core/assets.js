@@ -337,6 +337,8 @@ const ORB_CANVAS_CACHE_LIMIT = 128;
 const orbAssetRevisionListeners = new Set();
 let orbLiquidImage = null;
 let orbLiquidLoadStarted = false;
+let orbLiquidReady = false;
+let orbLiquidFailed = false;
 
 /** Lazy, cached orb layers. One frame asset serves every orb type and any single/split core palette. */
 export function orbIcon(kind, rank = 1, size = 48, colors = null) {
@@ -384,7 +386,7 @@ function orbFrame(rank) {
 export function onOrbArtworkLoad(callback) { if (typeof callback === 'function') orbAssetRevisionListeners.add(callback); }
 export function orbArtworkStatus() {
   const frames = Object.fromEntries([...orbFrameImages].map(([rank, record]) => [rank, record.failed ? 'failed' : record.image.complete && record.image.naturalWidth ? 'ready' : 'loading']));
-  frames.liquid = !orbLiquidLoadStarted ? 'loading' : orbLiquidImage?.complete && orbLiquidImage.naturalWidth ? 'ready' : orbLiquidImage?.complete ? 'failed' : 'loading';
+  frames.liquid = orbLiquidReady ? 'ready' : orbLiquidFailed ? 'failed' : 'loading';
   return frames;
 }
 
@@ -396,17 +398,22 @@ function drawOrbCore(ctx, size, primary, secondary) {
   base.addColorStop(0, primary); base.addColorStop(0.49, primary); base.addColorStop(0.51, secondary); base.addColorStop(1, secondary);
   ctx.fillStyle = base; ctx.fillRect(center - radius, center - radius, radius * 2, radius * 2);
   const liquid = orbLiquidTexture();
-  if (liquid?.complete && liquid.naturalWidth) {
+  if (orbLiquidReady && liquid) {
+    // The dropped core is only ~11 CSS pixels wide. Use the cached contrast-
+    // lifted luminance map so surface detail remains visible at that size while
+    // multiply blending keeps the independently chosen core hue intact.
+    const textureSize = radius * 2.8;
     ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.78;
-    ctx.drawImage(liquid, center - radius, center - radius, radius * 2, radius * 2);
+    ctx.globalAlpha = 0.96;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(liquid, center - textureSize / 2, center - textureSize / 2, textureSize, textureSize);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }
-  // Keep the core spherical without the broad, glossy highlight that made the old fill
-  // look plastic at ground-loot size. The shared grayscale liquid artwork supplies texture.
+  // The shared texture carries the liquid's surface lighting; this restrained
+  // edge shade keeps the sphere legible without laying another smooth gloss over it.
   const shade = ctx.createRadialGradient(center - radius * 0.22, center - radius * 0.3, radius * 0.12, center, center, radius * 1.05);
-  shade.addColorStop(0, 'rgba(255,255,255,0.22)'); shade.addColorStop(0.28, 'rgba(255,255,255,0.06)'); shade.addColorStop(0.72, 'rgba(12,9,13,0.12)'); shade.addColorStop(1, 'rgba(5,4,7,0.56)');
+  shade.addColorStop(0, 'rgba(255,255,255,0.09)'); shade.addColorStop(0.28, 'rgba(255,255,255,0.02)'); shade.addColorStop(0.72, 'rgba(12,9,13,0.08)'); shade.addColorStop(1, 'rgba(5,4,7,0.36)');
   ctx.fillStyle = shade; ctx.fillRect(center - radius, center - radius, radius * 2, radius * 2);
   ctx.restore();
 }
@@ -417,12 +424,28 @@ function orbLiquidTexture() {
   orbLiquidLoadStarted = true;
   const image = new Image();
   image.onload = () => {
+    // The original globe map is intentionally low contrast. Lift its grayscale
+    // luminance once so texture survives the tiny dropped-orb core; this cached
+    // monochrome map is multiplied into each hue without per-frame processing.
+    const texture = makeCanvas(image.naturalWidth, image.naturalHeight);
+    const textureCtx = texture.getContext('2d', { willReadFrequently: true });
+    textureCtx.drawImage(image, 0, 0);
+    const pixels = textureCtx.getImageData(0, 0, texture.width, texture.height);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      if (!pixels.data[i + 3]) continue;
+      const luminance = pixels.data[i] * 0.2126 + pixels.data[i + 1] * 0.7152 + pixels.data[i + 2] * 0.0722;
+      const value = Math.max(72, Math.min(255, 72 + (luminance - 32) * 2.9));
+      pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = value;
+    }
+    textureCtx.putImageData(pixels, 0, 0);
+    orbLiquidImage = texture;
+    orbLiquidReady = true;
     orbCanvasCache.clear();
     for (const listener of orbAssetRevisionListeners) { try { listener(0); } catch (error) { console.warn('Orb liquid texture refresh failed.', error); } }
     G.ui?.hud?.refreshStatic?.();
     G.ui?.refresh?.();
   };
-  image.onerror = () => { orbCanvasCache.clear(); };
+  image.onerror = () => { orbLiquidReady = false; orbLiquidFailed = true; orbCanvasCache.clear(); };
   image.src = `assets/ui/actionbar-theme/orb-liquid-grit.webp?v=${encodeURIComponent(GAME_BUILD_ID)}`;
   orbLiquidImage = image;
   return null;
