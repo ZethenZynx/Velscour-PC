@@ -3374,7 +3374,7 @@ test('potion belt prioritizes highest ranked art, empty slots, Alchemist control
   expect(pageErrors).toEqual([]);
 });
 
-test('highest potion rank stays visible through full pickup, merchant replacement and consumption @potions @loot', async ({ page }) => {
+test('full potion belts reject low ranks and auto-collect strict upgrades across all categories @potions @loot', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
@@ -3382,14 +3382,33 @@ test('highest potion rank stays visible through full pickup, merchant replacemen
   const result = await page.evaluate(async () => {
     const id = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
     const load = (path) => import(id.startsWith('pages-') ? `${path}?v=${id}` : path);
-    const [{ G }, { HUD }, potions, art] = await Promise.all([
-      load('./src/state.js'), load('./src/ui/hud.js'), load('./src/game/potionpurchase.js'), load('./src/core/assets.js'),
+    const [{ G }, { HUD }, potions, art, { GroundItem }, lootPolicy] = await Promise.all([
+      load('./src/state.js'), load('./src/ui/hud.js'), load('./src/game/potionpurchase.js'), load('./src/core/assets.js'), load('./src/game/loot.js'), load('./src/game/lootfilter.js'),
     ]);
     const c = G.char;
     c.potions = { hp:0, mp:0, rejuv:0, fury:0 };
     c.potionStocks = {}; c.potionAcquisitionOrder = {}; c.potionDiscoveredRanks = {};
     potions.ensurePotionStocks(c);
+    const kinds = ['hp','mp','rejuv','fury'];
+    for (const kind of kinds) potions.collectPotion(c, kind, 1, 30);
+    const policy = lootPolicy.lootFilter();
+    policy.enabled.potions = true; policy.automatic.potions = true;
+    const rejectedManual = kinds.map((kind) => G.player.pickup({ kind:'potion', item:{ type:'potion', kind, rank:1 } }));
+    const rejectedAutoRemains = kinds.map((kind) => {
+      const drop = new GroundItem(G.player.x, G.player.y, 'potion', { item:{ type:'potion', kind, rank:1 }, dropped:false });
+      drop.t = 1; drop.vz = 0;
+      return drop.update(1 / 60, G.world);
+    });
+    const stockAfterRejects = kinds.map((kind) => ({ kind, total:c.potions[kind], rankOne:c.potionStocks[kind][1] }));
+    const autoUpgradeCollected = kinds.map((kind) => {
+      const drop = new GroundItem(G.player.x, G.player.y, 'potion', { item:{ type:'potion', kind, rank:2 }, dropped:false });
+      drop.t = 1; drop.vz = 0;
+      return drop.update(1 / 60, G.world) === false;
+    });
+    const autoRanks = kinds.map((kind) => potions.highestAvailablePotionRank(c, kind));
+    for (const kind of kinds) potions.changePotionCount(c, kind, -c.potions[kind]);
     potions.collectPotion(c, 'hp', 1, 30);
+    const manualUpgradeEligible = lootPolicy.lootFilterAllows({ kind:'potion', item:{ kind:'hp', rank:2 } });
     const accepted = G.player.pickup({ kind:'potion', item:{ kind:'hp', rank:2, name:'Healing Potion — Rank II' } });
     HUD.refreshStatic(); HUD.update(0);
     const highAfterPickup = potions.highestAvailablePotionRank(c, 'hp');
@@ -3403,11 +3422,15 @@ test('highest potion rank stays visible through full pickup, merchant replacemen
     const nextRank = potions.highestAvailablePotionRank(c, 'hp');
     const nextIcon = document.querySelector('.potion-slot[data-potion="hp"] img.icon').src === art.potionIcon('red',64,2).toDataURL();
     const loaded = JSON.parse(JSON.stringify(c)); potions.ensurePotionStocks(loaded);
-    return { accepted, total:c.potions.hp, rankOne:c.potionStocks.hp[1], highAfterPickup, pickupIcon,
+    return { rejectedManual, rejectedAutoRemains, stockAfterRejects, autoUpgradeCollected, autoRanks, manualUpgradeEligible,
+      accepted, total:c.potions.hp, rankOne:c.potionStocks.hp[1], highAfterPickup, pickupIcon,
       purchased:purchase.purchased, highAfterPurchase, purchaseIcon, used, nextRank, nextIcon,
       loadedHighest:potions.highestAvailablePotionRank(loaded,'hp'), count:document.querySelector('.potion-slot[data-potion="hp"] .count').textContent };
   });
-  expect(result).toEqual({ accepted:true, total:29, rankOne:28, highAfterPickup:2, pickupIcon:true,
+  expect(result).toEqual({ rejectedManual:[false,false,false,false], rejectedAutoRemains:[true,true,true,true],
+    stockAfterRejects:['hp','mp','rejuv','fury'].map((kind) => ({kind,total:30,rankOne:30})),
+    autoUpgradeCollected:[true,true,true,true], autoRanks:[2,2,2,2], manualUpgradeEligible:true,
+    accepted:true, total:29, rankOne:28, highAfterPickup:2, pickupIcon:true,
     purchased:true, highAfterPurchase:3, purchaseIcon:true, used:3, nextRank:2, nextIcon:true, loadedHighest:2, count:'29' });
   await page.locator('.potion-slot[data-potion="hp"]').hover();
   await expect(page.locator('#tooltip')).toContainText('Rank II');

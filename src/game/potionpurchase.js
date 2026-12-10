@@ -3,15 +3,65 @@ import { POTION_RANK_MAX, potionRankForCharacter } from '../data/potions.mjs';
 
 export const POTION_BELT_CAPACITY = 30;
 export const POTION_KINDS = Object.freeze(['hp', 'mp', 'rejuv', 'fury']);
+let potionAvailabilityRevision = 0;
+const lowestRankCache = new WeakMap();
 
-/** The single belt-capacity source used by purchases; ground loot can replace stock at capacity. */
+/** Shared belt-capacity source used by merchant sales and ground loot. */
 export function potionCapacity(_character, _kind) {
   return POTION_BELT_CAPACITY;
 }
 
-/** Compatibility hook retained for existing stat/equipment recomputation callers. */
+/** Invalidate cached ground-pickup rank eligibility after potion stock changes. */
 export function invalidatePotionAvailability(character) {
-  // Kept as a compatibility hook for callers that recompute capacity-related stats.
+  potionAvailabilityRevision++;
+  if (character && typeof character === 'object') lowestRankCache.delete(character);
+}
+
+/** Revision token lets ground-item eligibility cache rank checks between stock changes. */
+export function potionAvailabilityVersion() { return potionAvailabilityRevision; }
+
+/** Lowest held rank, cached until this character's potion stock changes. */
+function cachedLowestPotionRank(character, kind) {
+  const cached = lowestRankCache.get(character);
+  if (cached?.revision === potionAvailabilityRevision && Object.hasOwn(cached.ranks, kind)) return cached.ranks[kind];
+  const ranks = { ...(cached?.revision === potionAvailabilityRevision ? cached.ranks : {}) };
+  let lowest = Infinity;
+  for (const rank of character.potionAcquisitionOrder[kind]) if (rank < lowest) lowest = rank;
+  ranks[kind] = lowest;
+  lowestRankCache.set(character, { revision: potionAvailabilityRevision, ranks });
+  return lowest;
+}
+
+export function lowestPotionRank(character, kind) {
+  if (!character || !POTION_KINDS.includes(kind) || !ensurePotionStocks(character)) return Infinity;
+  return cachedLowestPotionRank(character, kind);
+}
+
+/** Ground pickup eligibility; a full belt only accepts a strict rank upgrade. */
+export function potionPickupCanCollect(character, kind, rank = null, amount = 1) {
+  if (!character || !POTION_KINDS.includes(kind)) return false;
+  const stocks = ensurePotionStocks(character);
+  const incomingRank = Math.max(1, Math.min(POTION_RANK_MAX, Math.floor(Number(rank) || potionRankForCharacter(character))));
+  const quantity = Math.max(0, Math.floor(Number(amount) || 0));
+  if (!quantity) return false;
+  const held = Math.max(0, Math.floor(Number(character.potions[kind]) || 0));
+  const capacity = potionCapacity(character, kind);
+  if (held + quantity <= capacity) return true;
+  if (quantity === 1) return incomingRank > cachedLowestPotionRank(character, kind);
+
+  // Ground drops are normally one copy. Simulate multi-copy sources so a partial
+  // batch is never consumed when the remaining copies fail the strict-rank rule.
+  const simulated = character.potionAcquisitionOrder[kind].slice();
+  for (let i = 0; i < quantity; i++) {
+    if (simulated.length >= capacity) {
+      let lowest = Infinity;
+      for (const heldRank of simulated) if (heldRank < lowest) lowest = heldRank;
+      if (!Number.isFinite(lowest) || incomingRank <= lowest) return false;
+      simulated.splice(simulated.indexOf(lowest), 1);
+    }
+    simulated.push(incomingRank);
+  }
+  return true;
 }
 
 /** Change ranked stock and its saved acquisition-order record together. */
@@ -69,6 +119,11 @@ export function ensurePotionStocks(character) {
     const orderedCounts = Object.create(null);
     for (const rank of order) orderedCounts[rank] = (orderedCounts[rank] || 0) + 1;
     const adjusted = order.slice();
+    // Older versions could leave removed ranks in the history. Prune those
+    // stale entries before deriving pickup priority or consumption order.
+    for (const rank of new Set(adjusted)) if (!counts[rank]) {
+      for (let i = adjusted.length - 1; i >= 0; i--) if (adjusted[i] === rank) adjusted.splice(i, 1);
+    }
     for (const rank of Object.keys(counts).map(Number).sort((a, b) => a - b)) {
       const missing = counts[rank] - (orderedCounts[rank] || 0);
       if (missing > 0) for (let i = 0; i < missing; i++) adjusted.push(rank);
@@ -154,16 +209,17 @@ export function changePotionCount(character, kind, amount, rank = null, source =
   return true;
 }
 
-/** Acquire potions, evicting the oldest potion at the lowest held rank when full. */
+/** Acquire potions, evicting the oldest lowest-rank copy when a source permits replacement. */
 export function collectPotion(character, kind, rank = null, amount = 1, source = 'loot') {
   if (!character || !POTION_KINDS.includes(kind) || !Number.isFinite(Number(amount))) return false;
-  const stocks = ensurePotionStocks(character);
-  if (!stocks) return false;
   const quantity = Math.max(0, Math.floor(Number(amount)));
   if (!quantity) return false;
   const incomingRank = Math.max(1, Math.min(POTION_RANK_MAX, Math.floor(Number(rank) || potionRankForCharacter(character))));
-  const order = character.potionAcquisitionOrder[kind];
   const capacity = potionCapacity(character, kind);
+  const stocks = ensurePotionStocks(character);
+  if (!stocks) return false;
+  if (source !== 'purchase' && !potionPickupCanCollect(character, kind, incomingRank, quantity)) return false;
+  const order = character.potionAcquisitionOrder[kind];
 
   for (let i = 0; i < quantity; i++) {
     const held = Math.max(0, Math.floor(Number(character.potions[kind]) || 0));
@@ -201,9 +257,9 @@ export function consumePotion(character, kind) {
   return changePotionCount(character, kind, -1, rank) ? rank : 0;
 }
 
-/** Potion labels remain collectible at full capacity because collection replaces old stock. */
-export function potionLabelCanCollect(character, kind) {
-  return true;
+/** Legacy pickup-eligibility name retained for callers; labels remain independently visible. */
+export function potionLabelCanCollect(character, kind, rank = null, amount = 1) {
+  return potionPickupCanCollect(character, kind, rank, amount);
 }
 
 /** Quote a fixed purchase or Buy Max (the remaining free capacity). At a full belt,

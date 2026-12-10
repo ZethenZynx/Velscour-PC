@@ -1,6 +1,7 @@
 // One saved loot policy controls label visibility, manual pickup, and automatic pickup.
 import { G, saveSettings } from '../state.js';
 import { equipmentTierOf } from '../data/items.js';
+import { potionAvailabilityVersion, potionPickupCanCollect } from './potionpurchase.js';
 
 export const FILTER_ROWS = [
   { k: 'weapon', name: 'Weapons', test: (it) => it.slot === 'weapon' },
@@ -178,7 +179,7 @@ export function lootFilterVersion() { return filterRevision; }
 
 function itemFor(loot) {
   if (!loot || typeof loot !== 'object') return null;
-  return loot.kind === 'item' ? loot.item : loot.item?.type ? loot.item : loot;
+  return loot.kind === 'item' || loot.kind === 'potion' ? loot.item : loot.item?.type ? loot.item : loot;
 }
 
 function classify(loot) {
@@ -196,15 +197,23 @@ function classify(loot) {
 function filterDecision(loot) {
   if (!loot || typeof loot !== 'object') return { allowed: true, labelVisible: true };
   const cached = filterCache.get(loot);
-  if (cached?.revision === filterRevision) return cached;
-  const filter = activeFilter(), found = classify(loot);
+  if (cached?.revision === filterRevision && cached?.character === G.char) {
+    if (cached.category !== 'potions' || cached.potionRevision === potionAvailabilityVersion()) return cached;
+  }
+  const found = classify(loot);
+  const potionRevision = found.category === 'potions' ? potionAvailabilityVersion() : -1;
+  const filter = activeFilter();
   let labelVisible = filter.enabled[found.category] !== false;
   if (labelVisible && found.category === 'equipment' && found.row) {
     labelVisible = filter[found.row.k] >= 0 && equipmentTierOf(itemFor(loot)) >= filter[found.row.k];
   } else if (labelVisible && found.category === 'gems') {
     labelVisible = filter.gems >= 0 && (Number(itemFor(loot).tier) || 0) >= filter.gems;
   }
-  const decision = { revision: filterRevision, allowed: found.category === 'orbs' || labelVisible, labelVisible };
+  const potionEligible = found.category !== 'potions' || !labelVisible || potionPickupCanCollect(G.char, itemFor(loot)?.kind, itemFor(loot)?.rank || 1);
+  const decision = {
+    revision: filterRevision, character: G.char, category: found.category, potionRevision,
+    allowed: found.category === 'orbs' || (labelVisible && potionEligible), labelVisible,
+  };
   filterCache.set(loot, decision);
   return decision;
 }
