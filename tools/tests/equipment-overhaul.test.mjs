@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { EQUIPMENT_PROGRESSION, EQUIPMENT_SOCKET_CAPACITY, EQUIPMENT_CORE_STATS, EQUIPMENT_CORE_STAT_BUDGET, ENCHANTER_ELIGIBLE_SLOTS, ENCHANTER_STAT_VALUE_MULTIPLIER, equipmentProfile, equipmentSocketCapacity } from '../../src/data/equipment-progression.js';
-import { AFFIXES, AFFIX_BY_STAT, ARMORS, EQUIPMENT_TIERS, LEGENDARY, RING_SLOTS, TRINKET_SLOTS, EQUIPMENT_SLOT_GRID, SLOTS, fitsSlot, legendaryDesc, legendaryPowerLevel, legendaryPowerWeights, powerLevel, baseArmorAt, armorTierMultiplier, rollItem, rollLegendaryPower, socketCost, socketCapacityOf, canAddEquipmentSocket, slotFor, addAffix, rerollEnchanterStat, affixValue } from '../../src/data/items.js';
+import { EQUIPMENT_PROGRESSION, EQUIPMENT_PROGRESSION_V3_POWER_BONUS, EQUIPMENT_SOCKET_CAPACITY, EQUIPMENT_CORE_STATS, EQUIPMENT_CORE_STAT_BUDGET, ENCHANTER_ELIGIBLE_SLOTS, ENCHANTER_STAT_VALUE_MULTIPLIER, equipmentProfile, equipmentSocketCapacity } from '../../src/data/equipment-progression.js';
+import { AFFIXES, AFFIX_BY_STAT, ARMORS, EQUIPMENT_TIERS, LEGENDARY, RING_SLOTS, TRINKET_SLOTS, EQUIPMENT_SLOT_GRID, SLOTS, fitsSlot, legendaryDesc, legendaryPowerLevel, legendaryPowerWeights, powerLevel, itemDmg, baseArmorAt, armorTierMultiplier, rollItem, rollLegendaryPower, socketCost, socketCapacityOf, canAddEquipmentSocket, slotFor, addAffix, rerollEnchanterStat, affixValue } from '../../src/data/items.js';
 import { armorDiv } from '../../src/data/depth.js';
 import { EQUIPMENT_ARTWORK_CACHE_LIMIT, equipmentArtworkCacheStats, equipmentArtworkFallback, equipmentArtworkRecord, parseEquipmentArtworkId, registeredEquipmentArtworkIds, resolveEquipmentArtworkId } from '../../src/data/equipment-artwork.mjs';
 import { rollAugments } from '../../src/data/rings.js';
@@ -43,11 +43,11 @@ function inspectRgbaPng(file) {
 
 test('all 20 equipment tier rows retain their finalized affix and power progression', () => {
   const expected = [
-    [0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],
-    [0,0,0,0,1],[0,0,0,0,2],[1,1,0,1,3],[1,1,0,1,4],
-    [1,1,0,1,5],[1,1,0,1,6],[1,1,0,1,7],[1,1,0,1,8],
-    [1,1,0,1,9],[1,1,0,1,10],[1,1,0,1,11],[2,2,1,2,12],
-    [2,2,1,2,13],[2,2,1,2,14],[3,2,2,2,15],[3,2,2,2,16],
+    [0,0,0,0,0],[0,0,0,0,1],[0,0,0,0,2],[0,0,0,0,3],
+    [0,0,0,0,4],[0,0,0,0,5],[1,1,0,1,6],[1,1,0,1,7],
+    [1,1,0,1,8],[1,1,0,1,9],[1,1,0,1,10],[1,1,0,1,11],
+    [1,1,0,1,12],[1,1,0,1,13],[1,1,0,1,14],[2,2,1,2,15],
+    [2,2,1,2,16],[2,2,1,2,17],[3,2,2,2,18],[3,2,2,2,19],
   ];
   assert.equal(EQUIPMENT_PROGRESSION.length, 20);
   for (let tier = 0; tier < 20; tier++) {
@@ -357,11 +357,43 @@ test('all perk pools can satisfy every category budget and all tier power bonuse
     assert.ok(available.size>=equipmentProfile(slot,19).regularAffixes,`${slot} has enough distinct eligible perks`);
   }
   for(let tier=0;tier<20;tier++){
-    const expected=tier<4?0:tier-3;
+    const expected=tier;
     assert.equal(EQUIPMENT_PROGRESSION[tier].powerBonus,expected,`tier ${tier+1} table value`);
     assert.equal(powerLevel(100,tier),100+expected,`tier ${tier+1} item power formula`);
     assert.equal(legendaryPowerLevel({ilvl:100,equipmentTier:tier}),100+expected,`tier ${tier+1} trinket effect scaling`);
   }
+});
+
+test('same-item-level generated weapon, armor, affixes and every gear family gain tier power without tier plateaus', () => {
+  const initial = Math.random;
+  const seeded = (tier, slot) => {
+    let state = (0x51f15e + tier * 997 + slot.length * 71) >>> 0;
+    Math.random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
+    return rollItem(100, { slot, equipmentTier:tier, maxEquipmentTier:tier, minEquipmentTier:tier, base:slot === 'weapon' ? 'wand' : slot === 'offhand' ? 'orb' : undefined, classId:'necromancer', relicClassId:'necromancer', generic:true });
+  };
+  try {
+    assert.deepEqual(EQUIPMENT_PROGRESSION_V3_POWER_BONUS, [0,0,0,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]);
+    assert.deepEqual(EQUIPMENT_PROGRESSION.map((row) => row.powerBonus), Array.from({length:20}, (_, tier) => tier));
+    const lifeAffix = AFFIX_BY_STAT.life;
+    const lifeRolls = Array.from({length:20}, (_,tier)=>affixValue(lifeAffix,100,tier,0.5));
+    assert.ok(lifeRolls.every((value,index)=>index===0||value>lifeRolls[index-1]), 'same-roll affix values rise with each tier');
+    for (const slot of ['weapon','offhand','head','body','hands','feet','necklace','ring','trinket','classRelic']) {
+      const minTier = slot === 'trinket' || slot === 'classRelic' ? 4 : 0;
+      for (let tier=Math.max(1,minTier);tier<20;tier++) {
+        const lower = seeded(tier-1, slot), higher = seeded(tier, slot);
+        if (slot === 'weapon') assert.ok(itemDmg(higher)[0] > itemDmg(lower)[0], `${slot}: T${tier+1} minimum damage exceeds T${tier}`);
+        if (slot !== 'weapon') {
+          const lowPower = powerLevel(100,tier-1), highPower = powerLevel(100,tier);
+          assert.ok(highPower > lowPower, `${slot}: tier progression adds independent effective power`);
+        }
+        assert.equal(legendaryPowerLevel(higher), 100+tier, `${slot}: special power level follows tier progression`);
+      }
+    }
+    for (const slot of ['head','offhand','body','ring','trinket']) {
+      const armor = Array.from({length:20}, (_, tier) => baseArmorAt(100,tier,slot,1,slot === 'offhand' ? 'shield' : null));
+      if (slot !== 'ring' && slot !== 'trinket') assert.ok(armor.every((value,index)=>index===0||value>armor[index-1]), `${slot} base defense rises at every tier`);
+    }
+  } finally { Math.random = initial; }
 });
 
 test('all 300 category and tier combinations keep exact budgets over varied random seeds', () => {

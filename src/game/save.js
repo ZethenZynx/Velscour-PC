@@ -4,7 +4,7 @@ import { chooseDungeonAffix, normalizeDungeonAffixIds } from '../data/dungeonaff
 import { MAX_LEVEL, MAX_DEPTH, FINAL_DEPTH, weaponRef } from '../data/depth.js';
 import { rollItem, makeGem, WEAPONS, OFFHANDS, ARMORS, MATERIALS, EQUIPMENT_TIERS, SLOTS, EQUIPMENT_TIER_5, TRINKET_ART_THEME, equipmentTierOf, AFFIX_BY_STAT, affixValue, powerLevel, baseArmorAt, tierOf, itemReqStat, charEffectiveStat, armsReason, augTarget, affixScale, flatDmgValue, FLAT_DMG_K, LINE_MULT, PERK_MULT, rollLegendaryPower, LEGENDARY, GEMS, potionName } from '../data/items.js';
 import { SCOPE_MUL, augPower, augmentSkillEligible, AUGMENTS, rollAugments } from '../data/rings.js';
-import { EQUIPMENT_PROGRESSION_VERSION, EQUIPMENT_STAT_NORMALIZATION_VERSION, ENCHANTER_STAT_VALUE_MULTIPLIER, PREVIOUS_POWER_BONUS, equipmentProfile, equipmentSocketCapacity } from '../data/equipment-progression.js';
+import { EQUIPMENT_PROGRESSION_VERSION, EQUIPMENT_STAT_NORMALIZATION_VERSION, EQUIPMENT_PROGRESSION_V3_POWER_BONUS, ENCHANTER_STAT_VALUE_MULTIPLIER, PREVIOUS_POWER_BONUS, equipmentProfile, equipmentSocketCapacity } from '../data/equipment-progression.js';
 import { glyphOf, COVENANT_BY_ID } from '../data/relics.js';
 import { SKILLS, CLASS_SKILLS, MAX_SKILL_LEVEL } from '../data/skills.js';
 import { TALENTS, isTalentLockedByChoice, isTalentPrereqMet } from '../data/talents.js';
@@ -745,10 +745,10 @@ function deterministicEquipmentRoll(item, run) {
   try { return run(); } finally { Math.random = previousRandom; }
 }
 
-function legacyRollForAffix(item, line, tier) {
+function legacyRollForAffix(item, line, tier, sourcePowerBonus = PREVIOUS_POWER_BONUS) {
   const definition = AFFIX_BY_STAT[line?.s];
   if (!definition || definition.sc === 0) return null;
-  const oldBonus = PREVIOUS_POWER_BONUS[tier] || 0;
+  const oldBonus = sourcePowerBonus[tier] || 0;
   const oldPowerLevel = Math.max(1, Number(item.ilvl) || 1) + oldBonus;
   const multiplier = line.perk ? PERK_MULT : LINE_MULT;
   if (line.s === 'flatDmg') {
@@ -811,9 +811,9 @@ function normalizeEquipmentStatBudgets(item, summary) {
   return changed;
 }
 
-function rescaleExistingPowerProperties(item, tier, summary) {
+function rescaleExistingPowerProperties(item, tier, summary, sourcePowerBonus = PREVIOUS_POWER_BONUS) {
   const newBonus = equipmentProfile(item.slot, tier).powerBonus;
-  const oldBonus = PREVIOUS_POWER_BONUS[tier] || 0;
+  const oldBonus = sourcePowerBonus[tier] || 0;
   if (newBonus === oldBonus) return false;
   let changed = false;
   const oldPl = Math.max(1, Number(item.ilvl) || 1) + oldBonus;
@@ -834,7 +834,7 @@ function rescaleExistingPowerProperties(item, tier, summary) {
   }
   const rescale = (line) => {
     if (!line || line.implicit || !AFFIX_BY_STAT[line.s]) return;
-    const roll = legacyRollForAffix(item, line, tier);
+    const roll = legacyRollForAffix(item, line, tier, sourcePowerBonus);
     if (roll === null) return;
     const value = affixValue(AFFIX_BY_STAT[line.s], item.ilvl, tier, roll);
     if (Number.isFinite(value) && value !== line.v) { line.v = value; summary.rescaledProperties++; changed = true; }
@@ -851,17 +851,18 @@ function rescaleExistingPowerProperties(item, tier, summary) {
   return changed;
 }
 
-function normalizeOrdinaryEquipment(item, character, summary, { rescaleFromPreviousPower = false, vault = null } = {}) {
+function normalizeOrdinaryEquipment(item, character, summary, { rescaleFromPreviousPower = false, rescaleFromPowerBonus = null, vault = null } = {}) {
   if (!item || item.type !== 'gear' || !ORDINARY_EQUIPMENT_SLOTS.has(item.slot)) return;
   const protectedBeforeSocketMigration = isProtectedEquipment(item);
   const socketChanged = normalizeEquipmentSocketCapacity(item, character, summary, vault);
-  if (protectedBeforeSocketMigration) { if (socketChanged) summary.modifiedItems++; return; }
   const tier = Math.max(item.slot === 'trinket' ? EQUIPMENT_TIER_5 : 0, equipmentTierOf(item));
+  const sourcePowerBonus = Array.isArray(rescaleFromPowerBonus) ? rescaleFromPowerBonus : rescaleFromPreviousPower ? PREVIOUS_POWER_BONUS : null;
+  const powerChanged = sourcePowerBonus ? rescaleExistingPowerProperties(item, tier, summary, sourcePowerBonus) : false;
+  if (protectedBeforeSocketMigration) { if (socketChanged || powerChanged) summary.modifiedItems++; return; }
   item.equipmentTier = item.rarity = tier;
   const profile = equipmentProfile(item.slot, tier);
   const pl = powerLevel(Math.max(1, Number(item.ilvl) || 1), tier);
-  let changed = socketChanged;
-  if (rescaleFromPreviousPower && rescaleExistingPowerProperties(item, tier, summary)) changed = true;
+  let changed = socketChanged || powerChanged;
   const affixesBefore = JSON.stringify(item.affixes || []);
   const augmentsBefore = Array.isArray(item.aug) ? item.aug.length : 0;
 
@@ -1317,7 +1318,10 @@ function migrateReliquaryEquipmentProgression(character) {
     try { workingTabs = JSON.parse(JSON.stringify(originalTabs)); }
     catch { return equipmentMigrationSummary(); }
     vault.tabs = workingTabs;
-    eachGear(vault.tabs, (item) => deterministicEquipmentRoll(item, () => normalizeOrdinaryEquipment(item, character, summary, { rescaleFromPreviousPower:true, vault })));
+    const v3PowerCurve = Number(vault.equipmentProfileMigrationV3) === 3 ? EQUIPMENT_PROGRESSION_V3_POWER_BONUS : null;
+    eachGear(vault.tabs, (item) => deterministicEquipmentRoll(item, () => normalizeOrdinaryEquipment(item, character, summary, {
+      rescaleFromPreviousPower:!v3PowerCurve, rescaleFromPowerBonus:v3PowerCurve, vault,
+    })));
     summary.recoveryItems = character.equipmentRecovery?.length || 0;
     vault.equipmentProfileMigrationV3 = EQUIPMENT_PROGRESSION_VERSION;
     const saved = saveReliquary();
@@ -1384,8 +1388,10 @@ function migrateEquipmentProgressionV3(c, canMigrate) {
   try {
     if (!Array.isArray(c.equipmentRecovery)) c.equipmentRecovery = [];
     const knownPreviousProfile = !!(c.equipmentOverhaulV2 || c.equipmentProfileMigrationV2);
+    const v3PowerCurve = Number(c.equipmentProgressionV3) === 3 ? EQUIPMENT_PROGRESSION_V3_POWER_BONUS : null;
     eachGear(c, (item) => deterministicEquipmentRoll(item, () => normalizeOrdinaryEquipment(item, c, summary, {
-      rescaleFromPreviousPower:knownPreviousProfile,
+      rescaleFromPreviousPower:knownPreviousProfile && !v3PowerCurve,
+      rescaleFromPowerBonus:v3PowerCurve,
     })));
     c.equipmentProgressionV3 = EQUIPMENT_PROGRESSION_VERSION;
     summary.recoveryItems = c.equipmentRecovery.length;

@@ -8,6 +8,11 @@ export const EQUIPMENT_RECOMMENDATION_TYPES = Object.freeze({
   purple: 'Class Set', blue: 'Skill Synergy', green: 'Direct Upgrade', yellow: 'Stat Upgrade', orange: 'Progression Upgrade', red: 'Worst Downgrade',
 });
 const PRIORITY = ['purple', 'blue', 'green', 'yellow', 'orange', 'red'];
+const ELEMENT_STAT = Object.freeze({
+  phys:'physPct', physical:'physPct', fire:'firePct', cold:'coldPct', ice:'coldPct',
+  light:'lightPct', lightning:'lightPct', poison:'poisonPct', arcane:'arcanePct',
+  holy:'holyPct', shadow:'shadowPct', blood:'bloodPct', acid:'acidPct',
+});
 export const EQUIPMENT_RECOMMENDATION_CATEGORIES = Object.freeze(['green', 'yellow', 'orange', 'blue', 'purple', 'red']);
 export const DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES = Object.freeze(Object.fromEntries(EQUIPMENT_RECOMMENDATION_CATEGORIES.map((id) => [id, true])));
 export const EQUIPMENT_UPGRADE_EPSILON = 0.000001;
@@ -156,9 +161,21 @@ export function equipmentLoadoutScore(character, replacementSlot, replacementIte
   const resistance = (key) => key === 'resMagic'
     ? clamp(Math.round(((values.resAll || 0) + Math.round((level - 1) * 0.2)) * 0.75), -100, 75)
     : clamp((values[key] || 0) + (key === 'resAll' ? 0 : (values.resAll || 0)) + Math.round((level - 1) * 0.2), -100, 75);
-  const classElement = CLASSES[character.classId]?.element;
-  const elementKey = classElement === 'phys' ? 'physPct' : classElement ? `${classElement}Pct` : null;
   const learnedSkills = learned.map((id) => SKILLS[id]).filter(Boolean);
+  const damagingSkills = learnedSkills.filter((skill) => skill.capabilities?.damage);
+  const equippedDamageSkills = damagingSkills.filter((skill) => (character.bar || []).includes(skill.id));
+  const buildDamageSkills = equippedDamageSkills.length ? equippedDamageSkills : damagingSkills;
+  const speedSkills = buildDamageSkills;
+  const speedSkillCount = speedSkills.length;
+  const attackSpeedShare = speedSkillCount ? speedSkills.filter((skill) => skill.attack).length / speedSkillCount : 0;
+  const castSpeedShare = speedSkillCount ? 1 - attackSpeedShare : 0;
+  const relevantElementKeys = buildDamageSkills.map((skill) => ELEMENT_STAT[String(skill.el || '').toLowerCase()]).filter(Boolean);
+  const classElementKey = ELEMENT_STAT[String(classInfo.element || '').toLowerCase()];
+  const elementWeights = new Map();
+  if (relevantElementKeys.length) {
+    const weight = 1 / relevantElementKeys.length;
+    for (const key of relevantElementKeys) elementWeights.set(key, (elementWeights.get(key) || 0) + weight);
+  } else if (classElementKey) elementWeights.set(classElementKey, 1);
   const learnedTreeCount = (treeIndex) => learnedSkills.filter((skill) => skill.tree === treeIndex).length;
   const projectileSkills = learnedSkills.filter((skill) => ['proj', 'rain', 'beam', 'strike'].includes(skill.kind)).length;
   const areaSkills = learnedSkills.filter((skill) => ['zone', 'nova', 'rain', 'whirl', 'orbit', 'fissure'].includes(skill.kind)).length;
@@ -181,13 +198,17 @@ export function equipmentLoadoutScore(character, replacementSlot, replacementIte
   const offhandDps = weaponDps(equipment.offhand);
   if (offhandDps) score += 0.45 * offhandDps / Math.max(1, weaponDps(character.equip?.offhand) || 100);
   const weaponFlatPct = weapon ? ((values.flatDmg || 0) * (Number(WEAPONS[weapon.base]?.spd) || 1) / Math.max(1, weaponDps(weapon))) * 100 : 0;
-  add('damage', (values.dmgPct || 0) * 0.35 + (elementKey ? (values[elementKey] || 0) * 0.25 : (values.physPct || 0) * 0.25) + weaponFlatPct, 1.15, 100);
+  const buildElementDamage = [...elementWeights].reduce((sum, [key, weight]) => sum + (values[key] || 0) * weight, 0);
+  add('damage', (values.dmgPct || 0) * 0.35 + buildElementDamage * 0.25 + weaponFlatPct, 1.15, 100);
   const learnedAbilityPower = learnedSkills.reduce((best, skill) => Math.max(best,
     (Number(values[`skillDamage:${skill.id}`]) || 0) + (Number(values[`skillCooldown:${skill.id}`]) || 0)), 0);
   score += learnedAbilityPower / 100 * 0.35; // Class Relics matter only for abilities the character has learned.
   add('critical', crit + ((values.critDmg || 0) + critOverflow) * 0.35, 0.8, 100);
-  add('attackSpeed', attackSpeed, 0.85, 100);
-  add('castSpeed', castSpeed, learned.length ? 0.9 : 0.25, 100);
+  // Speed is valuable only for the attack/cast mix of learned damaging skills.
+  // Crediting Dexterity's attack-speed conversion to a spell-only build made
+  // small crit gains outweigh large life and armor losses in comparisons.
+  add('attackSpeed', attackSpeed, 0.85 * attackSpeedShare, 100);
+  add('castSpeed', castSpeed, 0.9 * castSpeedShare, 100);
   add('cooldown', cdr, 0.8, 100);
   const armorValue = (equippedArmor + (values.armor || 0) + str + (level - 1) * 1.5) * (1 + (values.armorPct || 0) / 100);
   add('armor', armorValue, 0.75, Math.max(100, level * 12));

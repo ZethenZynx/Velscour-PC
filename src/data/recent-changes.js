@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-10",
+    "title": "Normalize equipment strength across all tiers",
+    "summary": "All 20 equipment tiers now scale smoothly at equal item levels, and upgrade evaluation accounts for the character's learned damage skills so irrelevant stats do not turn major defensive losses into false upgrades. Existing gear migrates once while retaining its item and set identity."
+  },
+  {
+    "date": "2026-12-10",
     "title": "Move Depth's Edge Caverns to Act III",
     "summary": "Depth's Edge now appears only in Act III. Cavern enemy and chest equipment drops are tuned to about half per full clear, the waterfall and exit approach are protected from random collision props, and each variant ends with one randomized boss."
   },

@@ -1,29 +1,35 @@
 // Authoritative ordinary equipment progression. Tiers are zero-based in saves;
 // all progression budgets and socket limits live here so every subsystem agrees.
-export const EQUIPMENT_PROGRESSION_VERSION = 3;
+export const EQUIPMENT_PROGRESSION_VERSION = 4;
 export const EQUIPMENT_STAT_NORMALIZATION_VERSION = 1;
+
+// Version 3's effective item-level bonuses are used only to preserve existing
+// roll quality when saves are migrated to the continuous tier curve below.
+export const EQUIPMENT_PROGRESSION_V3_POWER_BONUS = Object.freeze([
+  0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+]);
 
 export const EQUIPMENT_PROGRESSION = Object.freeze([
   { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:0 },
-  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:0 },
-  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:0 },
-  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:0 },
   { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:1 },
   { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:2 },
-  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:3 },
-  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:4 },
-  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:5 },
+  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:3 },
+  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:4 },
+  { majorPerks:0, standardPerks:0, minorPerks:0, jewelryPerks:0, powerBonus:5 },
   { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:6 },
   { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:7 },
   { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:8 },
   { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:9 },
   { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:10 },
   { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:11 },
-  { majorPerks:2, standardPerks:2, minorPerks:1, jewelryPerks:2, powerBonus:12 },
-  { majorPerks:2, standardPerks:2, minorPerks:1, jewelryPerks:2, powerBonus:13 },
-  { majorPerks:2, standardPerks:2, minorPerks:1, jewelryPerks:2, powerBonus:14 },
-  { majorPerks:3, standardPerks:2, minorPerks:2, jewelryPerks:2, powerBonus:15 },
-  { majorPerks:3, standardPerks:2, minorPerks:2, jewelryPerks:2, powerBonus:16 },
+  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:12 },
+  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:13 },
+  { majorPerks:1, standardPerks:1, minorPerks:0, jewelryPerks:1, powerBonus:14 },
+  { majorPerks:2, standardPerks:2, minorPerks:1, jewelryPerks:2, powerBonus:15 },
+  { majorPerks:2, standardPerks:2, minorPerks:1, jewelryPerks:2, powerBonus:16 },
+  { majorPerks:2, standardPerks:2, minorPerks:1, jewelryPerks:2, powerBonus:17 },
+  { majorPerks:3, standardPerks:2, minorPerks:2, jewelryPerks:2, powerBonus:18 },
+  { majorPerks:3, standardPerks:2, minorPerks:2, jewelryPerks:2, powerBonus:19 },
 ].map(Object.freeze));
 
 // Maximum unlocked socket capacity by the item's equipment slot and tier.

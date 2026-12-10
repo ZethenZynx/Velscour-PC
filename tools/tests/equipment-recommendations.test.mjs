@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestRingReplacement, bestJewelryReplacement, bestEquipmentReplacement, equipmentChangeBand, equipmentStatsWithoutSocketedGemBonuses, canRecreateGlyphword, EQUIPMENT_UPGRADE_EPSILON } from '../../src/game/equipment-recommendations.js';
+import { inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, equipmentLoadoutScore, bestRingReplacement, bestJewelryReplacement, bestEquipmentReplacement, equipmentChangeBand, equipmentStatsWithoutSocketedGemBonuses, canRecreateGlyphword, EQUIPMENT_UPGRADE_EPSILON } from '../../src/game/equipment-recommendations.js';
 import { itemGearTip, itemTooltip } from '../../src/ui/itemui.js';
 import { equipFromBag } from '../../src/ui/inventory.js';
 import { COVENANT_BY_ID, GLYPHWORDS } from '../../src/data/relics.js';
@@ -255,6 +255,29 @@ test('positive tooltip score, Direct Upgrade highlight and smart equipping share
     else Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:previousStorage });
     invalidateEquipmentRecommendations();
   }
+});
+
+test('loadout scoring discounts irrelevant attack speed and rejects the reported defensive downgrade', () => {
+  const c = character();
+  c.classId = 'necromancer'; c.level = 100;
+  c.skills = { 'necromancer.0.0':1 };
+  c.bar = ['necromancer.0.0']; // Bone Spear is damaging but not an attack-speed skill.
+  const equipped = gear('head',100,400,{ equipmentTier:8, sockets:4, maxSockets:4,
+    affixes:[{s:'life',v:324},{s:'poisonPct',v:56},{s:'physPct',v:32},{s:'magicFind',v:14}] });
+  const candidate = gear('head',100,366,{ equipmentTier:3, sockets:2, maxSockets:2,
+    affixes:[{s:'dex',v:29},{s:'critChance',v:5}] });
+  c.equip.head = equipped; c.bag = [candidate];
+  const currentScore = equipmentLoadoutScore(c,'head',equipped);
+  const candidateScore = equipmentLoadoutScore(c,'head',candidate);
+  const replacement = bestEquipmentReplacement(c,candidate);
+  assert.ok(candidateScore-currentScore < 0, `reported losses must outweigh non-attack Dexterity speed value; got ${candidateScore-currentScore}`);
+  assert.ok(replacement.delta < 0);
+  assert.notEqual(inventoryEquipmentRecommendations(c).get(0)?.type,'green','the candidate is not a Direct Upgrade');
+
+  const ranger = { ...c, classId:'ranger', skills:{'ranger.0.0':1}, bar:['ranger.0.0'], equip:{...c.equip} };
+  ranger.equip.head = equipped;
+  const attackBuildDelta = equipmentLoadoutScore(ranger,'head',candidate)-equipmentLoadoutScore(ranger,'head',equipped);
+  assert.ok(attackBuildDelta > candidateScore-currentScore, 'Dexterity speed is counted when the learned damaging skill uses attacks');
 });
 
 test('red selects the worst real downgrade without an arbitrary severity cutoff', () => {
