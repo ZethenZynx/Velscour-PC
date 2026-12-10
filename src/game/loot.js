@@ -554,6 +554,13 @@ export const SCORPION_PYRAMID_EQUIPMENT_SCALES = Object.freeze({
   boss: 1,
   chest: 0.4,
 });
+export const DEPTHS_EDGE_EQUIPMENT_SCALES = Object.freeze({
+  ordinary: 0.35,
+  champion: 0.35,
+  unique: 0.6,
+  boss: 1,
+  chest: 0.2,
+});
 
 function scaledEquipmentCount(count, scale) {
   const scaled = Math.max(0, Number(count) || 0) * Math.max(0, Math.min(1, Number(scale) || 0));
@@ -571,8 +578,9 @@ export function dropLoot(world, m, { equipmentScale = 1 } = {}) {
   const lvl = world.phobosExpedition ? depthLevel(rewardDepth) : m.level;
   const rank = m.rank || 'normal';
   const pyramid = world.biome?.id === 'scorpion_king_pyramid';
+  const depthsEdge = world.biome?.id === 'depths_edge';
   const sourceScale = Math.max(0, Math.min(1, equipmentScale)) *
-    (pyramid ? SCORPION_PYRAMID_EQUIPMENT_SCALES[rank] ?? 1 : 1);
+    (pyramid ? SCORPION_PYRAMID_EQUIPMENT_SCALES[rank] ?? 1 : depthsEdge ? DEPTHS_EDGE_EQUIPMENT_SCALES[rank] ?? 1 : 1);
   const R = { normal: 1, champion: 3, unique: 5, boss: 10 }[rank];
   const add = (kind, data) => {
     const loot = new GroundItem(m.x + rand(-0.2, 0.2), m.y + rand(-0.2, 0.2), kind, data);
@@ -1028,8 +1036,9 @@ export function dropChest(world, chest, depth) {
   gearCount = breachCount(gearCount);
   gearCount *= world.phobosRewardMultipliers?.equipment || 1;
   if (!goldOnly && !gemsOnly && (chest.chestType === 'explosive' || chest.chestType === 'mimic')) gearCount++;
-  if (world.biome?.id === 'scorpion_king_pyramid' && !chest.pyramidFinalBossReward) {
-    gearCount = scaledEquipmentCount(gearCount, SCORPION_PYRAMID_EQUIPMENT_SCALES.chest);
+  if ((world.biome?.id === 'scorpion_king_pyramid' && !chest.pyramidFinalBossReward) || world.biome?.id === 'depths_edge') {
+    const scale = world.biome?.id === 'depths_edge' ? DEPTHS_EDGE_EQUIPMENT_SCALES.chest : SCORPION_PYRAMID_EQUIPMENT_SCALES.chest;
+    gearCount = scaledEquipmentCount(gearCount, scale);
   }
     const chestQualityBonus = chest.heretical ? 2.1 : rarity ? [0.35, 0.65, 1.2, 1.5, 1.8, 2.1][rarity.id] : chest.rare ? 1.2 : 0.35;
   for (let i = 0; i < gearCount; i++) {

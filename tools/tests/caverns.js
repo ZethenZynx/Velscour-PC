@@ -1,8 +1,8 @@
 // DEPTH'S EDGE CAVERNS (docs/DEPTHS_EDGE.md): the skull ("caverns") reaches it and it is in the overworld draw; every
 // variant builds its 3D cave; the height field lifts the hero where the 3D floor is and picking inverts it; the route
 // runs from the start to the passage at the falls' foot, the passage moves the party into the shaft, the ledge climbs
-// to the top of the falls, the bosses come and the portal opens. Screenshots of each variant: the start, a cavern,
-// the lake and its waterfall, the shaft from its foot and halfway up, the top of the falls, a boss; then auto-play.
+// to the top of the falls, one boss appears and the portal opens on defeat. Screenshots of each variant: the start,
+// a cavern, the lake and waterfall, the shaft, the single summit boss and exit portal; then auto-play.
 //   node tools/tests/caverns.js [variants e.g. 0,2|all] [noauto] [noshots]   (server first: python -m http.server 8123)
 // Windows with a GPU: CHROMIUM_ARGS="--use-angle=d3d11 --enable-gpu --ignore-gpu-blocklist" (SwiftShader is slow).
 const { openGame, report } = require('./harness');
@@ -48,7 +48,7 @@ const place = (page, x, y, clear = 10) => page.evaluate(({ x, y, clear }) => {
     for (const vi of VARIANTS) {
       await page.evaluate(async (vi) => {
         const { G, game } = window.VELSCOUR, { BIOME_BY_ID } = await import('/src/data/biomes.js');
-        G.caveVariant = vi; G.caveBosses = 1 + (vi % 3);
+        G.caveVariant = vi;
         await game.teleportToBiome(BIOME_BY_ID.depths_edge);
       }, vi);
       await page.waitForFunction(() => window.VELSCOUR.G.world?.cave && document.querySelector('#loading').classList.contains('hidden'), null, { timeout: 90000 });
@@ -75,7 +75,7 @@ const place = (page, x, y, clear = 10) => page.evaluate(({ x, y, clear }) => {
         if (!cv.okMain || !cv.okClimb) bad.push('the route is cut');
         const props = S && S.props ? Object.fromEntries(Object.entries(S.props).map(([k, l]) => [k, l.length])) : null;
         return { bad, v: cv.v.id, size: [m.w, m.h], mobs: w.creatures.length, droppers: w.creatures.filter((c) => c.caveDrop).length, torches: cv.torches.length, props, pick: worst.toFixed(3),
-          arts: [...new Set(w.creatures.filter((c) => c.team === 'enemy').map((c) => c.art))].length, faction: w.creatures.filter((c) => c.team === 'enemy').every((c) => c.art && c.art.startsWith('de_')) };
+          arts: [...new Set(w.creatures.filter((c) => c.team === 'enemy' && c.art).map((c) => c.art))].length, faction: w.creatures.filter((c) => c.team === 'enemy' && c.art).every((c) => c.art.startsWith('de_')) };
       });
       console.log('variant', vi, JSON.stringify(info));
       for (const b of info.bad) errors.push(`[variant ${vi}] ${b}`);
@@ -90,17 +90,25 @@ const place = (page, x, y, clear = 10) => page.evaluate(({ x, y, clear }) => {
       await page.evaluate(() => { window.VELSCOUR.G.world.cave.lookT = 0; });
       // through the passage at the falls' foot: the party comes out in the shaft
       const moved = await page.evaluate(async () => {
-        const { G, game } = window.VELSCOUR, w = G.world, cv = w.cave.cv, p = w.player;
-        p.x = cv.notchIn[0]; p.y = cv.notchIn[1];
+        const { G, game } = window.VELSCOUR, w = G.world, cv = w.cave.cv, p = w.player, m = w.map;
+        const candidates = [];
+        for (let y = cv.notchIn[1] - 1; y <= cv.notchIn[1] + 1; y += 0.25) for (let x = cv.notchIn[0] - 1; x <= cv.notchIn[0] + 1; x += 0.25) {
+          const d = Math.hypot(x - cv.notchIn[0], y - cv.notchIn[1]);
+          if (d <= 0.95 && m.walkable(x, y) && m.circleFree(x, y, 0.42)) candidates.push([d, x, y]);
+        }
+        candidates.sort((a, b) => a[0] - b[0]);
+        if (!candidates.length) return { phase: w.overworldScenario.phase, at: [p.x, p.y], arrive: cv.arrive, accessible: false };
+        for (const c of w.creatures) if (c !== p && c.team === 'enemy' && !c.dead && Math.hypot(c.x - cv.notchIn[0], c.y - cv.notchIn[1]) < 14) c.dead = true;
+        p.x = candidates[0][1]; p.y = candidates[0][2]; p.path = null; p.moveTarget = null; p.attackTarget = null;
         for (let i = 0; i < 120; i++) { G.time += 1 / 60; game.update(1 / 60); }
-        return { phase: w.overworldScenario.phase, at: [p.x, p.y], arrive: cv.arrive };
+        return { phase: w.overworldScenario.phase, at: [p.x, p.y], arrive: cv.arrive, accessible: true };
       });
       console.log('  passage', JSON.stringify(moved));
       if (moved.phase !== 'climb' || Math.hypot(moved.at[0] - moved.arrive[0], moved.at[1] - moved.arrive[1]) > 2) errors.push(`[variant ${vi}] the passage did not move the party into the shaft`);
       await step(page, 0.8); if (SHOTS) await shot(`caverns_${vi}_shaft_foot`);
       await place(page, P.mid.x, P.mid.y); await step(page, 1.2); if (SHOTS) await shot(`caverns_${vi}_shaft_mid`);
       await place(page, P.top.x, P.top.y); await step(page, 1.2); if (SHOTS) await shot(`caverns_${vi}_shaft_top`);
-      // the top of the falls: the bosses come one after another; the last one's fall opens the portal
+      // one summit boss opens the exit portal on defeat
       await place(page, P.plat[0] + 2, P.plat[1] + 2, 30);
       await step(page, 4.5);
       if (SHOTS) await shot(`caverns_${vi}_summit`);
@@ -113,10 +121,13 @@ const place = (page, x, y, clear = 10) => page.evaluate(({ x, y, clear }) => {
           for (const c of w.creatures) if (c.team === 'enemy' && !c.dead && !c.entering && Math.hypot(c.x - w.player.x, c.y - w.player.y) < 20 && !c.isRaid) kill(c, w.player);
         }
         const ex = w.portals.find((q) => q.type === 'exit');
-        return { done: run.completed, bosses: seen, n: run.top && run.top.n, exit: ex && ex.active, at: ex && [ex.x, ex.y] };
+      const portalReachable = !!(ex && w.map.circleFree(ex.x, ex.y, 0.42) && w.map.findPath(w.player.x, w.player.y, ex.x, ex.y, 2500, 0.42));
+      return { done: run.completed, bosses: seen, exit: ex && ex.active, at: ex && [ex.x, ex.y], portalReachable };
       });
       console.log('  summit', JSON.stringify(fight));
       if (!fight.done || !fight.exit) errors.push(`[variant ${vi}] the top of the falls was not won`);
+      if (fight.bosses.length !== 1) errors.push(`[variant ${vi}] summit spawned ${fight.bosses.length} bosses (expected exactly one)`);
+      if (!fight.portalReachable) errors.push(`[variant ${vi}] completed summit portal is not collision-free and reachable`);
       await step(page, 1); if (SHOTS) await shot(`caverns_${vi}_portal`);
     }
     // ------------------------------------------------ auto-play takes a whole cave
@@ -124,7 +135,7 @@ const place = (page, x, y, clear = 10) => page.evaluate(({ x, y, clear }) => {
       await page.evaluate(async () => {
         const { G, game } = window.VELSCOUR, { BIOME_BY_ID } = await import('/src/data/biomes.js');
         await game.newChar('paladin', 'Climber');   // as in tower.js: a level-1 paladin at depth 3 (a wizard can kite a unique for ever)
-        G.caveVariant = null; G.caveBosses = 2; G.char.depth = 3; G.godMode = true;
+        G.caveVariant = null; G.char.depth = 3; G.godMode = true;
         if (G.world) G.world.depth = 3;   // the skull keeps the current depth: a level-1 hero should face depth 3
         await game.teleportToBiome(BIOME_BY_ID.depths_edge);
       });

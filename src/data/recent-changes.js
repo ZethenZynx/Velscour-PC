@@ -2,6 +2,11 @@
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
   {
+    "date": "2026-12-10",
+    "title": "Move Depth's Edge Caverns to Act III",
+    "summary": "Depth's Edge now appears only in Act III. Cavern enemy and chest equipment drops are tuned to about half per full clear, the waterfall and exit approach are protected from random collision props, and each variant ends with one randomized boss."
+  },
+  {
     "date": "2026-12-09",
     "title": "Simplify equipment special effect comparisons",
     "summary": "Shift equipment comparisons now list concise special effect and ability names, with red removals and green acquisitions; full descriptions remain in regular item tooltips."

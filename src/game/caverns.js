@@ -3,12 +3,12 @@
 // tile under the mouth through it, hides whoever stands behind higher ground (horizon), draws the baked stalagmites,
 // and directs the delve: packs through the passages and caverns, things dropping out of the dark, the lake and its
 // falls, the passage at the falls' foot into the shaft, the long climb (packs above leap down when the party passes
-// under them), and at the top of the falls one to three bosses. The last one's fall opens a portal there.
+// under them), and at the top of the falls one boss. Its fall opens a portal there.
 import { G } from '../state.js';
 import { UI } from '../ui/ui.js';
 import { HUD } from '../ui/hud.js';
 import { camera, setElevation, HW, HH, isoX, isoY } from '../core/view.js';
-import { rand, chance, pick, clamp, shuffle } from '../core/util.js';
+import { rand, chance, pick, clamp } from '../core/util.js';
 import { sfx, setAmbience } from '../core/audio.js';
 import { VZ, REG, CAVE_ROSTER } from '../world/caverns.js';
 import { drawCave3D, tickCave3D, buildCave3D, disposeCave3D, caveSprite, caveScene } from '../gfx/cave3d.js';
@@ -48,7 +48,7 @@ export function createCaveRun(world, gen, biome, onSuccess) {
     }
     candidates.sort((a, b) => a.d2 - b.d2);
     if (!p || !map.circleFree(p.x, p.y, 0.42)) return candidates[0]?.q || null;
-    for (const { q } of candidates.slice(0, 32)) if (map.findPath(p.x, p.y, q[0], q[1], 2500, 0.42)) return q;
+    for (const { q } of candidates) if (map.findPath(p.x, p.y, q[0], q[1], 2500, 0.42)) return q;
     return null;
   };
   const surfAt = (x, y) => { const i = map.tileIdx(x, y); return map.t[i] ? null : Number.isNaN(cv.lvl[i]) ? null : cv.lvl[i]; };
@@ -175,7 +175,7 @@ export function createCaveRun(world, gen, biome, onSuccess) {
     get description() {
       if (run.completed) return 'A portal burns at the top of the falls. The way on is open.';
       if (run.phase === 'climb') return `Climb the ledge round the shaft to the top of the falls, ${run.altitude}% of the way up.`;
-      if (run.phase === 'summit') return run.top && run.top.n ? `Boss ${Math.min(run.top.i + 1, run.top.n)} of ${run.top.n} at the top of the falls.` : 'Something stirs at the top of the falls.';
+      if (run.phase === 'summit') return 'Defeat the final boss at the top of the falls.';
       return run.lakeSeen ? 'A passage opens in the cliff at the foot of the waterfall.' : 'Follow the passages and caverns down to the lake.';
     },
     get altitude() { const p = world.player; if (!p) return 0; return run.phase === 'climb' ? Math.round(clamp(cv.thetaAt(p.x, p.y) / cv.shaft.thEnd, 0, 1) * 100) : run.phase === 'summit' || run.completed ? 100 : 0; },
@@ -343,12 +343,10 @@ export function createCaveRun(world, gen, biome, onSuccess) {
   // ---------------------------------------------------------------- the top of the falls
   function startSummit() {
     run.phase = 'summit';
-    const forced = G.caveBosses;
-    const n = forced || (chance(0.45) ? 1 : chance(0.64) ? 2 : 3);
-    const ids = shuffle(DEPTHS_EDGE.filter((a) => a.boss).map((a) => a.id)).slice(0, n);
-    run.top = { step: 'intro', t: 0, i: 0, n, ids, idle: true, boss: null, mobs: [] };
-    UI.centerMsg('THE TOP OF THE FALLS', n === 1 ? 'Something climbs out of the falls' : `${n} of them. They have been waiting.`, 3.2);
-    UI.log(`<b style="color:#ffc070">The top of the falls.</b> The river runs to the edge and drops into the dark. ${n === 1 ? 'Something is coming up the falls.' : `${n} things are coming, one after another.`}`, '#ffe2a0');
+    const id = pick(DEPTHS_EDGE.filter((a) => a.boss).map((a) => a.id));
+    run.top = { step: 'intro', t: 0, id, idle: true, boss: null, mobs: [] };
+    UI.centerMsg('THE TOP OF THE FALLS', 'A final boss climbs out of the falls', 3.2);
+    UI.log(`<b style="color:#ffc070">The top of the falls.</b> The river runs to the edge and drops into the dark. A final boss is coming up the falls.`, '#ffe2a0');
     sfx('boss', 0.6);
     area();
   }
@@ -361,29 +359,26 @@ export function createCaveRun(world, gen, biome, onSuccess) {
     // nothing up here to fight: a boss still climbing the falls hurries (climbFalls)
     T.calm = world.creatures.some((m) => m.team === 'enemy' && !m.dead && m.targetable !== false && Math.hypot(m.x - cv.plateau.x, m.y - cv.plateau.y) < cv.plateau.r + 3) ? 0 : (T.calm || 0) + dt;
     T.hurry = T.calm > 0.05;
-    // short beats only: the hero never stands about at the top waiting for the next boss
+    // The summit is a single encounter; its defeat immediately opens the exit.
     if (T.step === 'intro') { if (T.t > 0.1) next('boss'); return; }
     if (T.step === 'boss') {
-      if (!T.boss) { T.boss = spawnBoss(T.i); T.idle = false; }
-      if (T.boss.dead && T.t > 0.5) { T.i++; T.boss = null; next(T.i < T.n ? 'rest' : 'won'); if (T.i >= T.n) win(); }
-      return;
+      if (!T.boss) { T.boss = spawnBoss(); T.idle = false; }
+      if (T.boss.dead && T.t > 0.5) { T.boss = null; T.step = 'won'; T.idle = true; win(); }
     }
-    if (T.step === 'rest') { T.idle = true; if (T.t > 0.1) next('boss'); }
   }
-  function next(step) { const T = run.top; T.step = step; T.t = 0; T.idle = step === 'rest' || step === 'intro' || step === 'won'; area(); }
-  function spawnBoss(i) {
-    const T = run.top, id = T.ids[i], art = DEPTHS_EDGE.find((a) => a.id === id), [tplId, title] = DEPTHS_EDGE_BOSSES[id] || ['colossus', ''];
+  function next(step) { const T = run.top; T.step = step; T.t = 0; T.idle = step === 'intro'; area(); }
+  function spawnBoss() {
+    const T = run.top, art = DEPTHS_EDGE.find((a) => a.id === T.id), [tplId, title] = DEPTHS_EDGE_BOSSES[T.id] || ['colossus', ''];
     const tpl = RAID_BOSSES.find((b) => b.id === tplId) || pick(RAID_BOSSES.filter((b) => !b.sigs));
-    const last = i === T.n - 1;
-    const m = makeRaidBoss(world, arena(), depth, lvl + 3, { tpl: { ...tpl, name: art.name, title, adds: CAVE_ROSTER.slice(0, 6) }, art: id });
-    m.scale = last ? 2.6 : 2.0;   // the last of them towers over the rest
-    m.maxHp *= T.n === 1 ? 0.8 : last ? 0.62 : T.n === 2 ? 0.48 : 0.38; m.hp = m.maxHp;
+    const m = makeRaidBoss(world, arena(), depth, lvl + 3, { tpl: { ...tpl, name: art.name, title, adds: CAVE_ROSTER.slice(0, 6) }, art: T.id });
+    m.scale = 2.6;
+    m.maxHp *= 0.8; m.hp = m.maxHp;
     if (v.mon && chance(0.5)) m.swap = null;
     m.raid.execT = Infinity;   // no execute timer at the top of the falls: the climb was the clock
     m.raid.label = function () { return this.inter ? `Warded — break the crystals! (${this.wards.filter((c) => !c.dead).length} left)` : `Phase ${this.pi + 1}/${this.phases.length} · ${this.phase.name}${this.enraged ? ' · ENRAGED' : ''}`; };
     world.add(m);
     world.boss = m; world.raid = m.raid;
-    const how = ['falls', 'river', 'drop'][(i + (cv.seed >>> 3)) % 3];
+    const how = ['falls', 'river', 'drop'][(cv.seed >>> 3) % 3];
     const P = cv.plateau, p = world.player;
     if (how === 'falls') climbFalls(m);
     else {
@@ -401,11 +396,11 @@ export function createCaveRun(world, gen, biome, onSuccess) {
     UI.log(`<b style="color:#ff8050">${art.name}</b>, ${title}, ${how === 'falls' ? 'hauls itself up over the lip of the falls' : how === 'river' ? 'rises out of the river' : 'drops out of the dark'}.`, '#ffc0a0');
     sfx('roar', 0.7);
     // adds come with it
-    const na = 2 + i * 2 + Math.min(4, Math.floor(depth / 25));
+    const na = 2 + Math.min(4, Math.floor(depth / 25));
     for (let k = 0; k < na; k++) {
       const arch = pick(CAVE_ROSTER), [x, y] = spotNear(P.x, P.y, 2, P.r - 1.5);
       if (x == null) continue;
-      const a = makeMonster(world, arch, biome, lvl + (k === 0 ? 1 : 0), k === 0 && i > 0 ? 'champion' : 'normal', x, y, 0, world.looks.pick(arch));
+      const a = makeMonster(world, arch, biome, lvl + (k === 0 ? 1 : 0), 'normal', x, y, 0, world.looks.pick(arch));
       world.add(a); a.hunter = true; a.awake = true; T.mobs.push(a);
       a.targetable = false; a.alpha = 0; let d = k * rand(0.2, 0.4); a.entering = (t) => { if ((d -= t) <= 0) enter(a, chance(0.5) ? 'drop' : 'burrow'); };
     }

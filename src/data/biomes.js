@@ -670,7 +670,7 @@ export const CAMPAIGN_ENVIRONMENT_ROTATIONS = {
   // The non-finale depths cycle through these environments; finale depths are fixed below.
   // The added families are shared across Acts, with variant pools filtered by the authoritative assignments.
   1: ['overworld', 'dark_forest', 'castle', 'great_hunt', 'endless_siege'],
-  2: ['sea_of_sand', 'great_hunt', 'depths_edge', 'castle', 'scorpion_king_pyramid'],
+  2: ['sea_of_sand', 'great_hunt', 'castle', 'scorpion_king_pyramid'],
   3: ['mountainside', 'depths_edge', 'snowy_summit', 'endless_siege', 'castle', 'great_hunt'],
   4: ['pirate_seas', 'skyship', 'ghost_train', 'deep_mines'],
 };
@@ -785,6 +785,7 @@ const CAMPAIGN_ENVIRONMENTS = new Set(DEPTH_BIOME_RANGES.flatMap((range) => rang
 // Phobos and floors 82–90 are campaign-only; remaining Castle Velscour floors are individually weighted.
 export const ENDGAME_DUNGEON_IDS = Object.freeze(new Set([
   'catacombs', 'sheer_ossuary', 'frozen', 'sheer_rime', 'ice_temple',
+  'depths_edge',
   'molten', 'sheer_cinder', 'fungal', 'sunken', 'sheer_drowned', 'blood', 'ashen',
   'void', 'sheer_starless', 'gilded', 'sheer_gilded', 'plague', 'crystal', 'sheer_crystal',
   'desert', 'sheer_canyon', 'shadow', 'forge', 'abyss', 'thorn', 'storm', 'obsidian',
@@ -800,9 +801,7 @@ if (ENDGAME_DUNGEON_IDS_MISSING.length) {
 
 // Keep the immediately previous broad pool for safely migrating saves that
 // have a version number but no registry snapshot.
-const PREVIOUS_ENDGAME_POOL_IDS = [...new Set([...BIOMES, ...BETA_BIOMES, SCORPION_KING_PYRAMID_BIOME]
-  .filter((b) => !b.town && !b.challenge && b.id !== 'throne')
-  .map((b) => phobosToken(b.id)))];
+const PREVIOUS_ENDGAME_POOL_IDS = [...ENDGAME_DUNGEON_IDS].filter((id) => id !== 'depths_edge');
 const LEGACY_ENDGAME_IDS = [...new Set([...BIOMES, ...BETA_BIOMES]
   .filter((b) => !b.overworld && (!CAMPAIGN_ENVIRONMENTS.has(b.id) || b.phobos))
   .map((b) => phobosToken(b.id)))];
@@ -816,7 +815,7 @@ export const DEPTH_DUNGEON_RANGES = [{
   end: Number.MAX_SAFE_INTEGER,
   ids: [...ENDGAME_DUNGEON_IDS],
 }];
-export const ENDGAME_POOL_VERSION = 11;
+export const ENDGAME_POOL_VERSION = 12;
 
 /** Campaign depths use exactly one scheduled environment; endgame depths share the open dungeon pool. */
 export function biomesForDepth(depth) {

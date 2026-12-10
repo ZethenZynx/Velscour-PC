@@ -502,6 +502,13 @@ export function generateCaverns(depth, biome, seed, force = null) {
   climbRoute.push(XY([sE.a, sE.b]), XY(galEnd), XY(plat));
   const clear = new Uint8Array(NT);
   for (const [rx, ry] of [...route, ...climbRoute]) each(rx, ry, 2.6, (x, y, i) => { if (Math.hypot(x + 0.5 - rx, y + 0.5 - ry) < 2.6) clear[i] = 1; });
+  // Keep the plateau's riverbanks and waterfall landing open. These are the final boss,
+  // exit portal and chest approaches; random prop collision used to place blockers here
+  // because the protected route only covered the lower caves and shaft.
+  const waterfallClear = [...river.map(([a, b]) => [...XY([a, b]), 3.6]), [...XY(lip), 3.6], [px, py, 7]];
+  for (const [rx, ry, radius] of waterfallClear) {
+    each(rx, ry, radius, (x, y, i) => { if (walk[i] && Math.hypot(x + 0.5 - rx, y + 0.5 - ry) < radius) clear[i] = 1; });
+  }
   // distance from every walkable tile to the nearest rock tile (for props and torches)
   const toRock = new Float32Array(NT).fill(99);
   {

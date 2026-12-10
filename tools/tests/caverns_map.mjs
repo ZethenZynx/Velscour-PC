@@ -60,13 +60,32 @@ for (let vi = 0; vi < CAVE_VARIANTS.length; vi++) {
     const tunnelFromIndex = m.tileIdx(cv.notchIn[0], cv.notchIn[1]), tunnelToIndex = m.tileIdx(cv.arrive[0], cv.arrive[1]);
     const tunnelRise = m.hgt[tunnelToIndex] - m.hgt[tunnelFromIndex];
     const tunnelSafe = m.circleFree(...cv.notchIn, playerRadius) && m.circleFree(...cv.arrive, playerRadius) && tunnelRise <= -1;
+    const riverSamples = cv.river.filter((_, index) => index % 5 === 0);
+    const waterfallApproach = riverSamples.every(([rx, ry]) => {
+      // Measure the dry riverbank around each river segment; the waterfall lip itself
+      // correctly retains its drop boundary and is not counted as walkable ground.
+      for (let y = Math.floor(ry - 3.5); y <= Math.ceil(ry + 3.5); y++) for (let x = Math.floor(rx - 3.5); x <= Math.ceil(rx + 3.5); x++) {
+        const q = [x + 0.5, y + 0.5], tile = m.tileIdx(...q);
+        if (Math.hypot(q[0] - rx, q[1] - ry) <= 3.5 && !m.wet[tile] && m.circleFree(...q, playerRadius)
+            && reachable(climbReach, q) && !m.block[tile]) return true;
+      }
+      return false;
+    });
+    const portalApproach = (() => {
+      const { x: px, y: py } = cv.plateau, candidates = [];
+      for (let y = Math.floor(py - 5); y <= Math.ceil(py + 5); y++) for (let x = Math.floor(px - 5); x <= Math.ceil(px + 5); x++) {
+        const q = [x + 0.5, y + 0.5], tile = m.tileIdx(...q);
+        if (Math.hypot(q[0] - px, q[1] - py) <= 5 && !m.wet[tile] && m.circleFree(...q, playerRadius) && m.findPath(px, py, q[0], q[1], 2500, playerRadius)) candidates.push(q);
+      }
+      return candidates.length > 0;
+    })();
     const ok = cv.okMain && cv.okClimb && tunnelSafe
       && reachable(mainReach, cv.notchIn) && !reachable(mainReach, summit)
       && reachable(climbReach, summit)
       && routeClear(cv.route, mainReach) && routeClear(cv.climbRoute, climbReach)
-      && lootReachable && hidden < walk * 0.01;
+      && lootReachable && waterfallApproach && portalApproach && hidden < walk * 0.01;
     if (!ok) fails++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${CAVE_VARIANTS[vi].id.padEnd(9)} seed ${seed}: ${m.w}x${m.h}, ${walk} walkable, ${gen.spawns.length} packs, ${gen.props.length} props, ${cv.torches.length} torches, ${cv.wallStal.length} wall stalactites, ${gen.chests.length} chests, body-clear routes ${cv.okMain && cv.okClimb && routeClear(cv.route, mainReach) && routeClear(cv.climbRoute, climbReach) ? 'ok' : 'FAIL'}, tunnel ${tunnelSafe ? `safe ${tunnelRise.toFixed(1)} levels down` : 'invalid'}, boss loot ${lootReachable ? 'reachable' : 'FAIL'}, hidden ${hidden}, ${ms} ms`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${CAVE_VARIANTS[vi].id.padEnd(9)} seed ${seed}: ${m.w}x${m.h}, ${walk} walkable, ${gen.spawns.length} packs, ${gen.props.length} props, ${cv.torches.length} torches, ${cv.wallStal.length} wall stalactites, ${gen.chests.length} chests, body-clear routes ${cv.okMain && cv.okClimb && routeClear(cv.route, mainReach) && routeClear(cv.climbRoute, climbReach) ? 'ok' : 'FAIL'}, waterfall ${waterfallApproach ? 'reachable' : 'blocked'}, portal ${portalApproach ? 'reachable' : 'blocked'}, tunnel ${tunnelSafe ? `safe ${tunnelRise.toFixed(1)} levels down` : 'invalid'}, boss loot ${lootReachable ? 'reachable' : 'FAIL'}, hidden ${hidden}, ${ms} ms`);
     if (n) continue;
     // the map image: 3 px a tile, top-down; height shaded, water blue, region tints, props, torches, the route
     const K = 3, w = m.w * K, h = m.h * K, rgb = Buffer.alloc(w * h * 3);

@@ -4,7 +4,7 @@ import {
   CAMPAIGN_BOSS_ENVIRONMENTS, CAMPAIGN_ENVIRONMENT_ROTATIONS, CAMPAIGN_PHOBOS_DEPTHS, CASTLE_KEEP_ENDGAME_BIOMES,
   CAMPAIGN_VARIANT_ACTS, CAMPAIGN_SPECIAL_DEPTHS, DEPTH_BIOME_RANGES, DEPTH_DUNGEON_RANGES,
   BIOME_BY_ID, campaignActForBiome, campaignBiomeForDepth, chooseCampaignVariant,
-  eligibleCampaignVariants,
+  eligibleCampaignVariants, syncSavedEndgamePool,
 } from '../../src/data/biomes.js';
 import { ACTS } from '../../src/data/depth.js';
 import { CASTLE_VARIANTS } from '../../src/data/castles.js';
@@ -59,8 +59,10 @@ G.char = null; G.regionNext = {}; G.regionWant = {};
 
 // The campaign rotation retains every original family and adds only the approved family entries.
 assert.deepEqual(CAMPAIGN_ENVIRONMENT_ROTATIONS[1], ['overworld', 'dark_forest', 'castle', 'great_hunt', 'endless_siege']);
-assert.deepEqual(CAMPAIGN_ENVIRONMENT_ROTATIONS[2], ['sea_of_sand', 'great_hunt', 'depths_edge', 'castle', 'scorpion_king_pyramid']);
+assert.deepEqual(CAMPAIGN_ENVIRONMENT_ROTATIONS[2], ['sea_of_sand', 'great_hunt', 'castle', 'scorpion_king_pyramid']);
 assert.deepEqual(CAMPAIGN_ENVIRONMENT_ROTATIONS[3], ['mountainside', 'depths_edge', 'snowy_summit', 'endless_siege', 'castle', 'great_hunt']);
+assert.equal(CAMPAIGN_ENVIRONMENT_ROTATIONS[2].includes('depths_edge'), false, 'Depth’s Edge is no longer in Act II');
+assert.equal(CAMPAIGN_ENVIRONMENT_ROTATIONS[3].filter((id) => id === 'depths_edge').length, 1, 'Depth’s Edge appears once in Act III');
 assert.deepEqual(CAMPAIGN_ENVIRONMENT_ROTATIONS[4], ['pirate_seas', 'skyship', 'ghost_train', 'deep_mines']);
 assert.deepEqual(CAMPAIGN_BOSS_ENVIRONMENTS, { 25: 'catacombs', 50: 'scorpion_king_pyramid', 75: 'snowy_summit', 100: 'throne' });
 assert.equal(campaignBiomeForDepth(17), 'endless_siege');
@@ -84,8 +86,12 @@ for (let depth = 1; depth <= 25; depth++) {
   if (!CAMPAIGN_PHOBOS_DEPTHS[1].includes(depth)) assert.equal(migrated.nextBiome, campaignBiomeForDepth(depth));
 }
 assert.equal(campaignActForBiome(4, 'great_hunt'), 1);
-assert.equal(campaignActForBiome(29, 'castle'), 2);
-assert.equal(campaignActForBiome(54, 'endless_siege'), 3);
+assert.equal(campaignActForBiome(28, 'castle'), 2);
+assert.equal(campaignActForBiome(52, 'depths_edge'), 3);
+assert.ok(DEPTH_DUNGEON_RANGES[0].ids.includes('depths_edge'), 'Depth’s Edge remains eligible in Infinite Endgame');
+const legacyEndgame = { endgamePoolVersion:11, biomeBagRegistryTokens:[...DEPTH_DUNGEON_RANGES[0].ids].filter((id) => id !== 'depths_edge'), biomeBag:[...DEPTH_DUNGEON_RANGES[0].ids].filter((id) => id !== 'depths_edge') };
+syncSavedEndgamePool(legacyEndgame, DEPTH_DUNGEON_RANGES[0].ids);
+assert.ok(legacyEndgame.biomeBag.includes('depths_edge'), 'existing Infinite Endgame bags migrate to include Depth’s Edge');
 assert.equal(campaignActForBiome(1, 'castle'), null, 'an unscheduled region portal entry remains unrestricted');
 assert.equal(campaignActForBiome(101, 'great_hunt'), null, 'endgame selection remains unrestricted');
 
