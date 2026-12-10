@@ -101,6 +101,54 @@ test('isolated loot-filter runtime changes use mapped loot regressions, not unre
     'a loot scope cannot waive full validation for unrelated engine changes');
 });
 
+test('focused equipment migrations exclude unrelated campaign and Legacy browser suites', () => {
+  const plan = selectRegressionPlan({
+    changedFiles: [
+      'src/data/equipment-progression.js', 'src/data/recent-changes.js',
+      'src/game/equipment-recommendations.js', 'src/game/save.js',
+      'tools/tests/equipment-migration.test.mjs', 'tools/tests/equipment-overhaul.test.mjs',
+      'tools/tests/equipment-recommendations.test.mjs',
+    ],
+    commitMessage: 'Fix equipment tier evaluation\n\nTest-Scope: equipment',
+  });
+  assert.equal(plan.full, false);
+  assert.equal(plan.level, 'ui');
+  assert.equal(plan.browserGrep, '@equipment|@inventory');
+  assert.equal(plan.browserGrepInvert, '@performance');
+  assert.ok(plan.nodeTests.includes('tools/tests/equipment-migration.test.mjs'));
+  assert.ok(plan.nodeTests.includes('tools/tests/equipment-overhaul.test.mjs'));
+  assert.ok(plan.nodeTests.includes('tools/tests/equipment-recommendations.test.mjs'));
+  assert.ok(!plan.browserGrep.includes('@gameplay'));
+  assert.ok(!plan.browserGrep.includes('@legacy'));
+
+  assert.equal(selectRegressionPlan({
+    changedFiles: ['src/game/save.js', 'src/game/world.js'],
+    commitMessage: 'Fix equipment save migration\n\nTest-Scope: equipment',
+  }).full, true, 'an equipment scope cannot hide unrelated shared world changes');
+
+  const equipmentCases = [
+    'Covenant set drops use ordinary equipment profiles while set bonuses remain separate @equipment',
+    'armor progression stays monotonic across equipment tiers and capped item levels @equipment',
+    'equipment comparison score, Direct Upgrade glow, and smart equip stay in sync @equipment @inventory',
+  ];
+  const focusedBrowser = selectRegressionPlan({
+    changedFiles: [
+      'e2e/game.spec.mjs', 'src/data/equipment-progression.js', 'src/data/recent-changes.js',
+      'src/game/equipment-recommendations.js', 'src/game/save.js',
+    ],
+    e2eGroups: ['equipment', 'inventory'],
+    e2eTests: equipmentCases,
+    commitMessage: 'Recover equipment deployment\n\nTest-Scope: equipment',
+  });
+  assert.equal(focusedBrowser.full, false);
+  assert.equal(focusedBrowser.browserGrep, equipmentCases.join('|'));
+  assert.match(focusedBrowser.browserGrep, /Covenant set drops use ordinary equipment profiles/);
+  assert.match(focusedBrowser.browserGrep, /armor progression stays monotonic/);
+  assert.match(focusedBrowser.browserGrep, /equipment comparison score, Direct Upgrade glow, and smart equip stay in sync/);
+  assert.doesNotMatch(focusedBrowser.browserGrep, /vendors retain isolated buyback/);
+  assert.ok(!focusedBrowser.nodeTests.includes('tools/tests/dungeon_event_hazards.mjs'));
+});
+
 test('an explicit focused test scope selects its matching regression group', () => {
   const ui = selectRegressionPlan({ changedFiles: ['README.md'], commitMessage: 'Polish HUD validation\n\nTest-Scope: ui' });
   assert.equal(ui.full, false);
@@ -160,6 +208,14 @@ test('Pages workflow and covered scope-policy edits use focused checks instead o
 
   assert.equal(selectRegressionPlan({ changedFiles: ['tools/tests/select-browser-regressions.mjs'] }).full, true,
     'selector edits without matching policy tests remain conservative');
+
+  const equipmentPolicy = selectRegressionPlan({
+    changedFiles: ['tools/tests/select-browser-regressions.mjs', 'tools/tests/regression_policy.test.mjs'],
+    commitMessage: 'Scope equipment release regressions correctly\n\nTest-Scope: equipment',
+  });
+  assert.equal(equipmentPolicy.full, false);
+  assert.equal(equipmentPolicy.browserGrep, '@equipment|@inventory');
+  assert.ok(equipmentPolicy.nodeTests.includes('tools/tests/regression_policy.test.mjs'));
 });
 
 test('Pages coalesces stale pushes, skips documentation-only publishes, and bounds deployment waits', () => {

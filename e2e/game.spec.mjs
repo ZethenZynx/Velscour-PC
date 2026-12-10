@@ -1251,7 +1251,7 @@ test('equipment socket capacities stay authoritative and the Jeweler panel omits
   expect(issues).toEqual([]);
 });
 
-test('Covenant set drops use ordinary equipment profiles while set bonuses remain separate @equipment @gameplay', async ({ page }) => {
+test('Covenant set drops use ordinary equipment profiles while set bonuses remain separate @equipment', async ({ page }) => {
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
   await awakenTestTitle(page);
@@ -1316,7 +1316,7 @@ test('Covenant set drops use ordinary equipment profiles while set bonuses remai
   expect(issues).toEqual([]);
 });
 
-test('armor progression stays monotonic across equipment tiers and capped item levels @equipment @gameplay', async ({ page }) => {
+test('armor progression stays monotonic across equipment tiers and capped item levels @equipment', async ({ page }) => {
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
   await awakenTestTitle(page);
@@ -1475,7 +1475,7 @@ test('right-click ring equip fills an empty slot, chooses the best full-loadout 
   expect(issues).toEqual([]);
 });
 
-test('equipment comparison score, Direct Upgrade glow, and smart equip stay in sync @inventory @gameplay', async ({ page }) => {
+test('equipment comparison score, Direct Upgrade glow, and smart equip stay in sync @equipment @inventory', async ({ page }) => {
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
   await awakenTestTitle(page);
