@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-10",
+    "title": "Synchronize potion labels with belt eligibility",
+    "summary": "Ground potion labels now hide ranks a full belt cannot accept, and update as the belt changes. The same rank check governs manual and automatic collection, while potion label visibility remains a visual preference."
+  },
+  {
+    "date": "2026-12-10",
     "title": "Correct equipment upgrade comparisons",
     "summary": "Equipment recommendations now use diminishing-return armor mitigation, discount boss-only damage by encounter frequency, and ignore tier labels as standalone score. Direct Upgrade highlights require a meaningful score gain, and right-click equipping remains available for any eligible item."
   },

@@ -38,8 +38,9 @@ test('one category decision gates labels/manual eligibility and automatic pickup
     f.enabled[category] = false;
     saveLootFilterSettings();
     assert.equal(lootLabelAllows(loot), false, `${category}: disabled category hides its label`);
-    assert.equal(lootFilterAllows(loot), category === 'orbs', `${category}: orb label filtering does not block pickup eligibility`);
-    assert.equal(automaticPickupEnabled(loot), category === 'orbs', `${category}: only orb auto-pickup remains eligible when its visual label filter is off`);
+    const visualOnlyLabel = category === 'orbs' || category === 'potions';
+    assert.equal(lootFilterAllows(loot), visualOnlyLabel, `${category}: visual label filtering does not block eligible pickup`);
+    assert.equal(automaticPickupEnabled(loot), visualOnlyLabel, `${category}: automatic pickup remains controlled by its own setting`);
   }
 
   // Equipment and gem thresholds also share the same label/manual/auto gate.

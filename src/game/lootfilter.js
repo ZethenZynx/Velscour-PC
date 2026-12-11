@@ -1,4 +1,4 @@
-// One saved loot policy controls label visibility, manual pickup, and automatic pickup.
+// Shared loot decisions keep label preferences separate from pickup eligibility.
 import { G, saveSettings } from '../state.js';
 import { equipmentTierOf } from '../data/items.js';
 import { potionAvailabilityVersion, potionPickupCanCollect } from './potionpurchase.js';
@@ -209,10 +209,13 @@ function filterDecision(loot) {
   } else if (labelVisible && found.category === 'gems') {
     labelVisible = filter.gems >= 0 && (Number(itemFor(loot).tier) || 0) >= filter.gems;
   }
-  const potionEligible = found.category !== 'potions' || !labelVisible || potionPickupCanCollect(G.char, itemFor(loot)?.kind, itemFor(loot)?.rank || 1);
+  const potionEligible = found.category !== 'potions' || potionPickupCanCollect(G.char, itemFor(loot)?.kind, itemFor(loot)?.rank || 1);
+  if (found.category === 'potions') labelVisible = labelVisible && potionEligible;
   const decision = {
     revision: filterRevision, character: G.char, category: found.category, potionRevision,
-    allowed: found.category === 'orbs' || (labelVisible && potionEligible), labelVisible,
+    // Potion label settings only hide names. Eligible potions remain manually
+    // collectible, and the automatic preference independently gates auto-pickup.
+    allowed: found.category === 'orbs' || (found.category === 'potions' ? potionEligible : labelVisible), labelVisible,
   };
   filterCache.set(loot, decision);
   return decision;

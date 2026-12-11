@@ -3425,6 +3425,8 @@ test('full potion belts reject low ranks and auto-collect strict upgrades across
     const policy = lootPolicy.lootFilter();
     policy.enabled.potions = true; policy.automatic.potions = true;
     const rejectedManual = kinds.map((kind) => G.player.pickup({ kind:'potion', item:{ type:'potion', kind, rank:1 } }));
+    const rejectedLabelVisibility = kinds.map((kind) => lootPolicy.lootLabelAllows({ kind:'potion', item:{ type:'potion', kind, rank:1 } }));
+    const eligibleLabelVisibility = kinds.map((kind) => lootPolicy.lootLabelAllows({ kind:'potion', item:{ type:'potion', kind, rank:2 } }));
     const rejectedAutoRemains = kinds.map((kind) => {
       const drop = new GroundItem(G.player.x, G.player.y, 'potion', { item:{ type:'potion', kind, rank:1 }, dropped:false });
       drop.t = 1; drop.vz = 0;
@@ -3452,17 +3454,26 @@ test('full potion belts reject low ranks and auto-collect strict upgrades across
     const used = potions.consumePotion(c, 'hp'); HUD.refreshStatic(); HUD.update(0);
     const nextRank = potions.highestAvailablePotionRank(c, 'hp');
     const nextIcon = document.querySelector('.potion-slot[data-potion="hp"] img.icon').src === art.potionIcon('red',64,2).toDataURL();
+    const labelsAfterConsumption = [1, 2, 3].map((rank) => lootPolicy.lootLabelAllows({ kind:'potion', item:{ type:'potion', kind:'hp', rank } }));
+    policy.enabled.potions = false; lootPolicy.saveLootFilterSettings();
+    const hiddenLabelStillCollectible = G.player.pickup({ kind:'potion', item:{ type:'potion', kind:'hp', rank:1 } });
+    const hiddenAutomaticDrop = new GroundItem(G.player.x, G.player.y, 'potion', { item:{ type:'potion', kind:'hp', rank:2 }, dropped:false });
+    hiddenAutomaticDrop.t = 1; hiddenAutomaticDrop.vz = 0;
+    const hiddenLabelStillAutomatic = hiddenAutomaticDrop.update(1 / 60, G.world) === false;
+    policy.enabled.potions = true; lootPolicy.saveLootFilterSettings();
+    HUD.refreshStatic(); HUD.update(0);
     const loaded = JSON.parse(JSON.stringify(c)); potions.ensurePotionStocks(loaded);
-    return { rejectedManual, rejectedAutoRemains, stockAfterRejects, autoUpgradeCollected, autoRanks, manualUpgradeEligible,
+    return { rejectedManual, rejectedLabelVisibility, eligibleLabelVisibility, rejectedAutoRemains, stockAfterRejects, autoUpgradeCollected, autoRanks, manualUpgradeEligible,
       accepted, total:c.potions.hp, rankOne:c.potionStocks.hp[1], highAfterPickup, pickupIcon,
-      purchased:purchase.purchased, highAfterPurchase, purchaseIcon, used, nextRank, nextIcon,
+      purchased:purchase.purchased, highAfterPurchase, purchaseIcon, used, nextRank, nextIcon, labelsAfterConsumption, hiddenLabelStillCollectible, hiddenLabelStillAutomatic,
       loadedHighest:potions.highestAvailablePotionRank(loaded,'hp'), count:document.querySelector('.potion-slot[data-potion="hp"] .count').textContent };
   });
-  expect(result).toEqual({ rejectedManual:[false,false,false,false], rejectedAutoRemains:[true,true,true,true],
+  expect(result).toEqual({ rejectedManual:[false,false,false,false], rejectedLabelVisibility:[false,false,false,false], eligibleLabelVisibility:[true,true,true,true], rejectedAutoRemains:[true,true,true,true],
     stockAfterRejects:['hp','mp','rejuv','fury'].map((kind) => ({kind,total:30,rankOne:30})),
     autoUpgradeCollected:[true,true,true,true], autoRanks:[2,2,2,2], manualUpgradeEligible:true,
-    accepted:true, total:29, rankOne:28, highAfterPickup:2, pickupIcon:true,
-    purchased:true, highAfterPurchase:3, purchaseIcon:true, used:3, nextRank:2, nextIcon:true, loadedHighest:2, count:'29' });
+    accepted:true, total:30, rankOne:28, highAfterPickup:2, pickupIcon:true,
+    purchased:true, highAfterPurchase:3, purchaseIcon:true, used:3, nextRank:2, nextIcon:true, labelsAfterConsumption:[true,true,true],
+    hiddenLabelStillCollectible:true, hiddenLabelStillAutomatic:true, loadedHighest:2, count:'30' });
   await page.locator('.potion-slot[data-potion="hp"]').hover();
   await expect(page.locator('#tooltip')).toContainText('Rank II');
 });
