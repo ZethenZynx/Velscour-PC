@@ -1,6 +1,11 @@
-// Snapshot of notable changes through 2026-12-09.
+// Snapshot of notable changes through 2026-12-10.
 // The live title-screen feed refreshes from GitHub on each visit; this complete list is its offline fallback.
 export const RECENT_CHANGES = [
+  {
+    "date": "2026-12-10",
+    "title": "Group nearby floating damage numbers",
+    "summary": "A new Combat setting combines damage in the same area over a fixed 120 ms window. Damage colors retain damage-weighted proportions, critical hits remain marked, and damage calculations and statistics are unchanged."
+  },
   {
     "date": "2026-12-10",
     "title": "Keep Castle Spires out of Endgame rotations",

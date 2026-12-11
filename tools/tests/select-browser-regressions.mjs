@@ -11,6 +11,7 @@ const NODE_TESTS = {
     'tools/tests/recent_changes.mjs',
   ],
   combat: [
+    'tools/tests/grouped_damage_numbers.test.mjs',
     'tools/tests/combat_environment_retaliation.mjs',
     'tools/tests/dungeon_event_hazards.mjs',
     'tools/tests/world-hazard-lifecycle.test.mjs',

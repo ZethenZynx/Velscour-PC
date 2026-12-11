@@ -32,6 +32,7 @@ export const G = {
     goreCustomLimit: 150,
     skipSeizureWarning: false, // global acknowledgement preference; false shows the warning on launch
     dmgNumbers: true,
+    groupedDamageNumbers: true, // combine nearby combat feedback in a short fixed visual window
     shake: true,
     reduceFlashing: false, // reduce full-screen flashes, flashbangs, and rapid hit strobing
     zoom: 1,

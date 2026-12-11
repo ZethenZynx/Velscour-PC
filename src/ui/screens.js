@@ -610,11 +610,12 @@ const SETTINGS_SEARCH_TERMS = {
   inventoryEquipmentRecommendationGlows: 'inventory equipment highlights upgrade recommendations glow',
   allItemNames: 'loot labels ground item names show every drop',
   ticker: 'notifications messages event announcements banner',
+  groupedDamageNumbers: 'grouped floating damage numbers aggregate combine nearby damage combat feedback',
   keybinds: 'keyboard shortcuts controls bindings',
   mouseCursor: 'pointer cursor appearance color trail locator',
   developerMode: 'diagnostics profiler recording debug technical',
 };
-const SETTINGS_SEARCH_LABELS = { fpsCap: 'Frame rate cap', interfaceScale: 'Overall interface scale', interfaceFontScale: 'Font size', lootFilter: 'Loot Filter', autoEquip: 'Auto-equip gear', showActionBarKeybindPanels: 'Show Action Bar Keybind Panels', dmgNumbers: 'Damage numbers', ticker: 'Message ticker', zoom: 'Camera zoom', tabMapTransparency: 'TAB Map Transparency' };
+const SETTINGS_SEARCH_LABELS = { fpsCap: 'Frame rate cap', interfaceScale: 'Overall interface scale', interfaceFontScale: 'Font size', lootFilter: 'Loot Filter', autoEquip: 'Auto-equip gear', showActionBarKeybindPanels: 'Show Action Bar Keybind Panels', dmgNumbers: 'Damage numbers', groupedDamageNumbers: 'Grouped Damage Numbers', ticker: 'Message ticker', zoom: 'Camera zoom', tabMapTransparency: 'TAB Map Transparency' };
 
 function settingsControlId(control) {
   return control?.dataset.k || control?.dataset.cursor || control?.dataset.portrait || control?.dataset.audioSetting || control?.dataset.audioVolume || control?.dataset.displayPreset || control?.dataset.gorePreset
@@ -665,7 +666,7 @@ function classifySettingsField(field, paneName) {
     if (key === 'autoEquip' || has('[data-loot-filter]')) return category('loot', 'Loot Filter', 'hud');
     if (key === 'allItemNames') return category('loot', 'Loot Filter', 'hud');
     if (key === 'inventoryEquipmentRecommendationGlows') return category('loot', 'Item Highlighting', 'hud');
-    if (key === 'dmgNumbers' || key === 'ticker' || key?.startsWith('tk') || key === 'showTargetBox' || key === 'showTargetSprite' || key === 'showEnemyInformation' || key === 'minionCounts') return category('combat', key === 'showTargetBox' || key === 'showTargetSprite' || key === 'showEnemyInformation' ? 'Target Information' : 'Combat Feedback', 'hud');
+    if (key === 'dmgNumbers' || key === 'groupedDamageNumbers' || key === 'ticker' || key?.startsWith('tk') || key === 'showTargetBox' || key === 'showTargetSprite' || key === 'showEnemyInformation' || key === 'minionCounts') return category('combat', key === 'showTargetBox' || key === 'showTargetSprite' || key === 'showEnemyInformation' ? 'Target Information' : 'Combat Feedback', 'hud');
     if (has('[data-portrait]') || key === 'showActionBarKeybindPanels' || key === 'showHeroStats' || has('[data-health-bars-open]')) return category('interface', 'HUD and Action Bar', 'hud');
     return category('interface', 'HUD and Action Bar', 'hud');
   }
@@ -1114,6 +1115,7 @@ export function settingsDialog() {
       <label>Portrait position</label><button type="button" class="btn small" data-portrait-reset>Reset position</button>
       <label title="Show decorative shortcut panels below action-bar slots; turn off to show keys in each icon's upper-right corner">Show Action Bar Keybind Panels</label><input type="checkbox" data-k="showActionBarKeybindPanels" ${st.showActionBarKeybindPanels !== false ? 'checked' : ''}>
       <label>Damage numbers</label><input type="checkbox" data-k="dmgNumbers" ${st.dmgNumbers ? 'checked' : ''}>
+      <label title="Combine damage in the same combat area for up to 120 ms; damage and combat statistics are unchanged">Grouped Damage Numbers</label><input type="checkbox" data-k="groupedDamageNumbers" ${st.groupedDamageNumbers !== false ? 'checked' : ''}>
       <label title="Show selected combat and progress messages in a compact scrolling banner at the top of the screen">Message ticker</label><input type="checkbox" data-k="ticker" ${st.ticker === true ? 'checked' : ''}>
       <label>Ticker size <output data-ticker-size>${Math.round((Number(st.tickerSize) || 1) * 100)}%</output></label><input type="range" min="0.7" max="1.4" step="0.1" value="${Number(st.tickerSize) || 1}" data-k="tickerSize">
       <label>Combat warnings in ticker</label><input type="checkbox" data-k="tkWarn" ${st.tkWarn !== false ? 'checked' : ''}>

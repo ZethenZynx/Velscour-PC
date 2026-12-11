@@ -16,6 +16,7 @@ const { openGame, report } = require('./harness');
     game.buildDungeon(1, BIOME_BY_ID.catacombs);
     G.godMode = false;
     const p = G.player, world = G.world;
+    G.settings.groupedDamageNumbers = false; // This test verifies the pre-existing individual-number palette and style.
     p.recompute(); p.st.critChance = 0;
     const m = makeMonster(world, 'skeleton', world.biome, 1, 'normal', p.x + 1, p.y);
     m.maxHp = m.hp = 1e9; world.add(m);

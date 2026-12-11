@@ -1,6 +1,94 @@
 import { test, expect } from '@playwright/test';
 import { MANA_POOL_COLORS } from '../src/data/mana-pool-colors.js';
 
+test('grouped damage numbers aggregate locally, preserve weighted colors and respect the Combat setting @combat', async ({ page }) => {
+  await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
+  await awakenTestTitle(page);
+  await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
+  await createIsolatedHero(page, `PWDMGGRP${Date.now().toString().slice(-6)}`);
+  expect(await page.evaluate(() => window.VELSCOUR.G.settings.groupedDamageNumbers)).toBe(true);
+
+  const inspect = async (grouped) => page.evaluate(async (grouped) => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `./${path}?v=${stamp}` : `./${path}`);
+    const [{ G }, vfx] = await Promise.all([load('src/state.js'), load('src/gfx/vfx.js')]);
+    G.settings.groupedDamageNumbers = grouped;
+    vfx.clearVfx();
+    const colors = ['#ff7a10', '#60c8ff', '#c060ff', '#ffd860', '#70e020'];
+    for (let i = 0; i < 5; i++) vfx.damageText(i * 0.4, 0, 40, 100, i === 2 ? 'crit' : 'hit', colors[i],
+      { team: 'enemy', x: i * 0.4, y: 0, rank: 'normal', spriteH: 40, scale: 1 }, 100);
+    if (grouped) vfx.updateVfx(0.13, G.world);
+    const local = vfx.texts.filter((text) => text.dmg).map(({ x, y, text, style, color }) => ({ x, y, text, style, color }));
+    vfx.clearVfx();
+    if (grouped) {
+      vfx.damageText(0, 0, 40, 75, 'hit', '#ff7a10', { team: 'enemy', x: 0, y: 0 }, 75);
+      vfx.damageText(8, 0, 40, 25, 'hit', '#60c8ff', { team: 'enemy', x: 8, y: 0 }, 25);
+      vfx.updateVfx(0.13, G.world);
+    } else {
+      vfx.damageText(0, 0, 40, 75, 'hit', '#ff7a10', { team: 'enemy', x: 0, y: 0 }, 75);
+      vfx.damageText(8, 0, 40, 25, 'hit', '#60c8ff', { team: 'enemy', x: 8, y: 0 }, 25);
+    }
+    const separated = vfx.texts.filter((text) => text.dmg).map(({ text }) => text);
+    vfx.clearVfx();
+    return { local, separated, settingDefault: G.settings.groupedDamageNumbers };
+  }, grouped);
+
+  const grouped = await inspect(true);
+  expect(grouped.local).toHaveLength(1);
+  expect(grouped.local[0].text).toBe('500');
+  expect(grouped.local[0].style).toBe('crit');
+  expect(grouped.local[0].color).toEqual([
+    ['#ff7a10', 0.2], ['#60c8ff', 0.2], ['#c060ff', 0.2], ['#ffd860', 0.2], ['#70e020', 0.2],
+  ]);
+  expect(grouped.separated.sort()).toEqual(['25', '75']);
+
+  const individual = await inspect(false);
+  expect(individual.local).toHaveLength(5);
+  expect(individual.separated.sort()).toEqual(['25', '75']);
+  expect(individual.settingDefault).toBe(false);
+  await page.evaluate(() => { window.VELSCOUR.G.settings.groupedDamageNumbers = true; });
+
+  await page.locator('#hud-buttons [data-act="configuration"]').click();
+  const settings = page.locator('.settings-dialog');
+  await expect(settings).toBeVisible();
+  await settings.locator('[data-settings-category-button="combat"]').click({ force: true });
+  await settings.locator('[data-settings-subcategory-button="Combat Feedback"]').click({ force: true });
+  const checkbox = settings.locator('[data-k="groupedDamageNumbers"]');
+  await expect(checkbox).toBeVisible();
+  expect(await checkbox.isChecked()).toBe(true);
+  await checkbox.uncheck({ force: true });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('velscour_settings_v1') || '{}').groupedDamageNumbers)).toBe(false);
+  await checkbox.check({ force: true });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('velscour_settings_v1') || '{}').groupedDamageNumbers)).toBe(true);
+
+  const performance = await page.evaluate(async () => {
+    const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
+    const load = (path) => import(stamp.startsWith('pages-') ? `./${path}?v=${stamp}` : `./${path}`);
+    const [{ G }, vfx] = await Promise.all([load('src/state.js'), load('src/gfx/vfx.js')]);
+    const run = (grouped) => {
+      vfx.clearVfx(); G.settings.groupedDamageNumbers = grouped; vfx.resetVfxDiagnostics();
+      const target = { team: 'enemy', x: 1, y: 1, rank: 'normal', spriteH: 40, scale: 1 };
+      const start = performance.now();
+      for (let i = 0; i < 1000; i++) vfx.damageText(1 + (i % 5) * 0.05, 1, 40, 100, 'hit', '#ff7a10', target, 100);
+      vfx.updateVfx(0.13, G.world);
+      const submissionAndFlushMs = performance.now() - start;
+      const created = vfx.vfxDiagnosticReport().damageNumbers.created;
+      const activeNumbers = vfx.texts.filter((text) => text.dmg).length;
+      const frameStart = performance.now();
+      for (let frame = 0; frame < 60; frame++) vfx.updateVfx(0.016, G.world);
+      const sixtyFrameUpdateMs = performance.now() - frameStart;
+      vfx.stopVfxDiagnostics(); vfx.clearVfx();
+      return { created, activeNumbers, submissionAndFlushMs, sixtyFrameUpdateMs };
+    };
+    const grouped = run(true), individual = run(false);
+    G.settings.groupedDamageNumbers = true;
+    return { grouped, individual };
+  });
+  console.log(`Damage-number workload: ${JSON.stringify(performance)}`);
+  expect(performance.grouped.created).toBe(1);
+  expect(performance.individual.created).toBe(1000);
+});
+
 test('chat auto-follows new messages, preserves manual reading, and resumes at the bottom @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);

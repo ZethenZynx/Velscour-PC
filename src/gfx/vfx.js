@@ -16,6 +16,7 @@ import { insertCappedParticle } from './particlecap.mjs';
 import { OBJECT_LIFETIMES } from '../core/objectlifetimes.mjs';
 import { allowParticleType, particleBudget } from '../core/performancequality.mjs';
 import { drawFxParticle, fxK } from './fxkit.js';
+import { DamageNumberAggregator } from './damage-aggregation.mjs';
 
 export const ELEM = {
   phys: { name: 'Physical', core: '#ffffff', glow: '#e0d8c8', dark: '#7a7060', sfx: 'phys' },
@@ -62,6 +63,8 @@ const lifecycle = { particlesCreated: 0, particlesRemoved: 0, decalsCreated: 0, 
 let vfxDiagnostics = null, vfxSourceSampleCounter = 0;
 let damageNumberDiagnostics = null, collectingDamageNumberDiagnostics = false;
 const damageNumberDiagnosticsActive = () => collectingDamageNumberDiagnostics && !!damageNumberDiagnostics;
+const groupedDamage = new DamageNumberAggregator();
+let groupedDamageClock = 0;
 const vfxMetadata = new WeakMap();
 const VFX_SOURCE_SAMPLE_EVERY = 64;
 const VFX_DIAGNOSTIC_TYPE_LIMIT = 256, VFX_DIAGNOSTIC_SOURCE_LIMIT = 128;
@@ -137,7 +140,7 @@ export function resetVfxDiagnostics() {
   vfxDiagnostics = { particles: { byType: Object.create(null), sourceLifetimes: Object.create(null), baselineActiveByType: baselineByType(particles) },
     effects: { byType: Object.create(null), sourceLifetimes: Object.create(null), baselineActiveByType: baselineByType(effects) },
     startedAt: new Date().toISOString(), sourceSampleEvery: VFX_SOURCE_SAMPLE_EVERY };
-  damageNumberDiagnostics = { created: 0, byStyle: Object.create(null), spriteCacheHits: 0, spriteCacheMisses: 0,
+  damageNumberDiagnostics = { created: 0, damageEvents: 0, groupedEvents: 0, groupsFlushed: 0, byStyle: Object.create(null), spriteCacheHits: 0, spriteCacheMisses: 0,
     glyphCanvasesGenerated: 0, spriteCanvasesCreated: 0, spriteCanvasesReused: 0, spriteCacheEvictions: 0 };
   collectingDamageNumberDiagnostics = true;
   vfxSourceSampleCounter = 0;
@@ -855,14 +858,20 @@ const PIX = 1.5;
 // canvases and, for a crit, read its pixels back from the GPU to find the drip roots. Sprites the LRU drops are reused.
 const numCache = new Map(), glyphSets = new Map(), numFree = [];
 function glyphSet(style, color) {
-  const key = style + '|' + (color || '');
+  const colorKey = Array.isArray(color) ? color.map(([value, weight]) => `${value}:${Number(weight).toFixed(4)}`).join(',') : (color || '');
+  const key = style + '|' + colorKey;
   let G_ = glyphSets.get(key);
-  if (G_) return G_;
+  if (G_) { glyphSets.delete(key); glyphSets.set(key, G_); return G_; }
   const S = DMG_STYLE[style], fs = Math.round(S.size / PIX), font = `900 ${fs}px Cinzel, Georgia, serif`;
   const o = Math.max(1, Math.round(fs * S.outline)), h = Math.ceil(fs * 1.25) + o * 2 + 4;
   G_ = { key, style, fs, font, o, h, ty: h / 2 + fs * 0.06, color, map: new Map() };
   // keep the fallback font out of the cache until Cinzel has loaded
-  if (!document.fonts || document.fonts.check(font)) glyphSets.set(key, G_);
+  if (!document.fonts || document.fonts.check(font)) {
+    glyphSets.set(key, G_);
+    // Mixed damage palettes can vary on every grouped hit. Keep their baked glyph
+    // sets bounded just like the floating-number sprite cache.
+    if (glyphSets.size > 96) glyphSets.delete(glyphSets.keys().next().value);
+  }
   return G_;
 }
 function glyph(gs, ch) {
@@ -873,13 +882,32 @@ function glyph(gs, ch) {
   const line = makeCanvas(w, h), fill = makeCanvas(w, h);
   let g = prep(line); g.lineWidth = o * 2; g.strokeStyle = '#0a0303'; g.strokeText(ch, o + 2, ty);
   g = prep(fill);
-  const base = parseDamageColor(gs.color);
-  const lg = g.createLinearGradient(0, ty - fs * 0.45, 0, ty + fs * 0.45);
-  lg.addColorStop(0, tintDamageColor(base, 0.48));
-  lg.addColorStop(0.5, tintDamageColor(base, style === 'crit' ? 0.2 : 0));
-  lg.addColorStop(1, tintDamageColor(base, -0.44));
+  const palette = Array.isArray(gs.color) ? gs.color : [[gs.color, 1]];
+  let lg;
+  if (palette.length > 1) {
+    lg = g.createLinearGradient(o + 2, 0, Math.max(o + 3, w - o - 2), 0);
+    let stop = 0;
+    for (let i = 0; i < palette.length; i++) {
+      const [color, weight] = palette[i], rgb = parseDamageColor(color);
+      lg.addColorStop(Math.min(1, stop), tintDamageColor(rgb, style === 'crit' ? 0.2 : 0.04));
+      stop = Math.min(1, stop + weight);
+      lg.addColorStop(stop, tintDamageColor(rgb, style === 'crit' ? 0.2 : 0.04));
+    }
+  } else {
+    const base = parseDamageColor(palette[0]?.[0]);
+    lg = g.createLinearGradient(0, ty - fs * 0.45, 0, ty + fs * 0.45);
+    lg.addColorStop(0, tintDamageColor(base, 0.48));
+    lg.addColorStop(0.5, tintDamageColor(base, style === 'crit' ? 0.2 : 0));
+    lg.addColorStop(1, tintDamageColor(base, -0.44));
+  }
   g.fillStyle = lg;
   g.fillText(ch, o + 2, ty);
+  if (palette.length > 1) {
+    g.globalCompositeOperation = 'source-atop';
+    const shade = g.createLinearGradient(0, ty - fs * 0.45, 0, ty + fs * 0.45);
+    shade.addColorStop(0, 'rgba(255,255,255,.22)'); shade.addColorStop(0.5, 'rgba(255,255,255,0)'); shade.addColorStop(1, 'rgba(0,0,0,.35)');
+    g.fillStyle = shade; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+  }
   e = { line, fill, adv, w };
   if (damageNumberDiagnosticsActive()) damageNumberDiagnostics.glyphCanvasesGenerated++;
   if (glyphSets.get(gs.key) === gs) gs.map.set(ch, e);
@@ -900,7 +928,8 @@ function tintDamageColor(rgb, amount) {
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
 function numSprite(text, style, color) {
-  const key = style + '|' + (color || '') + '|' + text;
+  const colorKey = Array.isArray(color) ? color.map(([value, weight]) => `${value}:${Number(weight).toFixed(4)}`).join(',') : (color || '');
+  const key = style + '|' + colorKey + '|' + text;
   let c = numCache.get(key);
   if (c) { if (damageNumberDiagnosticsActive()) damageNumberDiagnostics.spriteCacheHits++; numCache.delete(key); numCache.set(key, c); return c; }
   if (damageNumberDiagnosticsActive()) damageNumberDiagnostics.spriteCacheMisses++;
@@ -924,8 +953,8 @@ function numSprite(text, style, color) {
   return c;
 }
 
-/** A damage number. style: hit | crit (bleeds) | hurt (damage the hero takes) | dot (colour = element glow). */
-export function damageText(x, y, z, amount, style = 'hit', color = null, target = null) {
+/** Create the actual floating text only after the aggregation policy has decided to emit it. */
+function createDamageText(x, y, z, amount, style = 'hit', color = null, target = null) {
   const S = DMG_STYLE[style];
   if (damageNumberDiagnosticsActive()) {
     damageNumberDiagnostics.created++;
@@ -958,6 +987,25 @@ export function damageText(x, y, z, amount, style = 'hit', color = null, target 
   });
 }
 
+function emitGroupedDamage(group) {
+  const style = group.flow === 'hurt' ? 'hurt' : group.critical ? 'crit' : group.direct ? 'hit' : 'dot';
+  const palette = [...group.colors].map(([color, weight]) => [color, weight / group.weight]);
+  if (damageNumberDiagnosticsActive()) damageNumberDiagnostics.groupsFlushed++;
+  createDamageText(group.x, group.y, group.z, group.amount, style, palette.length === 1 ? palette[0][0] : palette);
+}
+
+/** Damage feedback is cosmetic: the combat system has already applied damage and recorded statistics. */
+export function damageText(x, y, z, amount, style = 'hit', color = null, target = null, actualDamage = amount) {
+  if (damageNumberDiagnosticsActive()) damageNumberDiagnostics.damageEvents++;
+  if (G.settings?.groupedDamageNumbers !== false && target && (target.team === 'enemy' || target.isPlayer)) {
+    if (groupedDamage.add({ x, y, z, amount, actualDamage, style, color, weight: actualDamage, world: G.world }, groupedDamageClock, emitGroupedDamage)) {
+      if (damageNumberDiagnosticsActive()) damageNumberDiagnostics.groupedEvents++;
+      return;
+    }
+  }
+  createDamageText(x, y, z, amount, style, color, target);
+}
+
 // light records are pooled: dozens are added every frame
 const lightPool = [];
 /** A light for this frame; `color` also tints the scene around it (render.js drawLighting's glow pass).
@@ -986,6 +1034,7 @@ export function clearVfx() {
     for (const effect of effects) trackVfxRemove(effect, 'clear');
   }
   particles.length = 0; spriteGibs = 0; evict = 0; dead = 0; decals.length = 0; goreDecals.length = 0; bakedDecals.length = 0; effects.length = 0; effectsByLayer.ground.length = effectsByLayer.top.length = effectsByLayer.emissive.length = 0; texts.length = 0; lights.length = 0;
+  groupedDamage.clear(); groupedDamageClock = 0;
   goreClock = 0;
 }
 
@@ -1104,6 +1153,10 @@ export function updateVfx(dt, world) {
     else if (developerRecordingActive()) lifecycle.textsRemoved++;
   }
   texts.length = textWrite;
+  if (groupedDamage.pendingCount) {
+    groupedDamageClock += Math.max(0, Number(dt) || 0);
+    groupedDamage.flush(groupedDamageClock, emitGroupedDamage, world, G.settings?.groupedDamageNumbers === false);
+  }
 }
 
 // ----------------------------------------------------------------- draw
