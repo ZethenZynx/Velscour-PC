@@ -3,6 +3,7 @@ import { JEWELRY_SLOTS, RING_SLOTS, TRINKET_SLOTS, SLOTS, WEAPONS, canEquipItem,
 import { COVENANT_BY_ID, PIECE_BY_ID, glyphOf, relicBonuses } from '../data/relics.js';
 import { SKILLS } from '../data/skills.js';
 import { AUGMENTS } from '../data/rings.js';
+import { armorDiv } from '../data/depth.js';
 
 export const EQUIPMENT_RECOMMENDATION_TYPES = Object.freeze({
   purple: 'Class Set', blue: 'Skill Synergy', green: 'Direct Upgrade', yellow: 'Stat Upgrade', orange: 'Progression Upgrade', red: 'Worst Downgrade',
@@ -15,10 +16,11 @@ const ELEMENT_STAT = Object.freeze({
 });
 export const EQUIPMENT_RECOMMENDATION_CATEGORIES = Object.freeze(['green', 'yellow', 'orange', 'blue', 'purple', 'red']);
 export const DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES = Object.freeze(Object.fromEntries(EQUIPMENT_RECOMMENDATION_CATEGORIES.map((id) => [id, true])));
-export const EQUIPMENT_UPGRADE_EPSILON = 0.000001;
-// Magnitude bands are measured as a fraction of the resulting loadout's
-// effectiveness. The neutral cutoff matches the evaluator's existing epsilon;
-// 2-8%, and 8%+ of the loadout score are moderate and major changes.
+export const EQUIPMENT_UPGRADE_EPSILON = 0.005;
+export const EQUIPMENT_MEANINGFUL_RELATIVE_DELTA = 0.005;
+const BOSS_ENCOUNTER_SHARE = 0.2;
+// Magnitude bands are measured against the current loadout score. Changes
+// below 0.5% are neutral; 2-8%, and 8%+ are moderate and major.
 export const EQUIPMENT_CHANGE_BANDS = Object.freeze({ neutral: EQUIPMENT_UPGRADE_EPSILON, moderate: 0.02, major: 0.08 });
 let cachedCharacter = null;
 let cachedSignature = '';
@@ -76,8 +78,9 @@ export function equipmentStatsWithoutSocketedGemBonuses(item, classId = null) {
 /** Color band for a whole-loadout score change returned by bestJewelryReplacement. */
 export function equipmentChangeBand(delta, currentScore = 0) {
   const change = Number(delta) || 0;
-  const relative = Math.abs(change) / Math.max(1, Math.abs(Number(currentScore) || 0));
-  if (!Number.isFinite(relative) || Math.abs(change) <= EQUIPMENT_CHANGE_BANDS.neutral) return 'neutral';
+  const baseline = Math.abs(Number(currentScore) || 0);
+  const relative = Math.abs(change) / Math.max(1, baseline);
+  if (!Number.isFinite(relative) || Math.abs(change) <= Math.max(EQUIPMENT_CHANGE_BANDS.neutral, baseline * EQUIPMENT_MEANINGFUL_RELATIVE_DELTA)) return 'neutral';
   const magnitude = relative >= EQUIPMENT_CHANGE_BANDS.major ? 'major' : relative >= EQUIPMENT_CHANGE_BANDS.moderate ? 'moderate' : 'minor';
   if (change < 0) return magnitude === 'major' ? 'severe-down' : `${magnitude}-down`;
   return `${magnitude}-up`;
@@ -98,13 +101,15 @@ function equipmentProgressionValue(item) {
     value += Math.min(10, socketCapacityOf(item)) * 0.00025;
     value += Math.min(10, Math.max(0, Number(item.sockets) || 0)) * 0.00015;
   } catch { /* legacy items can lack socket metadata */ }
-  return value + equipmentTier(item) * 0.0002 + Math.max(0, Math.min(100, Number(item.ilvl) || 0)) * 0.000002;
+  // Tier and item level are comparison context, not standalone power. Their
+  // actual generated stats and unlocked socket potential carry the value.
+  return value;
 }
 
 // Equipment value is a marginal utility over the resulting complete loadout.
 // Formula caps and class/skill relevance mirror Player.stat setup; stat families
 // are normalized independently so unrelated raw values are not simply added.
-export function equipmentLoadoutScore(character, replacementSlot, replacementItem) {
+function evaluateEquipmentLoadout(character, replacementSlot, replacementItem, includeBreakdown = false) {
   const values = Object.create(null);
   let equippedArmor = 0;
   const equipment = { ...(character.equip || {}), [replacementSlot]: replacementItem || null };
@@ -180,29 +185,31 @@ export function equipmentLoadoutScore(character, replacementSlot, replacementIte
   const projectileSkills = learnedSkills.filter((skill) => ['proj', 'rain', 'beam', 'strike'].includes(skill.kind)).length;
   const areaSkills = learnedSkills.filter((skill) => ['zone', 'nova', 'rain', 'whirl', 'orbit', 'fissure'].includes(skill.kind)).length;
   let score = 0;
-  score += equipmentProgression;
-  const add = (key, value, weight, scale = 100, cap = Infinity) => { score += weight * clamp(value, 0, cap) / scale; };
+  const contributions = includeBreakdown ? Object.create(null) : null;
+  const addScore = (key, amount) => { score += amount; if (contributions) contributions[key] = (contributions[key] || 0) + amount; };
+  addScore('socketPotential', equipmentProgression);
+  const add = (key, value, weight, scale = 100, cap = Infinity) => { addScore(key, weight * clamp(value, 0, cap) / scale); };
   add('primary', primaryAttr, 1, 100); // +1% class damage per primary point
   const baseHp = Math.max(1, Number(classInfo.life || 0) + (level - 1) * (Number(classInfo.lifeLvl) || 0) + Math.round((level - 1) ** 2 * 0.45) + vit * 6 + (values.life || 0));
   const referenceHp = Math.max(1, Number(classInfo.life || 0) + (level - 1) * (Number(classInfo.lifeLvl) || 0) + Math.round((level - 1) ** 2 * 0.45) + (Number(stats.vit) || 0) * 6);
-  score += 0.9 * (baseHp * (1 + (values.lifePct || 0) / 100)) / referenceHp;
+  addScore('health', 0.9 * (baseHp * (1 + (values.lifePct || 0) / 100)) / referenceHp);
   const baseMana = Math.max(1, Number(classInfo.mana || 0) + (level - 1) * (Number(classInfo.manaLvl) || 0) + (Number(stats.int) || 0) * 2);
   const effectiveMana = Number(classInfo.mana || 0) + (level - 1) * (Number(classInfo.manaLvl) || 0) + int * 2 + (values.mana || 0);
-  score += 0.3 * effectiveMana / baseMana;
+  addScore('mana', 0.3 * effectiveMana / baseMana);
   const baseManaRegen = Math.max(0.1, 1 + level * 0.04 + (Number(stats.int) || 0) * 0.04);
   const manaRegen = (1 + level * 0.04 + int * 0.04 + (values.manaRegen || 0)) * (1 + (values.manaRegenPct || 0) / 100);
-  score += 0.25 * manaRegen / baseManaRegen;
+  addScore('manaRegeneration', 0.25 * manaRegen / baseManaRegen);
   const weapon = equipment.weapon;
   const currentWeaponDps = Math.max(1, weaponDps(character.equip?.weapon) || 100);
-  score += 1.15 * Math.max(0, weaponDps(weapon) || 0) / currentWeaponDps;
+  addScore('weaponDps', 1.15 * Math.max(0, weaponDps(weapon) || 0) / currentWeaponDps);
   const offhandDps = weaponDps(equipment.offhand);
-  if (offhandDps) score += 0.45 * offhandDps / Math.max(1, weaponDps(character.equip?.offhand) || 100);
+  if (offhandDps) addScore('offhandDps', 0.45 * offhandDps / Math.max(1, weaponDps(character.equip?.offhand) || 100));
   const weaponFlatPct = weapon ? ((values.flatDmg || 0) * (Number(WEAPONS[weapon.base]?.spd) || 1) / Math.max(1, weaponDps(weapon))) * 100 : 0;
   const buildElementDamage = [...elementWeights].reduce((sum, [key, weight]) => sum + (values[key] || 0) * weight, 0);
   add('damage', (values.dmgPct || 0) * 0.35 + buildElementDamage * 0.25 + weaponFlatPct, 1.15, 100);
   const learnedAbilityPower = learnedSkills.reduce((best, skill) => Math.max(best,
     (Number(values[`skillDamage:${skill.id}`]) || 0) + (Number(values[`skillCooldown:${skill.id}`]) || 0)), 0);
-  score += learnedAbilityPower / 100 * 0.35; // Class Relics matter only for abilities the character has learned.
+  addScore('learnedAbilityPower', learnedAbilityPower / 100 * 0.35); // Class Relics matter only for abilities the character has learned.
   add('critical', crit + ((values.critDmg || 0) + critOverflow) * 0.35, 0.8, 100);
   // Speed is valuable only for the attack/cast mix of learned damaging skills.
   // Crediting Dexterity's attack-speed conversion to a spell-only build made
@@ -210,8 +217,9 @@ export function equipmentLoadoutScore(character, replacementSlot, replacementIte
   add('attackSpeed', attackSpeed, 0.85 * attackSpeedShare, 100);
   add('castSpeed', castSpeed, 0.9 * castSpeedShare, 100);
   add('cooldown', cdr, 0.8, 100);
-  const armorValue = (equippedArmor + (values.armor || 0) + str + (level - 1) * 1.5) * (1 + (values.armorPct || 0) / 100);
-  add('armor', armorValue, 0.75, Math.max(100, level * 12));
+  const armorValue = Math.max(0, (equippedArmor + (values.armor || 0) + str + (level - 1) * 1.5) * (1 + (values.armorPct || 0) / 100));
+  const physicalMitigation = armorValue / (armorValue + armorDiv(level));
+  addScore('physicalMitigation', 0.75 * physicalMitigation);
   add('reduction', reduce, 1.1, 60);
   for (const key of ['resFire', 'resCold', 'resLight', 'resPoison']) add(key, resistance(key) + 100, 0.45, 175);
   add('resMagic', resistance('resMagic') + 100, 0.35, 175);
@@ -222,12 +230,13 @@ export function equipmentLoadoutScore(character, replacementSlot, replacementIte
   add('manaSteal', values.manaSteal || 0, 0.3, 20);
   add('loot', (values.magicFind || 0) + (values.goldFind || 0) * 0.7, 0.25, 250);
   add('experience', values.xpPct || 0, 0.2, 100);
-  add('bossDamage', values.bossDmg || 0, 0.45, 100);
+  add('bossDamage', values.bossDmg || 0, 0.45 * BOSS_ENCOUNTER_SHARE, 100);
   add('summons', values.summonPct || 0, learnedSkills.some((skill) => skill.kind === 'summon') ? 0.75 : 0.2, 100);
   add('area', (values.areaPct || 0) * (areaSkills ? 1 : 0.25), 0.55, 100);
   add('projectile', ((values.extraProj || 0) * 12 + (values.pierce || 0) * 8 + (values.chainPlus || 0) * 8 + (values.splitChance || 0) * 0.12 + (values.echoChance || 0) * 0.12 + (values.projSpeed || 0) * 0.25) * (projectileSkills ? 1 : 0.3), 0.5, 100);
   add('thorns', values.thorns || 0, 0.25, Math.max(10, Number(character.level) * 0.2));
   add('skillRanks', (values.skillsAll || 0) * Math.min(3, learned.length) + [0, 1, 2, 3].reduce((sum, i) => sum + (values[`skillTree${i}`] || 0) * learnedTreeCount(i), 0), 0.55, Math.max(1, learned.length * 3));
+  let augmentScore = 0;
   for (const item of Object.values(equipment)) for (const augment of item?.aug || []) {
     if (!augment || !AUGMENTS[augment.id]) continue;
     const targets = augment.sk
@@ -237,9 +246,19 @@ export function equipmentLoadoutScore(character, replacementSlot, replacementIte
         : 0;
     if (!targets) continue;
     const hitShare = Number(AUGMENTS[augment.id].hit?.(Number(augment.pow) || 1)?.[0]) || 0;
-    score += targets * (0.12 + Math.min(0.8, hitShare) * 0.3 + (augment.id === 'colossus' && learnedSkills.some((skill) => skill.kind === 'summon') ? 0.2 : 0));
+    augmentScore += targets * (0.12 + Math.min(0.8, hitShare) * 0.3 + (augment.id === 'colossus' && learnedSkills.some((skill) => skill.kind === 'summon') ? 0.2 : 0));
   }
-  return score;
+  addScore('learnedSkillAugments', augmentScore);
+  return includeBreakdown ? { score, contributions, armorValue, physicalMitigation, bossEncounterShare:BOSS_ENCOUNTER_SHARE } : score;
+}
+
+export function equipmentLoadoutScore(character, replacementSlot, replacementItem) {
+  return evaluateEquipmentLoadout(character, replacementSlot, replacementItem, false);
+}
+
+/** Diagnostic score decomposition used by comparison regressions and tooltip verification. */
+export function equipmentLoadoutScoreBreakdown(character, replacementSlot, replacementItem) {
+  return evaluateEquipmentLoadout(character, replacementSlot, replacementItem, true);
 }
 
 /** Choose the best compatible ring slot by the change to the full character
@@ -332,7 +351,8 @@ function bestOpportunity(character, item, slots) {
     const equipped = replacement.equipped;
     // Distinct legendary trinket powers are situational build choices; don't
     // award a universal glow simply because their numeric stat bundles differ.
-    if (item.slot === 'trinket' && equipped?.legendary && item.legendary !== equipped.legendary && replacement.delta <= EQUIPMENT_UPGRADE_EPSILON) continue;
+    if (item.slot === 'trinket' && equipped?.legendary && item.legendary !== equipped.legendary
+      && replacement.delta <= Math.max(EQUIPMENT_UPGRADE_EPSILON, Math.abs(replacement.currentScore) * EQUIPMENT_MEANINGFUL_RELATIVE_DELTA)) continue;
     const ilvl = Math.max(0, Number(item.ilvl) || 0);
     const oldIlvl = Math.max(0, Number(equipped?.ilvl) || 0);
     const tier = equipmentTier(item);
@@ -341,7 +361,8 @@ function bestOpportunity(character, item, slots) {
     const candidate = { kind:'effectiveness', value:replacement.candidateScore };
     let type = null, score = 0;
     const delta = candidate && current ? candidate.value - current.value : 0;
-    if (candidate && current && candidate.kind === current.kind && delta > EQUIPMENT_UPGRADE_EPSILON) {
+    const meaningfulDelta = Math.max(EQUIPMENT_UPGRADE_EPSILON, Math.abs(current?.value || 0) * EQUIPMENT_MEANINGFUL_RELATIVE_DELTA);
+    if (candidate && current && candidate.kind === current.kind && delta > meaningfulDelta) {
       // The Shift tooltip's magnitude band and Direct Upgrade highlight use
       // the same positive whole-loadout threshold, independent of tier/ilvl.
       type = 'green';
@@ -349,7 +370,7 @@ function bestOpportunity(character, item, slots) {
     } else if (equipped && candidate && current && candidate.kind === current.kind) {
       const relativeDelta = delta / Math.max(0.01, Math.abs(current.value));
       const levelDelta = ilvl - oldIlvl, tierDelta = tier - oldTier;
-      if ((levelDelta > 0 || tierDelta > 0) && delta <= EQUIPMENT_UPGRADE_EPSILON) {
+      if ((levelDelta > 0 || tierDelta > 0) && delta >= -meaningfulDelta && delta <= meaningfulDelta) {
         type = 'orange';
         const progressionGain = Math.max(0, levelDelta) / Math.max(1, oldIlvl) + Math.max(0, tierDelta) / Math.max(1, oldTier + 1) * 0.15;
         score = progressionGain - Math.max(0, -relativeDelta) * 0.001;
@@ -430,6 +451,10 @@ function formatNumber(value) {
   return Number.isFinite(value) ? (Math.abs(value) >= 100 ? Math.round(value).toLocaleString() : (Math.round(value * 10) / 10).toString()) : '0';
 }
 
+function formatLoadoutDelta(value) {
+  return Number.isFinite(value) ? `${value >= 0 ? '+' : ''}${value.toFixed(4)}` : '+0.0000';
+}
+
 function upgradeReason(type, opportunity, character) {
   const name = opportunity.equipped?.uname || opportunity.equipped?.rname || opportunity.equipped?.baseName || opportunity.equipped?.base || 'empty slot';
   const delta = opportunity.candidate && opportunity.current ? opportunity.candidate.value - opportunity.current.value : opportunity.candidate?.value || 0;
@@ -438,10 +463,11 @@ function upgradeReason(type, opportunity, character) {
   const levelDelta = opportunity.ilvl - opportunity.oldIlvl;
   const tierDelta = opportunity.tier - opportunity.oldTier;
   const progression = `${levelDelta >= 0 ? '+' : ''}${levelDelta} item level, ${tierDelta >= 0 ? '+' : ''}${tierDelta} equipment tier`;
+  const deltaText = opportunity.candidate?.kind === 'effectiveness' ? formatLoadoutDelta(delta) : `+${formatNumber(delta)}`;
   if (type === 'green') return opportunity.equipped
-    ? `Direct Upgrade - best replacement is ${target}; +${formatNumber(delta)} ${statLabel}; ${progression} vs. ${name}.`
-    : `Direct Upgrade - fills your empty ${opportunity.slot} slot with +${formatNumber(delta)} ${statLabel} (${progression}).`;
-  if (type === 'yellow') return `Stat Upgrade - best replacement is ${target}; +${formatNumber(delta)} ${statLabel}; ${progression} vs. ${name}.`;
+    ? `Direct Upgrade - best replacement is ${target}; ${deltaText} ${statLabel}; ${progression} vs. ${name}.`
+    : `Direct Upgrade - fills your empty ${opportunity.slot} slot with ${deltaText} ${statLabel} (${progression}).`;
+  if (type === 'yellow') return `Stat Upgrade - best replacement is ${target}; ${deltaText} ${statLabel}; ${progression} vs. ${name}.`;
   if (type === 'orange') return `Progression Upgrade - ${progression}; ${formatNumber(Math.abs(delta))} lower ${statLabel} vs. ${name}.`;
   return `${EQUIPMENT_RECOMMENDATION_TYPES[type]} for ${CLASSES[character.classId]?.name || character.classId}.`;
 }
@@ -467,7 +493,8 @@ function progressionContext(character, item, opportunity, slots) {
 
 function downgradeCandidate(item, opportunity, synergy, setMatch) {
   if (!opportunity?.equipped || !opportunity.current || !opportunity.candidate || opportunity.current.kind !== opportunity.candidate.kind || synergy || setMatch) return null;
-  if (Math.abs(opportunity.current.value - opportunity.candidate.value) <= EQUIPMENT_UPGRADE_EPSILON) return null;
+  const meaningfulDelta = Math.max(EQUIPMENT_UPGRADE_EPSILON, Math.abs(opportunity.current.value) * EQUIPMENT_MEANINGFUL_RELATIVE_DELTA);
+  if (Math.abs(opportunity.current.value - opportunity.candidate.value) <= meaningfulDelta) return null;
   const statRatio = opportunity.candidate.value / Math.max(1, opportunity.current.value);
   const levelDelta = opportunity.ilvl - opportunity.oldIlvl;
   const tierDelta = opportunity.tier - opportunity.oldTier;

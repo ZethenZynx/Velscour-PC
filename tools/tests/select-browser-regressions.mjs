@@ -49,6 +49,7 @@ const NODE_TESTS = {
     'tools/tests/configuration_secondary_windows.test.mjs',
   ],
   equipment: [
+    'tools/tests/equipment-tier-evaluation-regression.test.mjs',
     'tools/tests/equipment-overhaul.test.mjs',
     'tools/tests/equipment-migration.test.mjs',
     'tools/tests/equipment-artwork-progress.test.mjs',
@@ -101,9 +102,10 @@ export function selectRegressionPlan({ changedFiles = [], commitMessage = '', fo
   const equipmentRuntimeFiles = new Set([
     'e2e/game.spec.mjs',
     'src/data/equipment-progression.js', 'src/data/items.js', 'src/data/recent-changes.js',
-    'src/game/equipment-recommendations.js', 'src/game/save.js', 'src/game/rings.js',
+    'src/game/equipment-recommendations.js', 'src/game/save.js', 'src/game/rings.js', 'src/ui/inventory.js',
     'tools/tests/equipment-migration.test.mjs', 'tools/tests/equipment-overhaul.test.mjs',
-    'tools/tests/equipment-recommendations.test.mjs', 'tools/tests/equipment-artwork-progress.test.mjs',
+    'tools/tests/equipment-recommendations.test.mjs', 'tools/tests/equipment-tier-evaluation-regression.test.mjs',
+    'tools/tests/equipment-artwork-progress.test.mjs',
     'tools/tests/equipment-socket-capacity.test.mjs', 'tools/tests/equipment_sort.mjs',
     'tools/tests/regression_policy.test.mjs', 'tools/tests/select-browser-regressions.mjs',
   ]);

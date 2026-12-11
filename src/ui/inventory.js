@@ -31,7 +31,7 @@ import { bagRows, nextRowCost, buyBagRow, BAG_MAX_ROWS, gemBagRows, nextGemBagRo
 import { Stash } from './stash.js';
 import { Reliquary } from './reliquary.js';
 import { keepSocket, keepUpgrade } from '../game/keep.js';
-import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_UPGRADE_EPSILON, inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestEquipmentReplacement } from '../game/equipment-recommendations.js';
+import { DEFAULT_EQUIPMENT_RECOMMENDATION_CATEGORIES, EQUIPMENT_RECOMMENDATION_CATEGORIES, inventoryEquipmentRecommendations, invalidateEquipmentRecommendations, bestEquipmentReplacement } from '../game/equipment-recommendations.js';
 import { recordLegacyEvent, recordLegacyEquipmentState } from '../game/legacy.mjs';
 import { potionStockSummary } from '../game/potionpurchase.js';
 
@@ -110,10 +110,6 @@ export function equipFromBag(idx, slot) {
   if (!to) {
     const replacement = bestEquipmentReplacement(c, it);
     if (!replacement) return false;
-    if (replacement.delta <= EQUIPMENT_UPGRADE_EPSILON) {
-      UI.log('This item does not meaningfully improve your equipped loadout. Drag it onto an equipment slot to equip it manually.', '#c8b89c');
-      return false;
-    }
     to = replacement.slot;
   }
   if (!to) return false;

@@ -1492,8 +1492,8 @@ test('equipment comparison score, Direct Upgrade glow, and smart equip stay in s
     for(let i=1;i<=4;i++)G.char.equip[`ring${i}`]=generated('ring',0,`worn-ring-${i}`,5);
     G.char.equip.necklace=generated('necklace',0,'worn-necklace',10);
     G.char.bag=Array(40).fill(null);
-    for(let i=0;i<4;i++)G.char.bag[i]=generated('ring',1,`ring-upgrade-${i+1}`,6);
-    G.char.bag[4]=generated('necklace',1,'necklace-upgrade',11);
+    for(let i=0;i<4;i++)G.char.bag[i]=generated('ring',1,`ring-upgrade-${i+1}`,35);
+    G.char.bag[4]=generated('necklace',1,'necklace-upgrade',35);
     G.char.bag[5]=generated('necklace',0,'necklace-downgrade',1);
     G.player.recompute(); UI.refresh();
   });
@@ -1527,7 +1527,7 @@ test('equipment comparison score, Direct Upgrade glow, and smart equip stay in s
   const downgrade=page.locator('.panel[data-panel="inventory"] .bslot[data-bag-index="5"]');
   await expect(downgrade).toHaveClass(/equipment-recommendation-red/);
   await downgrade.click({button:'right',force:true});
-  expect(await page.evaluate(()=>({equipped:window.VELSCOUR.G.char.equip.necklace.uid,bag:window.VELSCOUR.G.char.bag[5]?.uid}))).toEqual({equipped:'necklace-upgrade',bag:'necklace-downgrade'});
+  expect(await page.evaluate(()=>({equipped:window.VELSCOUR.G.char.equip.necklace.uid,bag:window.VELSCOUR.G.char.bag[5]?.uid}))).toEqual({equipped:'necklace-downgrade',bag:'necklace-upgrade'});
 
   await page.evaluate(async () => {
     const stamp=document.querySelector('meta[name="velscour-build-id"]')?.content||'';

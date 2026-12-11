@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-10",
+    "title": "Correct equipment upgrade comparisons",
+    "summary": "Equipment recommendations now use diminishing-return armor mitigation, discount boss-only damage by encounter frequency, and ignore tier labels as standalone score. Direct Upgrade highlights require a meaningful score gain, and right-click equipping remains available for any eligible item."
+  },
+  {
+    "date": "2026-12-10",
     "title": "Normalize equipment strength across all tiers",
     "summary": "All 20 equipment tiers now scale smoothly at equal item levels, and upgrade evaluation accounts for the character's learned damage skills so irrelevant stats do not turn major defensive losses into false upgrades. Existing gear migrates once while retaining its item and set identity."
   },

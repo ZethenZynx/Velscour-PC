@@ -106,6 +106,7 @@ test('focused equipment migrations exclude unrelated campaign and Legacy browser
     changedFiles: [
       'src/data/equipment-progression.js', 'src/data/recent-changes.js',
       'src/game/equipment-recommendations.js', 'src/game/save.js',
+      'tools/tests/equipment-tier-evaluation-regression.test.mjs',
       'tools/tests/equipment-migration.test.mjs', 'tools/tests/equipment-overhaul.test.mjs',
       'tools/tests/equipment-recommendations.test.mjs',
     ],
@@ -118,6 +119,7 @@ test('focused equipment migrations exclude unrelated campaign and Legacy browser
   assert.ok(plan.nodeTests.includes('tools/tests/equipment-migration.test.mjs'));
   assert.ok(plan.nodeTests.includes('tools/tests/equipment-overhaul.test.mjs'));
   assert.ok(plan.nodeTests.includes('tools/tests/equipment-recommendations.test.mjs'));
+  assert.ok(plan.nodeTests.includes('tools/tests/equipment-tier-evaluation-regression.test.mjs'));
   assert.ok(!plan.browserGrep.includes('@gameplay'));
   assert.ok(!plan.browserGrep.includes('@legacy'));
 
