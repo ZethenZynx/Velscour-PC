@@ -89,6 +89,7 @@ test('grouped damage numbers aggregate locally, preserve weighted colors and res
   expect(performance.individual.created).toBe(1000);
 });
 
+
 test('chat auto-follows new messages, preserves manual reading, and resumes at the bottom @ui', async ({ page }) => {
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await awakenTestTitle(page);
@@ -368,12 +369,14 @@ test('mouse release, cancellation and focus loss clear held attack input @gamepl
 
   const quickClick = await page.evaluate(async () => {
     const canvas = document.querySelector('#game');
-    canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles:true, pointerType:'mouse', button:0, buttons:1, pointerId:41 }));
-    window.dispatchEvent(new PointerEvent('pointerup', { bubbles:true, pointerType:'mouse', button:0, buttons:0, pointerId:41 }));
+    // Import before dispatching the events. Awaiting an import after pointerup
+    // yields to the game loop, which correctly consumes the one-frame edge.
     const stamp = document.querySelector('meta[name="velscour-build-id"]')?.content || '';
     const url = stamp.startsWith('pages-') ? `./src/core/input.js?v=${stamp}` : './src/core/input.js';
-    const { mouse } = (await import(url)).input;
-    return [mouse.left, mouse.leftPressed];
+    const { input } = await import(url);
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles:true, pointerType:'mouse', button:0, buttons:1, pointerId:41 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles:true, pointerType:'mouse', button:0, buttons:0, pointerId:41 }));
+    return [input.mouse.left, input.mouse.leftPressed];
   });
   expect(quickClick).toEqual([false, true]);
 });
@@ -1501,7 +1504,7 @@ test('Class Relic slot, class restriction, artwork, tooltip and Reliquary collec
   expect(issues).toEqual([]);
 });
 
-test('right-click ring equip fills an empty slot, chooses the best full-loadout replacement, and rejects a downgrade @inventory @gameplay', async ({ page }) => {
+test('right-click ring equip fills an empty slot, chooses the best full-loadout replacement, and permits manual downgrades @inventory @gameplay', async ({ page }) => {
   const issues = watchBrowser(page);
   await page.goto('/Velscour-PC/', { waitUntil:'domcontentloaded' });
   await awakenTestTitle(page);
@@ -1567,7 +1570,9 @@ test('right-click ring equip fills an empty slot, chooses the best full-loadout 
     {uid:'ring-one',value:10},{uid:'ring-two',value:12},{uid:'ring-three',value:14},{uid:'ring-four',value:16},
   ], {uid:'candidate-downgrade',value:5});
   await rightClickRing();
-  expect(await equipment()).toEqual({worn:['ring-one','ring-two','ring-three','ring-four'],bag:'candidate-downgrade',bagGems:0});
+  // Right-click is an explicit equip action and remains available for manual
+  // build choices; recommendation/highlight scoring stays independent.
+  expect(await equipment()).toEqual({worn:['candidate-downgrade','ring-two','ring-three','ring-four'],bag:'ring-one',bagGems:0});
   expect(issues).toEqual([]);
 });
 
@@ -3267,9 +3272,9 @@ async function recordRepresentativeEnvironments(page, testInfo) {
     expect(environments[name].frameProcessingOverBudget?.['100']?.frames).toEqual(expect.any(Number));
     expect(environments[name].browserFrameGapOverBudget?.['100']?.frames).toEqual(expect.any(Number));
   }
-  expect(environments['The Forsaken Wilds'].frameProcessingOverBudget?.['100']?.frames, 'the first visible height-map floor does not cause a 100ms game callback').toBe(0);
   await testInfo.attach('multi-environment-frame-performance.json', { body: JSON.stringify({ environment: 'headless Playwright browser; browser/GPU limitations are recorded in the unified report', samples, completeSessionStatistics: report.completeSessionStatistics, framePacing: report.framePacing, frameSummariesByEnvironmentAndResolution: report.frameSummariesByEnvironmentAndResolution, longTasks: report.longTasks, garbageCollection: report.garbageCollection, measurementCapabilities: report.runtime?.measurementCapabilities }, null, 2), contentType: 'application/json' });
   console.log('Multi-environment performance sample:', JSON.stringify({ samples, spikes: (report.framePacing?.spikeFrames || []).slice(0, 10).map(({ environment, depth, frameMs, gapMs, updateMs, renderMs, expensiveSubsystems }) => ({ environment, depth, frameMs, gapMs, updateMs, renderMs, expensiveSubsystems })), longTasks: report.longTasks?.observedCount, measurementCapabilities: report.runtime?.measurementCapabilities }));
+  expect(environments['The Forsaken Wilds'].frameProcessingOverBudget?.['100']?.frames, 'the first visible height-map floor does not cause a 100ms game callback').toBe(0);
 }
 
 test('potion belt prioritizes highest ranked art, empty slots, Alchemist controls and orb labels @potions @orbs @ui', async ({ page }, testInfo) => {

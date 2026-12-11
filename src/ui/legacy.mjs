@@ -244,6 +244,10 @@ function fitLegacyPageToWindow(body) {
     if(!state){state={element:null,width:0,height:0,observer:null};state.observer=new ResizeObserver((entries)=>{
       const entry=entries.find((item)=>item.target===state.element);if(!entry)return;
       const width=Math.round(entry.contentRect.width),height=Math.round(entry.contentRect.height);
+      // A closed panel reports a zero-sized layout. Re-rendering its contents
+      // from that observer can churn the hidden DOM during the same resize
+      // delivery and produce Chromium's undelivered-notifications loop error.
+      if(!body.isConnected||width<=0||height<=0)return;
       if(Math.abs(width-state.width)<2&&Math.abs(height-state.height)<2)return;
       state.width=width;state.height=height;pageSize=PAGE_PROBE_LIMIT;renderLegacy(body);
     });legacyLayoutObservers.set(body,state);}

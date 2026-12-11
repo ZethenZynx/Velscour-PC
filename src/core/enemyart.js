@@ -45,7 +45,19 @@ export function loadPetArt() {
 /** Load these sheets (all of them if no list). A new level awaits its monsters' and looks' sheets (loadArtFor). */
 export async function loadEnemySheets(keys) {
   await loadEnemyArt();
-  await Promise.all((keys || Object.keys(E.meta)).map(loadSheet));
+  const sheets = [...new Set(keys || Object.keys(E.meta))];
+  // Decoding many large atlases at once can monopolize Chromium's main thread
+  // during level entry. Keep a small decode batch, then yield while the loading
+  // veil is up so input, paint and performance sampling can continue.
+  for (let i = 0; i < sheets.length; i += 2) {
+    await Promise.all(sheets.slice(i, i + 2).map(loadSheet));
+    if (i + 2 < sheets.length) {
+      await new Promise((resolve) => {
+        if (typeof requestAnimationFrame === 'function' && !globalThis.document?.hidden) requestAnimationFrame(() => resolve());
+        else setTimeout(resolve, 0);
+      });
+    }
+  }
 }
 
 /** Load the sheets these art ids are on (unknown or empty ids are skipped). A level's call also lets go of the
