@@ -69,7 +69,7 @@ assert.equal(campaignBiomeForDepth(17), 'endless_siege');
 assert.equal(campaignBiomeForDepth(56), 'serpentine_tower');
 assert.equal(campaignBiomeForDepth(68), 'sea_of_sand');
 assert.equal(campaignBiomeForDepth(82), 'bone_blood_shadow_spires');
-assert.equal(campaignBiomeForDepth(94), 'bone_blood_shadow_spires');
+assert.notEqual(campaignBiomeForDepth(94), 'bone_blood_shadow_spires', 'the composite Spires occupies one Act IV campaign entry');
 assert.deepEqual([78,84,90,96].map((depth) => CAMPAIGN_SPECIAL_DEPTHS[depth].towerVariantId).sort(), ['bloodstone','obsidian','serpentine','sunken_bell']);
 for (const [depth, id] of [[25, 'catacombs'], [50, 'scorpion_king_pyramid'], [75, 'snowy_summit'], [100, 'throne']]) {
   assert.equal(campaignBiomeForDepth(depth), id, `Depth ${depth} finale remains unchanged`);

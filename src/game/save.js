@@ -8,7 +8,7 @@ import { EQUIPMENT_PROGRESSION_VERSION, EQUIPMENT_STAT_NORMALIZATION_VERSION, EQ
 import { glyphOf, COVENANT_BY_ID } from '../data/relics.js';
 import { SKILLS, CLASS_SKILLS, MAX_SKILL_LEVEL } from '../data/skills.js';
 import { TALENTS, isTalentLockedByChoice, isTalentPrereqMet } from '../data/talents.js';
-import { drawBiome } from '../data/biomes.js';
+import { drawBiome, migrateSavedEndgameRotation } from '../data/biomes.js';
 import { migrateBar, BAR_SIZE } from '../data/bar.js';
 import { TAB_SLOTS } from '../data/tabs.js';
 import { newMacros, migrateMacros } from '../data/macros.js';
@@ -2032,7 +2032,9 @@ export function migrate(c) {
     // performs the repair after the player selects the correct Ranger.
     writeSave(c);
   }
+  const endgameRotationChanged = migrateSavedEndgameRotation(c);
   recoverReliquaryGoldTransfer(c, writeSave);
   persistCovenantCodexMigration();
+  if (endgameRotationChanged && !writeSave(c)) console.warn('The saved Endgame dungeon rotation could not be refreshed yet; it will be sanitized again on the next load.');
   return c;
 }

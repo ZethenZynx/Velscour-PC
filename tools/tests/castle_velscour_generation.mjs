@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BIOME_BY_ID, BONE_BLOOD_SHADOW_SPIRE_FLOORS, BONE_BLOOD_SHADOW_SPIRES_BIOME, CAMPAIGN_SPECIAL_DEPTHS, ENDGAME_POOL_VERSION, biomesForDepth, biomeChoices, drawBiome, syncSavedEndgamePool, takeBiome } from '../../src/data/biomes.js';
+import { BIOME_BY_ID, BONE_BLOOD_SHADOW_SPIRE_FLOORS, BONE_BLOOD_SHADOW_SPIRES_BIOME, CAMPAIGN_SPECIAL_DEPTHS, ENDGAME_POOL_VERSION, biomesForDepth, biomeChoices, drawBiome, migrateSavedEndgameRotation, syncSavedEndgamePool, takeBiome } from '../../src/data/biomes.js';
 import { phobosToken } from '../../src/data/phobosfamily.js';
 import { WINGS, placeLayout, wingOf } from '../../src/data/phobos.js';
 import { REGIONS, regionOf } from '../../src/game/regions.js';
@@ -29,9 +29,10 @@ assert.equal(selectedCastleFloor(compositeSpire, 82, spireSelection), firstSpire
 const secondSpire = selectedCastleFloor(compositeSpire, 94, spireSelection);
 assert.ok(secondSpire >= 82 && secondSpire <= 90 && secondSpire !== firstSpire, 'consecutive campaign appearances avoid repeating the same variant');
 assert.deepEqual(BONE_BLOOD_SHADOW_SPIRE_FLOORS, [82,83,84,85,86,87,88,89,90]);
-assert.deepEqual([82,94].map((d) => CAMPAIGN_SPECIAL_DEPTHS[d].biomeId), [BONE_BLOOD_SHADOW_SPIRES_BIOME.id, BONE_BLOOD_SHADOW_SPIRES_BIOME.id]);
-assert.equal(Array.from({ length: 100 }, (_, i) => biomesForDepth(i + 1)).flat().filter((id) => id === BONE_BLOOD_SHADOW_SPIRES_BIOME.id).length, 2,
-  'the consolidated Spires entry appears only at its two authored Act IV campaign depths');
+assert.equal(CAMPAIGN_SPECIAL_DEPTHS[82].biomeId, BONE_BLOOD_SHADOW_SPIRES_BIOME.id);
+assert.equal(CAMPAIGN_SPECIAL_DEPTHS[94], undefined);
+assert.equal(Array.from({ length: 100 }, (_, i) => biomesForDepth(i + 1)).flat().filter((id) => id === BONE_BLOOD_SHADOW_SPIRES_BIOME.id).length, 1,
+  'the consolidated Spires dungeon occupies exactly one Act IV campaign entry');
 assert.ok(!biomesForDepth(depth).includes(BONE_BLOOD_SHADOW_SPIRES_BIOME.id));
 const originalVariantRandom = Math.random, selectedVariants = new Set();
 try {
@@ -53,6 +54,26 @@ const staleRotation = { biomeBag: ['castle_velscour_floor_082', 'castle_velscour
 syncSavedEndgamePool(staleRotation, biomesForDepth(depth));
 assert.ok(!staleRotation.biomeBag.some((id) => /^(?:castle_velscour_floor_08[2-9]|castle_velscour_floor_090|bone_blood_shadow_spires)$/.test(id)),
   'saved rotation pools cannot restore campaign-only Spires floor IDs or their composite');
+const loadedStaleSave = {
+  depth, nextBiome: 'castle_velscour_floor_085',
+  biomeBag: ['castle_velscour_floor_082', 'castle_velscour_floor_090', 'catacombs'],
+  biomeBagRegistryTokens: [], endgamePoolVersion: 10,
+  greedPortalDestinations: { [depth]: 'castle_velscour_floor_089', [depth + 1]: 'catacombs' },
+  greedAffixPreview: { depth, environment: 'bone_blood_shadow_spires', ids: ['fire'] },
+};
+assert.equal(migrateSavedEndgameRotation(loadedStaleSave), true, 'loading an existing save actively refreshes retired Endgame rotation caches');
+const eligibleEndgame = new Set(biomesForDepth(depth));
+assert.ok(eligibleEndgame.has(loadedStaleSave.nextBiome), 'a retired saved next dungeon is replaced with an eligible dungeon');
+assert.ok(loadedStaleSave.biomeBag.every((id) => eligibleEndgame.has(id)), 'the saved random rotation retains only currently eligible dungeons');
+assert.ok(!Object.values(loadedStaleSave.greedPortalDestinations).some((id) => /castle_velscour_floor_08[2-9]|castle_velscour_floor_090|bone_blood_shadow_spires/.test(id)),
+  'cached portal choices cannot restore retired Spires variants');
+assert.ok(eligibleEndgame.has(loadedStaleSave.greedAffixPreview.environment), 'a saved affix preview cannot point at a retired Spires variant');
+for (const spire of BONE_BLOOD_SHADOW_SPIRE_FLOORS) {
+  const stale = { depth, nextBiome: `castle_velscour_floor_${String(spire).padStart(3, '0')}`, biomeBag: [`castle_velscour_floor_${String(spire).padStart(3, '0')}`] };
+  migrateSavedEndgameRotation(stale);
+  assert.ok(eligibleEndgame.has(stale.nextBiome), `saved Castle Spires floor ${spire} is replaced during load migration`);
+  assert.ok(!stale.biomeBag.includes(`castle_velscour_floor_${String(spire).padStart(3, '0')}`), `saved Castle Spires floor ${spire} is removed from its rotation`);
+}
 
 function reachableWithLinks(gen) {
   const map = gen.map;

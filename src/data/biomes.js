@@ -684,7 +684,6 @@ export const CAMPAIGN_SPECIAL_DEPTHS = Object.freeze({
   82: Object.freeze({ biomeId: BONE_BLOOD_SHADOW_SPIRES_BIOME.id }),
   84: Object.freeze({ biomeId: 'serpentine_tower', towerVariantId: 'obsidian' }),
   90: Object.freeze({ biomeId: 'serpentine_tower', towerVariantId: 'bloodstone' }),
-  94: Object.freeze({ biomeId: BONE_BLOOD_SHADOW_SPIRES_BIOME.id }),
   96: Object.freeze({ biomeId: 'serpentine_tower', towerVariantId: 'sunken_bell' }),
 });
 export function campaignSpecialForDepth(depth, biomeId = null) {
@@ -850,6 +849,30 @@ export function syncSavedEndgamePool(c, all) {
   c.biomeBagRegistryTokens = current;
   c.endgamePoolVersion = ENDGAME_POOL_VERSION;
   c.sheerEndgamePoolVersion = ENDGAME_POOL_VERSION; // retain compatibility with earlier saves
+}
+
+/** Remove retired Endgame selections from saved rotations without changing progression. */
+export function migrateSavedEndgameRotation(c) {
+  const depth = Math.floor(Number(c?.depth) || 0);
+  if (!c || depth <= FINAL_DEPTH) return false;
+  const before = JSON.stringify([c.biomeBag, c.biomeBagRegistryTokens, c.endgamePoolVersion, c.sheerEndgamePoolVersion,
+    c.nextBiome, c.greedPortalDestinations, c.greedAffixPreview]);
+  const eligible = biomesForDepth(depth);
+  syncSavedEndgamePool(c, eligible);
+  if (!eligible.includes(c.nextBiome)) c.nextBiome = drawBiome(c, depth);
+  if (c.greedPortalDestinations && typeof c.greedPortalDestinations === 'object') {
+    for (const [savedDepth, id] of Object.entries(c.greedPortalDestinations)) {
+      const destinationDepth = Math.floor(Number(savedDepth) || 0);
+      if (destinationDepth > FINAL_DEPTH && !biomesForDepth(destinationDepth).includes(id)) delete c.greedPortalDestinations[savedDepth];
+    }
+  }
+  const preview = c.greedAffixPreview;
+  if (preview && Number(preview.depth) > FINAL_DEPTH && !biomesForDepth(preview.depth).includes(preview.environment)) {
+    if (Number(preview.depth) === depth) preview.environment = c.nextBiome;
+    else c.greedAffixPreview = null;
+  }
+  return before !== JSON.stringify([c.biomeBag, c.biomeBagRegistryTokens, c.endgamePoolVersion, c.sheerEndgamePoolVersion,
+    c.nextBiome, c.greedPortalDestinations, c.greedAffixPreview]);
 }
 
 /**

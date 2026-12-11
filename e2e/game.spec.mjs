@@ -741,7 +741,7 @@ test('campaign-exclusive Spires and physical walk-only Castle Velscour crossings
   await page.goto('/Velscour-PC/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#loading')).toHaveClass(/hidden/, { timeout: 90_000 });
   const result = await page.evaluate(async () => {
-    const [{ G }, { generateSpires }, { wingOf, placeLayout }, { campaignBiomeForDepth, CAMPAIGN_SPECIAL_DEPTHS, BIOME_BY_ID, ENDGAME_DUNGEON_IDS, biomesForDepth, syncSavedEndgamePool }] = await Promise.all([
+    const [{ G }, { generateSpires }, { wingOf, placeLayout }, { campaignBiomeForDepth, CAMPAIGN_SPECIAL_DEPTHS, BIOME_BY_ID, ENDGAME_DUNGEON_IDS, biomesForDepth, migrateSavedEndgameRotation, syncSavedEndgamePool }] = await Promise.all([
       import('./src/state.js'), import('./src/world/castlespires.js'), import('./src/data/phobos.js'),
       import('./src/data/biomes.js'),
     ]);
@@ -766,16 +766,24 @@ test('campaign-exclusive Spires and physical walk-only Castle Velscour crossings
     }
     const endgamePool = biomesForDepth(111), staleRotation = { biomeBag: ['castle_velscour_floor_082', 'castle_velscour_floor_090', 'bone_blood_shadow_spires', 'catacombs'], endgamePoolVersion: 10 };
     syncSavedEndgamePool(staleRotation, endgamePool);
+    const loadedStaleSave = { depth:111, nextBiome:'castle_velscour_floor_085', biomeBag:['castle_velscour_floor_082','castle_velscour_floor_090','catacombs'],
+      endgamePoolVersion:10, greedPortalDestinations:{ 111:'castle_velscour_floor_089', 112:'catacombs' },
+      greedAffixPreview:{ depth:111, environment:'bone_blood_shadow_spires', ids:['fire'] } };
+    const loadMigrationChanged = migrateSavedEndgameRotation(loadedStaleSave);
     const campaign = {
       burningRiver: campaignBiomeForDepth(17) === 'endless_siege' && CAMPAIGN_SPECIAL_DEPTHS[17].regionVariantId === 'river',
       rimeglass: campaignBiomeForDepth(56) === 'serpentine_tower' && CAMPAIGN_SPECIAL_DEPTHS[56].towerVariantId === 'rimeglass',
       moonlitOnce: Array.from({ length: 25 }, (_, i) => CAMPAIGN_SPECIAL_DEPTHS[i + 51]?.duneVariantId).filter((id) => id === 'moonlit').length === 1,
       actIVTowers: [78,84,90,96].every((depth) => campaignBiomeForDepth(depth) === 'serpentine_tower'),
-      spires: [82,94].every((depth) => campaignBiomeForDepth(depth) === 'bone_blood_shadow_spires' && !!BIOME_BY_ID.bone_blood_shadow_spires) &&
-        Array.from({ length: 100 }, (_, i) => i + 1).filter((depth) => campaignBiomeForDepth(depth) === 'bone_blood_shadow_spires').every((depth) => depth >= 76 && depth <= 100),
+      spires: campaignBiomeForDepth(82) === 'bone_blood_shadow_spires' && !!BIOME_BY_ID.bone_blood_shadow_spires &&
+        campaignBiomeForDepth(94) !== 'bone_blood_shadow_spires' &&
+        Array.from({ length: 100 }, (_, i) => i + 1).filter((depth) => campaignBiomeForDepth(depth) === 'bone_blood_shadow_spires').length === 1,
       removedFromEndgame: [82,83,84,85,86,87,88,89,90].every((floor) => !ENDGAME_DUNGEON_IDS.has(`castle_velscour_floor_${String(floor).padStart(3, '0')}`)),
       aliasesRemoved: !endgamePool.includes('castle_velscour') && !endgamePool.includes('bone_blood_shadow_spires') &&
-        !staleRotation.biomeBag.some((id) => /^(?:castle_velscour_floor_08[2-9]|castle_velscour_floor_090|bone_blood_shadow_spires)$/.test(id)),
+        !staleRotation.biomeBag.some((id) => /^(?:castle_velscour_floor_08[2-9]|castle_velscour_floor_090|bone_blood_shadow_spires)$/.test(id)) &&
+        loadMigrationChanged && endgamePool.includes(loadedStaleSave.nextBiome) && loadedStaleSave.biomeBag.every((id) => endgamePool.includes(id)) &&
+        !Object.values(loadedStaleSave.greedPortalDestinations).some((id) => /castle_velscour_floor_08[2-9]|castle_velscour_floor_090|bone_blood_shadow_spires/.test(id)) &&
+        endgamePool.includes(loadedStaleSave.greedAffixPreview.environment),
       reportedFloor73: layouts.some((layout) => layout.floor === 73 && layout.layout === 'spires'),
     };
     return { layouts, campaign };

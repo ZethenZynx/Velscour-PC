@@ -3,6 +3,11 @@
 export const RECENT_CHANGES = [
   {
     "date": "2026-12-10",
+    "title": "Keep Castle Spires out of Endgame rotations",
+    "summary": "The nine Bone, Blood and Shadow Spires variants remain one Act IV campaign entry and are removed from saved and new Infinite Endgame rotations. Existing characters refresh stale dungeon and portal selections on load without losing progression."
+  },
+  {
+    "date": "2026-12-10",
     "title": "Synchronize potion labels with belt eligibility",
     "summary": "Ground potion labels now hide ranks a full belt cannot accept, and update as the belt changes. The same rank check governs manual and automatic collection, while potion label visibility remains a visual preference."
   },
